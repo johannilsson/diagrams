@@ -58,19 +58,19 @@ pub fn draw(n: &Face, r: &Rect, s: &mut Svg, dx: f64, dy: f64) {
     let p = |a: f64, b: f64| format!("{} {}", svg::n(a), svg::n(b));
     let mut lower = 0.0;
     match n.shape {
-        Shape::Box => s.rect([x, y, w, h], 6.0, n.tone, "box"),
-        Shape::Round => s.rect([x, y, w, h], w.min(h) / 2.0, n.tone, "box"),
+        Shape::Box => s.filled_box([x, y, w, h], 6.0, n.tone),
+        Shape::Round => s.filled_box([x, y, w, h], w.min(h) / 2.0, n.tone),
         Shape::Diamond => {
             let d = format!("M{}L{}L{}L{}Z", p(x + w / 2.0, y), p(x + w, y + h / 2.0), p(x + w / 2.0, y + h), p(x, y + h / 2.0));
-            s.outline(&d, n.tone, true);
+            s.filled_shape(&d, n.tone);
         }
         Shape::Cylinder => {
             let c = cap(w);
             let arc = |a: f64, b: f64, sweep: u8| format!("A{} 0 0 {sweep} {}", p(w / 2.0, c), p(a, b));
             let body = format!("M{}{}V{}{}Z", p(x, y + c), arc(x + w, y + c, 1), svg::n(y + h - c), arc(x, y + h - c, 1));
-            s.outline(&body, n.tone, true);
+            s.filled_shape(&body, n.tone);
             // The top's front rim, over the body.
-            s.outline(&format!("M{}{}", p(x, y + c), arc(x + w, y + c, 0)), n.tone, false);
+            s.crease(&format!("M{}{}", p(x, y + c), arc(x + w, y + c, 0)), n.tone);
             // The text sits on the body, below the top.
             lower = c / 2.0;
         }

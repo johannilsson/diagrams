@@ -465,6 +465,15 @@ impl Picture for Laid {
 
     fn draw(&self, s: &mut Svg, dx: f64, dy: f64) {
         let l = self;
+        // A frame stands on one ground with all that is in it, so that its tint is
+        // even; a label in no frame has a patch of its own.
+        let framed = |r: &Rect| l.frames.iter().any(|f| f.rect != *r && f.rect.contains(r));
+        for r in l.frames.iter().map(|f| f.rect).filter(|r| !framed(r)) {
+            s.ground([r.x + dx, r.y + dy, r.w, r.h], FRAME_CORNER);
+        }
+        for r in l.arrows.iter().filter_map(|a| a.label.as_ref()).map(Text::rect).filter(|r| !framed(r)) {
+            s.patch([r.x + dx, r.y + dy, r.w, r.h]);
+        }
         for f in &l.frames {
             let r = f.rect;
             for b in &f.branches {
@@ -477,7 +486,7 @@ impl Picture for Laid {
                     );
                 }
             }
-            s.rect([r.x + dx, r.y + dy, r.w, r.h], FRAME_CORNER, f.tone, "grp");
+            s.border([r.x + dx, r.y + dy, r.w, r.h], FRAME_CORNER, f.tone);
             for b in &f.branches[1..] {
                 let y = svg::n(b.top + dy);
                 s.raw(&format!(r#"<path class="rule" d="M{} {y}H{}" stroke-dasharray="5 4"/>"#, svg::n(r.x + dx), svg::n(r.x + r.w + dx)));

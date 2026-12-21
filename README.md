@@ -168,8 +168,7 @@ and drawn back. Within a layer, nodes are ordered to keep edges short.
   nodes, labels and boxes that share its layers allow.
 - A note sits right beside its node, below it or, with `direction = "down"`, to its right,
   tied to it by a dotted line. It goes where its node goes, inside the same group's box, and
-  edges go around it as they go around nodes. It is filled with the theme's background, so
-  it reads on a page of another colour.
+  edges go around it as they go around nodes.
 - Boxes drawn together, in one layer and one group (or both in none), are one size
   along the arrows: a column of them is one width, a row one height. A diamond keeps
   its proportions.
@@ -298,8 +297,7 @@ in `edges`; frames and notes cannot.
 - A frame holds its own messages and no others, and reaches from the first participant in
   it to the last. The frames in it are inset from its border.
 - A note has a row of its own, between the messages it is written between, and covers the
-  lifelines it is over and no others. It is filled with the theme's background, so it reads
-  in a tinted frame and on a page of another colour.
+  lifelines it is over and no others.
 - A label or a condition sits on no arrow, border or other text. A lifeline stops above a
   text or a note in its way, and goes on below it.
 
@@ -328,6 +326,11 @@ Use one or two per picture. With every box in a colour, none of them stands out.
   viewer's `prefers-color-scheme`. Use it for SVG files shown as images, as GitHub does.
 - `inherit`: text and lines take the surrounding text colour (`currentColor`), and label
   backgrounds the page's (`Canvas`). Use it for SVG pasted into an HTML page.
+
+Nodes, notes, a sequence's frames and the labels on edges are filled with the theme's
+background, so their text reads on a page of any colour. Lines, a `compare`'s titles and the
+names along a `line` stand on the page itself: where it may not match the viewer's scheme,
+set `background = true`.
 
 ## How it works, and its limits
 

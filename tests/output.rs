@@ -159,37 +159,53 @@ fn the_inherit_theme_follows_the_page_and_auto_has_its_own_dark_colours() {
     assert!(bg.contains(r#"<rect class="bg""#) && !auto.contains(r#"<rect class="bg""#));
 }
 
-/// A tint is see-through, so without paper under it a note's text would stand on
-/// whatever page or frame is behind.
-fn assert_note_is_opaque(source: &str) {
-    let svg = diagrams::render(source).unwrap();
-    let paper = "<path class=\"ko\" d=\"";
-    let from = svg.find(paper).unwrap_or_else(|| panic!("no paper: {svg}"));
-    let d = svg[from + paper.len()..].split('"').next().unwrap();
-    let sheet = svg.find(&format!("<path class=\"box t-warn\" d=\"{d}\"")).expect("the sheet has the paper's shape");
-    assert!(from < sheet && sheet < svg.find(">hi<").unwrap(), "the paper lies under the sheet and its text: {svg}");
+/// Whether something opaque in the background colour, drawn before the text, takes
+/// the point its anchor and baseline name.
+fn stands_on_ground(doc: &roxmltree::Document, text: roxmltree::Node) -> bool {
+    let num = |n: roxmltree::Node, k: &str| n.attribute(k).unwrap().parse::<f64>().unwrap();
+    let (x, y) = (num(text, "x"), num(text, "y"));
+    doc.descendants().filter(|n| n.attribute("class") == Some("ko") && n.range().start < text.range().start).any(|n| {
+        if n.has_tag_name("rect") {
+            let (left, top) = (num(n, "x"), num(n, "y"));
+            return left <= x && x <= left + num(n, "width") && top <= y && y <= top + num(n, "height");
+        }
+        // A shape: the box around its corners, each the end of an M, an L, an A or a V.
+        let (mut xs, mut ys) = (vec![], vec![]);
+        for step in n.attribute("d").unwrap().split(['M', 'L', 'A', 'V', 'Z']) {
+            let v: Vec<f64> = step.split_whitespace().map(|t| t.parse().unwrap()).collect();
+            if let [.., px, _] = v[..] {
+                xs.push(px);
+            }
+            ys.extend(v.last());
+        }
+        let within = |v: f64, of: &[f64]| of.iter().any(|a| *a <= v) && of.iter().any(|a| *a >= v);
+        within(x, &xs) && within(y, &ys)
+    })
 }
 
+/// The page behind a picture may be any colour, and a tint is see-through: what is
+/// written in a box, on a note or beside a message brings its own ground.
 #[test]
-fn a_sequence_note_is_opaque_whatever_is_behind_it() {
-    assert_note_is_opaque(
-        r#"
-        kind = "sequence"
-        title = "t"
-        edges = [{ opt = "o", tone = "bad", edges = ["a -> b", { note = "hi", over = "a", tone = "warn" }] }]
-        nodes = { a = "A", b = "B" }
-        "#,
-    );
-}
-
-#[test]
-fn a_flow_note_is_opaque_whatever_is_behind_it() {
-    assert_note_is_opaque(
-        r#"
-        kind = "flow"
-        title = "t"
-        edges = ["a -> b", { note = "hi", on = "a", tone = "warn" }]
-        nodes = { a = "A", b = "B" }
-        "#,
-    );
+fn text_stands_on_an_opaque_ground() {
+    let faces = "nodes = { a = { label = \"Aa\", tag = \"tg\", note = \"nn\" }, b = { label = \"Bb\", tone = \"good\" }";
+    let shapes = "c = { label = \"Cc\", shape = \"round\" }, d = { label = \"Dd\", shape = \"diamond\" }, e = { label = \"Ee\", shape = \"cylinder\" } }";
+    for (kind, edges) in [
+        ("flow", r#""a -> b: ab", "b -> c", "c -> d", "d -> e", { note = "sheet", on = "a", tone = "warn" }"#),
+        (
+            "sequence",
+            r#""a -> b: ab", { note = "sheet", over = "a", tone = "warn" }, { opt = "when", tone = "bad", edges = [
+                "a -> c: ac", { loop = "deep", edges = ["c -> c: cc"] }, { note = "inner", over = "c" }] }"#,
+        ),
+    ] {
+        let svg = diagrams::render(&format!("kind = \"{kind}\"\ntitle = \"t\"\nedges = [{edges}]\n{faces}, {shapes}\n")).unwrap();
+        let doc = roxmltree::Document::parse(&svg).unwrap();
+        for text in doc.descendants().filter(|n| n.has_tag_name("text")) {
+            assert!(stands_on_ground(&doc, text), "{kind}: {:?} stands on the page: {svg}", text.text());
+        }
+    }
+    let svg = diagrams::render("kind = \"stack\"\ntitle = \"t\"\nnodes = { a = { label = \"Aa\", note = \"nn\" }, b = \"Bb\" }").unwrap();
+    let doc = roxmltree::Document::parse(&svg).unwrap();
+    for text in doc.descendants().filter(|n| n.has_tag_name("text")) {
+        assert!(stands_on_ground(&doc, text), "stack: {:?} stands on the page: {svg}", text.text());
+    }
 }

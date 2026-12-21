@@ -1806,7 +1806,7 @@ impl Picture for Laid {
     fn draw(&self, s: &mut Svg, dx: f64, dy: f64) {
         let l = self;
         for LaidGroup { rect: r, tone, .. } in &l.groups {
-            s.rect([r.x + dx, r.y + dy, r.w, r.h], 10.0, *tone, "grp");
+            s.border([r.x + dx, r.y + dy, r.w, r.h], 10.0, *tone);
         }
         for e in &l.edges {
             let p = |(x, y): (f64, f64)| format!("{} {}", svg::n(x + dx), svg::n(y + dy));

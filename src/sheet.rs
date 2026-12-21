@@ -41,9 +41,8 @@ impl Sheet {
         let (right, bottom) = (x + w, y + h);
         let (fold, below) = (p(right - FOLD, y), p(right, y + FOLD));
         let paper = format!("M{}L{fold}L{below}L{}L{}Z", p(x, y), p(right, bottom), p(x, bottom));
-        s.ground(&paper);
-        s.outline(&paper, self.tone, true);
-        s.outline(&format!("M{fold}L{}L{below}", p(right - FOLD, y + FOLD)), self.tone, false);
+        s.filled_shape(&paper, self.tone);
+        s.crease(&format!("M{fold}L{}L{below}", p(right - FOLD, y + FOLD)), self.tone);
         self.text.draw(s, dx, dy);
     }
 }

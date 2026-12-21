@@ -11,8 +11,8 @@ pub struct Rect {
     pub h: f64,
 }
 
-#[cfg(test)]
 impl Rect {
+    #[cfg(test)]
     pub fn intersects(&self, o: &Rect) -> bool {
         self.x < o.x + o.w && o.x < self.x + self.w && self.y < o.y + o.h && o.y < self.y + self.h
     }

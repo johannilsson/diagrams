@@ -27,17 +27,23 @@ text{fill:var(--ink)}.note,.foot{fill-opacity:.72}.tag{fill-opacity:.6;font-weig
 <path class="edge t-plain" d="M440.4 59.9 C440.4 59.9 468.7 59.9 468.7 59.9 C468.7 59.9 478.7 59.9 478.7 59.9 C482 59.9 484.7 57.2 484.7 53.9 C484.7 53.9 484.7 38.5 484.7 38.5 C484.7 35.2 487.3 32.5 490.7 32.5 C490.7 32.5 512.2 32.5 512.2 32.5 C512.2 32.5 604.9 32.5 604.9 32.5 C604.9 32.5 646.4 32.5 646.4 32.5" marker-end="url(#a-plain)"/>
 <path class="edge t-plain" d="M468.7 79.5 C468.7 79.5 500.7 79.5 500.7 79.5 C500.7 79.5 616.4 79.5 616.4 79.5 C616.4 79.5 646.4 79.5 646.4 79.5" marker-end="url(#a-plain)"/>
 <path class="edge t-plain" d="M440.4 99.1 C440.4 99.1 468.7 99.1 468.7 99.1 C468.7 99.1 478.7 99.1 478.7 99.1 C482 99.1 484.7 101.8 484.7 105.1 C484.7 105.1 484.7 120.5 484.7 120.5 C484.7 123.8 487.3 126.5 490.7 126.5 C490.7 126.5 515.8 126.5 515.8 126.5 C515.8 126.5 601.3 126.5 601.3 126.5 C601.3 126.5 646.4 126.5 646.4 126.5" marker-end="url(#a-plain)"/>
+<rect class="ko" x="16" y="63" width="102.6" height="33" rx="16.5"/>
 <rect class="box t-plain" x="16" y="63" width="102.6" height="33" rx="16.5"/>
 <text class="label" x="67.3" y="83.4" font-size="13" text-anchor="middle">Markdown</text>
+<rect class="ko" x="182.6" y="63" width="87.5" height="33" rx="6"/>
 <rect class="box t-accent" x="182.6" y="63" width="87.5" height="33" rx="6"/>
 <text class="label" x="226.3" y="83.4" font-size="13" text-anchor="middle">Renderer</text>
+<path class="ko" d="M401.4 32.8L468.7 79.5L401.4 126.2L334.1 79.5Z"/>
 <path class="box t-plain" d="M401.4 32.8L468.7 79.5L401.4 126.2L334.1 79.5Z"/>
 <text class="label" x="401.4" y="76.4" font-size="13" text-anchor="middle">Terminal</text>
 <text class="tag" x="401.4" y="91" font-size="10" text-anchor="middle">WHICH ONE?</text>
+<rect class="ko" x="648.4" y="16" width="127.9" height="33" rx="6"/>
 <rect class="box t-plain" x="648.4" y="16" width="127.9" height="33" rx="6"/>
 <text class="label" x="712.4" y="36.4" font-size="13" text-anchor="middle">Kitty graphics</text>
+<rect class="ko" x="648.4" y="63" width="127.9" height="33" rx="6"/>
 <rect class="box t-plain" x="648.4" y="63" width="127.9" height="33" rx="6"/>
 <text class="label" x="712.4" y="83.4" font-size="13" text-anchor="middle">Inline images</text>
+<rect class="ko" x="648.4" y="110" width="127.9" height="33" rx="6"/>
 <rect class="box t-plain" x="648.4" y="110" width="127.9" height="33" rx="6"/>
 <text class="label" x="712.4" y="130.4" font-size="13" text-anchor="middle">Unicode blocks</text>
 <rect class="ko" x="512.2" y="24.5" width="92.7" height="16" rx="3"/>
