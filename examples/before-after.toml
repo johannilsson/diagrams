@@ -1,5 +1,6 @@
 # A refactor, before and after: who calls the payment provider's SDK.
 kind = "compare"
+routing = "orthogonal"
 title = "Before: five modules call the payment provider's SDK. After: only the payments module does, and amounts come from a shared money module."
 
 [[panel]]
