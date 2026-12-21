@@ -1,0 +1,145 @@
+//! What the layouts place, before it is drawn: boxes, and text by where it sits.
+
+use crate::model::Tone;
+use crate::svg::{self, Svg};
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Rect {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+#[cfg(test)]
+impl Rect {
+    pub fn intersects(&self, o: &Rect) -> bool {
+        self.x < o.x + o.w && o.x < self.x + self.w && self.y < o.y + o.h && o.y < self.y + self.h
+    }
+    pub fn contains(&self, o: &Rect) -> bool {
+        o.x >= self.x && o.y >= self.y && o.x + o.w <= self.x + self.w && o.y + o.h <= self.y + self.h
+    }
+}
+
+/// Which point of a text `Text::x` is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Anchor {
+    Start,
+    Middle,
+}
+
+impl Anchor {
+    pub fn svg(self) -> &'static str {
+        match self {
+            Anchor::Start => "start",
+            Anchor::Middle => "middle",
+        }
+    }
+}
+
+/// A point: a flow's (0, 0) inside a compare, say.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Point {
+    pub x: f64,
+    pub y: f64,
+}
+
+/// What a text is for, which decides its size, its weight and its class
+/// together, so the box it is measured in is the one it is drawn in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Role {
+    /// A compare panel's title.
+    Heading,
+    /// A line's stop's label, or the label at its end.
+    Stop,
+    /// A stack layer's label.
+    Layer,
+    Note,
+    /// A compare panel's footer, in its tone.
+    Foot(Tone),
+}
+
+impl Role {
+    pub fn size(self) -> f64 {
+        match self {
+            Role::Heading => svg::TITLE,
+            Role::Stop | Role::Layer => svg::LABEL,
+            Role::Note | Role::Foot(_) => svg::NOTE,
+        }
+    }
+
+    /// Whether its class sets a weight of 600 or more, which `svg::text_width`
+    /// measures wider.
+    pub fn bold(self) -> bool {
+        self != Role::Note
+    }
+
+    fn class(self) -> String {
+        match self {
+            Role::Heading | Role::Stop => "title".to_string(),
+            Role::Layer => "label".to_string(),
+            Role::Note => "note".to_string(),
+            Role::Foot(tone) => format!("foot t-{}", svg::tone_class(tone)),
+        }
+    }
+}
+
+/// A text as a layout places it: `x` its anchor, `y` the top of its first line.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Text {
+    pub x: f64,
+    pub y: f64,
+    pub text: String,
+    pub role: Role,
+    pub anchor: Anchor,
+}
+
+impl Text {
+    /// The box the text takes, as `svg::block_width` measures it.
+    pub fn rect(&self) -> Rect {
+        let (size, w) = (self.role.size(), svg::block_width(&self.text, self.role.size(), self.role.bold()));
+        let x = match self.anchor {
+            Anchor::Start => self.x,
+            Anchor::Middle => self.x - w / 2.0,
+        };
+        Rect { x, y: self.y, w, h: svg::block_height(&self.text, size) }
+    }
+
+    /// Draws it, moved by (dx, dy).
+    pub fn draw(&self, s: &mut Svg, dx: f64, dy: f64) {
+        s.text(self.x + dx, self.y + dy, &self.text, self.role.size(), self.anchor.svg(), &self.role.class());
+    }
+}
+
+/// What a kind lays out from (0, 0): its size, and how to draw it anywhere.
+pub trait Picture {
+    fn size(&self) -> (f64, f64);
+    /// Draws it moved by (dx, dy).
+    fn draw(&self, s: &mut Svg, dx: f64, dy: f64);
+}
+
+/// For the layouts' random tests.
+#[cfg(test)]
+pub mod testing {
+    /// A small deterministic generator: Knuth's MMIX linear congruential one.
+    pub struct Rng(u64);
+
+    const MUL: u64 = 6_364_136_223_846_793_005;
+    const INC: u64 = 1_442_695_040_888_963_407;
+
+    impl Rng {
+        pub fn new(seed: u64) -> Rng {
+            Rng(seed.wrapping_mul(MUL).wrapping_add(INC))
+        }
+
+        /// A number below `n`.
+        pub fn below(&mut self, n: usize) -> usize {
+            self.0 = self.0.wrapping_mul(MUL).wrapping_add(INC);
+            ((self.0 >> 33) % n as u64) as usize
+        }
+
+        pub fn pick<'a>(&mut self, of: &[&'a str]) -> &'a str {
+            of[self.below(of.len())]
+        }
+    }
+}

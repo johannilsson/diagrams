@@ -24,6 +24,7 @@
 //!    Two edges that trade lines in one gap first have one line moved a lane over.
 //!    Arrowheads alone on a side are centred on it, spread evenly.
 
+use crate::geom::{Picture, Rect};
 use crate::model::{Direction, Graph, LineStyle, Node, Routing, Shape, Tone};
 use crate::svg::{self, Svg, LABEL, NOTE, TAG, LINE_GAP};
 use std::collections::{BTreeMap, BTreeSet};
@@ -58,24 +59,6 @@ const JOG: f64 = 4.0;
 /// Routed orthogonally: the least distance from an end to its box's corner, when
 /// it moves to stay level with what it heads for.
 const CORNER_ROOM: f64 = 10.0;
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Rect {
-    pub x: f64,
-    pub y: f64,
-    pub w: f64,
-    pub h: f64,
-}
-
-#[cfg(test)]
-impl Rect {
-    fn intersects(&self, o: &Rect) -> bool {
-        self.x < o.x + o.w && o.x < self.x + self.w && self.y < o.y + o.h && o.y < self.y + self.h
-    }
-    fn contains(&self, o: &Rect) -> bool {
-        o.x >= self.x && o.y >= self.y && o.x + o.w <= self.x + self.w && o.y + o.h <= self.y + self.h
-    }
-}
 
 pub struct Laid {
     pub w: f64,
@@ -1666,60 +1649,67 @@ fn layout_with(g: &Graph, extra: &[f64]) -> (Laid, Vec<f64>) {
     (Laid { w, h, nodes, groups, edges }, short)
 }
 
-pub fn draw(l: &Laid, s: &mut Svg, dx: f64, dy: f64) {
-    for LaidGroup { rect: r, tone, .. } in &l.groups {
-        s.rect([r.x + dx, r.y + dy, r.w, r.h], 10.0, *tone, "grp");
+impl Picture for Laid {
+    fn size(&self) -> (f64, f64) {
+        (self.w, self.h)
     }
-    for e in &l.edges {
-        let p = |(x, y): (f64, f64)| format!("{} {}", svg::n(x + dx), svg::n(y + dy));
-        let mut d = format!("M{}", p(e.curves[0][0]));
-        for c in &e.curves {
-            d.push_str(&format!(" C{} {} {}", p(c[1]), p(c[2]), p(c[3])));
+
+    fn draw(&self, s: &mut Svg, dx: f64, dy: f64) {
+        let l = self;
+        for LaidGroup { rect: r, tone, .. } in &l.groups {
+            s.rect([r.x + dx, r.y + dy, r.w, r.h], 10.0, *tone, "grp");
         }
-        s.arrow(&d, e.tone, e.style, e.head);
-    }
-    for LaidNode { rect: r, node: n } in &l.nodes {
-        let (x, y, w, h) = (r.x + dx, r.y + dy, r.w, r.h);
-        let p = |a: f64, b: f64| format!("{} {}", svg::n(a), svg::n(b));
-        let mut lower = 0.0;
-        match n.shape {
-            Shape::Box => s.rect([x, y, w, h], 6.0, n.tone, "box"),
-            Shape::Round => s.rect([x, y, w, h], w.min(h) / 2.0, n.tone, "box"),
-            Shape::Diamond => {
-                let d = format!("M{}L{}L{}L{}Z", p(x + w / 2.0, y), p(x + w, y + h / 2.0), p(x + w / 2.0, y + h), p(x, y + h / 2.0));
-                s.outline(&d, n.tone, true);
+        for e in &l.edges {
+            let p = |(x, y): (f64, f64)| format!("{} {}", svg::n(x + dx), svg::n(y + dy));
+            let mut d = format!("M{}", p(e.curves[0][0]));
+            for c in &e.curves {
+                d.push_str(&format!(" C{} {} {}", p(c[1]), p(c[2]), p(c[3])));
             }
-            Shape::Cylinder => {
-                let c = cap(w);
-                let arc = |a: f64, b: f64, sweep: u8| format!("A{} 0 0 {sweep} {}", p(w / 2.0, c), p(a, b));
-                let body = format!("M{}{}V{}{}Z", p(x, y + c), arc(x + w, y + c, 1), svg::n(y + h - c), arc(x, y + h - c, 1));
-                s.outline(&body, n.tone, true);
-                // The top's front rim, over the body.
-                s.outline(&format!("M{}{}", p(x, y + c), arc(x + w, y + c, 0)), n.tone, false);
-                // The text sits on the body, below the top.
-                lower = c / 2.0;
+            s.arrow(&d, e.tone, e.style, e.head);
+        }
+        for LaidNode { rect: r, node: n } in &l.nodes {
+            let (x, y, w, h) = (r.x + dx, r.y + dy, r.w, r.h);
+            let p = |a: f64, b: f64| format!("{} {}", svg::n(a), svg::n(b));
+            let mut lower = 0.0;
+            match n.shape {
+                Shape::Box => s.rect([x, y, w, h], 6.0, n.tone, "box"),
+                Shape::Round => s.rect([x, y, w, h], w.min(h) / 2.0, n.tone, "box"),
+                Shape::Diamond => {
+                    let d = format!("M{}L{}L{}L{}Z", p(x + w / 2.0, y), p(x + w, y + h / 2.0), p(x + w / 2.0, y + h), p(x, y + h / 2.0));
+                    s.outline(&d, n.tone, true);
+                }
+                Shape::Cylinder => {
+                    let c = cap(w);
+                    let arc = |a: f64, b: f64, sweep: u8| format!("A{} 0 0 {sweep} {}", p(w / 2.0, c), p(a, b));
+                    let body = format!("M{}{}V{}{}Z", p(x, y + c), arc(x + w, y + c, 1), svg::n(y + h - c), arc(x, y + h - c, 1));
+                    s.outline(&body, n.tone, true);
+                    // The top's front rim, over the body.
+                    s.outline(&format!("M{}{}", p(x, y + c), arc(x + w, y + c, 0)), n.tone, false);
+                    // The text sits on the body, below the top.
+                    lower = c / 2.0;
+                }
+            }
+            let label = n.label();
+            let lh = svg::block_height(label, LABEL);
+            let th = n.tag.as_deref().map_or(0.0, |t| LINE_GAP + svg::block_height(t, TAG));
+            let nh = n.note.as_deref().map_or(0.0, |t| LINE_GAP + 2.0 + svg::block_height(t, NOTE));
+            let top = y + (h - lh - th - nh) / 2.0 + lower;
+            let x = r.x + dx + r.w / 2.0;
+            s.text(x, top, label, LABEL, "middle", "label");
+            if let Some(tag) = &n.tag {
+                s.text(x, top + lh + LINE_GAP, &tag.to_uppercase(), TAG, "middle", "tag");
+            }
+            if let Some(note) = &n.note {
+                s.text(x, top + lh + th + LINE_GAP + 2.0, note, NOTE, "middle", "note");
             }
         }
-        let label = n.label();
-        let lh = svg::block_height(label, LABEL);
-        let th = n.tag.as_deref().map_or(0.0, |t| LINE_GAP + svg::block_height(t, TAG));
-        let nh = n.note.as_deref().map_or(0.0, |t| LINE_GAP + 2.0 + svg::block_height(t, NOTE));
-        let top = y + (h - lh - th - nh) / 2.0 + lower;
-        let x = r.x + dx + r.w / 2.0;
-        s.text(x, top, label, LABEL, "middle", "label");
-        if let Some(tag) = &n.tag {
-            s.text(x, top + lh + LINE_GAP, &tag.to_uppercase(), TAG, "middle", "tag");
+        for LaidGroup { rect: r, title, tone } in &l.groups {
+            s.group_title(r.x + dx + GROUP_PAD, r.y + dy + 8.0, title, *tone);
         }
-        if let Some(note) = &n.note {
-            s.text(x, top + lh + th + LINE_GAP + 2.0, note, NOTE, "middle", "note");
-        }
-    }
-    for LaidGroup { rect: r, title, tone } in &l.groups {
-        s.group_title(r.x + dx + GROUP_PAD, r.y + dy + 8.0, title, *tone);
-    }
-    for e in &l.edges {
-        if let Some((x, y, t)) = &e.label {
-            s.knockout_text(x + dx, y + dy, t, e.tone);
+        for e in &l.edges {
+            if let Some((x, y, t)) = &e.label {
+                s.knockout_text(x + dx, y + dy, t, e.tone);
+            }
         }
     }
 }
@@ -2144,9 +2134,9 @@ mod tests {
         // apart in one gap, and run together on one of them.
         for (seed, with_shapes) in [(4282, true), (7275, false), (11726, false), (14879, false), (17915, false)] {
             let graph = if with_shapes { shaped(seed, &random_graph(seed)) } else { random_graph(seed) };
-            let g = parse(&format!("kind = \"flow\"\ntitle = \"t\"\n{ORTH}{graph}")).unwrap();
-            let l = layout(g.graph());
-            let pairs: Vec<_> = l.edges.iter().zip(&g.graph().edges).collect();
+            let g = parse(&format!("kind = \"flow\"\ntitle = \"t\"\n{ORTH}{graph}")).unwrap().into_graph();
+            let l = layout(&g);
+            let pairs: Vec<_> = l.edges.iter().zip(&g.edges).collect();
             for (i, (e, ge)) in pairs.iter().enumerate() {
                 for (o, oe) in &pairs[i + 1..] {
                     let joined = oe.to == ge.to && oe.tone == ge.tone && oe.style == ge.style;
@@ -2165,8 +2155,8 @@ mod tests {
         for (seed, routing, with_shapes) in cases {
             let graph = if with_shapes { shaped(seed, &random_graph(seed)) } else { random_graph(seed) };
             let src = format!("kind = \"flow\"\ntitle = \"t\"\nrouting = \"{routing}\"\n{graph}");
-            let g = parse(&src).unwrap();
-            let l = layout(g.graph());
+            let g = parse(&src).unwrap().into_graph();
+            let l = layout(&g);
             let steps = if with_shapes { &mut shaped_steps } else { &mut steps };
             let shapes = if with_shapes { " shaped" } else { "" };
             let mut fail = |what: String| broken.push(format!("seed {seed} {routing}{shapes}: {what}"));
@@ -2175,7 +2165,7 @@ mod tests {
                     if r.intersects(o) { fail(format!("{} overlaps {}", n.id, m.id)); }
                 }
                 for (j, LaidGroup { rect: gr, .. }) in l.groups.iter().enumerate() {
-                    let member = n.group.as_deref() == Some(g.graph().groups[j].id.as_str());
+                    let member = n.group.as_deref() == Some(g.groups[j].id.as_str());
                     // Half a gap of clear space around a box that is not the node's.
                     let m = GAP_CROSS / 2.0;
                     let around = Rect { x: gr.x - m, y: gr.y - m, w: gr.w + 2.0 * m, h: gr.h + 2.0 * m };
@@ -2184,7 +2174,7 @@ mod tests {
             }
             // Boxes drawn together, in one layer (one centre along the arrows) and
             // one group, are one size along the arrows; a diamond keeps its own.
-            let along = |r: &Rect| if g.graph().direction == Direction::Down { (r.y + r.h / 2.0, r.h) } else { (r.x + r.w / 2.0, r.w) };
+            let along = |r: &Rect| if g.direction == Direction::Down { (r.y + r.h / 2.0, r.h) } else { (r.x + r.w / 2.0, r.w) };
             for (i, LaidNode { rect: r, node: n }) in l.nodes.iter().enumerate() {
                 for LaidNode { rect: o, node: m } in &l.nodes[i + 1..] {
                     let (same_layer, same_group) = ((along(r).0 - along(o).0).abs() < 0.01, n.group == m.group);
@@ -2203,10 +2193,10 @@ mod tests {
                     if lr.intersects(o) { fail("two labels overlap".into()); }
                 }
             }
-            let down = g.graph().direction == Direction::Down;
+            let down = g.direction == Direction::Down;
             let cross = |p: (f64, f64)| if down { p.0 } else { p.1 };
             let main = |p: (f64, f64)| if down { p.1 } else { p.0 };
-            let pairs: Vec<(&LaidEdge, &crate::model::Edge)> = l.edges.iter().zip(&g.graph().edges).collect();
+            let pairs: Vec<(&LaidEdge, &crate::model::Edge)> = l.edges.iter().zip(&g.edges).collect();
             for (i, &(e, ge)) in pairs.iter().enumerate() {
                 let to = at(&l, &ge.to);
                 let (first, last) = (e.curves[0], e.curves[e.curves.len() - 1]);
@@ -2307,13 +2297,13 @@ mod tests {
                 // group, and clear of the box when not.
                 if let Some((x, y, t)) = &e.label {
                     let lr = label_rect(*x, *y, t);
-                    let group_of = |id: &str| g.graph().nodes.iter().find(|n| n.id == id).and_then(|n| n.group.clone());
+                    let group_of = |id: &str| g.nodes.iter().find(|n| n.id == id).and_then(|n| n.group.clone());
                     let (ga, gb) = (group_of(&ge.from), group_of(&ge.to));
                     for (j, LaidGroup { rect: gr, .. }) in l.groups.iter().enumerate() {
-                        let id = Some(g.graph().groups[j].id.clone());
+                        let id = Some(g.groups[j].id.clone());
                         let own = ga == id && gb == id;
                         if own != gr.contains(&lr) || (!own && gr.intersects(&lr)) {
-                            fail(format!("{}->{}'s label and group {}", ge.from, ge.to, g.graph().groups[j].id));
+                            fail(format!("{}->{}'s label and group {}", ge.from, ge.to, g.groups[j].id));
                         }
                     }
                 }
@@ -2360,7 +2350,7 @@ mod tests {
             }
             for ((k, side), mut ends) in sides {
                 // The stretch of the side that ends may use: all of a box's.
-                let (lo, len) = room(l.nodes[k].node.shape, &l.nodes[k].rect, Axes(g.graph().direction));
+                let (lo, len) = room(l.nodes[k].node.shape, &l.nodes[k].rect, Axes(g.direction));
                 ends.sort_by(f64::total_cmp);
                 ends.dedup_by(|a, b| (*a - *b).abs() < 0.01);
                 let n = ends.len();
@@ -2537,9 +2527,9 @@ mod tests {
         // Found among 5,000 random graphs: an edge that meets the head's line just
         // before the head turns stops short of the turn.
         let src = format!("kind = \"flow\"\ntitle = \"t\"\n{ORTH}{}", random_graph(748));
-        let g = parse(&src).unwrap();
-        let l = layout(g.graph());
-        let pairs: Vec<_> = l.edges.iter().zip(&g.graph().edges).collect();
+        let g = parse(&src).unwrap().into_graph();
+        let l = layout(&g);
+        let pairs: Vec<_> = l.edges.iter().zip(&g.edges).collect();
         for (e, ge) in &pairs {
             if e.head { continue; }
             let end = e.curves[e.curves.len() - 1][3];
@@ -2562,7 +2552,7 @@ mod tests {
                 let (host, boxed) = (box_of("platform"), box_of("checkout"));
                 let gap = if down { boxed.x - (host.x + host.w) } else { boxed.y - (host.y + host.h) };
                 // The widest label of an edge between the two, across the gap.
-                let widest = l.edges.iter().zip(&g.edges).filter(|(_, e)| ["checks out", "all partner calls", "message queue"].contains(&e.label.as_deref().unwrap_or(""))).map(|(e, _)| {
+                let widest = l.edges.iter().zip(g.edges).filter(|(_, e)| ["checks out", "all partner calls", "message queue"].contains(&e.label.as_deref().unwrap_or(""))).map(|(e, _)| {
                     let (x, y, t) = e.label.clone().unwrap();
                     let r = label_rect(x, y, &t);
                     if down { r.w } else { r.h }
@@ -2589,9 +2579,9 @@ mod tests {
         // 765 and 6573 catch a forward joining edge left out of the order.
         for seed in [765, 3890, 6573] {
             let src = format!("kind = \"flow\"\ntitle = \"t\"\n{ORTH}{}", random_graph(seed));
-            let g = parse(&src).unwrap();
-            let l = layout(g.graph());
-            let pairs: Vec<_> = l.edges.iter().zip(&g.graph().edges).collect();
+            let g = parse(&src).unwrap().into_graph();
+            let l = layout(&g);
+            let pairs: Vec<_> = l.edges.iter().zip(&g.edges).collect();
             for (k, (e, ge)) in pairs.iter().enumerate() {
                 for (o, og) in &pairs[k + 1..] {
                     let same = og.to == ge.to && og.tone == ge.tone && og.style == ge.style;

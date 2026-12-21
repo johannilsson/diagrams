@@ -234,6 +234,30 @@ impl Diagram {
             _ => panic!("not a flow"),
         }
     }
+
+    #[cfg(test)]
+    pub fn into_line(self) -> Line {
+        match self.body {
+            Body::Line(l) => l,
+            _ => panic!("not a line"),
+        }
+    }
+
+    #[cfg(test)]
+    pub fn into_stack(self) -> Stack {
+        match self.body {
+            Body::Stack(s) => s,
+            _ => panic!("not a stack"),
+        }
+    }
+
+    #[cfg(test)]
+    pub fn into_panels(self) -> Vec<Panel> {
+        match self.body {
+            Body::Compare(p) => p,
+            _ => panic!("not a compare"),
+        }
+    }
 }
 
 /// Kept here for the layouts' tests, which read a source into a graph.

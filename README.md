@@ -205,8 +205,9 @@ within a panel). The panels' contents start at the same height, with a rule betw
 
 The nodes are the stops, in the order they are listed. `label` goes above a stop, `note`
 below it. Each edge is an arc above the labels, the narrowest lowest, so arcs never cross
-the notes. `tone` at the top colours the track and the stops; a node's own `tone` overrides
-it for its stop.
+the notes. An arc's label sits just above it, between its feet: where a label is wider than
+its arc, the stops it spans move apart until it fits. `tone` at the top colours the track
+and the stops; a node's own `tone` overrides it for its stop.
 
 ```toml
 kind = "line"
@@ -257,6 +258,12 @@ Use one or two per picture. With every box in a colour, none of them stands out.
   everything between them are pinned, by other ends on the same side or by other nodes:
   in the random-graph test, about 1 edge in 100. Centred arrowheads make the line bend
   where the box it heads for is off its straight path, often just before that box.
+- In a `line`, two arcs whose spans cross (one from the first stop to the third, one from
+  the second to the fourth) cannot both stay clear of the other: one rises through the
+  other's middle, and the label there is drawn over it, on a patch of the background. And
+  arcs that rise from one stop, one holding the other, lean in as they climb, so the outer
+  one can pass behind the inner one's label in the same way. The random-line test checks
+  every label against every other arc.
 - What it does not do: minimise edge crossings exactly (it uses the usual barycentre
   heuristic, so a dense graph can have crossings a person would avoid), nest groups, or
   put a node in two groups. Graphviz's `dot` does the same kind of layered layout, far

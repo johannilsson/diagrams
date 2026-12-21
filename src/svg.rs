@@ -40,6 +40,11 @@ pub fn block_width(text: &str, size: f64, bold: bool) -> f64 {
     lines(text).iter().map(|l| text_width(l, size, bold)).fold(0.0, f64::max)
 }
 
+/// The box `Svg::knockout_text` draws behind `text`: (width, height).
+pub fn knockout_size(text: &str) -> (f64, f64) {
+    (block_width(text, NOTE, false) + 8.0, block_height(text, NOTE) + 4.0)
+}
+
 pub fn block_height(text: &str, size: f64) -> f64 {
     let n = lines(text).len() as f64;
     n * size + (n - 1.0) * LINE_GAP
@@ -138,8 +143,7 @@ impl Svg {
 
     /// A label on a line: an opaque box in the background colour behind it.
     pub fn knockout_text(&mut self, cx: f64, cy: f64, s: &str, tone: Tone) {
-        let w = block_width(s, NOTE, false) + 8.0;
-        let h = block_height(s, NOTE) + 4.0;
+        let (w, h) = knockout_size(s);
         let _ = writeln!(self.body, r#"<rect class="ko" x="{}" y="{}" width="{}" height="{}" rx="3"/>"#, n(cx - w / 2.0), n(cy - h / 2.0), n(w), n(h));
         self.text(cx, cy - h / 2.0 + 2.0, s, NOTE, "middle", &format!("lbl t-{}", tone_class(tone)));
     }
