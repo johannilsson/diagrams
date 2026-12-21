@@ -18,11 +18,13 @@ fn unescape(s: &str) -> String {
 /// Each `<tag ... attr="value"` in the page, with what follows its opening tag.
 fn tagged<'a>(page: &'a str, tag: &str, attr: &str) -> Vec<(String, &'a str)> {
     let open = format!("<{tag} {attr}=\"");
-    page.match_indices(&open).map(|(i, _)| {
-        let rest = &page[i + open.len()..];
-        let end = rest.find('"').expect("a closed attribute");
-        (rest[..end].to_string(), &rest[end..])
-    }).collect()
+    page.match_indices(&open)
+        .map(|(i, _)| {
+            let rest = &page[i + open.len()..];
+            let end = rest.find('"').expect("a closed attribute");
+            (rest[..end].to_string(), &rest[end..])
+        })
+        .collect()
 }
 
 /// The text of a `<pre ...>` whose opening tag starts `rest`.
@@ -109,12 +111,11 @@ fn every_link_within_the_site_goes_somewhere() {
             if href.starts_with("http") {
                 continue;
             }
-            match href.split_once('#') {
-                Some(("", id)) => assert!(html.contains(&format!("id=\"{id}\"")), "{page}: #{id} goes nowhere"),
-                _ => {
-                    let target = Path::new("site").join(href.split('#').next().unwrap());
-                    assert!(target.exists() || href == "./", "{page}: {href} goes nowhere");
-                }
+            if let Some(("", id)) = href.split_once('#') {
+                assert!(html.contains(&format!("id=\"{id}\"")), "{page}: #{id} goes nowhere");
+            } else {
+                let target = Path::new("site").join(href.split('#').next().unwrap());
+                assert!(target.exists() || href == "./", "{page}: {href} goes nowhere");
             }
         }
         for asset in ["style.css", "highlight.js"] {

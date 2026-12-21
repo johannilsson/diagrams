@@ -4,13 +4,14 @@ TOML in, one self-contained SVG out. `README.md` is the format reference; keep i
 with `src/source.rs`.
 
 ## Layout
-`src/source.rs` the TOML of each kind, its own type taking only the keys that kind draws, and every check, with where each id is · `src/model.rs` the checked diagram the layouts read; only `source::parse` makes one · `src/error.rs` `Error`, with the line and column · `src/svg.rs` escaping, number
-formatting, text width, the theme and tones · `src/geom.rs` `Rect` and placed `Text`, what
-layouts produce · `src/flow.rs` the layered layout (`flow`, and each `compare` panel) ·
-`src/compare.rs` · `src/line.rs` · `src/stack.rs` · `src/lib.rs` `render` · `src/main.rs` the CLI · `examples/` one source per kind, with its committed SVG. · `site/` the project page (`index.html`) and the docs (`docs.html`), sharing `style.css` and `highlight.js`, no build step; `tests/site.rs` holds their sources to the examples, renders every docs snippet and checks the docs name every key. A new key goes into `site/docs.html` too.
+`src/source.rs` the TOML of each kind, its own type taking only the keys that kind draws, and every check, with where each id is · `src/model.rs` the checked diagram the layouts read, plain data; only `source::parse` makes one · `src/render.rs` `Diagram::render`, which hands each kind to its layout · `src/error.rs` `Error`, with the line and column, and `in_file` for the CLI's `file:line:col` · `src/svg.rs` escaping, number
+formatting, text width, the theme and tones · `src/geom.rs` `Rect`, placed `Text` with the
+`Role` that sets its size, weight and class, and the `Picture` trait every layout implements · `src/flow.rs` the layered layout (`flow`, and each `compare` panel) ·
+`src/compare.rs` · `src/line.rs` · `src/stack.rs` · `src/lib.rs` the public API · `src/main.rs` the CLI · `examples/` one source per kind, with its committed SVG. · `site/` the project page (`index.html`) and the docs (`docs.html`), sharing `style.css` and `highlight.js`, no build step; `tests/site.rs` holds their sources to the examples, renders every docs snippet and checks the docs name every key. A new key goes into `site/docs.html` too.
 
 ## Commands
-- `cargo test` — everything. `cargo clippy --all-targets` — zero warnings.
+- `cargo test` — everything. `cargo clippy --all-targets` — zero warnings. `cargo fmt` before
+  committing; CI runs `cargo fmt --check`.
 - `cargo run -- build examples/*.toml` — after any change to how something is drawn, then
   look at the diff in `examples/*.svg` (and at the pictures) before committing.
 

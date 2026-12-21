@@ -7,6 +7,7 @@ use serde::Deserialize;
 /// What a diagram draws: the `kind` at the top of its source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum Kind {
     /// Boxes and labelled arrows, laid out in layers.
     Flow,
@@ -202,6 +203,7 @@ pub struct Diagram {
 }
 
 impl Diagram {
+    /// Which kind of diagram it is: its source's `kind`.
     #[must_use]
     pub fn kind(&self) -> Kind {
         match self.body {
@@ -220,7 +222,7 @@ impl Diagram {
 
     /// The graph of a `flow`, for the layouts' tests.
     #[cfg(test)]
-    pub fn graph(&self) -> &Graph {
+    pub(crate) fn graph(&self) -> &Graph {
         match &self.body {
             Body::Flow(g) => g,
             _ => panic!("not a flow"),
@@ -228,7 +230,7 @@ impl Diagram {
     }
 
     #[cfg(test)]
-    pub fn into_graph(self) -> Graph {
+    pub(crate) fn into_graph(self) -> Graph {
         match self.body {
             Body::Flow(g) => g,
             _ => panic!("not a flow"),
@@ -236,7 +238,7 @@ impl Diagram {
     }
 
     #[cfg(test)]
-    pub fn into_line(self) -> Line {
+    pub(crate) fn into_line(self) -> Line {
         match self.body {
             Body::Line(l) => l,
             _ => panic!("not a line"),
@@ -244,7 +246,7 @@ impl Diagram {
     }
 
     #[cfg(test)]
-    pub fn into_stack(self) -> Stack {
+    pub(crate) fn into_stack(self) -> Stack {
         match self.body {
             Body::Stack(s) => s,
             _ => panic!("not a stack"),
@@ -252,7 +254,7 @@ impl Diagram {
     }
 
     #[cfg(test)]
-    pub fn into_panels(self) -> Vec<Panel> {
+    pub(crate) fn into_panels(self) -> Vec<Panel> {
         match self.body {
             Body::Compare(p) => p,
             _ => panic!("not a compare"),

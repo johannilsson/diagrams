@@ -89,7 +89,7 @@ impl Role {
 pub struct Text {
     pub x: f64,
     pub y: f64,
-    pub text: String,
+    pub content: String,
     pub role: Role,
     pub anchor: Anchor,
 }
@@ -97,17 +97,17 @@ pub struct Text {
 impl Text {
     /// The box the text takes, as `svg::block_width` measures it.
     pub fn rect(&self) -> Rect {
-        let (size, w) = (self.role.size(), svg::block_width(&self.text, self.role.size(), self.role.bold()));
+        let (size, w) = (self.role.size(), svg::block_width(&self.content, self.role.size(), self.role.bold()));
         let x = match self.anchor {
             Anchor::Start => self.x,
             Anchor::Middle => self.x - w / 2.0,
         };
-        Rect { x, y: self.y, w, h: svg::block_height(&self.text, size) }
+        Rect { x, y: self.y, w, h: svg::block_height(&self.content, size) }
     }
 
     /// Draws it, moved by (dx, dy).
     pub fn draw(&self, s: &mut Svg, dx: f64, dy: f64) {
-        s.text(self.x + dx, self.y + dy, &self.text, self.role.size(), self.anchor.svg(), &self.role.class());
+        s.text(self.x + dx, self.y + dy, &self.content, self.role.size(), self.anchor.svg(), &self.role.class());
     }
 }
 

@@ -53,7 +53,8 @@ docs/flow.toml:7:6: edge "a" -> "zz": no node has the id "zz"
 ```
 
 As a library, `diagrams::render(&source)` gives the SVG, or a `diagrams::Error` with the
-message and, where the error is about one place, its `location()`. `diagrams::parse`
+message and, where the error is about one place, its `location()`; `e.in_file(path)`
+displays it as `file:line:column: message`, the way the CLI prints it. `diagrams::parse`
 gives a checked `Diagram` to `render()` later; it is the only way to make one.
 
 ## The format

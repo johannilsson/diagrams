@@ -4,7 +4,7 @@
 
 use crate::geom::{Anchor, Picture, Role, Text};
 use crate::model::{self, LineStyle, Tone};
-use crate::svg::{self, Svg, LABEL, NOTE};
+use crate::svg::{self, LABEL, NOTE, Svg};
 
 const R: f64 = 13.0;
 const MIN_COL: f64 = 130.0;
@@ -68,10 +68,13 @@ struct ArcLabel {
 
 pub fn layout(line: &model::Line) -> Laid {
     let stops = &line.stops;
-    let cols: Vec<f64> = stops.iter().map(|n| {
-        let w = svg::block_width(&n.label, LABEL, true).max(n.note.as_deref().map_or(0.0, |t| svg::block_width(t, NOTE, false)));
-        (w + COL_PAD).max(MIN_COL)
-    }).collect();
+    let cols: Vec<f64> = stops
+        .iter()
+        .map(|n| {
+            let w = svg::block_width(&n.label, LABEL, true).max(n.note.as_deref().map_or(0.0, |t| svg::block_width(t, NOTE, false)));
+            (w + COL_PAD).max(MIN_COL)
+        })
+        .collect();
     // Arcs, nested by span: the widest outermost. Each needs a row of its own.
     let mut order: Vec<(usize, usize, usize)> = line.links.iter().enumerate().map(|(i, e)| (e.from, e.to, i)).collect();
     order.sort_by_key(|(a, b, i)| (a.abs_diff(*b), *i));
@@ -82,12 +85,15 @@ pub fn layout(line: &model::Line) -> Laid {
     // between the stops the arc spans widen, evenly, until it does.
     let centres = |extra: &[f64]| -> Vec<f64> {
         let mut x = 0.0;
-        cols.iter().zip(extra).map(|(w, e)| {
-            x += e;
-            let c = x + w / 2.0;
-            x += w;
-            c
-        }).collect()
+        cols.iter()
+            .zip(extra)
+            .map(|(w, e)| {
+                x += e;
+                let c = x + w / 2.0;
+                x += w;
+                c
+            })
+            .collect()
     };
     let mut extra = vec![0.0; stops.len()];
     let mut cx = centres(&extra);
@@ -122,30 +128,52 @@ pub fn layout(line: &model::Line) -> Laid {
     let x0 = cx[0] - cols[0] / 2.0 + 4.0;
     // The track runs a little further when a label follows it.
     let x1 = cx[cx.len() - 1] + LEAD + if line.end.is_some() { 10.0 } else { 0.0 };
-    let end = line.end.as_ref().map(|end| Text { x: x1 + R, y: track - LABEL * 0.6, text: end.clone(), role: Role::Stop, anchor: Anchor::Start });
+    let end = line.end.as_ref().map(|end| Text {
+        x: x1 + R,
+        y: track - LABEL * 0.6,
+        content: end.clone(),
+        role: Role::Stop,
+        anchor: Anchor::Start,
+    });
     let stops: Vec<Stop> = stops
         .iter()
         .enumerate()
         .map(|(i, n)| {
             let lh = svg::block_height(&n.label, LABEL);
-            let label = Text { x: cx[i], y: label_top + (label_h - lh), text: n.label.clone(), role: Role::Stop, anchor: Anchor::Middle };
-            let note = n.note.as_ref().map(|note| Text { x: cx[i], y: track + R + 12.0, text: note.clone(), role: Role::Note, anchor: Anchor::Middle });
+            let label =
+                Text { x: cx[i], y: label_top + (label_h - lh), content: n.label.clone(), role: Role::Stop, anchor: Anchor::Middle };
+            let note = n.note.as_ref().map(|note| Text {
+                x: cx[i],
+                y: track + R + 12.0,
+                content: note.clone(),
+                role: Role::Note,
+                anchor: Anchor::Middle,
+            });
             Stop { cx: cx[i], tone: n.tone, label, note }
         })
         .collect();
     // Arcs: up from the top of one stop's label, over, and down to the other's.
-    let arcs = order.iter().zip(&rise).zip(&boxes).map(|((&(a, b, i), rise), bx)| {
-        let e = &line.links[i];
-        // The narrowest lowest, so no arc crosses another's ends.
-        let (xa, xb) = (cx[a] + if a < b { FOOT } else { -FOOT }, cx[b] + if a < b { -FOOT } else { FOOT });
-        let foot = label_top - FOOT_LIFT;
-        // A cubic's apex is three quarters of the way to its control points.
-        let top = foot - rise / 0.75;
-        // Just above the curve's highest point, clear of the arc itself.
-        let apex = foot - rise;
-        let label = e.label.as_ref().zip(*bx).map(|(l, (_, h))| ArcLabel { cx: (xa + xb) / 2.0, cy: apex - h / 2.0 - LABEL_LIFT, text: l.clone() });
-        Arc { curve: [(xa, foot), (xa, top), (xb, top), (xb, foot)], tone: e.tone, style: e.style, label }
-    }).collect();
+    let arcs = order
+        .iter()
+        .zip(&rise)
+        .zip(&boxes)
+        .map(|((&(a, b, i), rise), bx)| {
+            let e = &line.links[i];
+            // The narrowest lowest, so no arc crosses another's ends.
+            let (xa, xb) = (cx[a] + if a < b { FOOT } else { -FOOT }, cx[b] + if a < b { -FOOT } else { FOOT });
+            let foot = label_top - FOOT_LIFT;
+            // A cubic's apex is three quarters of the way to its control points.
+            let top = foot - rise / 0.75;
+            // Just above the curve's highest point, clear of the arc itself.
+            let apex = foot - rise;
+            let label = e.label.as_ref().zip(*bx).map(|(l, (_, h))| ArcLabel {
+                cx: f64::midpoint(xa, xb),
+                cy: apex - h / 2.0 - LABEL_LIFT,
+                text: l.clone(),
+            });
+            Arc { curve: [(xa, foot), (xa, top), (xb, top), (xb, foot)], tone: e.tone, style: e.style, label }
+        })
+        .collect();
     // The picture holds the track, the end label and every stop's text, however wide.
     let texts: Vec<_> = stops.iter().flat_map(|s| std::iter::once(&s.label).chain(&s.note)).chain(&end).map(Text::rect).collect();
     let right = end.as_ref().map_or(x1 + R, |e| e.rect().x + e.rect().w + 6.0);
@@ -165,9 +193,22 @@ impl Picture for Laid {
         if let Some(end) = &l.end {
             end.draw(s, dx, dy);
         }
-        s.raw(&format!(r#"<path class="track t-{}" d="M{} {} L{} {}"/>"#, svg::tone_class(l.tone), svg::n(x0 + dx), svg::n(y + dy), svg::n(x1 + dx), svg::n(y + dy)));
+        s.raw(&format!(
+            r#"<path class="track t-{}" d="M{} {} L{} {}"/>"#,
+            svg::tone_class(l.tone),
+            svg::n(x0 + dx),
+            svg::n(y + dy),
+            svg::n(x1 + dx),
+            svg::n(y + dy)
+        ));
         for stop in &l.stops {
-            s.raw(&format!(r#"<circle class="stop t-{}" cx="{}" cy="{}" r="{}"/>"#, svg::tone_class(stop.tone), svg::n(stop.cx + dx), svg::n(y + dy), svg::n(R)));
+            s.raw(&format!(
+                r#"<circle class="stop t-{}" cx="{}" cy="{}" r="{}"/>"#,
+                svg::tone_class(stop.tone),
+                svg::n(stop.cx + dx),
+                svg::n(y + dy),
+                svg::n(R)
+            ));
             stop.label.draw(s, dx, dy);
             if let Some(note) = &stop.note {
                 note.draw(s, dx, dy);
@@ -229,7 +270,8 @@ mod tests {
 
     fn on_curve(c: &[(f64, f64); 4], t: f64) -> (f64, f64) {
         let u = 1.0 - t;
-        let at = |p: fn((f64, f64)) -> f64| u * u * u * p(c[0]) + 3.0 * u * u * t * p(c[1]) + 3.0 * u * t * t * p(c[2]) + t * t * t * p(c[3]);
+        let at =
+            |p: fn((f64, f64)) -> f64| u * u * u * p(c[0]) + 3.0 * u * u * t * p(c[1]) + 3.0 * u * t * t * p(c[2]) + t * t * t * p(c[3]);
         (at(|p| p.0), at(|p| p.1))
     }
 
@@ -260,7 +302,8 @@ mod tests {
             let texts: Vec<Rect> = l.stops.iter().flat_map(|s| std::iter::once(&s.label).chain(&s.note)).map(Text::rect).collect();
             let labels: Vec<Rect> = l.arcs.iter().filter_map(|a| a.label.as_ref().map(knockout)).collect();
             // Each arc's span, in stops: from the stop nearest one foot to the stop nearest the other.
-            let stop_at = |x: f64| l.stops.iter().enumerate().min_by(|a, b| (a.1.cx - x).abs().total_cmp(&(b.1.cx - x).abs())).map_or(0, |(i, _)| i);
+            let stop_at =
+                |x: f64| l.stops.iter().enumerate().min_by(|a, b| (a.1.cx - x).abs().total_cmp(&(b.1.cx - x).abs())).map_or(0, |(i, _)| i);
             let span = |a: &Arc| {
                 let (p, q) = (stop_at(a.curve[0].0), stop_at(a.curve[3].0));
                 (p.min(q), p.max(q))
@@ -271,7 +314,8 @@ mod tests {
             // One holds the other and they share a stop: both rise from it, the outer
             // leaning in over the inner one's span as it climbs.
             let share = |(a, b): (usize, usize), (c, d): (usize, usize)| a == c || b == d;
-            let labelled: Vec<(usize, Rect)> = l.arcs.iter().enumerate().filter_map(|(i, a)| a.label.as_ref().map(|a| (i, knockout(a)))).collect();
+            let labelled: Vec<(usize, Rect)> =
+                l.arcs.iter().enumerate().filter_map(|(i, a)| a.label.as_ref().map(|a| (i, knockout(a)))).collect();
             for (i, a) in texts.iter().enumerate() {
                 if texts[..i].iter().any(|b| a.intersects(b)) {
                     fail(format!("a stop's text overlaps another's: {a:?}"));
@@ -291,12 +335,15 @@ mod tests {
                     fail(format!("arc {i}'s label {r:?} is not between its feet {lo}..{hi}"));
                 }
                 for k in 0..=40 {
-                    let p = on_curve(&arc.curve, k as f64 / 40.0);
+                    let p = on_curve(&arc.curve, f64::from(k) / 40.0);
                     if texts.iter().any(|r| inside(r, p)) {
                         fail(format!("arc {i} runs through a stop's text at {p:?}"));
                     }
                     // Its own label too: that sits above the arc's highest point.
-                    if let Some((j, _)) = labelled.iter().find(|(j, r)| inside(r, p) && !cross(span(arc), span(&l.arcs[*j])) && !share(span(arc), span(&l.arcs[*j]))) {
+                    if let Some((j, _)) = labelled
+                        .iter()
+                        .find(|(j, r)| inside(r, p) && !cross(span(arc), span(&l.arcs[*j])) && !share(span(arc), span(&l.arcs[*j])))
+                    {
                         fail(format!("arc {i} {:?} runs under the label of arc {j} {:?} at {p:?}", span(arc), span(&l.arcs[*j])));
                     }
                     if p.1 < 0.0 || p.1 > track - R {

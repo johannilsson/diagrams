@@ -2,7 +2,7 @@
 
 use crate::geom::{Anchor, Picture, Rect, Role, Text};
 use crate::model::{self, Tone};
-use crate::svg::{self, Svg, LABEL, LINE_GAP, NOTE};
+use crate::svg::{self, LABEL, LINE_GAP, NOTE, Svg};
 
 const PAD_X: f64 = 16.0;
 const PAD_Y: f64 = 12.0;
@@ -25,17 +25,26 @@ struct Layer {
 
 pub fn layout(stack: &model::Stack) -> Laid {
     let nodes = &stack.layers;
-    let w = nodes.iter().map(|n| {
-        svg::block_width(&n.label, LABEL, true).max(n.note.as_deref().map_or(0.0, |t| svg::block_width(t, NOTE, false))) + 2.0 * PAD_X
-    }).fold(MIN_W, f64::max);
+    let w = nodes
+        .iter()
+        .map(|n| {
+            svg::block_width(&n.label, LABEL, true).max(n.note.as_deref().map_or(0.0, |t| svg::block_width(t, NOTE, false))) + 2.0 * PAD_X
+        })
+        .fold(MIN_W, f64::max);
     let mut y = 0.0;
     let mut layers = vec![];
     for n in nodes {
         let lh = svg::block_height(&n.label, LABEL);
         let nh = n.note.as_deref().map_or(0.0, |t| LINE_GAP + 2.0 + svg::block_height(t, NOTE));
         let h = lh + nh + 2.0 * PAD_Y;
-        let label = Text { x: PAD_X, y: y + PAD_Y, text: n.label.clone(), role: Role::Layer, anchor: Anchor::Start };
-        let note = n.note.as_ref().map(|note| Text { x: PAD_X, y: y + PAD_Y + lh + LINE_GAP + 2.0, text: note.clone(), role: Role::Note, anchor: Anchor::Start });
+        let label = Text { x: PAD_X, y: y + PAD_Y, content: n.label.clone(), role: Role::Layer, anchor: Anchor::Start };
+        let note = n.note.as_ref().map(|note| Text {
+            x: PAD_X,
+            y: y + PAD_Y + lh + LINE_GAP + 2.0,
+            content: note.clone(),
+            role: Role::Note,
+            anchor: Anchor::Start,
+        });
         let tone = n.tone;
         layers.push(Layer { rect: Rect { x: 0.0, y, w, h }, tone, label, note });
         y += h + GAP;
@@ -68,12 +77,19 @@ mod tests {
 
     #[test]
     fn random_stacks_keep_every_invariant() {
-        let words = ["db", "a much longer layer name than the others", "x", "two\\nlines", "the operating system", "a note that runs on well past the width that any of the layer labels here would need"];
+        let words = [
+            "db",
+            "a much longer layer name than the others",
+            "x",
+            "two\\nlines",
+            "the operating system",
+            "a note that runs on well past the width that any of the layer labels here would need",
+        ];
         let mut broken = vec![];
         for seed in 0..300 {
             let mut r = Rng::new(seed);
             let mut src = "kind = \"stack\"\ntitle = \"t\"\n".to_string();
-            for v in 0..1 + r.below(6) {
+            for v in 0..=r.below(6) {
                 src += &format!("[[node]]\nid = \"n{v}\"\nlabel = \"{}\"\n", r.pick(&words));
                 if r.below(2) == 0 {
                     src += &format!("note = \"{}\"\n", r.pick(&words));
@@ -95,7 +111,7 @@ mod tests {
                 let inner = Rect { x: r.x + PAD_X, y: r.y + PAD_Y - 0.01, w: r.w - 2.0 * PAD_X + 0.01, h: r.h - 2.0 * PAD_Y + 0.02 };
                 for t in std::iter::once(&layer.label).chain(&layer.note) {
                     if !inner.contains(&t.rect()) {
-                        fail(format!("layer {i}: {:?} is outside its padding", t.text));
+                        fail(format!("layer {i}: {:?} is outside its padding", t.content));
                     }
                 }
                 if let Some(note) = &layer.note
