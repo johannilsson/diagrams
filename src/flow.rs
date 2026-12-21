@@ -1554,20 +1554,20 @@ fn extent(nodes: &[Rect], groups: &[(Rect, String, Tone)], edges: &[LaidEdge]) -
     (w, h)
 }
 
-pub fn layout(g: &Graph) -> Result<Laid, String> {
+pub fn layout(g: &Graph) -> Laid {
     // Routed orthogonally, a gap between layers needs room for its lanes; cross
     // positions do not depend on how far apart the layers are, so a second pass
     // with the gaps widened routes the same turns.
-    let (laid, short) = layout_with(g, &[])?;
+    let (laid, short) = layout_with(g, &[]);
     if short.iter().all(|s| *s <= 0.0) {
-        return Ok(laid);
+        return laid;
     }
-    Ok(layout_with(g, &short)?.0)
+    layout_with(g, &short).0
 }
 
 /// The layout, with each gap between layers widened by `extra`; and how much
 /// each gap falls short of the room its lanes need.
-fn layout_with(g: &Graph, extra: &[f64]) -> Result<(Laid, Vec<f64>), String> {
+fn layout_with(g: &Graph, extra: &[f64]) -> (Laid, Vec<f64>) {
     let axes = Axes { down: g.direction == Direction::Down };
     let orth = g.routing == Some(Routing::Orthogonal);
     // A group's title sits before its nodes on the cross axis when the arrows run
@@ -1602,7 +1602,7 @@ fn layout_with(g: &Graph, extra: &[f64]) -> Result<(Laid, Vec<f64>), String> {
     rects.truncate(v.real);
     let (w, h) = extent(&rects, &groups, &edges);
     let nodes = g.nodes.iter().cloned().zip(rects).map(|(n, r)| (r, n)).collect();
-    Ok((Laid { w, h, nodes, groups, edges }, short))
+    (Laid { w, h, nodes, groups, edges }, short)
 }
 
 pub fn draw(l: &Laid, s: &mut Svg, dx: f64, dy: f64) {
@@ -1669,7 +1669,7 @@ mod tests {
     use crate::model::parse;
 
     fn laid(src: &str) -> Laid {
-        layout(&parse(&format!("kind = \"flow\"\ntitle = \"t\"\n{src}")).unwrap().graph).unwrap()
+        layout(&parse(&format!("kind = \"flow\"\ntitle = \"t\"\n{src}")).unwrap().graph)
     }
     fn at<'a>(l: &'a Laid, id: &str) -> &'a Rect {
         &l.nodes.iter().find(|(_, n)| n.id == id).unwrap().0
@@ -1747,7 +1747,7 @@ mod tests {
         ["right", "down"].iter().map(|d| {
             let src = COMPONENTS.replacen("kind = \"flow\"", &format!("kind = \"flow\"\ndirection = \"{d}\""), 1);
             let g = parse(&src).unwrap().graph;
-            (layout(&g).unwrap(), g)
+            (layout(&g), g)
         }).collect()
     }
 
@@ -2083,7 +2083,7 @@ mod tests {
         for (seed, with_shapes) in [(4282, true), (7275, false), (11726, false), (14879, false), (17915, false)] {
             let graph = if with_shapes { shaped(seed, &random_graph(seed)) } else { random_graph(seed) };
             let g = parse(&format!("kind = \"flow\"\ntitle = \"t\"\n{ORTH}{graph}")).unwrap();
-            let l = layout(&g.graph).unwrap();
+            let l = layout(&g.graph);
             let pairs: Vec<_> = l.edges.iter().zip(&g.graph.edges).collect();
             for (i, (e, ge)) in pairs.iter().enumerate() {
                 for (o, oe) in &pairs[i + 1..] {
@@ -2104,7 +2104,7 @@ mod tests {
             let graph = if with_shapes { shaped(seed, &random_graph(seed)) } else { random_graph(seed) };
             let src = format!("kind = \"flow\"\ntitle = \"t\"\nrouting = \"{routing}\"\n{graph}");
             let g = parse(&src).unwrap();
-            let l = layout(&g.graph).unwrap();
+            let l = layout(&g.graph);
             let steps = if with_shapes { &mut shaped_steps } else { &mut steps };
             let shapes = if with_shapes { " shaped" } else { "" };
             let mut fail = |what: String| broken.push(format!("seed {seed} {routing}{shapes}: {what}"));
@@ -2476,7 +2476,7 @@ mod tests {
         // before the head turns stops short of the turn.
         let src = format!("kind = \"flow\"\ntitle = \"t\"\n{ORTH}{}", random_graph(748));
         let g = parse(&src).unwrap();
-        let l = layout(&g.graph).unwrap();
+        let l = layout(&g.graph);
         let pairs: Vec<_> = l.edges.iter().zip(&g.graph.edges).collect();
         for (e, ge) in &pairs {
             if e.head { continue; }
@@ -2494,7 +2494,7 @@ mod tests {
             for direction in ["right", "down"] {
                 let src = COMPONENTS.replacen("kind = \"flow\"\n", &format!("kind = \"flow\"\nrouting = \"{routing}\"\ndirection = \"{direction}\"\n"), 1);
                 let g = parse(&src).unwrap().graph;
-                let l = layout(&g).unwrap();
+                let l = layout(&g);
                 let down = direction == "down";
                 let box_of = |id: &str| l.groups[g.groups.iter().position(|x| x.id == id).unwrap()].0;
                 let (host, boxed) = (box_of("platform"), box_of("checkout"));
@@ -2528,7 +2528,7 @@ mod tests {
         for seed in [765, 3890, 6573] {
             let src = format!("kind = \"flow\"\ntitle = \"t\"\n{ORTH}{}", random_graph(seed));
             let g = parse(&src).unwrap();
-            let l = layout(&g.graph).unwrap();
+            let l = layout(&g.graph);
             let pairs: Vec<_> = l.edges.iter().zip(&g.graph.edges).collect();
             for (k, (e, ge)) in pairs.iter().enumerate() {
                 for (o, og) in &pairs[k + 1..] {

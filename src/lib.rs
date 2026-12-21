@@ -43,7 +43,7 @@ impl Diagram {
         let mut s = Svg::new();
         let (w, h) = match self.kind {
             Kind::Flow => {
-                let l = flow_layout(&self.graph);
+                let l = flow::layout(&self.graph);
                 flow::draw(&l, &mut s, MARGIN, MARGIN);
                 (l.w, l.h)
             }
@@ -55,18 +55,11 @@ impl Diagram {
     }
 }
 
-/// `flow::layout` lays out every checked graph; its `Result` is about to go.
-fn flow_layout(g: &model::Graph) -> flow::Laid {
-    match flow::layout(g) {
-        Ok(l) => l,
-        Err(e) => unreachable!("flow::layout never fails: {e}"),
-    }
-}
 
 /// Panels side by side, a rule between them, each flow under its title and
 /// above its footer; every panel's content starts at the same height.
 fn compare(d: &Diagram, s: &mut Svg) -> (f64, f64) {
-    let laid: Vec<flow::Laid> = d.panels.iter().map(|p| flow_layout(&p.graph)).collect();
+    let laid: Vec<flow::Laid> = d.panels.iter().map(|p| flow::layout(&p.graph)).collect();
     let title_h = d.panels.iter().map(|p| svg::block_height(&p.title, TITLE)).fold(0.0, f64::max);
     let body_top = MARGIN + title_h + 16.0;
     let body_h = laid.iter().map(|l| l.h).fold(0.0, f64::max);
