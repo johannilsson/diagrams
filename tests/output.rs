@@ -158,3 +158,38 @@ fn the_inherit_theme_follows_the_page_and_auto_has_its_own_dark_colours() {
     let bg = diagrams::render(&base.replace("title", "background = true\ntitle")).unwrap();
     assert!(bg.contains(r#"<rect class="bg""#) && !auto.contains(r#"<rect class="bg""#));
 }
+
+/// A tint is see-through, so without paper under it a note's text would stand on
+/// whatever page or frame is behind.
+fn assert_note_is_opaque(source: &str) {
+    let svg = diagrams::render(source).unwrap();
+    let paper = "<path class=\"ko\" d=\"";
+    let from = svg.find(paper).unwrap_or_else(|| panic!("no paper: {svg}"));
+    let d = svg[from + paper.len()..].split('"').next().unwrap();
+    let sheet = svg.find(&format!("<path class=\"box t-warn\" d=\"{d}\"")).expect("the sheet has the paper's shape");
+    assert!(from < sheet && sheet < svg.find(">hi<").unwrap(), "the paper lies under the sheet and its text: {svg}");
+}
+
+#[test]
+fn a_sequence_note_is_opaque_whatever_is_behind_it() {
+    assert_note_is_opaque(
+        r#"
+        kind = "sequence"
+        title = "t"
+        edges = [{ opt = "o", tone = "bad", edges = ["a -> b", { note = "hi", over = "a", tone = "warn" }] }]
+        nodes = { a = "A", b = "B" }
+        "#,
+    );
+}
+
+#[test]
+fn a_flow_note_is_opaque_whatever_is_behind_it() {
+    assert_note_is_opaque(
+        r#"
+        kind = "flow"
+        title = "t"
+        edges = ["a -> b", { note = "hi", on = "a", tone = "warn" }]
+        nodes = { a = "A", b = "B" }
+        "#,
+    );
+}
