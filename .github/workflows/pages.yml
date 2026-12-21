@@ -1,0 +1,41 @@
+# The project page on GitHub Pages: site/index.html at the root, the committed
+# example SVGs beside it. The page links them as ../examples/ so it also works
+# opened from the repository; that prefix is rewritten here.
+name: pages
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", "examples/*.svg", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Assemble the site
+        run: |
+          mkdir -p _site/examples
+          cp examples/*.svg _site/examples/
+          sed 's|\.\./examples/|examples/|g' site/index.html > _site/index.html
+          # Any relative link still leaving the site would be broken there.
+          if grep -n '"\.\./' _site/index.html; then echo "a link still leaves the site"; exit 1; fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
