@@ -179,7 +179,7 @@ type StepsDoc = Spanned<Vec<Spanned<StepDoc>>>;
 /// frame or a note as a table.
 enum StepDoc {
     Message(String),
-    Table(TableDoc),
+    Table(Box<TableDoc>),
 }
 
 /// A frame or a note as written; `Reader::table` checks that it is one of them.
@@ -246,7 +246,7 @@ impl<'de> Deserialize<'de> for StepDoc {
                 Ok(StepDoc::Message(message.to_string()))
             }
             fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<StepDoc, A::Error> {
-                TableDoc::deserialize(de::value::MapAccessDeserializer::new(map)).map(StepDoc::Table)
+                TableDoc::deserialize(de::value::MapAccessDeserializer::new(map)).map(|t| StepDoc::Table(Box::new(t)))
             }
         }
         d.deserialize_any(OneStep)
@@ -813,7 +813,7 @@ impl Reader<'_> {
                 let span = s.span();
                 match s.into_inner() {
                     StepDoc::Message(m) => Ok(Step::Message(self.message(self.short_edge(&m, span)?, places)?)),
-                    StepDoc::Table(t) => self.table(t, span, places),
+                    StepDoc::Table(t) => self.table(*t, span, places),
                 }
             })
             .collect()
