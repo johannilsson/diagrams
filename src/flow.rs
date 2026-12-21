@@ -1,0 +1,2149 @@
+//! `flow`: nodes in layers along the direction of the arrows. Also lays out
+//! each panel of `compare`.
+//!
+//! Layout, in the direction's own axes ("main" runs along the arrows, "cross"
+//! across them):
+//! 1. layers: the longest path from a node with no incoming edge; an edge that
+//!    closes a cycle does not count, and is laid out reversed. Nodes take the
+//!    even layers; the odd ones between hold labels and passing edges;
+//! 2. waypoints: an edge gets one in each layer it crosses, its label's sized
+//!    to the label, and they are ordered and placed like nodes;
+//! 3. order within a layer: sweeps of barycentres;
+//! 4. cross position, in bands: each group one band across all layers, the
+//!    nodes in no group in the bands between; then each node in no group slides
+//!    toward its neighbours, blocked only by the groups that span its layer,
+//!    nodes jammed against each other slide as one block, each to the median of
+//!    what pulls it, so a fan sits over its middle branch, and each group slides
+//!    whole toward what it is joined to;
+//! 5. edges: one smooth path through the waypoints, with monotone slopes,
+//!    straight out of and into the boxes. With `routing = "orthogonal"`, runs
+//!    along the axes instead: waypoints move level with their neighbours where
+//!    their layer allows, each turn takes a lane in the gap between
+//!    two layers (shared by turns that could never touch, the outer of nested
+//!    turns first), and a gap too narrow for its lanes is widened in a second pass.
+//!    Two edges that trade lines in one gap first have one line moved a lane over.
+//!    Arrowheads alone on a side are centred on it, spread evenly.
+
+use crate::model::{Direction, Graph, LineStyle, Node, Routing, Shape, Tone};
+use crate::svg::{self, Svg, LABEL, NOTE, TAG, LINE_GAP};
+use std::collections::BTreeMap;
+
+const PAD_X: f64 = 14.0;
+const PAD_Y: f64 = 10.0;
+const MIN_W: f64 = 64.0;
+const GAP_CROSS: f64 = 14.0;
+const GAP_MAIN: f64 = 64.0;
+const GROUP_PAD: f64 = 12.0;
+const GROUP_TITLE: f64 = 24.0;
+/// The cross size of a waypoint without a label: the room an edge needs between nodes.
+const WAYPOINT: f64 = 8.0;
+/// The straight run out of a box and into one, so arrowheads meet boxes square.
+const STUB: f64 = 10.0;
+/// The radius of a corner, routed orthogonally.
+const CORNER: f64 = 6.0;
+/// The least distance between two edge ends on one side of a box, routed
+/// orthogonally: an arrowhead's width and a little.
+const SLOT_GAP: f64 = 12.0;
+/// Routed orthogonally: the distance between two lanes of turns in one gap.
+const LANE: f64 = 8.0;
+/// Routed orthogonally: the least distance from a lane to the layer an arrowhead
+/// meets, room for the corner and the head; and to a layer an edge only leaves.
+const LANE_HEAD: f64 = 20.0;
+const LANE_END: f64 = 8.0;
+/// Routed orthogonally: an edge whose ends are off level by less is made level where it can be.
+const JOG: f64 = 4.0;
+/// Routed orthogonally: the least distance from an end to its box's corner, when
+/// it moves to stay level with what it heads for.
+const CORNER_ROOM: f64 = 10.0;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Rect {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+#[cfg(test)]
+impl Rect {
+    fn intersects(&self, o: &Rect) -> bool {
+        self.x < o.x + o.w && o.x < self.x + self.w && self.y < o.y + o.h && o.y < self.y + self.h
+    }
+    fn contains(&self, o: &Rect) -> bool {
+        o.x >= self.x && o.y >= self.y && o.x + o.w <= self.x + self.w && o.y + o.h <= self.y + self.h
+    }
+}
+
+pub struct Laid {
+    pub w: f64,
+    pub h: f64,
+    nodes: Vec<(Rect, Node)>,
+    groups: Vec<(Rect, String, Tone)>,
+    edges: Vec<LaidEdge>,
+}
+
+struct LaidEdge {
+    /// Cubic curves, end to end: start, two control points, end.
+    curves: Vec<[(f64, f64); 4]>,
+    label: Option<(f64, f64, String)>,
+    tone: Tone,
+    style: LineStyle,
+    /// Draws the arrowhead; false when it meets another edge's, which does.
+    head: bool,
+}
+
+fn node_size(n: &Node) -> (f64, f64) {
+    let label = n.label();
+    let mut w = svg::block_width(label, LABEL, true);
+    let mut h = svg::block_height(label, LABEL);
+    if let Some(tag) = &n.tag {
+        w = w.max(svg::block_width(&tag.to_uppercase(), TAG, true) * 1.08);
+        h += LINE_GAP + svg::block_height(tag, TAG);
+    }
+    if let Some(note) = &n.note {
+        w = w.max(svg::block_width(note, NOTE, false));
+        h += LINE_GAP + 2.0 + svg::block_height(note, NOTE);
+    }
+    match n.shape {
+        Shape::Box => ((w + 2.0 * PAD_X).max(MIN_W), h + 2.0 * PAD_Y),
+        // The text on the straight stretch, the ends half circles beyond it.
+        Shape::Round => {
+            let h = h + 2.0 * PAD_Y;
+            ((w + h).max(MIN_W), h)
+        }
+        // The text's box, padded, inside the diamond: its corners on the
+        // diamond's sides, which are flatter than the box is.
+        Shape::Diamond => {
+            let (w, h) = (w + 12.0, h + 8.0);
+            ((w * (1.0 + DIAMOND)).max(MIN_W), h * (1.0 + 1.0 / DIAMOND))
+        }
+        // Room for the top's whole ellipse and the bottom's front half.
+        Shape::Cylinder => {
+            let w = (w + 2.0 * PAD_X).max(MIN_W);
+            (w, h + 2.0 * PAD_Y + 3.0 * cap(w))
+        }
+    }
+}
+
+/// A diamond's flatness: the share of its half-width the text's box takes is
+/// 1 / (1 + this), of its half-height this / (1 + this).
+const DIAMOND: f64 = 0.6;
+
+/// A cylinder's caps: the half-height of the ellipse at each end.
+pub fn cap(w: f64) -> f64 {
+    (w * 0.08).clamp(6.0, 10.0)
+}
+
+/// The stretch of a node's side, across the arrows, that edge ends may use:
+/// (start, length). Ends keep off a diamond's far corners and a pill's or a
+/// cylinder's curved part, where a line would meet the outline nearly along it.
+fn room(shape: Shape, r: &Rect, down: bool) -> (f64, f64) {
+    let (lo, len) = if down { (r.x, r.w) } else { (r.y, r.h) };
+    let rad = r.w.min(r.h) / 2.0;
+    let keep = match shape {
+        Shape::Box => 0.0,
+        Shape::Diamond => len * 0.2,
+        Shape::Round if 2.0 * rad >= len - 0.01 => len * 0.2,
+        Shape::Round => rad / 2.0,
+        Shape::Cylinder if down => 0.0,
+        Shape::Cylinder => cap(r.w),
+    };
+    (lo + keep, len - 2.0 * keep)
+}
+
+/// How far inside its box's side, along the arrows, a node's outline is at
+/// cross position `c`: where an edge's end on that side meets the outline.
+fn inset(shape: Shape, r: &Rect, down: bool, c: f64) -> f64 {
+    let (lo, len, depth) = if down { (r.x, r.w, r.h) } else { (r.y, r.h, r.w) };
+    let t = (c - (lo + len / 2.0)).abs();
+    match shape {
+        Shape::Box => 0.0,
+        Shape::Diamond => depth / 2.0 * (t / (len / 2.0)).min(1.0),
+        Shape::Round => {
+            let rad = r.w.min(r.h) / 2.0;
+            let u = (t - (len / 2.0 - rad)).clamp(0.0, rad);
+            rad - (rad * rad - u * u).sqrt()
+        }
+        Shape::Cylinder if down => {
+            let q = (t / (len / 2.0)).min(1.0);
+            cap(r.w) * (1.0 - (1.0 - q * q).sqrt())
+        }
+        Shape::Cylinder => 0.0,
+    }
+}
+
+/// Where a node's centre wants to be, across the arrows: on each side, the
+/// middle of what it is joined to there, and the two sides weighed by how many
+/// edges each has. So a node with a fan of three sits over the middle one, as a
+/// person would draw it, whatever the widths around it; with a fan of two, over
+/// the mean of the two. None for a node joined to nothing.
+fn toward(segs: &[(usize, usize)], cross: &[f64], size: &[(f64, f64)], v: usize) -> Option<f64> {
+    let centres = |before: bool| -> Vec<f64> {
+        let mut c: Vec<f64> = segs.iter().filter_map(|&(a, b)| {
+            let other = if before && b == v { a } else if !before && a == v { b } else { return None };
+            Some(cross[other] + size[other].1 / 2.0)
+        }).collect();
+        c.sort_by(f64::total_cmp);
+        c
+    };
+    let (sum, n) = [centres(true), centres(false)].iter().filter(|c| !c.is_empty()).fold((0.0, 0), |(sum, n), c| {
+        let k = c.len();
+        let mid = if k % 2 == 1 { c[k / 2] } else { (c[k / 2 - 1] + c[k / 2]) / 2.0 };
+        (sum + mid * k as f64, n + k)
+    });
+    (n > 0).then(|| sum / n as f64)
+}
+
+/// The middle value; of an even count, the mean of the two in the middle.
+fn median(mut v: Vec<f64>) -> f64 {
+    v.sort_by(f64::total_cmp);
+    let n = v.len();
+    if n % 2 == 1 { v[n / 2] } else { (v[n / 2 - 1] + v[n / 2]) / 2.0 }
+}
+
+fn label_size(s: &str) -> (f64, f64) {
+    (svg::block_width(s, NOTE, false) + 8.0, svg::block_height(s, NOTE) + 4.0)
+}
+
+/// The layer of each node, and which edges count for layering (false: closes a cycle).
+fn layers(g: &Graph, idx: &BTreeMap<&str, usize>) -> (Vec<usize>, Vec<bool>) {
+    let n = g.nodes.len();
+    let ends: Vec<(usize, usize)> = g.edges.iter().map(|e| (idx[e.from.as_str()], idx[e.to.as_str()])).collect();
+    // Depth-first from each node in input order; an edge to a node on the stack is a back edge.
+    let mut forward = vec![true; ends.len()];
+    let mut state = vec![0u8; n]; // 0 new, 1 on stack, 2 done
+    fn visit(v: usize, ends: &[(usize, usize)], state: &mut [u8], forward: &mut [bool]) {
+        state[v] = 1;
+        for (i, &(a, b)) in ends.iter().enumerate() {
+            if a != v {
+                continue;
+            }
+            match state[b] {
+                0 => visit(b, ends, state, forward),
+                1 => forward[i] = false,
+                _ => {}
+            }
+        }
+        state[v] = 2;
+    }
+    for v in 0..n {
+        if state[v] == 0 {
+            visit(v, &ends, &mut state, &mut forward);
+        }
+    }
+    // Longest path over forward edges, in topological order (Kahn, ties by input order).
+    let mut indeg = vec![0usize; n];
+    for (i, &(_, b)) in ends.iter().enumerate() {
+        if forward[i] {
+            indeg[b] += 1;
+        }
+    }
+    let mut layer = vec![0usize; n];
+    let mut ready: Vec<usize> = (0..n).filter(|v| indeg[*v] == 0).collect();
+    while !ready.is_empty() {
+        let v = ready.remove(0);
+        for (i, &(a, b)) in ends.iter().enumerate() {
+            if forward[i] && a == v {
+                layer[b] = layer[b].max(layer[v] + 1);
+                indeg[b] -= 1;
+                if indeg[b] == 0 {
+                    let at = ready.partition_point(|x| *x < b);
+                    ready.insert(at, b);
+                }
+            }
+        }
+    }
+    (layer, forward)
+}
+
+pub fn layout(g: &Graph) -> Result<Laid, String> {
+    // Routed orthogonally, a gap between layers needs room for its lanes; cross
+    // positions do not depend on how far apart the layers are, so a second pass
+    // with the gaps widened routes the same turns.
+    let (laid, short) = layout_with(g, &[])?;
+    if short.iter().all(|s| *s <= 0.0) {
+        return Ok(laid);
+    }
+    Ok(layout_with(g, &short)?.0)
+}
+
+/// The layout, with each gap between layers widened by `extra`; and how much
+/// each gap falls short of the room its lanes need.
+fn layout_with(g: &Graph, extra: &[f64]) -> Result<(Laid, Vec<f64>), String> {
+    let idx: BTreeMap<&str, usize> = g.nodes.iter().enumerate().map(|(i, n)| (n.id.as_str(), i)).collect();
+    let (layer, forward) = layers(g, &idx);
+    // Nodes go in the even layers; the odd layers between hold edge labels and
+    // the points where edges pass, so a label is placed like a node and can never
+    // sit on a node, a group's border or another label.
+    let mut layer: Vec<usize> = layer.into_iter().map(|l| 2 * l).collect();
+    let count = layer.iter().max().map_or(0, |m| m + 1);
+    let ends: Vec<(usize, usize)> = g.edges.iter().map(|e| (idx[e.from.as_str()], idx[e.to.as_str()])).collect();
+    let down = g.direction == Direction::Down;
+    let real = g.nodes.len();
+
+    // Sizes in (main, cross), and each node's group.
+    let mut size: Vec<(f64, f64)> = g.nodes.iter().map(|n| {
+        let (w, h) = node_size(n);
+        if down { (h, w) } else { (w, h) }
+    }).collect();
+    let mut group: Vec<Option<&str>> = g.nodes.iter().map(|n| n.group.as_deref()).collect();
+
+    // Every edge is laid out from its earlier end to its later one: an edge that
+    // closes a cycle is laid out reversed, then drawn the right way round. It gets
+    // a waypoint in each layer it crosses, ordered and placed like a node, so it
+    // goes around the nodes there. Its label, if any, is the waypoint in the
+    // middle label layer, and as big as the label. `segs` are then the one-layer
+    // steps that order and place everything.
+    let lay: Vec<(usize, usize)> = ends.iter().zip(&forward).map(|(&(a, b), f)| if *f { (a, b) } else { (b, a) }).collect();
+    let mut chain: Vec<Vec<usize>> = vec![vec![]; g.edges.len()];
+    let mut label_at: Vec<Option<usize>> = vec![None; g.edges.len()];
+    let mut segs: Vec<(usize, usize)> = vec![];
+    for (i, &(a, b)) in lay.iter().enumerate() {
+        let span = layer[b] - layer[a];
+        let mid = if (span / 2) % 2 == 1 { span / 2 } else { span / 2 - 1 };
+        let mut prev = a;
+        for k in 1..span {
+            let v = size.len();
+            let lab = (k == mid).then_some(()).and(g.edges[i].label.as_deref());
+            size.push(match lab {
+                Some(l) => { let (lw, lh) = label_size(l); if down { (lh, lw) } else { (lw, lh) } }
+                None => (0.0, WAYPOINT),
+            });
+            if lab.is_some() {
+                label_at[i] = Some(v);
+            }
+            group.push(if group[a] == group[b] { group[a] } else { None });
+            layer.push(layer[a] + k);
+            chain[i].push(v);
+            segs.push((prev, v));
+            prev = v;
+        }
+        segs.push((prev, b));
+    }
+    let all = size.len();
+
+    // 2. Order within each layer.
+    let mut rows: Vec<Vec<usize>> = vec![vec![]; count];
+    for v in 0..all {
+        rows[layer[v]].push(v);
+    }
+    let mut rank = vec![0.0f64; all];
+    let set_rank = |rows: &Vec<Vec<usize>>, rank: &mut Vec<f64>| {
+        for row in rows {
+            for (i, v) in row.iter().enumerate() {
+                rank[*v] = (i as f64 + 0.5) / row.len() as f64;
+            }
+        }
+    };
+    set_rank(&rows, &mut rank);
+    for sweep in 0..4 {
+        let order: Vec<usize> = if sweep % 2 == 0 { (1..count).collect() } else { (0..count.saturating_sub(1)).rev().collect() };
+        for l in order {
+            let mut keyed: Vec<(f64, usize)> = rows[l].iter().map(|&v| {
+                let nb: Vec<f64> = segs.iter().filter_map(|&(a, b)| {
+                    if sweep % 2 == 0 && b == v { Some(rank[a]) } else if sweep % 2 == 1 && a == v { Some(rank[b]) } else { None }
+                }).collect();
+                (if nb.is_empty() { rank[v] } else { nb.iter().sum::<f64>() / nb.len() as f64 }, v)
+            }).collect();
+            keyed.sort_by(|x, y| x.0.total_cmp(&y.0).then(rank[x.1].total_cmp(&rank[y.1])));
+            rows[l] = keyed.into_iter().map(|(_, v)| v).collect();
+            set_rank(&rows, &mut rank);
+        }
+    }
+
+    // Main positions: each layer as wide as its widest node or label.
+    let mut extent = vec![0.0f64; count];
+    for v in 0..all {
+        extent[layer[v]] = extent[layer[v]].max(size[v].0);
+    }
+    // An edge passing a layer runs straight along all of it, clear of its nodes.
+    for v in real..all {
+        if !label_at.contains(&Some(v)) {
+            size[v].0 = extent[layer[v]];
+        }
+    }
+    // When the arrows run down, a group's title sits before its first layer.
+    let mut start = vec![0.0f64; count];
+    for l in 1..count {
+        let title = down && (0..real).any(|v| group[v].is_some() && layer[v] == l && !(0..real).any(|u| group[u] == group[v] && layer[u] < l));
+        let wider = extra.get(l - 1).copied().unwrap_or(0.0).max(0.0);
+        start[l] = start[l - 1] + extent[l - 1] + GAP_MAIN / 2.0 + wider + if title { GROUP_TITLE } else { 0.0 };
+    }
+    // A group's title sits before its nodes on the cross axis when the arrows run
+    // right (above them); when they run down, the band must be as wide as it.
+    let title_room = if down { 0.0 } else { GROUP_TITLE };
+    let title_of = |id: &str| -> String {
+        let gr = g.groups.iter().find(|x| x.id == id).expect("checked");
+        gr.label.clone().unwrap_or_else(|| gr.id.clone())
+    };
+
+    // 3. Cross positions, in bands. Each group is one band across every layer, so
+    // its box can only hold its own nodes; the nodes in no group fill the bands
+    // between. Bands are ordered by the mean rank of their nodes.
+    let mut blocks: Vec<(f64, Option<&str>, Vec<usize>)> = vec![];
+    for (v, gr) in group.iter().enumerate() {
+        match gr {
+            Some(gr) => match blocks.iter_mut().find(|b| b.1 == Some(*gr)) {
+                Some(b) => b.2.push(v),
+                None => blocks.push((0.0, Some(*gr), vec![v])),
+            },
+            None => blocks.push((0.0, None, vec![v])),
+        }
+    }
+    for b in blocks.iter_mut() {
+        b.0 = b.2.iter().map(|v| rank[*v]).sum::<f64>() / b.2.len() as f64;
+    }
+    // A node in no group goes beside the bands it is joined to: its key is the
+    // mean of its neighbours' keys (twice, for chains of such nodes).
+    for _ in 0..2 {
+        let key_of: Vec<f64> = (0..all).map(|v| blocks.iter().find(|b| b.2.contains(&v)).expect("every node").0).collect();
+        for b in blocks.iter_mut().filter(|b| b.1.is_none()) {
+            let v = b.2[0];
+            let nb: Vec<f64> = segs.iter().filter_map(|&(x, y)| if x == v { Some(key_of[y]) } else if y == v { Some(key_of[x]) } else { None }).collect();
+            if !nb.is_empty() {
+                b.0 = nb.iter().sum::<f64>() / nb.len() as f64;
+            }
+        }
+    }
+    blocks.sort_by(|x, y| x.0.total_cmp(&y.0)); // stable: ties keep input order
+    let mut bands: Vec<(Option<&str>, Vec<usize>)> = vec![];
+    for (_, gr, members) in blocks {
+        match bands.last_mut() {
+            Some((None, free)) if gr.is_none() => free.extend(members),
+            _ => bands.push((gr, members)),
+        }
+    }
+    let mut cross = vec![0.0f64; all];
+    let mut placed = vec![false; all];
+    let mut cursor = 0.0f64;
+    for (gr, members) in &bands {
+        let lo = cursor + if gr.is_some() { GROUP_PAD + title_room } else { 0.0 };
+        let mut hi = lo;
+        if let (Some(id), true) = (gr, down) {
+            hi = lo + svg::text_width(&title_of(id), LABEL, true);
+        }
+        for row in &rows {
+            let mut end = f64::NEG_INFINITY;
+            for &v in row.iter().filter(|v| members.contains(v)) {
+                let nb: Vec<f64> = segs.iter().filter_map(|&(a, b)| {
+                    let other = if b == v { a } else if a == v { b } else { return None };
+                    placed[other].then(|| cross[other] + size[other].1 / 2.0)
+                }).collect();
+                let want = (!nb.is_empty()).then(|| nb.iter().sum::<f64>() / nb.len() as f64 - size[v].1 / 2.0);
+                let min = if end.is_finite() { end + GAP_CROSS } else { lo };
+                cross[v] = want.map_or(min, |w| w.max(min));
+                end = cross[v] + size[v].1;
+                hi = hi.max(end);
+                placed[v] = true;
+            }
+        }
+        cursor = hi + if gr.is_some() { GROUP_PAD } else { 0.0 } + GAP_CROSS;
+    }
+
+    // Then each node in no group slides toward the mean of its neighbours, kept
+    // in its order within the layer and out of the boxes of the groups that
+    // reach its layer: a group only blocks the layers it spans. And each group
+    // slides whole toward what it is joined to, kept clear of what shares its
+    // layers, so the layout closes up.
+    let members: Vec<&Vec<usize>> = bands.iter().filter(|b| b.0.is_some()).map(|b| &b.1).collect();
+    let span_of = |cross: &[f64], m: &[usize]| -> (f64, f64, usize, usize) {
+        let lo = m.iter().map(|v| cross[*v]).fold(f64::INFINITY, f64::min) - GROUP_PAD - title_room;
+        let hi = m.iter().map(|v| cross[*v] + size[*v].1).fold(f64::NEG_INFINITY, f64::max) + GROUP_PAD;
+        let l0 = m.iter().map(|v| layer[*v]).min().expect("not empty");
+        let l1 = m.iter().map(|v| layer[*v]).max().expect("not empty");
+        (lo, hi, l0, l1)
+    };
+    // Each pass halves the slack roughly; stop when nothing moves any more.
+    for round in 0..200 {
+        let spans: Vec<(f64, f64, usize, usize)> = members.iter().map(|m| span_of(&cross, m)).collect();
+        let mut moved = 0.0f64;
+        let order: Vec<usize> = if round % 2 == 0 { (0..count).collect() } else { (0..count).rev().collect() };
+        for l in order {
+            let mut row = rows[l].clone();
+            row.sort_by(|a, b| cross[*a].total_cmp(&cross[*b]));
+            for j in 0..row.len() {
+                let v = row[j];
+                if group[v].is_some() {
+                    continue;
+                }
+                let Some(c) = toward(&segs, &cross, &size, v) else { continue };
+                let want = c - size[v].1 / 2.0;
+                let mut lower = if j > 0 { cross[row[j - 1]] + size[row[j - 1]].1 + GAP_CROSS } else { f64::NEG_INFINITY };
+                let mut upper = if j + 1 < row.len() { cross[row[j + 1]] - GAP_CROSS - size[v].1 } else { f64::INFINITY };
+                for &(lo, hi, l0, l1) in &spans {
+                    if (l0..=l1).contains(&l) {
+                        if cross[v] >= hi {
+                            lower = lower.max(hi + GAP_CROSS);
+                        } else {
+                            upper = upper.min(lo - GAP_CROSS - size[v].1);
+                        }
+                    }
+                }
+                if lower <= upper {
+                    let to = want.clamp(lower, upper);
+                    moved = moved.max((to - cross[v]).abs());
+                    cross[v] = to;
+                }
+            }
+            // Nodes jammed against each other move as one block, to the mean of
+            // where each wants to be: one alone cannot move off the one it rests
+            // on, so a fan of edges would stay lopsided.
+            let mut j = 0;
+            while j < row.len() {
+                let mut k = j;
+                while k + 1 < row.len()
+                    && group[row[k]].is_none()
+                    && group[row[k + 1]].is_none()
+                    && cross[row[k + 1]] - cross[row[k]] - size[row[k]].1 <= GAP_CROSS + 0.01
+                {
+                    k += 1;
+                }
+                if k > j {
+                    let block = &row[j..=k];
+                    let pulls: Vec<f64> = block.iter().filter_map(|&v| toward(&segs, &cross, &size, v).map(|c| c - size[v].1 / 2.0 - cross[v])).collect();
+                    if !pulls.is_empty() {
+                        let want = median(pulls);
+                        let mut least = if j > 0 { cross[row[j - 1]] + size[row[j - 1]].1 + GAP_CROSS - cross[row[j]] } else { f64::NEG_INFINITY };
+                        let mut most = if k + 1 < row.len() { cross[row[k + 1]] - GAP_CROSS - size[row[k]].1 - cross[row[k]] } else { f64::INFINITY };
+                        for &(lo, hi, l0, l1) in &spans {
+                            if (l0..=l1).contains(&l) {
+                                for &v in block {
+                                    if cross[v] >= hi {
+                                        least = least.max(hi + GAP_CROSS - cross[v]);
+                                    } else {
+                                        most = most.min(lo - GAP_CROSS - size[v].1 - cross[v]);
+                                    }
+                                }
+                            }
+                        }
+                        if least <= most {
+                            let shift = want.clamp(least, most);
+                            if shift.abs() > 0.01 {
+                                moved = moved.max(shift.abs());
+                                for &v in block {
+                                    cross[v] += shift;
+                                }
+                            }
+                        }
+                    }
+                }
+                j = k + 1;
+            }
+        }
+        for (k, m) in members.iter().enumerate() {
+            // The shift that brings the group's edges to the outside straightest, on average.
+            let pulls: Vec<f64> = segs.iter().filter_map(|&(a, b)| {
+                let (inside, other) = if m.contains(&a) && !m.contains(&b) { (a, b) } else if m.contains(&b) && !m.contains(&a) { (b, a) } else { return None };
+                Some(cross[other] + size[other].1 / 2.0 - cross[inside] - size[inside].1 / 2.0)
+            }).collect();
+            if pulls.is_empty() {
+                continue;
+            }
+            let want = pulls.iter().sum::<f64>() / pulls.len() as f64;
+            let (lo, hi, l0, l1) = span_of(&cross, m);
+            let (mut least, mut most) = (f64::NEG_INFINITY, f64::INFINITY);
+            // What shares its layers stays on its side: nodes in no group, and other groups' boxes.
+            let mut keep_clear = |a: f64, b: f64| if b <= lo + 0.01 { least = least.max(b + GAP_CROSS - lo) } else { most = most.min(a - GAP_CROSS - hi) };
+            for v in (0..all).filter(|v| group[*v].is_none() && (l0..=l1).contains(&layer[*v])) {
+                keep_clear(cross[v], cross[v] + size[v].1);
+            }
+            let others: Vec<(f64, f64, usize, usize)> = members.iter().map(|o| span_of(&cross, o)).collect();
+            for (j, &(a, b, m0, m1)) in others.iter().enumerate() {
+                if j != k && m0 <= l1 && l0 <= m1 {
+                    keep_clear(a, b);
+                }
+            }
+            if least <= most {
+                let shift = want.clamp(least, most);
+                if shift.abs() > 0.01 {
+                    moved = moved.max(shift.abs());
+                    for &v in m.iter() {
+                        cross[v] += shift;
+                    }
+                }
+            }
+        }
+        if moved < 0.001 {
+            break;
+        }
+    }
+
+    // To (x, y) rectangles, waypoints included.
+    let rect = |v: usize| -> Rect {
+        let m = start[layer[v]] + (extent[layer[v]] - size[v].0) / 2.0;
+        if down { Rect { x: cross[v], y: m, w: size[v].1, h: size[v].0 } } else { Rect { x: m, y: cross[v], w: size[v].0, h: size[v].1 } }
+    };
+    let mut rects: Vec<Rect> = (0..all).map(rect).collect();
+
+    // Groups: around their nodes and the labels and points of the edges inside
+    // them, with the title inside the top.
+    let mut groups = vec![];
+    for gr in &g.groups {
+        let members: Vec<&Rect> = (0..all).filter(|v| group[*v] == Some(gr.id.as_str())).map(|v| &rects[v]).collect();
+        let title = title_of(&gr.id);
+        let x0 = members.iter().map(|r| r.x).fold(f64::INFINITY, f64::min) - GROUP_PAD;
+        let y0 = members.iter().map(|r| r.y).fold(f64::INFINITY, f64::min) - GROUP_PAD - GROUP_TITLE;
+        let x1 = members.iter().map(|r| r.x + r.w).fold(f64::NEG_INFINITY, f64::max) + GROUP_PAD;
+        let y1 = members.iter().map(|r| r.y + r.h).fold(f64::NEG_INFINITY, f64::max) + GROUP_PAD;
+        let w = (x1 - x0).max(svg::text_width(&title, LABEL, true) + 2.0 * GROUP_PAD);
+        groups.push((Rect { x: x0, y: y0, w, h: y1 - y0 }, title, gr.tone));
+    }
+    // Shift so nothing is above or left of zero.
+    let min_x = rects.iter().map(|r| r.x).chain(groups.iter().map(|g| g.0.x)).fold(f64::INFINITY, f64::min);
+    let min_y = rects.iter().map(|r| r.y).chain(groups.iter().map(|g| g.0.y)).fold(f64::INFINITY, f64::min);
+    for r in rects.iter_mut().chain(groups.iter_mut().map(|g| &mut g.0)) {
+        r.x -= min_x;
+        r.y -= min_y;
+    }
+
+    // Edges. Each side of a node spreads its edges by where their next point is.
+    let next = |i: usize| chain[i].first().copied().unwrap_or(lay[i].1);
+    let prev = |i: usize| chain[i].last().copied().unwrap_or(lay[i].0);
+    let mut side_slots: BTreeMap<(usize, bool), Vec<(f64, usize)>> = BTreeMap::new(); // (node, leaving) -> (other cross centre, edge)
+    let centre = |r: &Rect| if down { r.x + r.w / 2.0 } else { r.y + r.h / 2.0 };
+    for (i, &(a, b)) in lay.iter().enumerate() {
+        side_slots.entry((a, true)).or_default().push((centre(&rects[next(i)]), i));
+        side_slots.entry((b, false)).or_default().push((centre(&rects[prev(i)]), i));
+    }
+    // Edges that arrive at one node on one side, in one tone and style, meet just
+    // before it and share one arrowhead: they are one slot. The first of them
+    // draws the shared run and the head; the others end where they meet it.
+    let orth = g.routing == Some(Routing::Orthogonal);
+    let arrives = |i: usize, (v, leaving): (usize, bool)| if forward[i] { !leaving && lay[i].1 == v } else { leaving && lay[i].0 == v };
+    let mut attach: BTreeMap<(usize, bool), f64> = BTreeMap::new(); // (edge, at start) -> cross coordinate
+    let mut head = vec![true; g.edges.len()];
+    let mut head_of: Vec<usize> = (0..g.edges.len()).collect(); // the edge that draws an edge's arrowhead
+    // Each side's slots, in order, the stretch of the side they may take, and
+    // whether they are centred and stay put: (node, leaving) -> (lo, hi, [(cross, edges)], pinned).
+    type Side = (f64, f64, Vec<(f64, Vec<usize>)>, bool);
+    let mut sides: BTreeMap<(usize, bool), Side> = BTreeMap::new();
+    for ((v, leaving), list) in side_slots {
+        // Slots: (mean cross of the other ends, edges).
+        let mut slots: Vec<(f64, Vec<usize>)> = vec![];
+        for (c, e) in list {
+            let joins = |s: &(f64, Vec<usize>)| {
+                let f = s.1[0];
+                arrives(e, (v, leaving)) && arrives(f, (v, leaving)) && g.edges[e].tone == g.edges[f].tone && g.edges[e].style == g.edges[f].style
+            };
+            match slots.iter_mut().find(|s| joins(s)) {
+                Some(s) => { s.0 += c; s.1.push(e); }
+                None => slots.push((c, vec![e])),
+            }
+        }
+        for s in slots.iter_mut() {
+            s.0 /= s.1.len() as f64;
+        }
+        slots.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1[0].cmp(&y.1[0])));
+        let (lo, len) = room(g.nodes[v].shape, &rects[v], down);
+        let span = len * 0.76;
+        let k = slots.len();
+        // Routed orthogonally, each end sits level with the point it heads for
+        // where the side allows, so a straight line stays straight; ends keep
+        // their order and SLOT_GAP apart. On a side that only arrowheads meet,
+        // they are centred instead: one in the middle, several spread evenly
+        // about it; the line bends before it, not at the box.
+        // Clear of the corners by a share of the side.
+        let margin = (len * 0.15).max(SLOT_GAP / 2.0);
+        let heads_only = orth && slots.iter().all(|s| s.1.iter().all(|&e| arrives(e, (v, leaving))));
+        let (level, fits) = if heads_only {
+            let step = if k > 1 { ((len - 2.0 * margin) / (k - 1) as f64).min(2.0 * SLOT_GAP) } else { 0.0 };
+            let level: Vec<f64> = (0..k).map(|j| lo + len / 2.0 + (j as f64 - (k - 1) as f64 / 2.0) * step).collect();
+            (level, k == 1 || step >= SLOT_GAP - 0.01)
+        } else {
+            let mut level: Vec<f64> = slots.iter().map(|s| s.0.clamp(lo + margin, lo + len - margin)).collect();
+            for j in 1..k {
+                level[j] = level[j].max(level[j - 1] + SLOT_GAP);
+            }
+            for j in (0..k).rev() {
+                let cap = if j + 1 < k { level[j + 1] - SLOT_GAP } else { lo + len - margin };
+                level[j] = level[j].min(cap);
+            }
+            let fits = level.first().is_none_or(|f| *f >= lo + margin - 0.01);
+            (level, fits)
+        };
+        // To stay level with what it heads for, an end may come nearer a corner.
+        let near = margin.min(CORNER_ROOM);
+        let side = sides.entry((v, leaving)).or_insert((lo + near, lo + len - near, vec![], heads_only));
+        for (j, (_, es)) in slots.into_iter().enumerate() {
+            let es_head = es[0];
+            let at = if orth && fits { level[j] } else if k == 1 { lo + len / 2.0 } else { lo + (len - span) / 2.0 + span * j as f64 / (k - 1) as f64 };
+            side.2.push((at, es.clone()));
+            for (n, e) in es.into_iter().enumerate() {
+                attach.insert((e, leaving), at);
+                if n > 0 {
+                    head[e] = false;
+                    head_of[e] = es_head;
+                }
+            }
+        }
+    }
+    let pt = |main: f64, cross: f64| if down { (cross, main) } else { (main, cross) };
+    let shift = if down { min_y } else { min_x };
+    let layer_lead = |l: usize| start[l] - shift;
+    let layer_tail = |l: usize| start[l] + extent[l] - shift;
+    let lead = |r: &Rect| if down { r.y } else { r.x };
+    let tail = |r: &Rect| if down { r.y + r.h } else { r.x + r.w };
+    // Each edge as points along it: (main, cross, flat). The arrowhead's end
+    // stops 2 short of its box. Straight to the end of the source's layer, and
+    // from the start of the target's: a neighbour there may be wider than either
+    // end. A waypoint in a node layer is a straight run along the layer, clear of
+    // the nodes there; a label's waypoint is a point the curve passes with a
+    // slope, or, routed orthogonally, a straight run under the label.
+    if orth {
+        // A long edge runs level where it can: each point where it passes a layer
+        // moves level with the one before it, then with the one after, when
+        // nothing else in that layer is in the way, a label's point and its label too.
+        // Clear of everything else in its layer; and a point of an edge in no
+        // group stays out of every group's box, one in a group stays inside its own.
+        let free = |rects: &[Rect], v: usize, c: f64| {
+            let r = &rects[v];
+            let (lo, hi) = if down { (c - r.w / 2.0, c + r.w / 2.0) } else { (c - r.h / 2.0, c + r.h / 2.0) };
+            let (m0, m1) = if down { (r.y, r.y + r.h) } else { (r.x, r.x + r.w) };
+            let clear = (0..all).filter(|&u| u != v && layer[u] == layer[v]).all(|u| {
+                let o = &rects[u];
+                let (a, b) = if down { (o.x, o.x + o.w) } else { (o.y, o.y + o.h) };
+                b + GAP_CROSS / 2.0 <= lo || hi + GAP_CROSS / 2.0 <= a
+            });
+            clear && g.groups.iter().zip(&groups).all(|(gr, (b, ..))| {
+                let (a0, a1) = if down { (b.x, b.x + b.w) } else { (b.y, b.y + b.h) };
+                let (n0, n1) = if down { (b.y, b.y + b.h) } else { (b.x, b.x + b.w) };
+                if group[v] == Some(gr.id.as_str()) {
+                    a0 + GROUP_PAD + title_room <= lo + 0.01 && hi <= a1 - GROUP_PAD + 0.01
+                } else {
+                    n1 <= m0 || m1 <= n0 || a1 + GAP_CROSS / 2.0 <= lo || hi + GAP_CROSS / 2.0 <= a0
+                }
+            })
+        };
+        let set = |r: &mut Rect, c: f64| if down { r.x = c - r.w / 2.0 } else { r.y = c - r.h / 2.0 };
+        // Edges go one at a time, so one can be in the way of another only
+        // until its own turn: the pass runs again while anything still moves.
+        for _ in 0..4 {
+            let before: Vec<f64> = rects.iter().map(centre).collect();
+            for i in 0..g.edges.len() {
+                let ends = [attach[&(i, true)], attach[&(i, false)]];
+                for backward in [false, true] {
+                    let mut order = chain[i].clone();
+                    if backward { order.reverse(); }
+                    let mut want = ends[backward as usize];
+                    for v in order {
+                        if free(&rects, v, want) {
+                            set(&mut rects[v], want);
+                        }
+                        want = centre(&rects[v]);
+                    }
+                }
+            }
+            if rects.iter().map(centre).zip(&before).all(|(a, b)| (a - *b).abs() < 0.01) {
+                break;
+            }
+        }
+        // An edge whose two ends are nearly level is made level, ends and all,
+        // where the sides and the layers allow: no step of a pixel or two.
+        let slot_of = |sides: &BTreeMap<(usize, bool), Side>, i: usize, leaving: bool| {
+            let key = (if leaving { lay[i].0 } else { lay[i].1 }, leaving);
+            let j = sides[&key].2.iter().position(|s| s.1.contains(&i)).expect("every end has a slot");
+            (key, j)
+        };
+        let may_take = |sides: &BTreeMap<(usize, bool), Side>, (key, j): ((usize, bool), usize), c: f64| {
+            let (lo, hi, slots, pinned) = &sides[&key];
+            // A centred arrowhead moves off the middle only by less than a step, to
+            // save its line one; other ends move freely.
+            if *pinned && (c - slots[j].0).abs() >= JOG {
+                return false;
+            }
+            slots[j].1.len() == 1 && *lo - 0.01 <= c && c <= *hi + 0.01
+                && (j == 0 || c >= slots[j - 1].0 + SLOT_GAP) && (j + 1 == slots.len() || c <= slots[j + 1].0 - SLOT_GAP)
+        };
+        for i in 0..g.edges.len() {
+            let (c0, c1) = (attach[&(i, true)], attach[&(i, false)]);
+            let (s0, s1) = (slot_of(&sides, i, true), slot_of(&sides, i, false));
+            // An end off the point next to it, where that point cannot move: the
+            // end moves level with it, where its side has room.
+            for (s, leaving) in [(s0, true), (s1, false)] {
+                let c = attach[&(i, leaving)];
+                let next = if leaving { chain[i].first() } else { chain[i].last() };
+                let Some(n) = next.map(|&v| centre(&rects[v])) else { continue };
+                if (c - n).abs() > 0.01 && may_take(&sides, s, n) {
+                    sides.get_mut(&s.0).expect("slot").2[s.1].0 = n;
+                    attach.insert((i, leaving), n);
+                }
+            }
+            if (c0 - c1).abs() >= JOG || (c0 - c1).abs() < 0.01 {
+                continue;
+            }
+            for c in [c1, c0, (c0 + c1) / 2.0] {
+                let along = chain[i].iter().all(|&v| free(&rects, v, c));
+                if along && may_take(&sides, s0, c) && may_take(&sides, s1, c) {
+                    for (s, leaving) in [(s0, true), (s1, false)] {
+                        sides.get_mut(&s.0).expect("slot").2[s.1].0 = c;
+                        attach.insert((i, leaving), c);
+                    }
+                    for &v in &chain[i] {
+                        set(&mut rects[v], c);
+                    }
+                    break;
+                }
+            }
+        }
+        // Two edges that swap lines in one gap: one turns from line p to line q,
+        // the other from q to p. Whichever turns first runs along the other's
+        // line until the other turns, so no order of lanes keeps them apart.
+        // One of the four lines moves a lane's width off its partner, where it
+        // can: an end along its side, else a waypoint in its layer. The turns
+        // then have one order that works, and the two lines that share the gap
+        // run side by side, a lane apart.
+        // Each edge's lines, one per layer it touches: (layer, owner), where the
+        // owner is an end, Err(leaving), or a waypoint, Ok(v).
+        let lines = |rects: &[Rect], attach: &BTreeMap<(usize, bool), f64>, i: usize| -> Vec<(usize, Result<usize, bool>, f64)> {
+            let mut out = vec![(layer[lay[i].0], Err(true), attach[&(i, true)])];
+            out.extend(chain[i].iter().map(|&v| (layer[v], Ok(v), centre(&rects[v]))));
+            if head[i] {
+                out.push((layer[lay[i].1], Err(false), attach[&(i, false)]));
+            }
+            out
+        };
+        for _ in 0..4 {
+            let mut moved = false;
+            'pairs: for i in 0..g.edges.len() {
+                for k in i + 1..g.edges.len() {
+                    let (li, lk) = (lines(&rects, &attach, i), lines(&rects, &attach, k));
+                    for a in li.windows(2) {
+                        let Some(b) = lk.windows(2).find(|b| b[0].0 == a[0].0) else { continue };
+                        let same = |x: f64, y: f64| (x - y).abs() < 0.5;
+                        if (a[0].2 - a[1].2).abs() <= 0.01 || !same(a[0].2, b[1].2) || !same(a[1].2, b[0].2) {
+                            continue;
+                        }
+                        // Ends first, then waypoints; each a lane to either side of its partner.
+                        let mut tries = vec![(i, a[0], b[1].2), (k, b[1], a[0].2), (i, a[1], b[0].2), (k, b[0], a[1].2)];
+                        tries.sort_by_key(|t| t.1.1.is_ok());
+                        for (e, (_, owner, _), partner) in tries {
+                            for c in [partner - LANE, partner + LANE] {
+                                match owner {
+                                    Err(leaving) => {
+                                        let s = slot_of(&sides, e, leaving);
+                                        if may_take(&sides, s, c) {
+                                            sides.get_mut(&s.0).expect("slot").2[s.1].0 = c;
+                                            attach.insert((e, leaving), c);
+                                            moved = true;
+                                            break 'pairs;
+                                        }
+                                    }
+                                    Ok(v) => {
+                                        if free(&rects, v, c) {
+                                            set(&mut rects[v], c);
+                                            moved = true;
+                                            break 'pairs;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if !moved { break; }
+        }
+    }
+    let mut paths: Vec<Vec<(f64, f64, bool)>> = vec![];
+    for i in 0..g.edges.len() {
+        let (a, b) = lay[i];
+        let (ra, rb) = (&rects[a], &rects[b]);
+        let (c0, c1) = (attach[&(i, true)], attach[&(i, false)]);
+        let (begin, end) = if forward[i] { (tail(ra), lead(rb) - 2.0) } else { (tail(ra) + 2.0, lead(rb)) };
+        // Routed orthogonally the turns keep clear of the boxes themselves.
+        let out = if orth { begin } else { tail(ra) + STUB };
+        let mut pts = vec![(begin, c0, true), (out.max(layer_tail(layer[a])), c0, true)];
+        for &v in &chain[i] {
+            let r = &rects[v];
+            if layer[v] % 2 == 1 && !orth {
+                pts.push(((lead(r) + tail(r)) / 2.0, centre(r), false));
+            } else {
+                pts.push((lead(r), centre(r), true));
+                if tail(r) > lead(r) {
+                    pts.push((tail(r), centre(r), true));
+                }
+            }
+        }
+        let into = if orth { end } else { end - STUB };
+        pts.push((into.min(layer_lead(layer[b])), c1, true));
+        pts.push((end, c1, true));
+        if !head[i] {
+            if forward[i] { pts.pop(); } else { pts.remove(0); }
+        }
+        paths.push(pts);
+    }
+
+    // Orthogonal: every change of cross position is a turn in the gap between two
+    // layers, and the turns in one gap each get a lane of their own, so parallel
+    // lines never run on top of each other. An edge that shares an arrowhead
+    // turns onto the shared line in the lane of the edge that draws it, so the
+    // two join like branches; it is not given a lane of its own.
+    let mut lane: BTreeMap<(usize, usize), f64> = BTreeMap::new(); // (edge, point it leaves) -> main of its turn
+    let mut short = vec![0.0f64; count];
+    // The turn onto the shared line: (edge, point it leaves), for an edge with a
+    // head and for one without, which has one point fewer at that end.
+    let join = |i: usize| -> usize {
+        let n = paths[i].len();
+        match (forward[i], head[i]) { (true, true) => n - 3, (true, false) => n - 2, (false, true) => 1, (false, false) => 0 }
+    };
+
+    if orth {
+        let gap_after = |m: f64| (0..count).rev().find(|l| layer_lead(*l) <= m + 0.01).unwrap_or(0);
+        let turns_at = |i: usize, j: usize| (paths[i][j].1 - paths[i][j + 1].1).abs() > 0.01;
+        let follows = |i: usize| !head[i] && turns_at(i, join(i)) && turns_at(head_of[i], join(head_of[i]));
+        let mut turns: BTreeMap<usize, Vec<(f64, usize, usize)>> = BTreeMap::new(); // gap -> (mid cross, edge, point)
+        for (i, pts) in paths.iter().enumerate() {
+            for j in 0..pts.len() - 1 {
+                if turns_at(i, j) && !(follows(i) && j == join(i)) {
+                    turns.entry(gap_after(pts[j].0)).or_default().push(((pts[j].1 + pts[j + 1].1) / 2.0, i, j));
+                }
+            }
+        }
+        for (l, mut list) in turns {
+            // Nested turns that head the same way cross unless the outer one
+            // turns first: of those heading toward smaller cross positions,
+            // the one that starts nearest that side; of those heading the
+            // other way, the one that starts nearest the other side. Turns
+            // that head opposite ways and overlap cross once in any order.
+            let key = |&(_, i, j): &(f64, usize, usize)| {
+                let (from, to) = (paths[i][j].1, paths[i][j + 1].1);
+                if to < from { from } else { -from }
+            };
+            list.sort_by(|x, y| key(x).total_cmp(&key(y)).then(x.1.cmp(&y.1)));
+            // A turn that leaves the line another turn arrives on goes first, so
+            // the two never run along that line together: a stable order that
+            // keeps to those constraints, by mid cross otherwise.
+            // A head's turn also stands for the turns of the edges that join it, in its lane.
+            // In layout order an edge's own line comes before the shared one when
+            // it runs forward, and after it when drawn back.
+            let joining = |i: usize, j: usize, fwd: bool| -> Vec<f64> {
+                if !(head[i] && j == join(i)) {
+                    return vec![];
+                }
+                (0..g.edges.len()).filter(|&o| o != i && head_of[o] == i && follows(o) && forward[o] == fwd)
+                    .map(|o| if fwd { paths[o][join(o)].1 } else { paths[o][join(o) + 1].1 }).collect()
+            };
+            let froms = |&(_, i, j): &(f64, usize, usize)| -> Vec<f64> {
+                let mut f = vec![paths[i][j].1];
+                f.extend(joining(i, j, true));
+                f
+            };
+            let tos = |&(_, i, j): &(f64, usize, usize)| -> Vec<f64> {
+                let mut t = vec![paths[i][j + 1].1];
+                t.extend(joining(i, j, false));
+                t
+            };
+            let before = |a: &(f64, usize, usize), b: &(f64, usize, usize)| froms(a).iter().any(|f| tos(b).iter().any(|t| (f - t).abs() < 0.5));
+            let mut ordered = vec![];
+            while !list.is_empty() {
+                let k = (0..list.len()).find(|&k| !list.iter().enumerate().any(|(m, o)| m != k && before(o, &list[k]) && !before(&list[k], o))).unwrap_or(0);
+                ordered.push(list.remove(k));
+            }
+            let list = ordered;
+            // Room for an arrowhead after the last lane where one arrives, and
+            // before the first where one leaves (an edge drawn back).
+            let into = list.iter().any(|&(_, i, j)| head[i] && forward[i] && j == join(i));
+            let out_of = list.iter().any(|&(_, i, j)| head[i] && !forward[i] && j == join(i));
+            let lo = layer_tail(l) + if out_of { LANE_HEAD } else { LANE_END };
+            let hi = layer_lead(l + 1) - if into { LANE_HEAD } else { LANE_END };
+            // Turns that can never touch share a lane: one whose stretch across
+            // the arrows, the lines of the edges that join it included, keeps a
+            // lane's width clear of another's, as far as two lanes are apart. Each takes the lane after the last of
+            // those it could touch that came before it, so the order holds
+            // wherever it matters, and a fan's two outer turns sit level.
+            let span = |t: &(f64, usize, usize)| {
+                let all: Vec<f64> = froms(t).into_iter().chain(tos(t)).collect();
+                (all.iter().copied().fold(f64::INFINITY, f64::min), all.iter().copied().fold(f64::NEG_INFINITY, f64::max))
+            };
+            let spans: Vec<(f64, f64)> = list.iter().map(span).collect();
+            let mut at_lane: Vec<usize> = vec![];
+            for k in 0..list.len() {
+                let (a0, a1) = spans[k];
+                let after = (0..k).filter(|&m| { let (b0, b1) = spans[m]; a0 < b1 + LANE - 0.01 && b0 < a1 + LANE - 0.01 }).map(|m| at_lane[m] + 1).max().unwrap_or(0);
+                at_lane.push(after);
+            }
+            let n = at_lane.iter().max().map_or(0, |m| m + 1);
+            let want = (n - 1) as f64 * LANE;
+            short[l] = want - (hi - lo);
+            for ((_, i, j), k) in list.into_iter().zip(at_lane) {
+                let at = if n == 1 || hi - lo < want { (lo + hi) / 2.0 - want / 2.0 + LANE * k as f64 } else { lo + (hi - lo) * k as f64 / (n - 1) as f64 };
+                lane.insert((i, j), at);
+            }
+        }
+        for (i, &h) in head_of.iter().enumerate() {
+            if follows(i) {
+                lane.insert((i, join(i)), lane[&(h, join(h))]);
+            }
+        }
+    }
+
+    // A point on a polyline, off its rounded corners.
+    let on_straight = |poly: &[(f64, f64)], p: (f64, f64)| -> bool {
+        let len = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() + (a.1 - b.1).abs();
+        let radius = |k: usize| if k == 0 || k + 1 == poly.len() { 0.0 } else { CORNER.min(len(poly[k - 1], poly[k]) / 2.0).min(len(poly[k], poly[k + 1]) / 2.0) };
+        (1..poly.len()).any(|k| {
+            let (a, b) = (poly[k - 1], poly[k]);
+            let l = len(a, b);
+            let on = (a.0.min(b.0) - 0.01..=a.0.max(b.0) + 0.01).contains(&p.0) && (a.1.min(b.1) - 0.01..=a.1.max(b.1) + 0.01).contains(&p.1);
+            let from_a = len(a, p);
+            on && from_a >= radius(k - 1) - 0.01 && l - from_a >= radius(k) - 0.01
+        })
+    };
+    // Routed orthogonally, each edge as a polyline: (main, cross) corners.
+    let mut polys: Vec<Vec<(f64, f64)>> = vec![];
+    if orth {
+        for (i, pts) in paths.iter().enumerate() {
+            let mut verts: Vec<(f64, f64)> = vec![(pts[0].0, pts[0].1)];
+            for j in 0..pts.len() - 1 {
+                let (p, q) = (pts[j], pts[j + 1]);
+                if let Some(&x) = lane.get(&(i, j)) {
+                    verts.push((x, p.1));
+                    verts.push((x, q.1));
+                }
+                verts.push((q.0, q.1));
+            }
+            verts.dedup_by(|a, b| (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01);
+            polys.push(verts);
+        }
+        // An edge without a head stops one corner past the first point where it
+        // meets the last stretch of the edge that draws its head: from the turn
+        // onto the shared line on. Lines that share one arrowhead join; they do
+        // not run on top of each other, where dashes would not line up.
+        for i in 0..g.edges.len() {
+            if head[i] {
+                continue;
+            }
+            let h = head_of[i];
+            // The head's last stretch, near the box: past (or, drawn back, before) its last turn.
+            let from = paths[h][join(h)].0;
+            let theirs: Vec<((f64, f64), (f64, f64))> = polys[h].windows(2).map(|w| (w[0], w[1]))
+                .filter(|(a, b)| if forward[i] { a.0.min(b.0) >= from - 0.01 } else { a.0.max(b.0) <= paths[h][join(h) + 1].0 + 0.01 }).collect();
+            // Walk the edge from its far end toward the shared one.
+            let mut mine = polys[i].clone();
+            if !forward[i] { mine.reverse(); }
+            let meet = |a: (f64, f64), b: (f64, f64)| -> Option<f64> {
+                // The least share of a -> b at which it touches one of theirs.
+                let len = (b.0 - a.0).abs() + (b.1 - a.1).abs();
+                if len < 0.01 { return None; }
+                let at = |t: f64| (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
+                let on = |p: (f64, f64), r: &((f64, f64), (f64, f64))| r.0.0.min(r.1.0) - 0.01 <= p.0 && p.0 <= r.0.0.max(r.1.0) + 0.01 && r.0.1.min(r.1.1) - 0.01 <= p.1 && p.1 <= r.0.1.max(r.1.1) + 0.01;
+                let mut best: Option<f64> = None;
+                for r in &theirs {
+                    // Candidates: the start of a -> b, the ends of theirs, and a crossing.
+                    let mut ts = vec![0.0, 1.0];
+                    for q in [r.0, r.1] {
+                        ts.push(if (b.0 - a.0).abs() > 0.01 { (q.0 - a.0) / (b.0 - a.0) } else { (q.1 - a.1) / (b.1 - a.1) });
+                    }
+                    ts.push(if (b.0 - a.0).abs() > 0.01 { (r.0.0 - a.0) / (b.0 - a.0) } else { (r.0.1 - a.1) / (b.1 - a.1) });
+                    for t in ts {
+                        if (-0.0001..=1.0001).contains(&t) && on(at(t), r) && best.is_none_or(|x| t < x) {
+                            best = Some(t.clamp(0.0, 1.0));
+                        }
+                    }
+                }
+                best
+            };
+            let mut cut = None;
+            for k in 1..mine.len() {
+                if let Some(t) = meet(mine[k - 1], mine[k]) {
+                    cut = Some((k, t));
+                    break;
+                }
+            }
+            let Some((k, t)) = cut else { continue };
+            let (a, b) = (mine[k - 1], mine[k]);
+            let touch = (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
+            // Up to one corner further along its own way, ending on a straight
+            // stretch of the head's line, not in its rounded corner.
+            let along = |ext: f64| -> Vec<(f64, f64)> {
+                let mut out: Vec<(f64, f64)> = mine[..k].to_vec();
+                let mut p = touch;
+                out.push(p);
+                let mut left = ext;
+                for &q in &mine[k..] {
+                    let d = (q.0 - p.0).abs() + (q.1 - p.1).abs();
+                    if d >= left {
+                        let f = left / d.max(1e-9);
+                        out.push((p.0 + (q.0 - p.0) * f, p.1 + (q.1 - p.1) * f));
+                        break;
+                    }
+                    out.push(q);
+                    left -= d;
+                    p = q;
+                }
+                out
+            };
+            // One corner, or less; else past the head's corner, up to three.
+            let tries = (0..=12).rev().chain(13..=36).map(|step| CORNER * step as f64 / 12.0);
+            let mut out = along(CORNER);
+            for ext in tries {
+                let tried = along(ext);
+                if on_straight(&polys[h], tried[tried.len() - 1]) {
+                    out = tried;
+                    break;
+                }
+            }
+            out.dedup_by(|a, b| (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01);
+            if !forward[i] { out.reverse(); }
+            if out.len() >= 2 {
+                polys[i] = out;
+            }
+        }
+    }
+    // Level to the last bit, so a run is a run.
+    for verts in polys.iter_mut() {
+        for k in 1..verts.len() {
+            let p = verts[k - 1];
+            if (verts[k].0 - p.0).abs() < 0.01 { verts[k].0 = p.0; }
+            if (verts[k].1 - p.1).abs() < 0.01 { verts[k].1 = p.1; }
+        }
+    }
+    let mut edges = vec![];
+    for (i, e) in g.edges.iter().enumerate() {
+        let pts = &paths[i];
+        let mut curves = vec![];
+        if orth {
+            // The corners of the polyline, each rounded with a quarter circle.
+            let verts = &polys[i];
+            let len = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() + (a.1 - b.1).abs();
+            let mut at = verts[0];
+            for k in 1..verts.len() {
+                let (v, next) = (verts[k], verts.get(k + 1).copied());
+                let unit = |a: (f64, f64), b: (f64, f64)| { let d = len(a, b).max(1e-9); ((b.0 - a.0) / d, (b.1 - a.1) / d) };
+                let d1 = unit(verts[k - 1], v);
+                let turn = next.map(|nx| (unit(v, nx), nx)).filter(|(d2, _)| (d2.0 - d1.0).abs() + (d2.1 - d1.1).abs() > 0.01);
+                match turn {
+                    Some((d2, nx)) => {
+                        let r = CORNER.min(len(verts[k - 1], v) / 2.0).min(len(v, nx) / 2.0);
+                        let s0 = (v.0 - d1.0 * r, v.1 - d1.1 * r);
+                        let e0 = (v.0 + d2.0 * r, v.1 + d2.1 * r);
+                        if len(at, s0) > 0.01 {
+                            curves.push([at, at, s0, s0]);
+                        }
+                        let k4 = 0.5523 * r;
+                        curves.push([s0, (s0.0 + d1.0 * k4, s0.1 + d1.1 * k4), (e0.0 - d2.0 * k4, e0.1 - d2.1 * k4), e0]);
+                        at = e0;
+                    }
+                    None => {
+                        if len(at, v) > 0.01 {
+                            curves.push([at, at, v, v]);
+                        }
+                        at = v;
+                    }
+                }
+            }
+            for c in curves.iter_mut() {
+                for q in c.iter_mut() {
+                    *q = pt(q.0, q.1);
+                }
+            }
+        } else {
+            // Monotone slopes: none where the path turns back, else the harmonic
+            // mean of the two sides, so the curve never overshoots its points.
+            let slope = |j: usize| -> f64 {
+                if pts[j].2 {
+                    return 0.0;
+                }
+                let (p, m, q) = (pts[j - 1], pts[j], pts[j + 1]);
+                let (d1, d2) = ((m.1 - p.1) / (m.0 - p.0).max(0.01), (q.1 - m.1) / (q.0 - m.0).max(0.01));
+                if d1 * d2 <= 0.0 { 0.0 } else { 2.0 / (1.0 / d1 + 1.0 / d2) }
+            };
+            for j in 0..pts.len() - 1 {
+                let (p, q) = (pts[j], pts[j + 1]);
+                if q.0 - p.0 < 0.01 {
+                    continue;
+                }
+                // Each control point a third of the way along the main axis, so
+                // the curve never doubles back.
+                let k = (q.0 - p.0) / 3.0;
+                let (sp, sq) = (slope(j), slope(j + 1));
+                curves.push([pt(p.0, p.1), pt(p.0 + k, p.1 + sp * k), pt(q.0 - k, q.1 - sq * k), pt(q.0, q.1)]);
+            }
+        }
+        let mid = match label_at[i] {
+            Some(v) => { let r = &rects[v]; (r.x + r.w / 2.0, r.y + r.h / 2.0) }
+            None => {
+                let p = curves[curves.len() / 2];
+                ((p[0].0 + 3.0 * p[1].0 + 3.0 * p[2].0 + p[3].0) / 8.0, (p[0].1 + 3.0 * p[1].1 + 3.0 * p[2].1 + p[3].1) / 8.0)
+            }
+        };
+        if !forward[i] {
+            curves.reverse();
+            for c in curves.iter_mut() {
+                c.reverse();
+            }
+        }
+        // The ends meet the outline, not the box around it: the straight run at
+        // each goes on along the arrows, to the outline.
+        let main_of = |p: (f64, f64)| if down { p.1 } else { p.0 };
+        let cross_of = |p: (f64, f64)| if down { p.0 } else { p.1 };
+        let to_outline = |v: usize, p: (f64, f64)| {
+            let r = &rects[v];
+            let d = inset(g.nodes[v].shape, r, down, cross_of(p));
+            let mid = if down { r.y + r.h / 2.0 } else { r.x + r.w / 2.0 };
+            let d = if main_of(p) < mid { d } else { -d };
+            if down { (p.0, p.1 + d) } else { (p.0 + d, p.1) }
+        };
+        // A pixel or more is a run of its own; less moves the end of the run
+        // there, which is straight along the arrows (a piece too short to see
+        // would turn the arrowhead any way).
+        let far = |p: (f64, f64), q: (f64, f64)| (p.0 - q.0).abs() + (p.1 - q.1).abs() >= 1.0;
+        let (from, to) = ends[i];
+        let p = curves[0][0];
+        let q = to_outline(from, p);
+        if far(p, q) {
+            curves.insert(0, [q, q, p, p]);
+        } else {
+            let c = &mut curves[0];
+            if c[1] == c[0] { c[1] = q; }
+            c[0] = q;
+        }
+        if head[i] {
+            let n = curves.len() - 1;
+            let p = curves[n][3];
+            let q = to_outline(to, p);
+            if far(p, q) {
+                curves.push([p, p, q, q]);
+            } else {
+                let c = &mut curves[n];
+                if c[2] == c[3] { c[2] = q; }
+                c[3] = q;
+            }
+        }
+        edges.push(LaidEdge { curves, label: e.label.clone().map(|l| (mid.0, mid.1, l)), tone: e.tone, style: e.style, head: head[i] });
+    }
+
+    // The extent, edges and labels included.
+    rects.truncate(real);
+    let mut w = rects.iter().map(|r| r.x + r.w).chain(groups.iter().map(|g| g.0.x + g.0.w)).fold(0.0, f64::max);
+    let mut h = rects.iter().map(|r| r.y + r.h).chain(groups.iter().map(|g| g.0.y + g.0.h)).fold(0.0, f64::max);
+    for e in &edges {
+        for c in &e.curves {
+            for p in c {
+                w = w.max(p.0);
+                h = h.max(p.1);
+            }
+        }
+        if let Some((x, y, l)) = &e.label {
+            let (lw, lh) = label_size(l);
+            w = w.max(x + lw / 2.0);
+            h = h.max(y + lh / 2.0);
+        }
+    }
+    let nodes = g.nodes.iter().cloned().zip(rects).map(|(n, r)| (r, n)).collect();
+    Ok((Laid { w, h, nodes, groups, edges }, short))
+}
+
+pub fn draw(l: &Laid, s: &mut Svg, dx: f64, dy: f64) {
+    for (r, _, tone) in &l.groups {
+        s.rect([r.x + dx, r.y + dy, r.w, r.h], 10.0, *tone, "grp");
+    }
+    for e in &l.edges {
+        let p = |(x, y): (f64, f64)| format!("{} {}", svg::n(x + dx), svg::n(y + dy));
+        let mut d = format!("M{}", p(e.curves[0][0]));
+        for c in &e.curves {
+            d.push_str(&format!(" C{} {} {}", p(c[1]), p(c[2]), p(c[3])));
+        }
+        s.arrow(&d, e.tone, e.style, e.head);
+    }
+    for (r, n) in &l.nodes {
+        let (x, y, w, h) = (r.x + dx, r.y + dy, r.w, r.h);
+        let p = |a: f64, b: f64| format!("{} {}", svg::n(a), svg::n(b));
+        let mut lower = 0.0;
+        match n.shape {
+            Shape::Box => s.rect([x, y, w, h], 6.0, n.tone, "box"),
+            Shape::Round => s.rect([x, y, w, h], w.min(h) / 2.0, n.tone, "box"),
+            Shape::Diamond => {
+                let d = format!("M{}L{}L{}L{}Z", p(x + w / 2.0, y), p(x + w, y + h / 2.0), p(x + w / 2.0, y + h), p(x, y + h / 2.0));
+                s.outline(&d, n.tone, true);
+            }
+            Shape::Cylinder => {
+                let c = cap(w);
+                let arc = |a: f64, b: f64, sweep: u8| format!("A{} 0 0 {sweep} {}", p(w / 2.0, c), p(a, b));
+                let body = format!("M{}{}V{}{}Z", p(x, y + c), arc(x + w, y + c, 1), svg::n(y + h - c), arc(x, y + h - c, 1));
+                s.outline(&body, n.tone, true);
+                // The top's front rim, over the body.
+                s.outline(&format!("M{}{}", p(x, y + c), arc(x + w, y + c, 0)), n.tone, false);
+                // The text sits on the body, below the top.
+                lower = c / 2.0;
+            }
+        }
+        let label = n.label();
+        let lh = svg::block_height(label, LABEL);
+        let th = n.tag.as_deref().map_or(0.0, |t| LINE_GAP + svg::block_height(t, TAG));
+        let nh = n.note.as_deref().map_or(0.0, |t| LINE_GAP + 2.0 + svg::block_height(t, NOTE));
+        let top = y + (h - lh - th - nh) / 2.0 + lower;
+        let x = r.x + dx + r.w / 2.0;
+        s.text(x, top, label, LABEL, "middle", "label");
+        if let Some(tag) = &n.tag {
+            s.text(x, top + lh + LINE_GAP, &tag.to_uppercase(), TAG, "middle", "tag");
+        }
+        if let Some(note) = &n.note {
+            s.text(x, top + lh + th + LINE_GAP + 2.0, note, NOTE, "middle", "note");
+        }
+    }
+    for (r, title, tone) in &l.groups {
+        s.group_title(r.x + dx + GROUP_PAD, r.y + dy + 8.0, title, *tone);
+    }
+    for e in &l.edges {
+        if let Some((x, y, t)) = &e.label {
+            s.knockout_text(x + dx, y + dy, t, e.tone);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::parse;
+
+    fn laid(src: &str) -> Laid {
+        layout(&parse(&format!("kind = \"flow\"\ntitle = \"t\"\n{src}")).unwrap().graph).unwrap()
+    }
+    fn at<'a>(l: &'a Laid, id: &str) -> &'a Rect {
+        &l.nodes.iter().find(|(_, n)| n.id == id).unwrap().0
+    }
+
+    const CHAIN: &str = "[[node]]\nid = \"a\"\n[[node]]\nid = \"b\"\n[[node]]\nid = \"c\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\n[[edge]]\nfrom = \"b\"\nto = \"c\"\n";
+
+    #[test]
+    fn a_chain_runs_left_to_right_one_layer_each() {
+        let l = laid(CHAIN);
+        let (a, b, c) = (at(&l, "a"), at(&l, "b"), at(&l, "c"));
+        assert!(a.x + a.w < b.x && b.x + b.w < c.x, "{a:?} {b:?} {c:?}");
+        assert_eq!((a.y, b.y, c.y), (0.0, 0.0, 0.0));
+    }
+
+    #[test]
+    fn down_swaps_the_axes() {
+        let l = laid(&format!("direction = \"down\"\n{CHAIN}"));
+        let (a, b, c) = (at(&l, "a"), at(&l, "b"), at(&l, "c"));
+        assert!(a.y + a.h < b.y && b.y + b.h < c.y, "{a:?} {b:?} {c:?}");
+    }
+
+    #[test]
+    fn a_node_takes_the_layer_after_its_longest_path() {
+        // a -> b -> c and a -> c: c is after b, not beside it.
+        let l = laid(&format!("{CHAIN}[[edge]]\nfrom = \"a\"\nto = \"c\"\n"));
+        assert!(at(&l, "b").x + at(&l, "b").w < at(&l, "c").x);
+    }
+
+    #[test]
+    fn the_longest_path_wins_whichever_predecessor_is_reached_last() {
+        // x is laid out after c (input order), and its edge to t is shorter; t must still follow c.
+        let l = laid(&format!("{CHAIN}[[node]]\nid = \"t\"\n[[node]]\nid = \"x\"\n[[edge]]\nfrom = \"c\"\nto = \"t\"\n[[edge]]\nfrom = \"x\"\nto = \"t\"\n"));
+        assert!(at(&l, "c").x + at(&l, "c").w < at(&l, "t").x, "{:?} {:?}", at(&l, "c"), at(&l, "t"));
+    }
+
+    #[test]
+    fn a_fan_of_three_keeps_its_middle_branch_straight() {
+        // Labels of different lengths and boxes of different sizes; the fan
+        // still balances about its source, which stays level with what leads in.
+        for (routing, direction) in [("curved", "right"), ("orthogonal", "right"), ("orthogonal", "down")] {
+            let l = laid(&format!("routing = \"{routing}\"\ndirection = \"{direction}\"\nedges = [\"md -> k\", \"k -> t\", \"t -> a: Kitty / Ghostty\", \"t -> b: iTerm2 / WezTerm\", \"t -> c: Anything else\"]\n[nodes]\nmd = \"Markdown\"\nk = \"Renderer\"\nt = {{ label = \"Terminal\", tag = \"which one?\" }}\na = \"Kitty graphics\"\nb = \"Inline images\"\nc = \"Unicode blocks\"\n"));
+            let mid = |id: &str| { let r = at(&l, id); if direction == "down" { r.x + r.w / 2.0 } else { r.y + r.h / 2.0 } };
+            let what = format!("{routing} {direction}");
+            // Running down too, where the labels sit side by side and differ in width.
+            let near = 0.1;
+            assert!((mid("t") - mid("b")).abs() < near, "{what}: Terminal {} and Inline images {}", mid("t"), mid("b"));
+            // The outer branches head away from each other, so they turn level.
+            if routing == "orthogonal" {
+                let turn = |k: usize| { let e = &l.edges[k]; let c = e.curves.iter().find(|c| if direction == "down" { c[0].0 != c[3].0 } else { c[0].1 != c[3].1 }).expect("turns"); if direction == "down" { c[3].1 } else { c[3].0 } };
+                assert!((turn(2) - turn(4)).abs() < 0.01, "{what}: the outer branches turn at {} and {}", turn(2), turn(4));
+            }
+            // Running right the labels are one line high, so the outer branches are even about the middle.
+            if direction == "right" {
+                assert!((mid("a") + mid("c") - 2.0 * mid("b")).abs() < 0.5, "{what}: the outer branches are not even about the middle");
+            }
+            assert!((mid("md") - mid("t")).abs() < near && (mid("k") - mid("t")).abs() < near, "{what}: the chain into the fan is not level");
+        }
+    }
+
+    #[test]
+    fn a_group_never_covers_a_node_outside_it() {
+        // a and c are in g, two layers apart; b sits between them and is not.
+        let l = laid(&format!("[[group]]\nid = \"g\"\n{}", CHAIN.replace("id = \"a\"", "id = \"a\"\ngroup = \"g\"").replace("id = \"c\"", "id = \"c\"\ngroup = \"g\"")));
+        let g = &l.groups[0].0;
+        assert!(g.contains(at(&l, "a")) && g.contains(at(&l, "c")), "{g:?}");
+        assert!(!g.intersects(at(&l, "b")), "{g:?} covers b at {:?}", at(&l, "b"));
+    }
+
+    const COMPONENTS: &str = include_str!("../examples/components.toml");
+
+    /// The components example, laid out both ways: groups across shared layers,
+    /// long edges, labels between groups.
+    fn both_ways() -> Vec<(Laid, Graph)> {
+        ["right", "down"].iter().map(|d| {
+            let src = COMPONENTS.replacen("kind = \"flow\"", &format!("kind = \"flow\"\ndirection = \"{d}\""), 1);
+            let g = parse(&src).unwrap().graph;
+            (layout(&g).unwrap(), g)
+        }).collect()
+    }
+
+    fn inside(r: &Rect, (x, y): (f64, f64)) -> bool {
+        x > r.x + 1.0 && x < r.x + r.w - 1.0 && y > r.y + 1.0 && y < r.y + r.h - 1.0
+    }
+
+    type Curve = [(f64, f64); 4];
+
+    fn label_rect(x: f64, y: f64, t: &str) -> Rect {
+        let (w, h) = label_size(t);
+        Rect { x: x - w / 2.0, y: y - h / 2.0, w, h }
+    }
+
+    fn on_curve(c: &[(f64, f64); 4], t: f64) -> (f64, f64) {
+        let u = 1.0 - t;
+        let f = |i: usize| if i == 0 { |p: (f64, f64)| p.0 } else { |p: (f64, f64)| p.1 };
+        let at = |k: usize| u * u * u * f(k)(c[0]) + 3.0 * u * u * t * f(k)(c[1]) + 3.0 * u * t * t * f(k)(c[2]) + t * t * t * f(k)(c[3]);
+        (at(0), at(1))
+    }
+
+    #[test]
+    fn groups_hold_only_their_own_nodes_when_they_share_layers_with_others() {
+        for (l, graph) in both_ways() {
+            for (j, (g, title, _)) in l.groups.iter().enumerate() {
+                for (r, n) in &l.nodes {
+                    let member = n.group.as_deref() == Some(graph.groups[j].id.as_str());
+                    assert_eq!(g.contains(r), member, "{title}: {} at {r:?}", n.id);
+                    if !member {
+                        assert!(!g.intersects(r), "{title} covers {}", n.id);
+                    }
+                }
+            }
+            let (a, b) = (&l.groups[0].0, &l.groups[1].0);
+            assert!(!a.intersects(b), "the two groups overlap: {a:?} {b:?}");
+        }
+    }
+
+    #[test]
+    fn an_edge_passes_no_node_but_its_own_two() {
+        for (l, graph) in both_ways() {
+            for (e, ge) in l.edges.iter().zip(&graph.edges) {
+                for (r, n) in &l.nodes {
+                    if n.id == ge.from || n.id == ge.to {
+                        continue;
+                    }
+                    for c in &e.curves {
+                        for k in 0..=20 {
+                            let p = on_curve(c, k as f64 / 20.0);
+                            assert!(!inside(r, p), "edge {}->{} runs through {} at {p:?}", ge.from, ge.to, n.id);
+                        }
+                    }
+                }
+            }
+        }
+        // And the plainest case: a -> c skips b's layer and goes around b, which
+        // is much wider than the nodes either side, so the edge must keep clear
+        // along all of b's layer, not only at its middle.
+        let wide = CHAIN.replace("id = \"b\"", "id = \"b\"\nlabel = \"a node in the middle that is much wider than the others\"");
+        let l = laid(&format!("{wide}[[edge]]\nfrom = \"a\"\nto = \"c\"\n"));
+        let b = at(&l, "b");
+        for c in &l.edges[2].curves {
+            for k in 0..=20 {
+                let p = on_curve(c, k as f64 / 20.0);
+                assert!(!inside(b, p), "a->c runs through b at {p:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_label_sits_on_its_edge_and_on_nothing_else() {
+        for (l, _) in both_ways() {
+            let labels: Vec<(Rect, &[Curve])> = l.edges.iter().filter_map(|e| e.label.as_ref().map(|(x, y, t)| (label_rect(*x, *y, t), e.curves.as_slice()))).collect();
+            assert!(labels.len() >= 8);
+            for (i, (lr, curves)) in labels.iter().enumerate() {
+                let c = (lr.x + lr.w / 2.0, lr.y + lr.h / 2.0);
+                assert!(curves.iter().any(|k| (k[0].0 - c.0).abs() < 0.01 && (k[0].1 - c.1).abs() < 0.01), "the label at {c:?} is off its edge");
+                for (r, n) in &l.nodes {
+                    assert!(!lr.intersects(r), "a label at {lr:?} is on node {}", n.id);
+                }
+                for (g, title, _) in &l.groups {
+                    assert!(g.contains(lr) || !g.intersects(lr), "a label at {lr:?} is on the border of {title}");
+                }
+                for (o, _) in &labels[i + 1..] {
+                    assert!(!lr.intersects(o), "two labels overlap: {lr:?} {o:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn arrows_leave_and_meet_their_boxes_square() {
+        for (k, (l, graph)) in both_ways().iter().enumerate() {
+            let down = k == 1;
+            let cross = |p: (f64, f64)| if down { p.0 } else { p.1 };
+            let main = |p: (f64, f64)| if down { p.1 } else { p.0 };
+            for (i, e) in l.edges.iter().enumerate().filter(|(_, e)| e.head) {
+                let (first, last) = (e.curves[0], e.curves[e.curves.len() - 1]);
+                let to = &l.nodes.iter().find(|(_, n)| n.id == graph.edges[i].to).unwrap().0;
+                assert!((main(last[3]) - (if down { to.y } else { to.x }) + 2.0).abs() < 0.01, "edge {i} ends at its box");
+                for c in [first, last] {
+                    assert!(c.iter().all(|p| cross(*p) == cross(c[0])), "edge {i} meets its box at an angle: {c:?}");
+                    assert!(main(c[3]) - main(c[0]) >= STUB - 0.01, "edge {i}: the straight run at its box is too short: {c:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_group_only_blocks_the_layers_it_spans() {
+        // Three nodes in g feed t, one layer on and outside g: t sits beside g's
+        // middle node, not below the whole group.
+        let l = laid("[[group]]\nid = \"g\"\n[[node]]\nid = \"a\"\ngroup = \"g\"\n[[node]]\nid = \"b\"\ngroup = \"g\"\n[[node]]\nid = \"c\"\ngroup = \"g\"\n[[node]]\nid = \"t\"\n[[edge]]\nfrom = \"a\"\nto = \"t\"\n[[edge]]\nfrom = \"b\"\nto = \"t\"\n[[edge]]\nfrom = \"c\"\nto = \"t\"\n");
+        let (b, t) = (at(&l, "b"), at(&l, "t"));
+        assert!(((b.y + b.h / 2.0) - (t.y + t.h / 2.0)).abs() < 1.0, "{b:?} {t:?}");
+    }
+
+    #[test]
+    fn a_node_outside_a_group_stays_out_of_its_box_on_either_side() {
+        // x is joined to a, in g, and wants to sit level with it, in a layer g spans.
+        // Listed first it goes before g's band, listed last after it.
+        let g = "[[group]]\nid = \"g\"\n[[node]]\nid = \"a\"\ngroup = \"g\"\n[[node]]\nid = \"b\"\ngroup = \"g\"\n[[node]]\nid = \"c\"\ngroup = \"g\"\n";
+        let x = "[[node]]\nid = \"x\"\n";
+        let e = "[[edge]]\nfrom = \"a\"\nto = \"b\"\n[[edge]]\nfrom = \"b\"\nto = \"c\"\n[[edge]]\nfrom = \"a\"\nto = \"x\"\n[[edge]]\nfrom = \"x\"\nto = \"c\"\n";
+        for src in [format!("{x}{g}{e}"), format!("{g}{x}{e}")] {
+            let l = laid(&src);
+            assert!(!l.groups[0].0.intersects(at(&l, "x")), "{:?} covers x at {:?}", l.groups[0].0, at(&l, "x"));
+        }
+    }
+
+    #[test]
+    fn groups_side_by_side_leave_room_between_their_boxes() {
+        let l = laid("[[group]]\nid = \"g\"\n[[group]]\nid = \"h\"\n[[node]]\nid = \"a\"\ngroup = \"g\"\n[[node]]\nid = \"b\"\ngroup = \"h\"\n[[node]]\nid = \"c\"\n[[edge]]\nfrom = \"a\"\nto = \"c\"\n[[edge]]\nfrom = \"b\"\nto = \"c\"\n");
+        let (g, h) = (&l.groups[0].0, &l.groups[1].0);
+        assert!(g.y + g.h + GAP_CROSS <= h.y + 0.01 || h.y + h.h + GAP_CROSS <= g.y + 0.01, "{g:?} {h:?}");
+    }
+
+    #[test]
+    fn an_edge_within_a_group_stays_inside_its_box() {
+        // The order service to fulfilment, both on the platform, passes a
+        // layer: it must not leave the platform's box and come back.
+        for (l, graph) in both_ways() {
+            let host = &l.groups[graph.groups.iter().position(|g| g.id == "platform").unwrap()].0;
+            let e = &l.edges[graph.edges.iter().position(|e| e.from == "orders" && e.to == "fulfil").unwrap()];
+            for c in &e.curves {
+                for k in 0..=20 {
+                    let p = on_curve(c, k as f64 / 20.0);
+                    assert!(inside(host, p), "orders->fulfil leaves the platform box at {p:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_node_joined_to_one_group_sits_beside_it() {
+        // The payment provider is joined only to the API gateway, on the
+        // platform: the checkout box must not come between it and the platform.
+        for (l, graph) in both_ways() {
+            let down = graph.direction == Direction::Down;
+            let mid = |r: &Rect| if down { r.x + r.w / 2.0 } else { r.y + r.h / 2.0 };
+            let group = |id: &str| mid(&l.groups[graph.groups.iter().position(|g| g.id == id).unwrap()].0);
+            let (host, boxed, model) = (group("platform"), group("checkout"), mid(at(&l, "payments")));
+            assert!(!((host < boxed && boxed < model) || (model < boxed && boxed < host)), "down: {down}: platform {host}, checkout {boxed}, provider {model}");
+            // And the label of the cart's partner calls, from checkout to the
+            // platform, sits between the two boxes, so the edge crosses neither.
+            let (x, y, _) = l.edges[graph.edges.iter().position(|e| e.from == "cart" && e.to == "gateway").unwrap()].label.clone().unwrap();
+            let label = if down { x } else { y };
+            assert!((host.min(boxed)..host.max(boxed)).contains(&label), "down: {down}: the label at {label} is not between {host} and {boxed}");
+        }
+    }
+
+    /// A small seeded random graph: up to 9 nodes with labels of mixed width,
+    /// edges mostly forward, up to two groups, either direction.
+    fn random_graph(seed: u64) -> String {
+        let mut x = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        let mut rnd = move |n: u64| { x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (x >> 33) % n };
+        let n = 3 + rnd(7) as usize;
+        let words = ["db", "cache", "a rather long service name", "queue", "the gateway in front", "x"];
+        let mut src = format!("direction = \"{}\"\n", if rnd(2) == 0 { "right" } else { "down" });
+        let groups = rnd(3) as usize;
+        for g in 0..groups {
+            src += &format!("[[group]]\nid = \"g{g}\"\n");
+        }
+        let mut used = vec![false; groups];
+        for v in 0..n {
+            src += &format!("[[node]]\nid = \"n{v}\"\nlabel = \"{}\"\n", words[rnd(words.len() as u64) as usize]);
+            if rnd(3) == 0 {
+                src += "tag = \"service\"\n";
+            }
+            if groups > 0 && rnd(2) == 0 {
+                let g = rnd(groups as u64) as usize;
+                used[g] = true;
+                src += &format!("group = \"g{g}\"\n");
+            }
+        }
+        for (g, u) in used.iter().enumerate() {
+            if !u {
+                src += &format!("[[node]]\nid = \"filler{g}\"\ngroup = \"g{g}\"\n");
+            }
+        }
+        for _ in 0..n + rnd(n as u64) as usize {
+            let (a, b) = (rnd(n as u64), rnd(n as u64));
+            if a == b {
+                continue;
+            }
+            let (a, b) = if rnd(5) == 0 { (a.max(b), a.min(b)) } else { (a.min(b), a.max(b)) };
+            src += &format!("[[edge]]\nfrom = \"n{a}\"\nto = \"n{b}\"\n");
+            match rnd(6) {
+                0 => src += "tone = \"bad\"\n",
+                1 => src += "style = \"dashed\"\n",
+                _ => {}
+            }
+            if rnd(2) == 0 {
+                src += &format!("label = \"{}\"\n", words[rnd(words.len() as u64) as usize]);
+            }
+        }
+        src
+    }
+
+    /// An edge's straight runs, longer than a point.
+    fn runs(e: &LaidEdge) -> Vec<((f64, f64), (f64, f64))> {
+        e.curves.iter().filter(|c| c[1] == c[0] && c[2] == c[3] && c[0] != c[3]).map(|c| (c[0], c[3])).collect()
+    }
+
+    /// A point within a pixel of an edge as drawn.
+    fn near_curves(e: &LaidEdge, p: (f64, f64)) -> bool {
+        e.curves.iter().any(|c| {
+            if c[1] == c[0] && c[2] == c[3] {
+                // A run: the distance to the segment.
+                let (d, l2) = ((c[3].0 - c[0].0, c[3].1 - c[0].1), (c[3].0 - c[0].0).powi(2) + (c[3].1 - c[0].1).powi(2));
+                let t = if l2 > 0.0 { (((p.0 - c[0].0) * d.0 + (p.1 - c[0].1) * d.1) / l2).clamp(0.0, 1.0) } else { 0.0 };
+                (c[0].0 + d.0 * t - p.0).hypot(c[0].1 + d.1 * t - p.1) <= 1.0
+            } else {
+                (0..=40).any(|k| { let q = on_curve(c, k as f64 / 40.0); (q.0 - p.0).hypot(q.1 - p.1) <= 1.0 })
+            }
+        })
+    }
+
+    /// How much of one line two runs share.
+    fn shared_length(a: &((f64, f64), (f64, f64)), b: &((f64, f64), (f64, f64))) -> f64 {
+        let span = |p: f64, q: f64| (p.min(q), p.max(q));
+        let len = |(a0, a1): (f64, f64), (b0, b1): (f64, f64)| (a1.min(b1) - a0.max(b0)).max(0.0);
+        let flat = |r: &((f64, f64), (f64, f64))| r.0.1 == r.1.1;
+        let upright = |r: &((f64, f64), (f64, f64))| r.0.0 == r.1.0;
+        if flat(a) && flat(b) && (a.0.1 - b.0.1).abs() < 0.5 {
+            len(span(a.0.0, a.1.0), span(b.0.0, b.1.0))
+        } else if upright(a) && upright(b) && (a.0.0 - b.0.0).abs() < 0.5 {
+            len(span(a.0.1, a.1.1), span(b.0.1, b.1.1))
+        } else {
+            0.0
+        }
+    }
+
+    /// Two runs on one line that share more than a pixel of it.
+    fn overlap(a: &((f64, f64), (f64, f64)), b: &((f64, f64), (f64, f64))) -> bool {
+        let span = |p: f64, q: f64| (p.min(q), p.max(q));
+        let shared = |(a0, a1): (f64, f64), (b0, b1): (f64, f64)| a1.min(b1) - a0.max(b0) > 1.0;
+        let flat = |r: &((f64, f64), (f64, f64))| r.0.1 == r.1.1;
+        if flat(a) && flat(b) && (a.0.1 - b.0.1).abs() < 0.5 {
+            return shared(span(a.0.0, a.1.0), span(b.0.0, b.1.0));
+        }
+        let upright = |r: &((f64, f64), (f64, f64))| r.0.0 == r.1.0;
+        upright(a) && upright(b) && (a.0.0 - b.0.0).abs() < 0.5 && shared(span(a.0.1, a.1.1), span(b.0.1, b.1.1))
+    }
+
+    /// `random_graph(seed)` with a shape on most nodes, drawn from a stream of
+    /// its own, so the graph is the same one.
+    fn shaped(seed: u64, src: &str) -> String {
+        let shapes = ["box", "round", "diamond", "cylinder"];
+        let mut out = String::new();
+        for line in src.lines() {
+            out += line;
+            out.push('\n');
+            if let Some(v) = line.strip_prefix("id = \"n").and_then(|r| r.strip_suffix('"')).and_then(|v| v.parse::<u64>().ok()) {
+                let h = (seed * 31 + v).wrapping_mul(0x9E3779B97F4A7C15) >> 59;
+                out += &format!("shape = \"{}\"\n", shapes[h as usize % 4]);
+            }
+        }
+        out
+    }
+
+    /// How far `p` is outside a node's outline (negative inside), worked out
+    /// from the shape, not from the layout's own `inset`.
+    fn off_outline(shape: Shape, r: &Rect, (x, y): (f64, f64)) -> f64 {
+        let (cx, cy) = (r.x + r.w / 2.0, r.y + r.h / 2.0);
+        match shape {
+            Shape::Box => (r.x - x).max(x - r.x - r.w).max(r.y - y).max(y - r.y - r.h),
+            Shape::Diamond => {
+                let (a, b) = (r.w / 2.0, r.h / 2.0);
+                ((x - cx).abs() / a + (y - cy).abs() / b - 1.0) / (1.0 / (a * a) + 1.0 / (b * b)).sqrt()
+            }
+            Shape::Round => {
+                let rad = r.w.min(r.h) / 2.0;
+                let (hx, hy) = (r.w / 2.0 - rad, r.h / 2.0 - rad);
+                let (dx, dy) = (((x - cx).abs() - hx).max(0.0), ((y - cy).abs() - hy).max(0.0));
+                (dx * dx + dy * dy).sqrt() - rad
+            }
+            Shape::Cylinder => {
+                let c = cap(r.w);
+                let side = ((x - r.x).abs().min((x - r.x - r.w).abs()), (r.y + c..=r.y + r.h - c).contains(&y));
+                if side.1 { return (r.x - x).max(x - r.x - r.w); }
+                // The ellipse on the end nearer `p`, and only its outer half.
+                let ey = if y < cy { r.y + c } else { r.y + r.h - c };
+                let (u, v) = ((x - cx) / (r.w / 2.0), (y - ey) / c);
+                let e = u * u + v * v - 1.0;
+                let grad = ((2.0 * u / (r.w / 2.0)).powi(2) + (2.0 * v / c).powi(2)).sqrt();
+                if (y - ey) * (y - cy) < 0.0 { f64::NAN } else { e / grad.max(1e-9) }
+            }
+        }
+    }
+
+    #[test]
+    fn the_outline_is_what_the_test_takes_it_to_be() {
+        let r = Rect { x: 0.0, y: 0.0, w: 100.0, h: 40.0 };
+        for shape in [Shape::Box, Shape::Round, Shape::Diamond, Shape::Cylinder] {
+            for down in [false, true] {
+                let (lo, len) = room(shape, &r, down);
+                for k in 0..=10 {
+                    let c = lo + len * k as f64 / 10.0;
+                    let d = inset(shape, &r, down, c);
+                    for p in if down { [(c, d), (c, r.h - d)] } else { [(d, c), (r.w - d, c)] } {
+                        assert!(off_outline(shape, &r, p).abs() < 0.01, "{shape:?} down {down} at {p:?}: {}", off_outline(shape, &r, p));
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn edges_that_swap_lines_in_one_gap_never_share_one() {
+        // Each of these, before, had two edges trade two lines less than a pixel
+        // apart in one gap, and run together on one of them.
+        for (seed, with_shapes) in [(4282, true), (7275, false), (11726, false), (14879, false), (17915, false)] {
+            let graph = if with_shapes { shaped(seed, &random_graph(seed)) } else { random_graph(seed) };
+            let g = parse(&format!("kind = \"flow\"\ntitle = \"t\"\n{ORTH}{graph}")).unwrap();
+            let l = layout(&g.graph).unwrap();
+            let pairs: Vec<_> = l.edges.iter().zip(&g.graph.edges).collect();
+            for (i, (e, ge)) in pairs.iter().enumerate() {
+                for (o, oe) in &pairs[i + 1..] {
+                    let joined = oe.to == ge.to && oe.tone == ge.tone && oe.style == ge.style;
+                    let shared = runs(e).iter().any(|a| runs(o).iter().any(|b| overlap(a, b)));
+                    assert!(joined || !shared, "seed {seed}: {}->{} and {}->{} run along one line", ge.from, ge.to, oe.from, oe.to);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn random_graphs_keep_every_invariant() {
+        let mut broken = vec![];
+        let (mut steps, mut shaped_steps) = (0, 0);
+        let cases = (0..400).flat_map(|s| [(s, "curved", false), (s, "orthogonal", false), (s, "curved", true), (s, "orthogonal", true)]);
+        for (seed, routing, with_shapes) in cases {
+            let graph = if with_shapes { shaped(seed, &random_graph(seed)) } else { random_graph(seed) };
+            let src = format!("kind = \"flow\"\ntitle = \"t\"\nrouting = \"{routing}\"\n{graph}");
+            let g = parse(&src).unwrap();
+            let l = layout(&g.graph).unwrap();
+            let steps = if with_shapes { &mut shaped_steps } else { &mut steps };
+            let shapes = if with_shapes { " shaped" } else { "" };
+            let mut fail = |what: String| broken.push(format!("seed {seed} {routing}{shapes}: {what}"));
+            for (i, (r, n)) in l.nodes.iter().enumerate() {
+                for (o, m) in &l.nodes[i + 1..] {
+                    if r.intersects(o) { fail(format!("{} overlaps {}", n.id, m.id)); }
+                }
+                for (j, (gr, ..)) in l.groups.iter().enumerate() {
+                    let member = n.group.as_deref() == Some(g.graph.groups[j].id.as_str());
+                    // Half a gap of clear space around a box that is not the node's.
+                    let m = GAP_CROSS / 2.0;
+                    let around = Rect { x: gr.x - m, y: gr.y - m, w: gr.w + 2.0 * m, h: gr.h + 2.0 * m };
+                    if member != gr.contains(r) || (!member && around.intersects(r)) { fail(format!("group {j} and node {}", n.id)); }
+                }
+            }
+            let labels: Vec<Rect> = l.edges.iter().filter_map(|e| e.label.as_ref().map(|(x, y, t)| label_rect(*x, *y, t))).collect();
+            for (i, lr) in labels.iter().enumerate() {
+                for (r, n) in &l.nodes {
+                    if lr.intersects(r) { fail(format!("a label is on {}", n.id)); }
+                }
+                for o in &labels[i + 1..] {
+                    if lr.intersects(o) { fail("two labels overlap".into()); }
+                }
+            }
+            let down = g.graph.direction == Direction::Down;
+            let cross = |p: (f64, f64)| if down { p.0 } else { p.1 };
+            let main = |p: (f64, f64)| if down { p.1 } else { p.0 };
+            let pairs: Vec<(&LaidEdge, &crate::model::Edge)> = l.edges.iter().zip(&g.graph.edges).collect();
+            for (i, &(e, ge)) in pairs.iter().enumerate() {
+                let to = at(&l, &ge.to);
+                let (first, last) = (e.curves[0], e.curves[e.curves.len() - 1]);
+                let straight = |c: &[(f64, f64); 4]| c.iter().all(|p| cross(*p) == cross(c[0]));
+                if !straight(&first) || (e.head && !straight(&last)) || cross(last[2]) != cross(last[3]) {
+                    fail(format!("{}->{} meets a box or an edge at an angle", ge.from, ge.to));
+                }
+                let same = |o: &(&LaidEdge, &crate::model::Edge)| o.1.to == ge.to && o.1.tone == ge.tone && o.1.style == ge.style;
+                if !e.head {
+                    // It ends on the run of a head edge into the same node, in its tone and style.
+                    let on_run = pairs.iter().any(|o| o.0.head && same(o) && o.0.curves.iter().any(|c| c[0] == last[3] || (routing == "orthogonal" && near_curves(o.0, last[3]))));
+                    if !on_run {
+                        fail(format!("{}->{} has no arrowhead and meets none", ge.from, ge.to));
+                    }
+                }
+                for o in &pairs[i + 1..] {
+                    let end = |x: &LaidEdge| x.curves[x.curves.len() - 1][3];
+                    if e.head && o.0.head && same(o) && main(end(e)) == main(end(o.0)) {
+                        fail(format!("{}->{} and {}->{} have two arrowheads on one side of {}", ge.from, ge.to, o.1.from, o.1.to, ge.to));
+                    }
+                }
+                // No piece doubles back on the one before it.
+                let way = |a: (f64, f64), b: (f64, f64)| (b.0 - a.0, b.1 - a.1);
+                for w in e.curves.windows(2) {
+                    let out = if w[0][3] != w[0][2] { way(w[0][2], w[0][3]) } else { way(w[0][0], w[0][3]) };
+                    let on = if w[1][1] != w[1][0] { way(w[1][0], w[1][1]) } else { way(w[1][0], w[1][3]) };
+                    if out.0 * on.0 + out.1 * on.1 < -0.01 {
+                        fail(format!("{}->{} doubles back: {:?} then {:?}", ge.from, ge.to, w[0], w[1]));
+                    }
+                }
+                // No curve overshoots its two ends across the arrows.
+                for c in &e.curves {
+                    let (lo, hi) = (cross(c[0]).min(cross(c[3])) - 0.01, cross(c[0]).max(cross(c[3])) + 0.01);
+                    if [c[1], c[2]].iter().any(|p| cross(*p) < lo || cross(*p) > hi) {
+                        fail(format!("{}->{} overshoots: {c:?}", ge.from, ge.to));
+                    }
+                }
+                if routing == "orthogonal" {
+                    // Each piece is a straight run along one axis, or a corner that turns by one.
+                    for c in &e.curves {
+                        let run = c.iter().all(|p| p.0 == c[0].0) || c.iter().all(|p| p.1 == c[0].1);
+                        let d = (c[3].0 - c[0].0).abs();
+                        let corner = d <= CORNER + 0.01 && ((c[3].1 - c[0].1).abs() - d).abs() < 0.01;
+                        if !run && !corner {
+                            fail(format!("{}->{} has a piece that is neither a run nor a corner: {c:?}", ge.from, ge.to));
+                        }
+                    }
+                    // A step across shorter than JOG, between two runs along the arrows: counted.
+                    let mut across = 0.0f64;
+                    for c in &e.curves {
+                        if c[1] == c[0] && c[2] == c[3] && cross(c[0]) == cross(c[3]) {
+                            if across.abs() > 0.01 && across.abs() < JOG { *steps += 1; }
+                            across = 0.0;
+                        } else {
+                            across += cross(c[3]) - cross(c[0]);
+                        }
+                    }
+                    // An edge without a head joins the one that draws it: they share no
+                    // more than a corner's length of line.
+                    if !e.head {
+                        let shared: f64 = pairs.iter().filter(|o| o.0.head && same(o)).map(|o| {
+                            runs(e).iter().map(|a| runs(o.0).iter().map(|b| shared_length(a, b)).sum::<f64>()).sum::<f64>()
+                        }).sum();
+                        if shared > CORNER + 0.01 {
+                            fail(format!("{}->{} runs {shared} along the shared line", ge.from, ge.to));
+                        }
+                    }
+                    // An arrowhead has a straight run before it, longer than the head.
+                    if e.head {
+                        let mut run = 0.0;
+                        for c in e.curves.iter().rev() {
+                            if !(c[1] == c[0] && c[2] == c[3]) || (cross(c[0]) - cross(last[3])).abs() > 0.01 { break; }
+                            run += (main(c[3]) - main(c[0])).abs();
+                        }
+                        if run < LANE_HEAD - CORNER - 2.0 - 0.01 {
+                            fail(format!("{}->{} has {run} of straight line before its arrowhead", ge.from, ge.to));
+                        }
+                    }
+                    // No two edges share a stretch of one line: each turn has its own lane.
+                    // Edges that share an arrowhead join onto one line on purpose.
+                    for o in &pairs[i + 1..] {
+                        if !same(o) && runs(e).iter().any(|a| runs(o.0).iter().any(|b| overlap(a, b))) {
+                            fail(format!("{}->{} and {}->{} run along the same line", ge.from, ge.to, o.1.from, o.1.to));
+                        }
+                    }
+                }
+                // A label sits in a group's box when both its edge's ends are in the
+                // group, and clear of the box when not.
+                if let Some((x, y, t)) = &e.label {
+                    let lr = label_rect(*x, *y, t);
+                    let group_of = |id: &str| g.graph.nodes.iter().find(|n| n.id == id).and_then(|n| n.group.clone());
+                    let (ga, gb) = (group_of(&ge.from), group_of(&ge.to));
+                    for (j, (gr, ..)) in l.groups.iter().enumerate() {
+                        let id = Some(g.graph.groups[j].id.clone());
+                        let own = ga == id && gb == id;
+                        if own != gr.contains(&lr) || (!own && gr.intersects(&lr)) {
+                            fail(format!("{}->{}'s label and group {}", ge.from, ge.to, g.graph.groups[j].id));
+                        }
+                    }
+                }
+                // Every edge starts on its own node's outline, and an arrowhead
+                // ends 2 short of it, along the arrows.
+                let node = |id: &str| l.nodes.iter().find(|(_, n)| n.id == id).unwrap();
+                let (from, fnode) = node(&ge.from);
+                let off = off_outline(fnode.shape, from, first[0]);
+                if !(-0.01..=0.01).contains(&off) {
+                    fail(format!("{}->{} starts {off} from its node", ge.from, ge.to));
+                }
+                let (x, y) = last[3];
+                let inward = |r: &Rect, m: f64| if m < main((r.x + r.w / 2.0, r.y + r.h / 2.0)) { 2.0 } else { -2.0 };
+                let tip = if down { (x, y + inward(to, y)) } else { (x + inward(to, x), y) };
+                let gap = off_outline(node(&ge.to).1.shape, to, tip);
+                if e.head && !(-0.01..=0.01).contains(&gap) {
+                    fail(format!("{}->{} ends {} from its node", ge.from, ge.to, gap + 2.0));
+                }
+                for (r, n) in &l.nodes {
+                    if n.id == ge.from || n.id == ge.to { continue; }
+                    if e.curves.iter().any(|c| (0..=20).any(|k| inside(r, on_curve(c, k as f64 / 20.0)))) {
+                        fail(format!("{}->{} runs through {}", ge.from, ge.to, n.id));
+                    }
+                }
+            }
+            // The ends on one side of a box keep apart, and clear of its corners:
+            // SLOT_GAP and CORNER_ROOM where the side has room, an even spread where not.
+            let mut sides: BTreeMap<(usize, bool), Vec<f64>> = BTreeMap::new();
+            let mut tails: BTreeMap<(usize, bool), usize> = BTreeMap::new(); // ends there that are not arrowheads
+            for (e, ge) in &pairs {
+                let k = |id: &str| l.nodes.iter().position(|(_, n)| n.id == id).unwrap();
+                let mut ends = vec![(e.curves[0][0], k(&ge.from), false)];
+                if e.head {
+                    ends.push((e.curves[e.curves.len() - 1][3], k(&ge.to), true));
+                }
+                for (p, k, is_head) in ends {
+                    let r = &l.nodes[k].0;
+                    let tail = main(p) > main((r.x + r.w / 2.0, r.y + r.h / 2.0));
+                    sides.entry((k, tail)).or_default().push(cross(p));
+                    if !is_head {
+                        *tails.entry((k, tail)).or_default() += 1;
+                    }
+                }
+            }
+            for ((k, side), mut ends) in sides {
+                // The stretch of the side that ends may use: all of a box's.
+                let (lo, len) = room(l.nodes[k].1.shape, &l.nodes[k].0, down);
+                ends.sort_by(f64::total_cmp);
+                ends.dedup_by(|a, b| (*a - *b).abs() < 0.01);
+                let n = ends.len();
+                // Stated here, not read from SLOT_GAP and CORNER_ROOM, so a change to them shows.
+                let apart = if n > 1 { 12.0f64.min(len * 0.76 / (n - 1) as f64) } else { 0.0 };
+                let room = 10.0f64.min(len * 0.12);
+                if routing == "orthogonal" && ends.windows(2).any(|w| w[1] - w[0] < apart - 0.01) {
+                    fail(format!("ends on a side of {} closer than {apart}: {ends:?}", l.nodes[k].1.id));
+                }
+                if ends.iter().any(|c| *c < lo + room - 0.01 || *c > lo + len - room + 0.01) {
+                    fail(format!("an end within {room} of a corner of {}: {ends:?}", l.nodes[k].1.id));
+                }
+                // On a diamond, the middle three fifths of the side, clear of the far corners.
+                let r = &l.nodes[k].0;
+                let (mid, half) = if down { (r.x + r.w / 2.0, r.w / 2.0) } else { (r.y + r.h / 2.0, r.h / 2.0) };
+                if l.nodes[k].1.shape == Shape::Diamond && ends.iter().any(|c| (c - mid).abs() > 0.6 * half + 0.01) {
+                    fail(format!("an end near a far corner of diamond {}: {ends:?}", l.nodes[k].1.id));
+                }
+                // Routed orthogonally, arrowheads alone on a side are centred on it,
+                // to within the step they may take to keep a line straight.
+                let mean = ends.iter().sum::<f64>() / n as f64;
+                if routing == "orthogonal" && !tails.contains_key(&(k, side)) && (mean - (lo + len / 2.0)).abs() >= 4.0 {
+                    fail(format!("arrowheads on a side of {} off centre: {ends:?}, centre {}", l.nodes[k].1.id, lo + len / 2.0));
+                }
+            }
+        }
+        assert!(broken.is_empty(), "{} problems:\n{}", broken.len(), broken.join("\n"));
+        // Routed orthogonally, a step of a pixel or two is left only where both
+        // ends and everything between are pinned: 40 of some 3,000 edges (26
+        // before jammed nodes moved as blocks, which leaves layouts more even);
+        // 42 without moving single ends, 57 without levelling the ends. Placing
+        // by medians (a fan sits over its middle branch) took it from 31 to 40
+        // here, but over seeds 0..5000 it is level: 433 and 470 with shapes,
+        // against 452 and 454 before. A ratchet: lower it when a change brings
+        // the count down.
+        assert!(steps <= 40, "{steps} small steps across");
+        // The same graphs with shapes: 39.
+        assert!(shaped_steps <= 39, "{shaped_steps} small steps across, with shapes");
+    }
+
+    #[test]
+    fn edges_into_one_node_share_an_arrowhead_by_tone_and_style() {
+        // a, b, c and d all feed t; a and b alike, c dashed, d red: three arrowheads, not four.
+        let l = laid("[[node]]\nid = \"a\"\n[[node]]\nid = \"b\"\n[[node]]\nid = \"c\"\n[[node]]\nid = \"d\"\n[[node]]\nid = \"t\"\n[[edge]]\nfrom = \"a\"\nto = \"t\"\n[[edge]]\nfrom = \"b\"\nto = \"t\"\n[[edge]]\nfrom = \"c\"\nto = \"t\"\nstyle = \"dashed\"\n[[edge]]\nfrom = \"d\"\nto = \"t\"\ntone = \"bad\"\n");
+        assert_eq!(l.edges.iter().map(|e| e.head).collect::<Vec<_>>(), [true, false, true, true]);
+        let end = |e: &LaidEdge| e.curves[e.curves.len() - 1][3];
+        assert!(l.edges[0].curves.iter().any(|c| c[0] == end(&l.edges[1])), "b meets a's run");
+        assert_ne!(end(&l.edges[0]), end(&l.edges[2]), "the dashed edge has its own place on t");
+    }
+
+    #[test]
+    fn a_tag_makes_room_for_itself() {
+        let plain = node_size(&parse("kind = \"flow\"\ntitle = \"t\"\n[[node]]\nid = \"a\"\n").unwrap().graph.nodes[0]);
+        let tagged = node_size(&parse("kind = \"flow\"\ntitle = \"t\"\n[[node]]\nid = \"a\"\ntag = \"a rather long tag\"\n").unwrap().graph.nodes[0]);
+        assert!(tagged.1 > plain.1 + TAG && tagged.0 > plain.0 + 60.0, "{plain:?} {tagged:?}");
+    }
+
+    #[test]
+    fn a_cycle_is_laid_out_and_its_closing_edge_drawn() {
+        let l = laid(&format!("{CHAIN}[[edge]]\nfrom = \"c\"\nto = \"a\"\n"));
+        assert!(at(&l, "a").x < at(&l, "c").x, "the edge back to a does not move a");
+        assert_eq!(l.edges.len(), 3);
+        assert!(l.h > at(&l, "a").h + 10.0, "the bowed edge has room below the nodes");
+    }
+
+    #[test]
+    fn a_fan_in_target_is_centred_on_its_sources() {
+        let l = laid("[[node]]\nid = \"a\"\n[[node]]\nid = \"b\"\n[[node]]\nid = \"c\"\n[[node]]\nid = \"t\"\n[[edge]]\nfrom = \"a\"\nto = \"t\"\n[[edge]]\nfrom = \"b\"\nto = \"t\"\n[[edge]]\nfrom = \"c\"\nto = \"t\"\n");
+        let (b, t) = (at(&l, "b"), at(&l, "t"));
+        assert!(((b.y + b.h / 2.0) - (t.y + t.h / 2.0)).abs() < 0.5, "{b:?} {t:?}");
+    }
+
+    #[test]
+    fn nodes_in_a_layer_never_overlap_and_groups_hold_their_nodes() {
+        let l = laid("[[group]]\nid = \"g\"\n[[node]]\nid = \"a\"\ngroup = \"g\"\n[[node]]\nid = \"x\"\n[[node]]\nid = \"b\"\ngroup = \"g\"\n");
+        for (i, (r, _)) in l.nodes.iter().enumerate() {
+            for (o, _) in &l.nodes[i + 1..] {
+                assert!(!r.intersects(o), "{r:?} {o:?}");
+            }
+        }
+        let g = &l.groups[0].0;
+        assert!(g.contains(at(&l, "a")) && g.contains(at(&l, "b")) && !g.intersects(at(&l, "x")), "the group's nodes were kept together: {:?}", l.nodes);
+    }
+
+    #[test]
+    fn a_wide_edge_label_widens_the_gap_it_sits_in() {
+        let short = laid(&CHAIN.replace("to = \"b\"", "to = \"b\"\nlabel = \"x\""));
+        let long = laid(&CHAIN.replace("to = \"b\"", "to = \"b\"\nlabel = \"a label much wider than the gap\""));
+        let gap = |l: &Laid| at(l, "b").x - (at(l, "a").x + at(l, "a").w);
+        assert!(gap(&long) > gap(&short) + 60.0, "{} {}", gap(&long), gap(&short));
+    }
+
+    const ORTH: &str = "routing = \"orthogonal\"\n";
+
+    #[test]
+    fn turns_that_cannot_touch_share_a_lane() {
+        // a fans out to four nodes. The two outer turns head away from each
+        // other, so they share the first lane, as a person would draw them; the
+        // inner two share the next, so neither crosses the outer one beside it.
+        let mut src = String::from(ORTH);
+        src += "[[node]]\nid = \"a\"\n";
+        for t in ["b", "c", "d", "e"] {
+            src += &format!("[[node]]\nid = \"{t}\"\n[[edge]]\nfrom = \"a\"\nto = \"{t}\"\n");
+        }
+        let l = laid(&src);
+        // An edge's lane: where its first turn comes out of its first corner.
+        let lane: Vec<f64> = l.edges.iter().map(|e| e.curves.iter().find(|c| c[0].1 != c[3].1).map(|c| c[3].0).expect("each edge turns")).collect();
+        assert_eq!(lane[0], lane[3], "the outer turns, {lane:?}");
+        assert!(lane[1] >= lane[0] + LANE - 0.01, "the inner turn after the outer one, {lane:?}");
+        // And the inner two level with each other: neither waits on the other's way.
+        assert_eq!(lane[1], lane[2], "the inner turns, {lane:?}");
+        let a = at(&l, "a");
+        assert!(lane[0] >= a.x + a.w + LANE_END - 0.01, "{lane:?} {a:?}");
+    }
+
+    #[test]
+    fn a_fan_never_crosses_itself() {
+        // Nested turns heading the same way: the outer one turns first, on
+        // either side of the source, so no branch cuts across another.
+        for direction in ["right", "down"] {
+            let l = laid(&format!("{ORTH}direction = \"{direction}\"\nedges = [\"a -> b\", \"a -> c\", \"a -> d\", \"a -> e\"]\n[nodes]\na = \"Source\"\nb = \"One\"\nc = \"Two\"\nd = \"Three\"\ne = \"Four\"\n"));
+            let cross = |a: &((f64, f64), (f64, f64)), b: &((f64, f64), (f64, f64))| {
+                let (h, v) = if a.0.1 == a.1.1 && b.0.0 == b.1.0 { (a, b) } else if b.0.1 == b.1.1 && a.0.0 == a.1.0 { (b, a) } else { return false };
+                let within = |x: f64, p: f64, q: f64| p.min(q) + 0.01 < x && x < p.max(q) - 0.01;
+                within(v.0.0, h.0.0, h.1.0) && within(h.0.1, v.0.1, v.1.1)
+            };
+            for i in 0..4 {
+                for k in i + 1..4 {
+                    let hit = runs(&l.edges[i]).iter().any(|a| runs(&l.edges[k]).iter().any(|b| cross(a, b)));
+                    assert!(!hit, "{direction}: edges {i} and {k} cross");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_long_edge_runs_level_when_nothing_is_in_the_way() {
+        // a -> d passes two layers; with nothing beside it there, it runs level.
+        let l = laid(&format!("{ORTH}{CHAIN}[[node]]\nid = \"d\"\n[[edge]]\nfrom = \"c\"\nto = \"d\"\n[[edge]]\nfrom = \"a\"\nto = \"d\"\n"));
+        let e = &l.edges[3];
+        let flats: Vec<f64> = e.curves.iter().filter(|c| c[0].1 == c[3].1 && c[0].0 != c[3].0).map(|c| c[0].1).collect();
+        let mut levels = flats.clone();
+        levels.dedup();
+        // Out beside b and c, along there, and back: no step between b's layer and c's.
+        assert!(levels.len() <= 3, "a -> d steps more than out and back: {flats:?}");
+    }
+
+    #[test]
+    fn curved_is_the_default_and_draws_no_corners() {
+        let curved = laid(CHAIN);
+        assert_eq!(curved.edges.len(), laid(&format!("routing = \"curved\"\n{CHAIN}")).edges.len());
+        let fan = "[[node]]\nid = \"a\"\n[[node]]\nid = \"b\"\n[[node]]\nid = \"c\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\n[[edge]]\nfrom = \"a\"\nto = \"c\"\n";
+        let axis = |c: &[(f64, f64); 4]| c.iter().all(|p| p.0 == c[0].0) || c.iter().all(|p| p.1 == c[0].1);
+        assert!(laid(fan).edges.iter().any(|e| e.curves.iter().any(|c| !axis(c))), "curved bends");
+        let orth = laid(&format!("{ORTH}{fan}"));
+        let corner = |c: &[(f64, f64); 4]| (c[3].0 - c[0].0).abs() <= CORNER + 0.01 && ((c[3].0 - c[0].0).abs() - (c[3].1 - c[0].1).abs()).abs() < 0.01;
+        assert!(orth.edges.iter().all(|e| e.curves.iter().all(|c| axis(c) || corner(c))), "orthogonal only runs and turns");
+    }
+
+    #[test]
+    fn an_end_sits_level_with_what_it_heads_for() {
+        // a is tall; b and c beside it fit within its side: two straight lines.
+        let src = format!("{ORTH}[[node]]\nid = \"a\"\nlabel = \"a\\nb\\nc\\nd\"\n[[node]]\nid = \"b\"\n[[node]]\nid = \"c\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\n[[edge]]\nfrom = \"a\"\nto = \"c\"\n");
+        let l = laid(&src);
+        let (a, b, c) = (at(&l, "a"), at(&l, "b"), at(&l, "c"));
+        assert!(b.y > a.y && c.y + c.h < a.y + a.h, "the test needs b and c beside a: {a:?} {b:?} {c:?}");
+        for e in &l.edges {
+            assert!(e.curves.iter().all(|c| c[0].1 == c[3].1 && c[1].1 == c[0].1), "not straight: {:?}", e.curves);
+        }
+    }
+
+    #[test]
+    fn a_joining_edge_ends_on_the_head_line_not_in_its_corner() {
+        // Found among 5,000 random graphs: an edge that meets the head's line just
+        // before the head turns stops short of the turn.
+        let src = format!("kind = \"flow\"\ntitle = \"t\"\n{ORTH}{}", random_graph(748));
+        let g = parse(&src).unwrap();
+        let l = layout(&g.graph).unwrap();
+        let pairs: Vec<_> = l.edges.iter().zip(&g.graph.edges).collect();
+        for (e, ge) in &pairs {
+            if e.head { continue; }
+            let end = e.curves[e.curves.len() - 1][3];
+            let joins = pairs.iter().any(|(o, og)| o.head && og.to == ge.to && og.tone == ge.tone && og.style == ge.style && near_curves(o, end));
+            assert!(joins, "{}->{} ends off its head's line", ge.from, ge.to);
+        }
+    }
+
+    #[test]
+    fn groups_close_up_on_what_they_are_joined_to() {
+        // The checkout box is joined only to the platform: it slides up to it,
+        // leaving room only for the labels between them.
+        for routing in ["curved", "orthogonal"] {
+            for direction in ["right", "down"] {
+                let src = COMPONENTS.replacen("kind = \"flow\"\n", &format!("kind = \"flow\"\nrouting = \"{routing}\"\ndirection = \"{direction}\"\n"), 1);
+                let g = parse(&src).unwrap().graph;
+                let l = layout(&g).unwrap();
+                let down = direction == "down";
+                let box_of = |id: &str| l.groups[g.groups.iter().position(|x| x.id == id).unwrap()].0;
+                let (host, boxed) = (box_of("platform"), box_of("checkout"));
+                let gap = if down { boxed.x - (host.x + host.w) } else { boxed.y - (host.y + host.h) };
+                // The widest label of an edge between the two, across the gap.
+                let widest = l.edges.iter().zip(&g.edges).filter(|(_, e)| ["checks out", "all partner calls", "message queue"].contains(&e.label.as_deref().unwrap_or(""))).map(|(e, _)| {
+                    let (x, y, t) = e.label.clone().unwrap();
+                    let r = label_rect(x, y, &t);
+                    if down { r.w } else { r.h }
+                }).fold(0.0, f64::max);
+                assert!(gap <= widest + 2.0 * GAP_CROSS + 0.5, "{routing} {direction}: {gap} between the platform and checkout, for labels {widest} across");
+            }
+        }
+    }
+
+    #[test]
+    fn groups_in_different_layers_line_up() {
+        // a, in g, feeds b, which feeds c, in h: h shares no layer with g, so it
+        // slides level with it and the chain runs straight.
+        let l = laid("[[group]]\nid = \"g\"\n[[group]]\nid = \"h\"\n[[node]]\nid = \"a\"\ngroup = \"g\"\n[[node]]\nid = \"b\"\n[[node]]\nid = \"c\"\ngroup = \"h\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\n[[edge]]\nfrom = \"b\"\nto = \"c\"\n");
+        let mid = |r: &Rect| r.y + r.h / 2.0;
+        assert!((mid(at(&l, "a")) - mid(at(&l, "c"))).abs() < 1.0, "{:?} {:?}", at(&l, "a"), at(&l, "c"));
+    }
+
+    #[test]
+    fn a_joining_edge_counts_in_the_order_of_lanes() {
+        // Found among 5,000 random graphs: an edge that joins another's arrowhead
+        // turns in that edge's lane, and the lanes are ordered as if it were there;
+        // also when it is drawn back, so its own line is where its turn ends (3890).
+        // 765 and 6573 catch a forward joining edge left out of the order.
+        for seed in [765, 3890, 6573] {
+            let src = format!("kind = \"flow\"\ntitle = \"t\"\n{ORTH}{}", random_graph(seed));
+            let g = parse(&src).unwrap();
+            let l = layout(&g.graph).unwrap();
+            let pairs: Vec<_> = l.edges.iter().zip(&g.graph.edges).collect();
+            for (k, (e, ge)) in pairs.iter().enumerate() {
+                for (o, og) in &pairs[k + 1..] {
+                    let same = og.to == ge.to && og.tone == ge.tone && og.style == ge.style;
+                    let shared = runs(e).iter().any(|a| runs(o).iter().any(|b| overlap(a, b)));
+                    assert!(same || !shared, "seed {seed}: {}->{} and {}->{} run along one line", ge.from, ge.to, og.from, og.to);
+                }
+            }
+        }
+    }
+}

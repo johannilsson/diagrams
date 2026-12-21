@@ -1,0 +1,41 @@
+# A request through a cache, with the retry that loops back.
+kind = "flow"
+title = "A request goes through the cache to the database; a miss fills the cache, and a timeout retries."
+
+[[node]]
+id = "client"
+label = "Client"
+[[node]]
+id = "cache"
+label = "Cache"
+note = "30 s TTL"
+tone = "accent"
+[[node]]
+id = "db"
+label = "Database"
+[[node]]
+id = "queue"
+label = "Retry queue"
+tone = "warn"
+
+[[edge]]
+from = "client"
+to = "cache"
+label = "GET"
+[[edge]]
+from = "cache"
+to = "db"
+label = "miss"
+tone = "accent"
+[[edge]]
+from = "db"
+to = "queue"
+label = "timeout"
+tone = "warn"
+style = "dashed"
+[[edge]]
+from = "queue"
+to = "cache"
+label = "retry"
+tone = "warn"
+style = "dashed"

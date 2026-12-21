@@ -1,0 +1,260 @@
+# diagrams
+
+Diagrams as data. A small TOML file describes the boxes, groups and labelled arrows, and
+`diagrams` lays them out and writes one self-contained SVG. No browser, no JavaScript, and
+nothing to load where the picture is shown: commit the SVG next to its source, and GitHub,
+a docs site or a page shows it as an image.
+
+![Before and after: who calls the payment SDK](examples/before-after.svg)
+
+Four kinds of diagram, each with a layout of its own rather than one general engine:
+
+| Kind | Draws | Example |
+|---|---|---|
+| `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [request](examples/request.toml), [components](examples/components.toml), [orthogonal](examples/components-orthogonal.toml), [decision](examples/decision.toml), [terminal](examples/terminal.toml) |
+| `compare` | two or more flows side by side, each under a title, a line under each | [before-after](examples/before-after.toml) |
+| `line` | stops on one track in order, notes under them, arcs between them | [deploy](examples/deploy.toml) |
+| `stack` | layers from top to bottom | [layers](examples/layers.toml) |
+
+`flow` with groups and tags makes a component diagram in the spirit of C4: boundaries,
+what each part is, what it does, and what the parts say to each other, without C4's
+full notation.
+
+![An online shop's components](examples/components.svg)
+
+The same diagram with `routing = "orthogonal"`: every edge runs along the axes and turns
+with a rounded corner.
+
+![An online shop's components, routed orthogonally](examples/components-orthogonal.svg)
+
+Nodes take a `shape`, so a flowchart reads as one: a pill to start and end, a diamond
+for a decision, a cylinder for a store.
+
+![A flowchart: request, cache check, database](examples/decision.svg)
+
+## Use
+
+```sh
+cargo install --path .
+diagrams render flow.toml            # the SVG on stdout
+diagrams render flow.toml -o out.svg
+diagrams build docs/*.toml           # each as docs/<name>.svg beside its source
+diagrams check docs/*.toml           # exit 1 if an SVG is missing or out of date (for CI)
+```
+
+Exit status: 0 done, 1 a diagram is wrong or out of date (the message names the file and
+what is wrong), 2 a usage error.
+
+## The format
+
+Every document has a `kind` and a `title`. The title is one sentence saying what the
+picture shows: it becomes the SVG's `<title>` and `aria-label`, so screen readers and
+search see it.
+
+```toml
+kind = "flow"
+title = "A request goes through the cache to the database; a miss fills the cache."
+direction = "right"        # flow and compare panels: "right" (default) or "down"
+routing = "curved"         # flow and compare: "curved" (default) or "orthogonal"; a
+                           # compare's panels take it from the top unless they set their own
+theme = "auto"             # "auto" (default) or "inherit"; see Themes
+background = false         # fill the picture with the theme's background
+
+[[node]]
+id = "cache"               # what edges and groups refer to
+label = "Cache"            # defaults to the id; "\n" starts a new line
+tag = "service"            # flow and compare: what it is, in small capitals under the label
+note = "30 s TTL"          # smaller, muted text under that
+tone = "accent"            # see Tones
+shape = "box"              # flow and compare: "box" (default), "round", "diamond" or "cylinder"
+group = "core"             # flow and compare: the [[group]] it is drawn inside
+
+[[edge]]
+from = "client"
+to = "cache"
+label = "GET"
+tone = "plain"
+style = "solid"            # or "dashed"
+
+[[group]]                  # flow and compare
+id = "core"
+label = "The service"
+tone = "plain"
+```
+
+### The short form
+
+The same diagram, written shorter: nodes and groups as `id = "Label"` or `id = { ... }`
+under `[nodes]` and `[groups]`, in the order written, and each edge as one string.
+
+```toml
+kind = "flow"
+title = "A request goes through the cache to the database; a miss fills the cache."
+
+edges = [
+  "client -> cache: GET",            # solid
+  "cache ..> db [accent]: miss",     # ..> is dashed; [tone] is optional
+]
+
+[groups]
+core = "The service"
+
+[nodes]
+client = "Client"
+cache = { label = "Cache", note = "30 s TTL", tone = "accent", group = "core" }
+db = { label = "Database", tag = "postgres", group = "core" }
+```
+
+An edge string is `from -> to` or `from ..> to`, then an optional `[tone]`, then an
+optional `: label`; the label is everything after the first colon. Put `edges` above
+the first `[table]` line: in TOML, every key after one belongs to that table. The two
+forms mix, short entries first. In `compare`, each `[[panel]]` takes `edges = [...]`
+and `[panel.nodes]`, `[panel.groups]`. `examples/components.toml` is written this way.
+
+Unknown keys and values are errors, not ignored, so a typo shows up at once. So are an edge
+to a node that does not exist, an edge from a node to itself, two nodes with one id, a group
+with no nodes, and a key the kind does not draw (`tag` on a `stack`, say).
+
+### `flow`
+
+Nodes are placed in layers: each node one layer after the longest path that reaches it.
+An edge that closes a cycle does not count for layering; it is routed like any other edge
+and drawn back. Within a layer, nodes are ordered to keep edges short.
+
+- An edge that passes a layer goes around the nodes in it, never through them.
+- Labels have layers of their own between the node layers, and are placed like small
+  nodes, so a label never sits on a node, a group's border or another label.
+- Each group is one band across the layers it spans, so its box holds its own nodes and
+  the labels of its own edges, and no others, even when other nodes share its layers. A
+  node joined to a group sits beside it, and the label of an edge between two groups sits
+  between them.
+- Groups then close up: each slides whole toward what it is joined to, as far as the
+  nodes, labels and boxes that share its layers allow.
+- Nodes packed against each other in a layer move as one block, so a fan of edges
+  balances about the node it leaves: the middle branch of three runs straight across,
+  and the node sits over it, whatever the widths of the boxes and labels beside it.
+- Arrows leave and meet boxes square, and curves never overshoot the points they pass.
+- Edges that arrive at one node in the same tone and style meet just before it and share
+  one arrowhead; an edge in another tone or style keeps its own, so colour keeps its meaning.
+- Routed orthogonally, edges run along the axes, and each turn in a gap between layers
+  has a lane of its own, so two edges never run along one line; turns that could never
+  touch share one, so a fan's outer branches turn level. Nested turns that head the same
+  way take the outer one first, so a fan never crosses itself. A gap too narrow for its
+  lanes is widened. A long edge runs level wherever nothing in a layer is in the way, ends
+  move level with what they head for where the side of the box allows, and every
+  arrowhead has a straight run before it. Arrowheads that meet a side alone, with no
+  edge leaving from it, sit at its middle, spread evenly if there are several; one moves
+  off the middle by less than 4 px only where that saves its line a step. Edges that share an arrowhead join like
+  branches: one turns onto the other's line and stops there. Two edges that trade lines
+  in one gap, each turning onto the line the other leaves, would run together on one
+  of them in any order of lanes; one of the lines moves a lane over first, so they
+  cross once instead.
+
+- A node's `shape` is its outline: `box`, `round` (a pill, for a start or an end),
+  `diamond` (a decision) or `cylinder` (a store). The box around it is what the layout
+  places; edges end on the outline itself, still square along the arrows. Ends keep to
+  the middle of a diamond's side and off the curved part of a pill's or a cylinder's,
+  so no line meets an outline nearly along it.
+
+These hold for every graph, not only the examples: a test lays out hundreds of random
+graphs, each with both routings, with and without shapes, and checks each of them.
+
+### `compare`
+
+```toml
+kind = "compare"
+title = "Before: five modules call the payment SDK. After: one module does."
+
+[[panel]]
+title = "Before"
+footer = "5 modules import the payment SDK"
+footer_tone = "bad"
+direction = "right"
+[[panel.node]]
+id = "checkout"
+[[panel.edge]]
+from = "checkout"
+to = "sdk"
+
+[[panel]]
+title = "After"
+# ...
+```
+
+Each panel is a `flow` with its own nodes, edges and groups (ids only need to be unique
+within a panel). The panels' contents start at the same height, with a rule between them.
+
+### `line`
+
+The nodes are the stops, in the order they are listed. `label` goes above a stop, `note`
+below it. Each edge is an arc above the labels, the narrowest lowest, so arcs never cross
+the notes. `tone` at the top colours the track and the stops; a node's own `tone` overrides
+it for its stop.
+
+```toml
+kind = "line"
+title = "Services start in order; a failed start stops the ones already started."
+tone = "accent"
+end = "ready"              # a label at the end of the track
+```
+
+### `stack`
+
+The nodes are layers, the first on top, all one width. No edges. `tone` at the top is the
+default for layers that set none.
+
+## Tones
+
+A tone says what a mark means. Each has one fixed hue that reads on light and dark
+grounds; boxes get a tinted fill and a stroke in it, edges and their labels the colour
+itself.
+
+| Tone | For |
+|---|---|
+| `plain` | the default: the ink colour |
+| `muted` | context, not the point: faded, with a dashed outline on boxes |
+| `accent` | the thing under discussion |
+| `good` | what is kept, passes or is chosen |
+| `bad` | what is removed, fails or is refused |
+| `warn` | what needs care |
+
+Use one or two per picture. With every box in a colour, none of them stands out.
+
+## Themes
+
+- `auto` (default): the SVG has its own light and dark colours and switches with the
+  viewer's `prefers-color-scheme`. Use it for SVG files shown as images, as GitHub does.
+- `inherit`: text and lines take the surrounding text colour (`currentColor`), and label
+  backgrounds the page's (`Canvas`). Use it for SVG pasted into an HTML page.
+
+## How it works, and its limits
+
+- No font is loaded, so text widths are estimated per character class (`src/svg.rs`). The
+  estimate errs wide, so a box fits its text in the usual sans-serif fonts; an unusual font
+  can still be wider.
+- All text from a source is escaped, and characters XML cannot hold are dropped: a label
+  can never become markup (`tests/output.rs`).
+- Output is deterministic: the same source gives the same bytes, so `diagrams check` can
+  tell whether a committed SVG is current.
+- Routed orthogonally, a step of a pixel or two can remain where an edge's two ends and
+  everything between them are pinned, by other ends on the same side or by other nodes:
+  in the random-graph test, about 1 edge in 100. Centred arrowheads make the line bend
+  where the box it heads for is off its straight path, often just before that box.
+- What it does not do: minimise edge crossings exactly (it uses the usual barycentre
+  heuristic, so a dense graph can have crossings a person would avoid), nest groups, or
+  put a node in two groups. Graphviz's `dot` does the same kind of layered layout, far
+  more refined; this trades that for a small, readable format and one look.
+
+## Development
+
+```sh
+cargo test                     # unit tests, the examples, the CLI
+cargo clippy --all-targets     # keep it at zero warnings
+cargo run -- build examples/*.toml   # after a change to how anything is drawn
+```
+
+`site/index.html` is the project page: plain HTML that shows the committed example SVGs, opened
+as a file or served as it is. `tests/site.rs` fails if a source on it differs from its example.
+
+`tests/output.rs` fails if a committed example SVG is not what its source renders now, so a
+layout change shows up as a diff in `examples/*.svg`. Look at it before committing.

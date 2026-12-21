@@ -1,0 +1,46 @@
+# A refactor, before and after: who calls the payment provider's SDK.
+kind = "compare"
+title = "Before: five modules call the payment provider's SDK. After: only the payments module does, and amounts come from a shared money module."
+
+[[panel]]
+title = "Before"
+footer = "5 modules import the payment SDK"
+footer_tone = "bad"
+edges = [
+  "checkout -> sdk [bad]",
+  "refunds -> sdk [bad]",
+  "invoices -> sdk [bad]",
+  "renewals -> sdk [bad]",
+  "admin -> sdk [bad]",
+]
+
+[panel.groups]
+app = "app (the web app)"
+
+[panel.nodes]
+checkout = { label = "checkout", note = "cart, totals", tone = "bad", group = "app" }
+refunds = { label = "refunds", note = "partial refunds", tone = "bad", group = "app" }
+invoices = { label = "invoices", note = "PDF, tax", tone = "bad", group = "app" }
+renewals = { label = "renewals", note = "subscriptions", tone = "bad", group = "app" }
+admin = { label = "admin", note = "manual charges", tone = "bad", group = "app" }
+rest = { label = "search, catalogue, auth", tone = "muted", group = "app" }
+sdk = { label = "payments-sdk", note = "the provider's client\ncards, webhooks" }
+
+[[panel]]
+title = "After"
+footer = "1 module imports it, and a test keeps it so"
+footer_tone = "good"
+edges = [
+  "payments -> sdk [good]: the only door",
+  "core -> money [accent]",
+]
+
+[panel.groups]
+app = "app (the web app)"
+
+[panel.nodes]
+core = { label = "checkout, refunds, invoices", note = "orders, totals", group = "app" }
+payments = { label = "payments", note = "charges, refunds, webhooks", tone = "good", group = "app" }
+rest = { label = "search, catalogue, auth", tone = "muted", group = "app" }
+money = { label = "money", note = "amounts, currencies", tone = "accent" }
+sdk = { label = "payments-sdk", note = "the provider's client\ncards, webhooks" }

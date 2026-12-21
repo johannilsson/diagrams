@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 502 183" width="502" height="183" role="img" aria-label="A deploy runs in order: build, migrate, switch traffic. A failed step undoes the ones already done." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>A deploy runs in order: build, migrate, switch traffic. A failed step undoes the ones already done.</title>
+<style>
+svg{--ink:#16191d;--bg:#ffffff}
+@media (prefers-color-scheme:dark){svg{--ink:#e6e9ee;--bg:#0d1117}}
+.bg{fill:var(--bg)}
+text{fill:var(--ink)}.note,.foot{fill-opacity:.72}.tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.title{font-weight:700}.label{font-weight:600}
+.box{fill:none;stroke:var(--ink);stroke-opacity:.38;stroke-width:1.5}
+.grp{fill:none;stroke:var(--ink);stroke-opacity:.3;stroke-width:2}
+.edge{fill:none;stroke:var(--ink);stroke-opacity:.6;stroke-width:2}
+.ko{fill:var(--bg)}.lbl{fill-opacity:.85}
+.rule{stroke:var(--ink);stroke-opacity:.2;stroke-width:2}
+.stop{fill:var(--bg);stroke-width:7}.track{fill:none;stroke-width:10;stroke-linecap:round}
+.stop.t-plain,.track.t-plain{stroke:var(--ink)}.stop.t-muted,.track.t-muted{stroke:var(--ink);stroke-opacity:.45}
+.head.t-plain,.head.t-muted{fill:var(--ink)}
+.box.t-muted,.grp.t-muted{stroke-dasharray:5 4}.tint{fill:none}
+.box.t-accent,.grp.t-accent{stroke:#0a5cff;stroke-opacity:1;fill:#0a5cff;fill-opacity:.13}.edge.t-accent,.stop.t-accent,.track.t-accent{stroke:#0a5cff;stroke-opacity:1}.head.t-accent{fill:#0a5cff}.tint.t-accent{fill:#0a5cff;fill-opacity:.13}.lbl.t-accent,.foot.t-accent{fill:#0a5cff;fill-opacity:1;font-weight:600}
+.box.t-good,.grp.t-good{stroke:#00a05a;stroke-opacity:1;fill:#00a05a;fill-opacity:.13}.edge.t-good,.stop.t-good,.track.t-good{stroke:#00a05a;stroke-opacity:1}.head.t-good{fill:#00a05a}.tint.t-good{fill:#00a05a;fill-opacity:.13}.lbl.t-good,.foot.t-good{fill:#00a05a;fill-opacity:1;font-weight:600}
+.box.t-bad,.grp.t-bad{stroke:#e6261f;stroke-opacity:1;fill:#e6261f;fill-opacity:.13}.edge.t-bad,.stop.t-bad,.track.t-bad{stroke:#e6261f;stroke-opacity:1}.head.t-bad{fill:#e6261f}.tint.t-bad{fill:#e6261f;fill-opacity:.13}.lbl.t-bad,.foot.t-bad{fill:#e6261f;fill-opacity:1;font-weight:600}
+.box.t-warn,.grp.t-warn{stroke:#e09b00;stroke-opacity:1;fill:#e09b00;fill-opacity:.13}.edge.t-warn,.stop.t-warn,.track.t-warn{stroke:#e09b00;stroke-opacity:1}.head.t-warn{fill:#e09b00}.tint.t-warn{fill:#e09b00;fill-opacity:.13}.lbl.t-warn,.foot.t-warn{fill:#e09b00;fill-opacity:1;font-weight:600}
+</style>
+<defs>
+<marker id="a-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-bad" d="M0 0L10 5L0 10z"/></marker>
+</defs>
+<text class="title" x="455.7" y="116.6" font-size="13" text-anchor="start">live</text>
+<path class="track t-accent" d="M20 114 L442.7 114"/>
+<circle class="stop t-accent" cx="90.8" cy="114" r="13"/>
+<text class="title" x="90.8" y="84.4" font-size="13" text-anchor="middle">1 · Build</text>
+<text class="note" x="90.8" y="148.6" font-size="12" text-anchor="middle">tests and the image</text>
+<text class="note" x="90.8" y="164.6" font-size="12" text-anchor="middle">10 minute budget</text>
+<circle class="stop t-accent" cx="244.8" cy="114" r="13"/>
+<text class="title" x="244.8" y="84.4" font-size="13" text-anchor="middle">2 · Migrate</text>
+<text class="note" x="244.8" y="148.6" font-size="12" text-anchor="middle">schema changes,</text>
+<text class="note" x="244.8" y="164.6" font-size="12" text-anchor="middle">backward compatible</text>
+<circle class="stop t-accent" cx="402.7" cy="114" r="13"/>
+<text class="title" x="402.7" y="84.4" font-size="13" text-anchor="middle">3 · Switch traffic</text>
+<text class="note" x="402.7" y="148.6" font-size="12" text-anchor="middle">blue to green</text>
+<text class="note" x="402.7" y="164.6" font-size="12" text-anchor="middle">health checks gate it</text>
+<path class="edge t-bad" d="M234.8 70 C234.8 30 100.8 30 100.8 70" stroke-dasharray="6 5" marker-end="url(#a-bad)"/>
+<rect class="ko" x="89.2" y="21" width="157.3" height="16" rx="3"/>
+<text class="lbl t-bad" x="167.8" y="32.6" font-size="12" text-anchor="middle">failed step: undo what ran</text>
+</svg>

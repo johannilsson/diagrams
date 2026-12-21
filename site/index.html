@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>diagrams</title>
+<meta name="description" content="Diagrams as data: a small TOML file in, one self-contained SVG out.">
+<style>
+:root {
+  --ink: #16191d; --muted: #5b6370; --line: #e3e6ea; --code: #f5f6f8; --bg: #ffffff; --accent: #0a5cff;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --ink: #e6e9ee; --muted: #9aa3ae; --line: #262c34; --code: #161b22; --bg: #0d1117; --accent: #5c93ff; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+main { max-width: 1200px; margin: 0 auto; padding: 56px 24px 72px; }
+h1 { font-size: 44px; line-height: 1.1; margin: 0 0 12px; letter-spacing: -0.02em; }
+h2 { font-size: 24px; margin: 72px 0 8px; letter-spacing: -0.01em; }
+h3 { font-size: 16px; margin: 0 0 4px; }
+p { margin: 0 0 16px; max-width: 68ch; }
+.lede { font-size: 20px; color: var(--muted); max-width: 52ch; }
+.lede strong { color: var(--ink); font-weight: 600; }
+a { color: var(--accent); }
+code, pre { font: 13.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+code { background: var(--code); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin: 0; overflow-x: auto; }
+figure { margin: 0; }
+figure { overflow-x: auto; min-width: 0; max-width: 100%; }
+.pair > *, .side > *, .kinds > *, .kind > * { min-width: 0; }
+figure img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+/* A wide diagram is never shrunk past legible: the card scrolls instead. */
+figure img.wide { min-width: 1080px; }
+figcaption { color: var(--muted); font-size: 14px; margin-top: 10px; }
+.pair { display: grid; gap: 20px; margin-top: 28px; }
+.pair figure { border: 1px solid var(--line); border-radius: 8px; padding: 24px; }
+.side { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: start; margin-top: 24px; }
+.side figure { border: 1px solid var(--line); border-radius: 8px; padding: 20px 28px; }
+.kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 24px; }
+.kind { border: 1px solid var(--line); border-radius: 8px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.kind.wide { grid-column: 1 / -1; }
+.kind p { color: var(--muted); font-size: 15px; margin: 0; }
+.kind figure { flex: 1; display: flex; align-items: center; }
+.points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 40px; }
+.points p { color: var(--muted); font-size: 15px; margin: 0; }
+ul { padding-left: 20px; max-width: 72ch; }
+li { margin-bottom: 6px; }
+footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 20px; color: var(--muted); font-size: 14px; }
+@media (max-width: 760px) {
+  main { padding: 32px 16px 48px; }
+  h1 { font-size: 34px; }
+  .kinds, .points, .side { grid-template-columns: 1fr; }
+  .side figure { justify-self: stretch; }
+  /* On a phone every diagram keeps its own size, and scrolls sideways. */
+  figure img, figure img.wide { max-width: none; min-width: 0; margin: 0; flex-shrink: 0; }
+}
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>diagrams</h1>
+  <p class="lede"><strong>Diagrams as data.</strong> A small TOML file describes the boxes, groups and labelled
+  arrows; <code>diagrams</code> lays them out and writes one self-contained SVG. Commit it next to its source,
+  and GitHub, a docs site or a page shows it as an image.</p>
+</header>
+
+<div class="pair">
+  <pre data-source="examples/terminal.toml"># A Mermaid flowchart, converted one to one: the terminal is the decision, so a diamond.
+kind = "flow"
+title = "A renderer turns Markdown into terminal output, in the best image format the terminal supports."
+routing = "orthogonal"
+edges = [
+  "md -&gt; renderer",
+  "renderer -&gt; term",
+  "term -&gt; kitty: Kitty / Ghostty",
+  "term -&gt; inline: iTerm2 / WezTerm",
+  "term -&gt; blocks: Anything else",
+]
+
+[nodes]
+md = { label = "Markdown", shape = "round" }
+renderer = { label = "Renderer", tone = "accent" }
+term = { label = "Terminal", tag = "which one?", shape = "diamond" }
+kitty = "Kitty graphics"
+inline = "Inline images"
+blocks = "Unicode blocks"</pre>
+  <figure>
+    <img src="../examples/terminal.svg" width="793" height="159" alt="A renderer turns Markdown into terminal output, in the best image format the terminal supports.">
+  </figure>
+</div>
+
+<div class="points">
+  <div><h3>Nothing to load</h3><p>No browser, no JavaScript, no fonts. The SVG is the whole picture, and it renders in milliseconds.</p></div>
+  <div><h3>Laid out the way you'd draw it</h3><p>Nodes in line, straight runs, no needless bends. Labels never sit on a box or on each other.</p></div>
+  <div><h3>Checked in CI</h3><p>The same source always gives the same bytes, so <code>diagrams check</code> fails when a committed SVG is out of date.</p></div>
+</div>
+
+<h2>Four kinds</h2>
+<p>Each kind has a layout of its own, rather than one general engine.</p>
+<div class="kinds">
+  <section class="kind wide">
+    <h3><code>flow</code></h3>
+    <p>Boxes and labelled arrows in layers, with groups as boundaries: a component diagram in the spirit of C4, without its full notation.</p>
+    <figure><img src="../examples/components-orthogonal.svg" class="wide" width="1548" height="454" alt="An online shop&#x27;s components: the storefront hands checkout to a service of its own; every call to a partner goes through the API gateway, and fulfilment ships the goods."></figure>
+  </section>
+  <section class="kind wide">
+    <h3><code>compare</code></h3>
+    <p>Two or more flows side by side, at one scale, each under a title with a line under it.</p>
+    <figure><img src="../examples/before-after.svg" width="1002" height="499" alt="Before: five modules call the payment provider&#x27;s SDK. After: only the payments module does, and amounts come from a shared money module."></figure>
+  </section>
+  <section class="kind">
+    <h3><code>line</code></h3>
+    <p>Stops on one track in order, notes under them, arcs between them.</p>
+    <figure><img src="../examples/deploy.svg" width="502" height="183" alt="A deploy runs in order: build, migrate, switch traffic. A failed step undoes the ones already done."></figure>
+  </section>
+  <section class="kind">
+    <h3><code>stack</code></h3>
+    <p>Layers from top to bottom, all one width.</p>
+    <figure><img src="../examples/layers.svg" width="392" height="276" alt="Four layers of a web service: the edge, the app, the domain, and the data underneath."></figure>
+  </section>
+</div>
+
+<h2>Shapes and tones</h2>
+<p>A node's <code>shape</code> is its outline: a pill to start and end, a diamond for a decision, a cylinder
+for a store. A <code>tone</code> says what a mark means (accent, good, bad, warn, muted) and keeps one hue in
+light and dark.</p>
+<div class="side">
+  <pre data-source="examples/decision.toml"># A flowchart: a pill for the start and the end, a diamond for the decision,
+# a cylinder for the store.
+kind = "flow"
+title = "A request is checked against the cache; a miss reads the database and fills the cache."
+direction = "down"
+routing = "orthogonal"
+edges = [
+  "start -&gt; cached",
+  "cached -&gt; hit [good]: yes",
+  "cached -&gt; db [accent]: no",
+  "db -&gt; fill",
+  "fill -&gt; hit",
+  "hit -&gt; done",
+]
+
+[nodes]
+start = { label = "Request", shape = "round" }
+cached = { label = "In the cache?", shape = "diamond" }
+db = { label = "Database", tag = "postgres", shape = "cylinder" }
+fill = "Fill the cache"
+hit = "Answer"
+done = { label = "Done", shape = "round", tone = "muted" }</pre>
+  <figure>
+    <img src="../examples/decision.svg" width="212" height="641" alt="A request is checked against the cache; a miss reads the database and fills the cache.">
+  </figure>
+</div>
+
+<h2>What the layout promises</h2>
+<p>These hold for every graph, not only the examples: a test lays out hundreds of random graphs, with both
+routings, and checks each of them.</p>
+<ul>
+  <li>An edge goes around the nodes it passes, never through them.</li>
+  <li>A label never sits on a node, a group's border or another label.</li>
+  <li>A group's box holds its own nodes and the labels of its own edges, and no others.</li>
+  <li>Arrows leave and meet boxes square; curves never overshoot.</li>
+  <li>Routed orthogonally, two edges never run along one line, and a fan never crosses itself.</li>
+  <li>A fan of three sits over its middle branch, which runs straight.</li>
+</ul>
+
+<h2>Use</h2>
+<pre>cargo install --path .
+diagrams render flow.toml -o flow.svg   # one diagram
+diagrams build docs/*.toml               # each as an SVG beside its source
+diagrams check docs/*.toml               # exit 1 if an SVG is missing or out of date</pre>
+<p style="margin-top:16px">Every key, and what each kind takes, is in the <a href="../README.md">README</a>.</p>
+
+<footer>diagrams · TOML in, one SVG out.</footer>
+</main>
+</body>
+</html>

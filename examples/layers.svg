@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 392 276" width="392" height="276" role="img" aria-label="Four layers of a web service: the edge, the app, the domain, and the data underneath." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>Four layers of a web service: the edge, the app, the domain, and the data underneath.</title>
+<style>
+svg{--ink:#16191d;--bg:#ffffff}
+@media (prefers-color-scheme:dark){svg{--ink:#e6e9ee;--bg:#0d1117}}
+.bg{fill:var(--bg)}
+text{fill:var(--ink)}.note,.foot{fill-opacity:.72}.tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.title{font-weight:700}.label{font-weight:600}
+.box{fill:none;stroke:var(--ink);stroke-opacity:.38;stroke-width:1.5}
+.grp{fill:none;stroke:var(--ink);stroke-opacity:.3;stroke-width:2}
+.edge{fill:none;stroke:var(--ink);stroke-opacity:.6;stroke-width:2}
+.ko{fill:var(--bg)}.lbl{fill-opacity:.85}
+.rule{stroke:var(--ink);stroke-opacity:.2;stroke-width:2}
+.stop{fill:var(--bg);stroke-width:7}.track{fill:none;stroke-width:10;stroke-linecap:round}
+.stop.t-plain,.track.t-plain{stroke:var(--ink)}.stop.t-muted,.track.t-muted{stroke:var(--ink);stroke-opacity:.45}
+.head.t-plain,.head.t-muted{fill:var(--ink)}
+.box.t-muted,.grp.t-muted{stroke-dasharray:5 4}.tint{fill:none}
+.box.t-accent,.grp.t-accent{stroke:#0a5cff;stroke-opacity:1;fill:#0a5cff;fill-opacity:.13}.edge.t-accent,.stop.t-accent,.track.t-accent{stroke:#0a5cff;stroke-opacity:1}.head.t-accent{fill:#0a5cff}.tint.t-accent{fill:#0a5cff;fill-opacity:.13}.lbl.t-accent,.foot.t-accent{fill:#0a5cff;fill-opacity:1;font-weight:600}
+.box.t-good,.grp.t-good{stroke:#00a05a;stroke-opacity:1;fill:#00a05a;fill-opacity:.13}.edge.t-good,.stop.t-good,.track.t-good{stroke:#00a05a;stroke-opacity:1}.head.t-good{fill:#00a05a}.tint.t-good{fill:#00a05a;fill-opacity:.13}.lbl.t-good,.foot.t-good{fill:#00a05a;fill-opacity:1;font-weight:600}
+.box.t-bad,.grp.t-bad{stroke:#e6261f;stroke-opacity:1;fill:#e6261f;fill-opacity:.13}.edge.t-bad,.stop.t-bad,.track.t-bad{stroke:#e6261f;stroke-opacity:1}.head.t-bad{fill:#e6261f}.tint.t-bad{fill:#e6261f;fill-opacity:.13}.lbl.t-bad,.foot.t-bad{fill:#e6261f;fill-opacity:1;font-weight:600}
+.box.t-warn,.grp.t-warn{stroke:#e09b00;stroke-opacity:1;fill:#e09b00;fill-opacity:.13}.edge.t-warn,.stop.t-warn,.track.t-warn{stroke:#e09b00;stroke-opacity:1}.head.t-warn{fill:#e09b00}.tint.t-warn{fill:#e09b00;fill-opacity:.13}.lbl.t-warn,.foot.t-warn{fill:#e09b00;fill-opacity:1;font-weight:600}
+</style>
+<rect class="box t-plain" x="16" y="16" width="360" height="55" rx="6"/>
+<text class="label" x="32" y="38.4" font-size="13" text-anchor="start">Edge</text>
+<text class="note" x="32" y="56.6" font-size="12" text-anchor="start">TLS, caching and rate limits, in front of everything</text>
+<rect class="box t-accent" x="16" y="79" width="360" height="55" rx="6"/>
+<text class="label" x="32" y="101.4" font-size="13" text-anchor="start">App</text>
+<text class="note" x="32" y="119.6" font-size="12" text-anchor="start">routes, sessions and templates</text>
+<rect class="box t-good" x="16" y="142" width="360" height="55" rx="6"/>
+<text class="label" x="32" y="164.4" font-size="13" text-anchor="start">Domain</text>
+<text class="note" x="32" y="182.6" font-size="12" text-anchor="start">orders, payments and the rules between them</text>
+<rect class="box t-warn" x="16" y="205" width="360" height="55" rx="6"/>
+<text class="label" x="32" y="227.4" font-size="13" text-anchor="start">Data</text>
+<text class="note" x="32" y="245.6" font-size="12" text-anchor="start">the database, the object store and the queue</text>
+</svg>

@@ -1,0 +1,72 @@
+//! The real binary: render, build, check, and its exit statuses.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn bin() -> Command {
+    Command::new(env!("CARGO_BIN_EXE_diagrams"))
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("diagrams-cli-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+const SRC: &str = "kind = \"stack\"\ntitle = \"two layers\"\n[[node]]\nid = \"top\"\n[[node]]\nid = \"bottom\"\n";
+
+fn write(dir: &Path, name: &str, text: &str) -> PathBuf {
+    let p = dir.join(name);
+    std::fs::write(&p, text).unwrap();
+    p
+}
+
+#[test]
+fn render_prints_the_svg_or_writes_it() {
+    let d = scratch("render");
+    let src = write(&d, "a.toml", SRC);
+    let out = bin().args(["render", src.to_str().unwrap()]).output().unwrap();
+    assert!(out.status.success());
+    assert_eq!(String::from_utf8(out.stdout).unwrap(), diagrams::render(SRC).unwrap());
+    let file = d.join("x.svg");
+    assert!(bin().args(["render", src.to_str().unwrap(), "-o", file.to_str().unwrap()]).status().unwrap().success());
+    assert_eq!(std::fs::read_to_string(file).unwrap(), diagrams::render(SRC).unwrap());
+}
+
+#[test]
+fn check_fails_on_a_missing_or_stale_svg_and_passes_after_build() {
+    let d = scratch("check");
+    let src = write(&d, "a.toml", SRC);
+    let s = src.to_str().unwrap();
+    let out = bin().args(["check", s]).output().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("missing"));
+
+    assert!(bin().args(["build", s]).status().unwrap().success());
+    assert!(bin().args(["check", s]).status().unwrap().success());
+
+    write(&d, "a.toml", &SRC.replace("two layers", "two layers, renamed"));
+    let out = bin().args(["check", s]).output().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("out of date"));
+}
+
+#[test]
+fn a_wrong_source_names_the_file_and_the_problem() {
+    let d = scratch("wrong");
+    let src = write(&d, "bad.toml", "kind = \"flow\"\ntitle = \"t\"\n[[node]]\nid = \"a\"\n[[edge]]\nfrom = \"a\"\nto = \"zz\"\n");
+    let out = bin().args(["build", src.to_str().unwrap()]).output().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("bad.toml") && err.contains("no node has the id \"zz\""), "{err}");
+    assert!(!d.join("bad.svg").exists(), "nothing is written for a wrong source");
+}
+
+#[test]
+fn usage_errors_exit_2() {
+    for args in [vec![], vec!["frobnicate"], vec!["build"], vec!["render", "a", "b"], vec!["build", "notes.txt"]] {
+        assert_eq!(bin().args(&args).output().unwrap().status.code(), Some(2), "{args:?}");
+    }
+    assert!(bin().arg("--help").status().unwrap().success());
+}

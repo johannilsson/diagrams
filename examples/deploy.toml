@@ -1,0 +1,25 @@
+# A deploy's steps, in the order they run.
+kind = "line"
+title = "A deploy runs in order: build, migrate, switch traffic. A failed step undoes the ones already done."
+tone = "accent"
+end = "live"
+
+[[node]]
+id = "build"
+label = "1 · Build"
+note = "tests and the image\n10 minute budget"
+[[node]]
+id = "migrate"
+label = "2 · Migrate"
+note = "schema changes,\nbackward compatible"
+[[node]]
+id = "switch"
+label = "3 · Switch traffic"
+note = "blue to green\nhealth checks gate it"
+
+[[edge]]
+from = "migrate"
+to = "build"
+label = "failed step: undo what ran"
+tone = "bad"
+style = "dashed"

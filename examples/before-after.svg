@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1002 499" width="1002" height="499" role="img" aria-label="Before: five modules call the payment provider&apos;s SDK. After: only the payments module does, and amounts come from a shared money module." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>Before: five modules call the payment provider&apos;s SDK. After: only the payments module does, and amounts come from a shared money module.</title>
+<style>
+svg{--ink:#16191d;--bg:#ffffff}
+@media (prefers-color-scheme:dark){svg{--ink:#e6e9ee;--bg:#0d1117}}
+.bg{fill:var(--bg)}
+text{fill:var(--ink)}.note,.foot{fill-opacity:.72}.tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.title{font-weight:700}.label{font-weight:600}
+.box{fill:none;stroke:var(--ink);stroke-opacity:.38;stroke-width:1.5}
+.grp{fill:none;stroke:var(--ink);stroke-opacity:.3;stroke-width:2}
+.edge{fill:none;stroke:var(--ink);stroke-opacity:.6;stroke-width:2}
+.ko{fill:var(--bg)}.lbl{fill-opacity:.85}
+.rule{stroke:var(--ink);stroke-opacity:.2;stroke-width:2}
+.stop{fill:var(--bg);stroke-width:7}.track{fill:none;stroke-width:10;stroke-linecap:round}
+.stop.t-plain,.track.t-plain{stroke:var(--ink)}.stop.t-muted,.track.t-muted{stroke:var(--ink);stroke-opacity:.45}
+.head.t-plain,.head.t-muted{fill:var(--ink)}
+.box.t-muted,.grp.t-muted{stroke-dasharray:5 4}.tint{fill:none}
+.box.t-accent,.grp.t-accent{stroke:#0a5cff;stroke-opacity:1;fill:#0a5cff;fill-opacity:.13}.edge.t-accent,.stop.t-accent,.track.t-accent{stroke:#0a5cff;stroke-opacity:1}.head.t-accent{fill:#0a5cff}.tint.t-accent{fill:#0a5cff;fill-opacity:.13}.lbl.t-accent,.foot.t-accent{fill:#0a5cff;fill-opacity:1;font-weight:600}
+.box.t-good,.grp.t-good{stroke:#00a05a;stroke-opacity:1;fill:#00a05a;fill-opacity:.13}.edge.t-good,.stop.t-good,.track.t-good{stroke:#00a05a;stroke-opacity:1}.head.t-good{fill:#00a05a}.tint.t-good{fill:#00a05a;fill-opacity:.13}.lbl.t-good,.foot.t-good{fill:#00a05a;fill-opacity:1;font-weight:600}
+.box.t-bad,.grp.t-bad{stroke:#e6261f;stroke-opacity:1;fill:#e6261f;fill-opacity:.13}.edge.t-bad,.stop.t-bad,.track.t-bad{stroke:#e6261f;stroke-opacity:1}.head.t-bad{fill:#e6261f}.tint.t-bad{fill:#e6261f;fill-opacity:.13}.lbl.t-bad,.foot.t-bad{fill:#e6261f;fill-opacity:1;font-weight:600}
+.box.t-warn,.grp.t-warn{stroke:#e09b00;stroke-opacity:1;fill:#e09b00;fill-opacity:.13}.edge.t-warn,.stop.t-warn,.track.t-warn{stroke:#e09b00;stroke-opacity:1}.head.t-warn{fill:#e09b00}.tint.t-warn{fill:#e09b00;fill-opacity:.13}.lbl.t-warn,.foot.t-warn{fill:#e09b00;fill-opacity:1;font-weight:600}
+</style>
+<defs>
+<marker id="a-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-accent" d="M0 0L10 5L0 10z"/></marker>
+<marker id="a-good" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-good" d="M0 0L10 5L0 10z"/></marker>
+<marker id="a-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-bad" d="M0 0L10 5L0 10z"/></marker>
+</defs>
+<text class="title" x="16" y="28" font-size="15" text-anchor="start">Before</text>
+<rect class="grp t-plain" x="16" y="47" width="206.4" height="406" rx="10"/>
+<path class="edge t-bad" d="M165 108.5 C180.1 108.5 195.3 108.5 210.4 108.5 C221.1 108.5 231.7 146.8 242.4 173.5 C249.1 190.2 255.7 238.5 262.4 238.5 C265.7 238.5 269.1 238.5 272.4 238.5" marker-end="url(#a-bad)"/>
+<path class="edge t-bad" d="M175.1 173.5 C186.9 173.5 198.6 173.5 210.4 173.5 C221.1 173.5 231.7 192.7 242.4 206 C249.1 214.3 255.7 238.5 262.4 238.5"/>
+<path class="edge t-bad" d="M160.7 238.5 C177.3 238.5 193.8 238.5 210.4 238.5 C221.1 238.5 231.7 238.5 242.4 238.5 C249.1 238.5 255.7 238.5 262.4 238.5"/>
+<path class="edge t-bad" d="M171.8 303.5 C184.7 303.5 197.5 303.5 210.4 303.5 C221.1 303.5 231.7 284.3 242.4 271 C249.1 262.7 255.7 238.5 262.4 238.5"/>
+<path class="edge t-bad" d="M178.2 368.5 C188.9 368.5 199.7 368.5 210.4 368.5 C221.1 368.5 231.7 330.2 242.4 303.5 C249.1 286.8 255.7 238.5 262.4 238.5"/>
+<rect class="box t-bad" x="73.4" y="83" width="91.6" height="51" rx="6"/>
+<text class="label" x="119.2" y="103.4" font-size="13" text-anchor="middle">checkout</text>
+<text class="note" x="119.2" y="121.6" font-size="12" text-anchor="middle">cart, totals</text>
+<rect class="box t-bad" x="63.3" y="148" width="111.8" height="51" rx="6"/>
+<text class="label" x="119.2" y="168.4" font-size="13" text-anchor="middle">refunds</text>
+<text class="note" x="119.2" y="186.6" font-size="12" text-anchor="middle">partial refunds</text>
+<rect class="box t-bad" x="77.7" y="213" width="83.1" height="51" rx="6"/>
+<text class="label" x="119.2" y="233.4" font-size="13" text-anchor="middle">invoices</text>
+<text class="note" x="119.2" y="251.6" font-size="12" text-anchor="middle">PDF, tax</text>
+<rect class="box t-bad" x="66.6" y="278" width="105.3" height="51" rx="6"/>
+<text class="label" x="119.2" y="298.4" font-size="13" text-anchor="middle">renewals</text>
+<text class="note" x="119.2" y="316.6" font-size="12" text-anchor="middle">subscriptions</text>
+<rect class="box t-bad" x="60.2" y="343" width="118" height="51" rx="6"/>
+<text class="label" x="119.2" y="363.4" font-size="13" text-anchor="middle">admin</text>
+<text class="note" x="119.2" y="381.6" font-size="12" text-anchor="middle">manual charges</text>
+<rect class="box t-muted" x="28" y="408" width="182.4" height="33" rx="6"/>
+<text class="label" x="119.2" y="428.4" font-size="13" text-anchor="middle">search, catalogue, auth</text>
+<rect class="box t-plain" x="274.4" y="205" width="142.7" height="67" rx="6"/>
+<text class="label" x="345.8" y="225.4" font-size="13" text-anchor="middle">payments-sdk</text>
+<text class="note" x="345.8" y="243.6" font-size="12" text-anchor="middle">the provider&apos;s client</text>
+<text class="note" x="345.8" y="259.6" font-size="12" text-anchor="middle">cards, webhooks</text>
+<rect class="ko" x="24" y="53" width="127.6" height="17" rx="3"/><rect class="tint t-plain" x="24" y="53" width="127.6" height="17" rx="3"/>
+<text class="title" x="28" y="65.4" font-size="13" text-anchor="start">app (the web app)</text>
+<text class="foot t-bad" x="216.6" y="480.6" font-size="12" text-anchor="middle">5 modules import the payment SDK</text>
+<line class="rule" x1="445.1" y1="16" x2="445.1" y2="483"/>
+<text class="title" x="473.1" y="28" font-size="15" text-anchor="start">After</text>
+<rect class="grp t-plain" x="473.1" y="47" width="233.9" height="211" rx="10"/>
+<path class="edge t-good" d="M684.4 173.5 C687.9 173.5 691.5 173.5 695.1 173.5 C719.4 173.5 743.8 174.8 768.1 175.5 C788.8 176.1 809.5 177.5 830.2 177.5 C833.5 177.5 836.9 177.5 840.2 177.5" marker-end="url(#a-good)"/>
+<path class="edge t-accent" d="M695.1 108.5 C698.4 108.5 701.7 108.5 705.1 108.5 C726.1 108.5 747.1 107.2 768.1 106.5 C788.5 105.8 808.9 104.5 829.2 104.5 C832.6 104.5 835.9 104.5 839.2 104.5" marker-end="url(#a-accent)"/>
+<rect class="box t-plain" x="485.1" y="83" width="209.9" height="51" rx="6"/>
+<text class="label" x="590.1" y="103.4" font-size="13" text-anchor="middle">checkout, refunds, invoices</text>
+<text class="note" x="590.1" y="121.6" font-size="12" text-anchor="middle">orders, totals</text>
+<rect class="box t-good" x="495.8" y="148" width="188.6" height="51" rx="6"/>
+<text class="label" x="590.1" y="168.4" font-size="13" text-anchor="middle">payments</text>
+<text class="note" x="590.1" y="186.6" font-size="12" text-anchor="middle">charges, refunds, webhooks</text>
+<rect class="box t-muted" x="498.9" y="213" width="182.4" height="33" rx="6"/>
+<text class="label" x="590.1" y="233.4" font-size="13" text-anchor="middle">search, catalogue, auth</text>
+<rect class="box t-accent" x="841.2" y="79" width="144.6" height="51" rx="6"/>
+<text class="label" x="913.5" y="99.4" font-size="13" text-anchor="middle">money</text>
+<text class="note" x="913.5" y="117.6" font-size="12" text-anchor="middle">amounts, currencies</text>
+<rect class="box t-plain" x="842.2" y="144" width="142.7" height="67" rx="6"/>
+<text class="label" x="913.5" y="164.4" font-size="13" text-anchor="middle">payments-sdk</text>
+<text class="note" x="913.5" y="182.6" font-size="12" text-anchor="middle">the provider&apos;s client</text>
+<text class="note" x="913.5" y="198.6" font-size="12" text-anchor="middle">cards, webhooks</text>
+<rect class="ko" x="481.1" y="53" width="127.6" height="17" rx="3"/><rect class="tint t-plain" x="481.1" y="53" width="127.6" height="17" rx="3"/>
+<text class="title" x="485.1" y="65.4" font-size="13" text-anchor="start">app (the web app)</text>
+<rect class="ko" x="727.1" y="167.5" width="82.2" height="16" rx="3"/>
+<text class="lbl t-good" x="768.1" y="179.1" font-size="12" text-anchor="middle">the only door</text>
+<text class="foot t-good" x="729.5" y="480.6" font-size="12" text-anchor="middle">1 module imports it, and a test keeps it so</text>
+</svg>
