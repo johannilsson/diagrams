@@ -42,8 +42,19 @@ diagrams build docs/*.toml           # each as docs/<name>.svg beside its source
 diagrams check docs/*.toml           # exit 1 if an SVG is missing or out of date (for CI)
 ```
 
-Exit status: 0 done, 1 a diagram is wrong or out of date (the message names the file and
-what is wrong), 2 a usage error.
+Exit status: 0 done, 1 a diagram is wrong or out of date, 2 a usage error. A wrong
+source is reported as compilers report code, so an editor can jump to it:
+
+```text
+docs/flow.toml:7:6: edge "a" -> "zz": no node has the id "zz"
+  |
+7 | to = "zz"
+  |      ^^^^
+```
+
+As a library, `diagrams::render(&source)` gives the SVG, or a `diagrams::Error` with the
+message and, where the error is about one place, its `location()`. `diagrams::parse`
+gives a checked `Diagram` to `render()` later; it is the only way to make one.
 
 ## The format
 
@@ -113,7 +124,8 @@ and `[panel.nodes]`, `[panel.groups]`. `examples/components.toml` is written thi
 
 Unknown keys and values are errors, not ignored, so a typo shows up at once. So are an edge
 to a node that does not exist, an edge from a node to itself, two nodes with one id, a group
-with no nodes, and a key the kind does not draw (`tag` on a `stack`, say).
+with no nodes, and a key the kind does not draw: `tag` or `direction` on a `stack`, `tone`
+at the top of a `flow`, `end` anywhere but a `line`. The error says which kinds take it.
 
 ### `flow`
 

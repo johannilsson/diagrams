@@ -1,10 +1,10 @@
 # diagrams — notes for Claude (and humans)
 
 TOML in, one self-contained SVG out. `README.md` is the format reference; keep it in step
-with `src/model.rs`.
+with `src/source.rs`.
 
 ## Layout
-`src/model.rs` the input types and every check on them · `src/svg.rs` escaping, number
+`src/source.rs` the TOML of each kind, its own type taking only the keys that kind draws, and every check, with where each id is · `src/model.rs` the checked diagram the layouts read; only `source::parse` makes one · `src/error.rs` `Error`, with the line and column · `src/svg.rs` escaping, number
 formatting, text width, the theme and tones · `src/flow.rs` the layered layout (`flow`, and
 each `compare` panel) · `src/line.rs` · `src/stack.rs` · `src/lib.rs` `render` and
 `compare` · `src/main.rs` the CLI · `examples/` one source per kind, with its committed SVG. · `site/index.html` the project page, no build step; `tests/site.rs` holds its sources and pictures to the examples.
@@ -19,6 +19,8 @@ each `compare` panel) · `src/line.rs` · `src/stack.rs` · `src/lib.rs` `render
 - Output must stay deterministic (`diagrams check` depends on it): no hash-map iteration
   order, no floats formatted without `svg::n`.
 - An input the layout cannot draw well is an error with the ids in it, not a wrong picture.
+  An error about one place in the source is `Error::at` its span, never a bare message.
+- Nothing public panics: what `parse` returns always draws.
 - `flow`'s geometry promises (no edge through a node, labels clear, groups hold only their
   own nodes, square arrowheads, no overshoot) are checked on random graphs in
   `random_graphs_keep_every_invariant`. A layout change keeps that test passing; a new

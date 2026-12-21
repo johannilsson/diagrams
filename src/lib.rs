@@ -1,46 +1,72 @@
 //! Diagrams as data: a small TOML file in, one self-contained SVG out.
-//! The format is in README.md; `parse` checks a document, `render` draws it.
+//!
+//! The format is in README.md. [`parse`] reads and checks a source into a
+//! [`Diagram`], which is the only way to make one, so a `Diagram` always draws;
+//! [`render`] does both.
+//!
+//! ```
+//! let svg = diagrams::render("kind = \"stack\"\ntitle = \"One layer.\"\n[nodes]\napp = \"App\"\n")?;
+//! assert!(svg.starts_with("<svg"));
+//! # Ok::<(), diagrams::Error>(())
+//! ```
 
+mod error;
 mod flow;
 mod line;
-pub mod model;
+mod model;
+mod source;
 mod stack;
 mod svg;
 
-use model::{Diagram, Kind};
+pub use error::{Error, Location};
+pub use model::{Diagram, Kind};
+pub use source::parse;
 use svg::{Svg, NOTE, TITLE};
 
 /// Space around the whole picture.
 const MARGIN: f64 = 16.0;
 const PANEL_GAP: f64 = 56.0;
 
-pub use model::parse;
-
-/// The SVG for a diagram's TOML source, or what is wrong with the source.
-pub fn render(src: &str) -> Result<String, String> {
-    let d = parse(src)?;
-    render_diagram(&d)
+/// The SVG for a diagram's TOML source.
+///
+/// # Errors
+///
+/// What is wrong with the source, as [`parse`] finds it.
+pub fn render(src: &str) -> Result<String, Error> {
+    Ok(parse(src)?.render())
 }
 
-pub fn render_diagram(d: &Diagram) -> Result<String, String> {
-    let mut s = Svg::new();
-    let (w, h) = match d.kind {
-        Kind::Flow => {
-            let l = flow::layout(&d.graph)?;
-            flow::draw(&l, &mut s, MARGIN, MARGIN);
-            (l.w, l.h)
-        }
-        Kind::Line => line::draw(d, &mut s, MARGIN, MARGIN),
-        Kind::Stack => stack::draw(d, &mut s, MARGIN, MARGIN),
-        Kind::Compare => compare(d, &mut s)?,
-    };
-    Ok(s.finish(w + 2.0 * MARGIN, h + 2.0 * MARGIN, &d.title, d.theme, d.background))
+impl Diagram {
+    /// The diagram as one self-contained SVG document.
+    #[must_use]
+    pub fn render(&self) -> String {
+        let mut s = Svg::new();
+        let (w, h) = match self.kind {
+            Kind::Flow => {
+                let l = flow_layout(&self.graph);
+                flow::draw(&l, &mut s, MARGIN, MARGIN);
+                (l.w, l.h)
+            }
+            Kind::Line => line::draw(self, &mut s, MARGIN, MARGIN),
+            Kind::Stack => stack::draw(self, &mut s, MARGIN, MARGIN),
+            Kind::Compare => compare(self, &mut s),
+        };
+        s.finish(w + 2.0 * MARGIN, h + 2.0 * MARGIN, &self.title, self.theme, self.background)
+    }
+}
+
+/// `flow::layout` lays out every checked graph; its `Result` is about to go.
+fn flow_layout(g: &model::Graph) -> flow::Laid {
+    match flow::layout(g) {
+        Ok(l) => l,
+        Err(e) => unreachable!("flow::layout never fails: {e}"),
+    }
 }
 
 /// Panels side by side, a rule between them, each flow under its title and
 /// above its footer; every panel's content starts at the same height.
-fn compare(d: &Diagram, s: &mut Svg) -> Result<(f64, f64), String> {
-    let laid = d.panels.iter().map(|p| flow::layout(&p.graph).map_err(|e| format!("panel {:?}: {e}", p.title))).collect::<Result<Vec<_>, _>>()?;
+fn compare(d: &Diagram, s: &mut Svg) -> (f64, f64) {
+    let laid: Vec<flow::Laid> = d.panels.iter().map(|p| flow_layout(&p.graph)).collect();
     let title_h = d.panels.iter().map(|p| svg::block_height(&p.title, TITLE)).fold(0.0, f64::max);
     let body_top = MARGIN + title_h + 16.0;
     let body_h = laid.iter().map(|l| l.h).fold(0.0, f64::max);
@@ -62,5 +88,5 @@ fn compare(d: &Diagram, s: &mut Svg) -> Result<(f64, f64), String> {
         }
         x += w + PANEL_GAP;
     }
-    Ok((x - PANEL_GAP - MARGIN, total_h))
+    (x - PANEL_GAP - MARGIN, total_h)
 }

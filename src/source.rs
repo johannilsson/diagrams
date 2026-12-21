@@ -1,0 +1,763 @@
+//! Reading a source: the TOML of each kind into a type of its own, which takes
+//! only the keys that kind draws, then checked and turned into a
+//! `model::Diagram`. Every id keeps where it is in the source, so an error points
+//! at the place that is wrong.
+
+use crate::error::Error;
+use crate::model::{Diagram, Direction, Edge, Graph, Group, Kind, LineStyle, Node, Panel, Routing, Shape, Theme, Tone};
+use serde::de::{self, DeserializeOwned, DeserializeSeed, IgnoredAny, MapAccess, SeqAccess, Visitor};
+use serde::{Deserialize, Deserializer};
+use std::collections::BTreeSet;
+use std::fmt;
+use std::marker::PhantomData;
+use std::ops::Range;
+use toml::Spanned;
+
+type Span = Range<usize>;
+
+/// Reads and checks a diagram's TOML source.
+///
+/// # Errors
+///
+/// When the source is not TOML, has a key or value the format does not have,
+/// names an id that does not exist, or sets a key its kind does not draw. The
+/// error says where, when it is about one place.
+pub fn parse(src: &str) -> Result<Diagram, Error> {
+    /// Only the kind, to know which type reads the rest.
+    #[derive(Deserialize)]
+    struct Probe {
+        kind: Kind,
+    }
+    let kind = read::<Probe>(src, None)?.kind;
+    let r = Reader { src };
+    match kind {
+        Kind::Flow => r.flow(read(src, Some(kind))?),
+        Kind::Compare => r.compare(read(src, Some(kind))?),
+        Kind::Line => r.line(read(src, Some(kind))?),
+        Kind::Stack => r.stack(read(src, Some(kind))?),
+    }
+}
+
+// The documents, one per kind, as written: the full forms and the short ones.
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FlowDoc {
+    #[serde(rename = "kind")]
+    _kind: IgnoredAny,
+    title: Spanned<String>,
+    #[serde(default)]
+    theme: Theme,
+    #[serde(default)]
+    background: bool,
+    #[serde(default)]
+    direction: Direction,
+    routing: Option<Routing>,
+    #[serde(default)]
+    node: Vec<Spanned<FlowNode>>,
+    #[serde(default)]
+    nodes: Short<FlowNode>,
+    #[serde(default)]
+    edge: Vec<FullEdge>,
+    #[serde(default)]
+    edges: Vec<Spanned<String>>,
+    #[serde(default)]
+    group: Vec<Spanned<FullGroup>>,
+    #[serde(default)]
+    groups: Short<FullGroup>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CompareDoc {
+    #[serde(rename = "kind")]
+    _kind: IgnoredAny,
+    title: Spanned<String>,
+    #[serde(default)]
+    theme: Theme,
+    #[serde(default)]
+    background: bool,
+    /// The default for the panels.
+    routing: Option<Routing>,
+    #[serde(default)]
+    panel: Vec<PanelDoc>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PanelDoc {
+    title: Spanned<String>,
+    footer: Option<String>,
+    #[serde(default)]
+    footer_tone: Tone,
+    #[serde(default)]
+    direction: Direction,
+    routing: Option<Routing>,
+    #[serde(default)]
+    node: Vec<Spanned<FlowNode>>,
+    #[serde(default)]
+    nodes: Short<FlowNode>,
+    #[serde(default)]
+    edge: Vec<FullEdge>,
+    #[serde(default)]
+    edges: Vec<Spanned<String>>,
+    #[serde(default)]
+    group: Vec<Spanned<FullGroup>>,
+    #[serde(default)]
+    groups: Short<FullGroup>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LineDoc {
+    #[serde(rename = "kind")]
+    _kind: IgnoredAny,
+    title: Spanned<String>,
+    #[serde(default)]
+    theme: Theme,
+    #[serde(default)]
+    background: bool,
+    #[serde(default)]
+    tone: Tone,
+    end: Option<String>,
+    #[serde(default)]
+    node: Vec<Spanned<PlainNode>>,
+    #[serde(default)]
+    nodes: Short<PlainNode>,
+    #[serde(default)]
+    edge: Vec<FullEdge>,
+    #[serde(default)]
+    edges: Vec<Spanned<String>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StackDoc {
+    #[serde(rename = "kind")]
+    _kind: IgnoredAny,
+    title: Spanned<String>,
+    #[serde(default)]
+    theme: Theme,
+    #[serde(default)]
+    background: bool,
+    #[serde(default)]
+    tone: Tone,
+    #[serde(default)]
+    node: Vec<Spanned<PlainNode>>,
+    #[serde(default)]
+    nodes: Short<PlainNode>,
+}
+
+/// A node of `flow` and `compare`. The id is in the table in the full form, and
+/// the key before it in the short form, where the table must leave it out.
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct FlowNode {
+    id: Option<Spanned<String>>,
+    label: Option<String>,
+    tag: Option<String>,
+    note: Option<String>,
+    #[serde(default)]
+    tone: Tone,
+    #[serde(default)]
+    shape: Shape,
+    group: Option<Spanned<String>>,
+}
+
+/// A stop of `line`, a layer of `stack`.
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct PlainNode {
+    id: Option<Spanned<String>>,
+    label: Option<String>,
+    note: Option<String>,
+    #[serde(default)]
+    tone: Tone,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct FullGroup {
+    id: Option<Spanned<String>>,
+    label: Option<String>,
+    #[serde(default)]
+    tone: Tone,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FullEdge {
+    from: Spanned<String>,
+    to: Spanned<String>,
+    label: Option<String>,
+    #[serde(default)]
+    tone: Tone,
+    #[serde(default)]
+    style: LineStyle,
+}
+
+/// What a short form's entry can be: `id = "Label"` or `id = { ... }`.
+trait Entry: DeserializeOwned {
+    /// What it is called in an error: "node", "group".
+    const WHAT: &'static str;
+    fn labelled(label: String) -> Self;
+    fn has_id(&self) -> bool;
+}
+
+impl Entry for FlowNode {
+    const WHAT: &'static str = "node";
+    fn labelled(label: String) -> Self {
+        FlowNode { label: Some(label), ..FlowNode::default() }
+    }
+    fn has_id(&self) -> bool {
+        self.id.is_some()
+    }
+}
+
+impl Entry for PlainNode {
+    const WHAT: &'static str = "node";
+    fn labelled(label: String) -> Self {
+        PlainNode { label: Some(label), ..PlainNode::default() }
+    }
+    fn has_id(&self) -> bool {
+        self.id.is_some()
+    }
+}
+
+impl Entry for FullGroup {
+    const WHAT: &'static str = "group";
+    fn labelled(label: String) -> Self {
+        FullGroup { label: Some(label), ..FullGroup::default() }
+    }
+    fn has_id(&self) -> bool {
+        self.id.is_some()
+    }
+}
+
+/// `[nodes]` or `[groups]`: each id, where it is, and what it holds, in the
+/// order written.
+struct Short<T>(Vec<(Spanned<String>, T)>);
+
+impl<T> Default for Short<T> {
+    fn default() -> Self {
+        Short(vec![])
+    }
+}
+
+impl<'de, T: Entry> Deserialize<'de> for Short<T> {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        struct Entries<T>(PhantomData<T>);
+        impl<'de, T: Entry> Visitor<'de> for Entries<T> {
+            type Value = Short<T>;
+            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+                write!(f, "a table of {}s, each `id = \"Label\"` or `id = {{ ... }}`", T::WHAT)
+            }
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Short<T>, A::Error> {
+                let mut out = vec![];
+                while let Some(id) = map.next_key::<Spanned<String>>()? {
+                    let entry = map.next_value_seed(OneEntry::<T>(id.get_ref(), PhantomData))?;
+                    out.push((id, entry));
+                }
+                Ok(Short(out))
+            }
+        }
+        d.deserialize_map(Entries(PhantomData))
+    }
+}
+
+/// One entry of a short form, which needs its id to say what is wrong with it.
+struct OneEntry<'a, T>(&'a str, PhantomData<T>);
+
+impl<'de, T: Entry> DeserializeSeed<'de> for OneEntry<'_, T> {
+    type Value = T;
+    fn deserialize<D: Deserializer<'de>>(self, d: D) -> Result<T, D::Error> {
+        d.deserialize_any(self)
+    }
+}
+
+impl<'de, T: Entry> Visitor<'de> for OneEntry<'_, T> {
+    type Value = T;
+    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "{} {:?}: give a label in quotes, or a table such as {{ label = \"...\" }}", T::WHAT, self.0)
+    }
+    fn visit_str<E: de::Error>(self, label: &str) -> Result<T, E> {
+        Ok(T::labelled(label.to_string()))
+    }
+    fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<T, A::Error> {
+        let (what, id) = (T::WHAT, self.0);
+        let t = T::deserialize(de::value::MapAccessDeserializer::new(map)).map_err(|e| de::Error::custom(format!("{what} {id:?}: {e}")))?;
+        if t.has_id() {
+            return Err(de::Error::custom(format!("{what} {id:?}: the key before `=` is the id; leave `id` out of the table")));
+        }
+        Ok(t)
+    }
+    fn visit_seq<A: SeqAccess<'de>>(self, _: A) -> Result<T, A::Error> {
+        let (what, id) = (T::WHAT, self.0);
+        Err(de::Error::custom(format!("{what} {id:?} is a list, and a {what} is a label or a table. In TOML every key after a [table] line belongs to that table: put `{id} = [...]` above the first [table] line")))
+    }
+}
+
+/// The source as one kind's document, or what is wrong with it, where.
+fn read<T: DeserializeOwned>(src: &str, kind: Option<Kind>) -> Result<T, Error> {
+    toml::from_str(src).map_err(|e| {
+        let message = e.message().trim_end();
+        let Some(span) = e.span() else { return Error::new(message) };
+        // An unknown key: toml points at the table it is in, so find the key,
+        // and say which kinds take it, if any do.
+        // A short entry's error starts with what it is about: `node "a": `.
+        const UNKNOWN: &str = "unknown field `";
+        if let Some(at) = message.find(UNKNOWN)
+            && let Some(key) = message[at + UNKNOWN.len()..].split('`').next()
+        {
+            let span = key_in(src, span.clone(), key).unwrap_or(span);
+            let message = match kind.and_then(|k| unknown_key(k, key)) {
+                Some(why) => format!("{}{why}", &message[..at]),
+                None => message.to_string(),
+            };
+            return Error::at(src, span, message);
+        }
+        Error::at(src, span, message)
+    })
+}
+
+/// Why `key` is not a key of `kind`, when another kind takes it.
+fn unknown_key(kind: Kind, key: &str) -> Option<String> {
+    let flowish = matches!(kind, Kind::Flow | Kind::Compare);
+    let why = match key {
+        "edge" | "edges" if kind == Kind::Stack => return Some("`stack` draws no edges: its layers are in order".into()),
+        "node" | "nodes" | "edge" | "edges" | "group" | "groups" | "direction" if kind == Kind::Compare => "goes inside each [[panel]] of a `compare`",
+        "tag" | "shape" | "group" | "groups" | "direction" | "routing" if !flowish => "is only for `flow` and `compare`",
+        "end" => "is only for `line`",
+        "panel" => "is only for `compare`",
+        "footer" | "footer_tone" => "belongs to a [[panel]] of a `compare`",
+        "tone" if flowish => "for the whole diagram is only for `line` and `stack`; give each node its own",
+        _ => return None,
+    };
+    Some(format!("`{key}` {why}"))
+}
+
+/// Where `key = ` is in the table that starts at `table`: on its first line from
+/// there, or on the lines after it up to the next [table] line.
+fn key_in(src: &str, table: Span, key: &str) -> Option<Span> {
+    let mut at = table.start.min(src.len());
+    for (i, line) in src[at..].split_inclusive('\n').enumerate() {
+        if i > 0 && line.trim_start().starts_with('[') {
+            return None;
+        }
+        let mut from = 0;
+        while let Some(k) = line[from..].find(key).map(|k| from + k) {
+            let before = line[..k].trim_end();
+            let after = line[k + key.len()..].trim_start();
+            if (before.is_empty() || before.ends_with(['{', ','])) && after.starts_with('=') {
+                return Some(at + k..at + k + key.len());
+            }
+            from = k + key.len();
+        }
+        at += line.len();
+    }
+    None
+}
+
+/// `"from -> to"` or `"from ..> to"` (dashed), then an optional `[tone]`, then
+/// an optional `: label`. With the edge, where its two ids are in `s`.
+fn short_edge(s: &str) -> Result<(Edge, Span, Span), String> {
+    let bad = || format!("edge {s:?}: write it as \"from -> to\" or \"from ..> to\" (dashed), with an optional [tone] after it and \": label\" at the end");
+    let (head, label) = match s.split_once(':') {
+        Some((h, l)) => (h, Some(l.trim()).filter(|l| !l.is_empty()).map(str::to_string)),
+        None => (s, None),
+    };
+    let (from, rest, style) = if let Some((f, r)) = head.split_once("..>") {
+        (f, r, LineStyle::Dashed)
+    } else if let Some((f, r)) = head.split_once("->") {
+        (f, r, LineStyle::Solid)
+    } else {
+        return Err(bad());
+    };
+    let (to, tone) = match rest.split_once('[') {
+        Some((to, t)) => {
+            let t = t.trim().strip_suffix(']').ok_or_else(bad)?.trim();
+            let tone = Tone::deserialize(de::value::StrDeserializer::<de::value::Error>::new(t)).map_err(|_| format!("edge {s:?}: {t:?} is not a tone (plain, muted, accent, good, bad, warn)"))?;
+            (to, tone)
+        }
+        None => (rest, Tone::Plain),
+    };
+    let (from, to) = (from.trim(), to.trim());
+    let id = |x: &str| !x.is_empty() && !x.contains(char::is_whitespace);
+    if !id(from) || !id(to) {
+        return Err(bad());
+    }
+    // Both are slices of `s`.
+    let within = |x: &str| {
+        let at = x.as_ptr() as usize - s.as_ptr() as usize;
+        at..at + x.len()
+    };
+    let spans = (within(from), within(to));
+    Ok((Edge { from: from.into(), to: to.into(), label, tone, style }, spans.0, spans.1))
+}
+
+// What the checks work on: the diagram's parts, with where their ids are.
+
+struct NodeAt {
+    node: Node,
+    id: Span,
+    group: Option<Span>,
+}
+
+struct EdgeAt {
+    edge: Edge,
+    from: Span,
+    to: Span,
+}
+
+struct GroupAt {
+    group: Group,
+    id: Span,
+}
+
+/// A flow's keys, as `flow` and each [[panel]] of `compare` write them.
+struct FlowParts {
+    node: Vec<Spanned<FlowNode>>,
+    nodes: Short<FlowNode>,
+    edge: Vec<FullEdge>,
+    edges: Vec<Spanned<String>>,
+    group: Vec<Spanned<FullGroup>>,
+    groups: Short<FullGroup>,
+}
+
+/// The parts of one flow, `line` or `stack`, before they are checked.
+#[derive(Default)]
+struct Parts {
+    nodes: Vec<NodeAt>,
+    edges: Vec<EdgeAt>,
+    groups: Vec<GroupAt>,
+}
+
+struct Reader<'a> {
+    src: &'a str,
+}
+
+impl Reader<'_> {
+    fn err(&self, span: Span, message: impl Into<String>) -> Error {
+        Error::at(self.src, span, message)
+    }
+
+    fn title(&self, t: Spanned<String>) -> Result<String, Error> {
+        if t.get_ref().trim().is_empty() {
+            return Err(self.err(t.span(), "`title` is empty: say in a sentence what the picture shows"));
+        }
+        Ok(t.into_inner())
+    }
+
+    /// An id: the key of a short entry, or the `id` of a full one, which it must have.
+    fn id(&self, what: &str, short: Option<Spanned<String>>, full: Option<Spanned<String>>, table: Span) -> Result<(String, Span), Error> {
+        let id = short.or(full).ok_or_else(|| self.err(table, format!("a [[{what}]] has no `id`")))?;
+        if id.get_ref().is_empty() {
+            return Err(self.err(id.span(), format!("a [[{what}]] has an empty id")));
+        }
+        Ok((id.get_ref().clone(), id.span()))
+    }
+
+    fn flow_node(&self, short: Option<Spanned<String>>, n: FlowNode, table: Span) -> Result<NodeAt, Error> {
+        let (id, span) = self.id("node", short, n.id, table)?;
+        let group = n.group.as_ref().map(Spanned::span);
+        let node = Node { id, label: n.label, tag: n.tag, note: n.note, tone: n.tone, shape: n.shape, group: n.group.map(Spanned::into_inner) };
+        Ok(NodeAt { node, id: span, group })
+    }
+
+    fn plain_node(&self, short: Option<Spanned<String>>, n: PlainNode, table: Span) -> Result<NodeAt, Error> {
+        let (id, span) = self.id("node", short, n.id, table)?;
+        let node = Node { id, label: n.label, tag: None, note: n.note, tone: n.tone, shape: Shape::Box, group: None };
+        Ok(NodeAt { node, id: span, group: None })
+    }
+
+    /// Short entries first, then full ones, each in the order written.
+    fn nodes<T>(&self, short: Short<T>, full: Vec<Spanned<T>>, one: impl Fn(Option<Spanned<String>>, T, Span) -> Result<NodeAt, Error>) -> Result<Vec<NodeAt>, Error> {
+        let short = short.0.into_iter().map(|(id, n)| {
+            let span = id.span();
+            one(Some(id), n, span)
+        });
+        let full = full.into_iter().map(|n| {
+            let span = n.span();
+            one(None, n.into_inner(), span)
+        });
+        short.chain(full).collect()
+    }
+
+    fn groups(&self, short: Short<FullGroup>, full: Vec<Spanned<FullGroup>>) -> Result<Vec<GroupAt>, Error> {
+        let short = short.0.into_iter().map(|(id, g)| (Some(id), g, None));
+        let full = full.into_iter().map(|g| {
+            let span = g.span();
+            (None, g.into_inner(), Some(span))
+        });
+        short.chain(full).map(|(short, g, table)| {
+            let table = table.or_else(|| short.as_ref().map(Spanned::span)).unwrap_or_default();
+            let (id, span) = self.id("group", short, g.id, table)?;
+            Ok(GroupAt { group: Group { id, label: g.label, tone: g.tone }, id: span })
+        }).collect()
+    }
+
+    fn edges(&self, short: Vec<Spanned<String>>, full: Vec<FullEdge>) -> Result<Vec<EdgeAt>, Error> {
+        let mut out = vec![];
+        for s in short {
+            let (edge, from, to) = short_edge(s.get_ref()).map_err(|e| self.err(s.span(), e))?;
+            // Point at the id itself where the string is written as it reads: no escapes.
+            let (start, raw) = (s.span().start, &self.src[s.span()]);
+            let (from, to) = if raw.len() == s.get_ref().len() + 2 {
+                (start + 1 + from.start..start + 1 + from.end, start + 1 + to.start..start + 1 + to.end)
+            } else {
+                (s.span(), s.span())
+            };
+            out.push(EdgeAt { edge, from, to });
+        }
+        for e in full {
+            let (from, to) = (e.from.span(), e.to.span());
+            let edge = Edge { from: e.from.into_inner(), to: e.to.into_inner(), label: e.label, tone: e.tone, style: e.style };
+            out.push(EdgeAt { edge, from, to });
+        }
+        Ok(out)
+    }
+
+    /// Every id is unique, and every reference to one resolves.
+    fn check(&self, p: Parts, direction: Direction, routing: Option<Routing>) -> Result<Graph, Error> {
+        if p.nodes.is_empty() {
+            return Err(Error::new("no [[node]]s"));
+        }
+        let mut ids = BTreeSet::new();
+        for n in &p.nodes {
+            if !ids.insert(n.node.id.as_str()) {
+                return Err(self.err(n.id.clone(), format!("two nodes have the id {:?}", n.node.id)));
+            }
+        }
+        let mut groups = BTreeSet::new();
+        for g in &p.groups {
+            if !groups.insert(g.group.id.as_str()) {
+                return Err(self.err(g.id.clone(), format!("two groups have the id {:?}", g.group.id)));
+            }
+        }
+        for n in &p.nodes {
+            if let (Some(g), Some(span)) = (&n.node.group, &n.group)
+                && !groups.contains(g.as_str())
+            {
+                return Err(self.err(span.clone(), format!("node {:?} is in group {g:?}, which no [[group]] declares", n.node.id)));
+            }
+        }
+        for g in &p.groups {
+            if !p.nodes.iter().any(|n| n.node.group.as_deref() == Some(&g.group.id)) {
+                return Err(self.err(g.id.clone(), format!("group {:?} has no nodes", g.group.id)));
+            }
+        }
+        for e in &p.edges {
+            let (from, to) = (&e.edge.from, &e.edge.to);
+            for (end, span) in [(from, &e.from), (to, &e.to)] {
+                if !ids.contains(end.as_str()) {
+                    return Err(self.err(span.clone(), format!("edge {from:?} -> {to:?}: no node has the id {end:?}")));
+                }
+            }
+            if from == to {
+                return Err(self.err(e.to.clone(), format!("edge {from:?} -> {to:?} goes from a node to itself")));
+            }
+        }
+        Ok(Graph {
+            nodes: p.nodes.into_iter().map(|n| n.node).collect(),
+            edges: p.edges.into_iter().map(|e| e.edge).collect(),
+            groups: p.groups.into_iter().map(|g| g.group).collect(),
+            direction,
+            routing,
+        })
+    }
+
+    fn flow_graph(&self, f: FlowParts, direction: Direction, routing: Option<Routing>) -> Result<Graph, Error> {
+        let parts = Parts {
+            nodes: self.nodes(f.nodes, f.node, |s, n, t| self.flow_node(s, n, t))?,
+            edges: self.edges(f.edges, f.edge)?,
+            groups: self.groups(f.groups, f.group)?,
+        };
+        self.check(parts, direction, routing)
+    }
+
+    fn flow(&self, d: FlowDoc) -> Result<Diagram, Error> {
+        let title = self.title(d.title)?;
+        let parts = FlowParts { node: d.node, nodes: d.nodes, edge: d.edge, edges: d.edges, group: d.group, groups: d.groups };
+        let graph = self.flow_graph(parts, d.direction, d.routing)?;
+        Ok(Diagram { kind: Kind::Flow, title, theme: d.theme, background: d.background, end: None, tone: Tone::Plain, panels: vec![], graph })
+    }
+
+    fn compare(&self, d: CompareDoc) -> Result<Diagram, Error> {
+        let title = self.title(d.title)?;
+        if d.panel.len() < 2 {
+            return Err(Error::new(format!("`compare` needs at least two [[panel]]s, found {}", d.panel.len())));
+        }
+        let mut panels = vec![];
+        for p in d.panel {
+            let name = format!("panel {:?}", p.title.get_ref());
+            let title = self.title(p.title)?;
+            let parts = FlowParts { node: p.node, nodes: p.nodes, edge: p.edge, edges: p.edges, group: p.group, groups: p.groups };
+            let graph = self.flow_graph(parts, p.direction, p.routing.or(d.routing)).map_err(|e| e.within(&name))?;
+            panels.push(Panel { title, footer: p.footer, footer_tone: p.footer_tone, graph });
+        }
+        Ok(Diagram { kind: Kind::Compare, title, theme: d.theme, background: d.background, end: None, tone: Tone::Plain, panels, graph: Graph::default() })
+    }
+
+    fn line(&self, d: LineDoc) -> Result<Diagram, Error> {
+        let title = self.title(d.title)?;
+        let parts = Parts { nodes: self.nodes(d.nodes, d.node, |s, n, t| self.plain_node(s, n, t))?, edges: self.edges(d.edges, d.edge)?, groups: vec![] };
+        let graph = self.check(parts, Direction::Right, None)?;
+        Ok(Diagram { kind: Kind::Line, title, theme: d.theme, background: d.background, end: d.end, tone: d.tone, panels: vec![], graph })
+    }
+
+    fn stack(&self, d: StackDoc) -> Result<Diagram, Error> {
+        let title = self.title(d.title)?;
+        let parts = Parts { nodes: self.nodes(d.nodes, d.node, |s, n, t| self.plain_node(s, n, t))?, ..Parts::default() };
+        let graph = self.check(parts, Direction::Right, None)?;
+        Ok(Diagram { kind: Kind::Stack, title, theme: d.theme, background: d.background, end: None, tone: d.tone, panels: vec![], graph })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What is wrong, without the place: the place shows the source line, which
+    /// would hold whatever word a test looks for.
+    fn err(src: &str) -> String {
+        parse(src).unwrap_err().message().to_string()
+    }
+
+    fn at(src: &str) -> (usize, usize) {
+        let e = parse(src).unwrap_err();
+        let l = e.location().unwrap_or_else(|| panic!("no location: {e}"));
+        (l.line, l.column)
+    }
+
+    const OK: &str = "kind = \"flow\"\ntitle = \"t\"\n[[node]]\nid = \"a\"\n[[node]]\nid = \"b\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\n";
+
+    #[test]
+    fn a_small_flow_parses() {
+        let d = parse(OK).unwrap();
+        assert_eq!((d.kind, d.graph.nodes.len(), d.graph.edges.len()), (Kind::Flow, 2, 1));
+        assert_eq!(d.graph.nodes[0].label(), "a", "the label defaults to the id");
+    }
+
+    #[test]
+    fn every_reference_must_resolve() {
+        assert!(err(&OK.replace("to = \"b\"", "to = \"c\"")).contains("no node has the id \"c\""));
+        assert!(err(&format!("{OK}[[node]]\nid = \"a\"\n")).contains("two nodes have the id \"a\""));
+        assert!(err(&OK.replace("id = \"b\"", "id = \"b\"\ngroup = \"g\"")).contains("no [[group]] declares"));
+        assert!(err(&format!("{OK}[[group]]\nid = \"g\"\n")).contains("group \"g\" has no nodes"));
+        assert!(err(&OK.replace("to = \"b\"", "to = \"a\"")).contains("from a node to itself"));
+    }
+
+    #[test]
+    fn misspelt_keys_and_values_are_errors_not_ignored() {
+        assert!(err(&OK.replace("to = \"b\"", "to = \"b\"\ncolour = \"red\"")).contains("colour"));
+        assert!(err(&OK.replace("kind = \"flow\"", "kind = \"flows\"")).contains("flows"));
+        assert!(err(&OK.replace("to = \"b\"", "to = \"b\"\ntone = \"red\"")).contains("red"));
+    }
+
+    #[test]
+    fn each_kind_takes_only_what_it_draws() {
+        assert_eq!(err(&OK.replace("flow", "compare")), "`node` goes inside each [[panel]] of a `compare`");
+        assert!(err("kind = \"compare\"\ntitle = \"t\"\n[[panel]]\ntitle = \"p\"\n[[panel.node]]\nid = \"a\"\n").contains("at least two [[panel]]s, found 1"));
+        assert!(err(&OK.replace("flow", "stack")).contains("draws no edges"));
+        assert!(err(&format!("end = \"x\"\n{OK}")).contains("only for `line`"));
+        let tagged = OK.replace("flow", "line").replace("id = \"b\"", "id = \"b\"\ntag = \"t\"");
+        assert_eq!((err(&tagged), at(&tagged)), ("`tag` is only for `flow` and `compare`".into(), (7, 1)));
+        assert!(parse(&OK.replace("id = \"b\"", "id = \"b\"\ntag = \"t\"")).is_ok());
+        assert!(err(&OK.replace("flow", "stack").replace("[[edge]]\nfrom = \"a\"\nto = \"b\"\n", "").replace("id = \"b\"", "id = \"b\"\nshape = \"round\"")).contains("`shape` is only for"));
+        assert!(err(&OK.replace("id = \"b\"", "id = \"b\"\nshape = \"circle\"")).contains("circle"));
+        assert_eq!(parse(&OK.replace("id = \"b\"", "id = \"b\"\nshape = \"diamond\"")).unwrap().graph.nodes[1].shape, Shape::Diamond);
+        assert!(err(&OK.replace("title = \"t\"", "title = \" \"")).contains("`title` is empty"));
+    }
+
+    const SHORT: &str = "kind = \"flow\"\ntitle = \"t\"\nedges = [\"a -> b: GET: /x\", \"b ..> c [warn]\", \"c -> a [bad]: retry\"]\n[groups]\ng = \"G\"\nh = { label = \"H\", tone = \"accent\" }\n[nodes]\na = \"A\"\nb = { label = \"B\", tag = \"service\", group = \"g\" }\nc = { group = \"h\" }\n";
+    const FULL: &str = "kind = \"flow\"\ntitle = \"t\"\n[[group]]\nid = \"g\"\nlabel = \"G\"\n[[group]]\nid = \"h\"\nlabel = \"H\"\ntone = \"accent\"\n[[node]]\nid = \"a\"\nlabel = \"A\"\n[[node]]\nid = \"b\"\nlabel = \"B\"\ntag = \"service\"\ngroup = \"g\"\n[[node]]\nid = \"c\"\ngroup = \"h\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\nlabel = \"GET: /x\"\n[[edge]]\nfrom = \"b\"\nto = \"c\"\ntone = \"warn\"\nstyle = \"dashed\"\n[[edge]]\nfrom = \"c\"\nto = \"a\"\nlabel = \"retry\"\ntone = \"bad\"\n";
+
+    fn lists(d: &Diagram) -> String {
+        format!("{:?}\n{:?}\n{:?}", d.graph.nodes, d.graph.edges, d.graph.groups)
+    }
+
+    #[test]
+    fn the_short_form_is_the_full_form_written_shorter() {
+        assert_eq!(lists(&parse(SHORT).unwrap()), lists(&parse(FULL).unwrap()));
+    }
+
+    #[test]
+    fn short_nodes_keep_the_order_they_are_written_in() {
+        // A line's stops and a stack's layers come in this order, so it must not be sorted.
+        let d = parse("kind = \"line\"\ntitle = \"t\"\n[nodes]\nzeta = \"Z\"\nalpha = \"A\"\nmid = \"M\"\n[[node]]\nid = \"last\"\n").unwrap();
+        assert_eq!(d.graph.nodes.iter().map(|n| n.id.as_str()).collect::<Vec<_>>(), ["zeta", "alpha", "mid", "last"]);
+    }
+
+    #[test]
+    fn a_wrong_short_form_says_what_is_wrong() {
+        let with = |from: &str, to: &str| err(&SHORT.replace(from, to));
+        assert!(with("a -> b: GET: /x", "a => b").contains("write it as \"from -> to\""));
+        assert!(with("a -> b: GET: /x", "a -> b c").contains("write it as"));
+        assert!(with("a -> b: GET: /x", "a -> b [red]").contains("\"red\" is not a tone"));
+        assert!(with("a -> b: GET: /x", "a -> b [good").contains("write it as"));
+        assert!(with("a -> b: GET: /x", "a -> nowhere").contains("nowhere"), "a short edge is checked like a full one");
+        assert!(with("a = \"A\"", "a = { id = \"x\" }").contains("leave `id` out"));
+        assert!(with("a = \"A\"", "a = { colour = \"red\" }").contains("colour"));
+        assert!(with("a = \"A\"", "a = 3").contains("give a label in quotes"));
+        assert!(err(&format!("{SHORT}edges = [\"a -> b\"]\n")).contains("put `edges = [...]` above the first [table] line"));
+        assert!(with("g = \"G\"", "g = { tag = \"x\" }").contains("group \"g\""), "groups take only what groups have");
+    }
+
+    #[test]
+    fn short_and_full_forms_mix_short_first() {
+        let d = parse(&format!("{SHORT}[[node]]\nid = \"d\"\n[[edge]]\nfrom = \"d\"\nto = \"a\"\n")).unwrap();
+        assert_eq!(d.graph.nodes.last().unwrap().id, "d");
+        assert_eq!(d.graph.edges.iter().map(|e| e.from.as_str()).collect::<Vec<_>>(), ["a", "b", "c", "d"]);
+    }
+
+    #[test]
+    fn panels_take_the_short_form_too() {
+        let src = "kind = \"compare\"\ntitle = \"t\"\n[[panel]]\ntitle = \"One\"\nedges = [\"a -> b\"]\n[panel.nodes]\na = \"A\"\nb = \"B\"\n[[panel]]\ntitle = \"Two\"\nedges = [\"a -> zz\"]\n[panel.nodes]\na = \"A\"\n";
+        let e = err(src);
+        assert!(e.contains("panel \"Two\"") && e.contains("zz"), "{e}");
+        let d = parse(&src.replace("a -> zz", "a -> a2").replace("[panel.nodes]\na = \"A\"\n", "[panel.nodes]\na = \"A\"\na2 = \"A2\"\n")).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(d.panels[1].graph.nodes.len(), 2);
+    }
+
+    #[test]
+    fn routing_is_for_flows_and_panels_take_it_from_the_top() {
+        let err = err("kind = \"stack\"\ntitle = \"t\"\nrouting = \"orthogonal\"\n[[node]]\nid = \"a\"\n");
+        assert!(err.contains("`routing` is only for `flow` and `compare`"), "{err}");
+        let err = super::tests::err("kind = \"flow\"\ntitle = \"t\"\nrouting = \"square\"\n[[node]]\nid = \"a\"\n");
+        assert!(err.contains("square"), "{err}");
+        let panel = |r: &str| format!("[[panel]]\ntitle = \"p\"\n{r}[[panel.node]]\nid = \"a\"\n");
+        let d = parse(&format!("kind = \"compare\"\ntitle = \"t\"\nrouting = \"orthogonal\"\n{}{}", panel(""), panel("routing = \"curved\"\n"))).unwrap();
+        assert_eq!(d.panels[0].graph.routing, Some(Routing::Orthogonal));
+        assert_eq!(d.panels[1].graph.routing, Some(Routing::Curved), "a panel's own routing wins");
+    }
+
+    #[test]
+    fn every_error_points_at_the_place_that_is_wrong() {
+        let cases = [
+            (OK.replace("to = \"b\"", "to = \"zz\""), (9, 6), "no node has the id \"zz\""),
+            (format!("{OK}[[node]]\nid = \"a\"\n"), (11, 6), "two nodes have the id \"a\""),
+            (OK.replace("id = \"b\"", "id = \"b\"\ngroup = \"g\""), (7, 9), "which no [[group]] declares"),
+            (format!("{OK}[[group]]\nid = \"g\"\n"), (11, 6), "group \"g\" has no nodes"),
+            (OK.replace("kind = \"flow\"\ntitle = \"t\"", "kind = \"flow\"\ntitle = \"t\"\ncolour = 1"), (3, 1), "unknown field `colour`"),
+            (OK.replace("title = \"t\"", "title = \" \""), (2, 9), "`title` is empty"),
+            (OK.replace("[[node]]\nid = \"a\"", "[[node]]\nlabel = \"a\""), (3, 1), "a [[node]] has no `id`"),
+            (SHORT.replace("a -> b: GET: /x", "a -> nowhere"), (3, 16), "no node has the id \"nowhere\""),
+            (SHORT.replace("c = { group = \"h\" }", "c = { group = \"h\", colour = 1 }"), (10, 20), "node \"c\": unknown field `colour`"),
+        ];
+        for (src, place, what) in cases {
+            assert_eq!(at(&src), place, "{what}");
+            assert!(err(&src).contains(what), "{} does not say {what}", err(&src));
+        }
+    }
+
+    #[test]
+    fn a_key_the_kind_does_not_draw_says_which_kinds_do() {
+        let line = "kind = \"line\"\ntitle = \"t\"\n[nodes]\na = \"A\"\n";
+        assert_eq!(err(&line.replace("title", "direction = \"down\"\ntitle")), "`direction` is only for `flow` and `compare`");
+        assert_eq!(err(&line.replace("[nodes]\na = \"A\"", "[nodes]\na = { label = \"A\", tag = \"x\" }")), "node \"a\": `tag` is only for `flow` and `compare`");
+        assert_eq!(err(&OK.replace("title", "tone = \"bad\"\ntitle")), "`tone` for the whole diagram is only for `line` and `stack`; give each node its own");
+        assert_eq!(err(&OK.replace("title", "footer = \"x\"\ntitle")), "`footer` belongs to a [[panel]] of a `compare`");
+        let compare = "kind = \"compare\"\ntitle = \"t\"\ndirection = \"down\"\n";
+        assert_eq!(err(compare), "`direction` goes inside each [[panel]] of a `compare`");
+    }
+}

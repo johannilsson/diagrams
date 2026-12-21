@@ -43,7 +43,7 @@ fn every_picture_is_a_committed_example_with_its_title_as_alt() {
         let svg = Path::new("site").join(&src);
         assert!(svg.exists(), "{src} does not exist");
         let toml = std::fs::read_to_string(svg.with_extension("toml")).unwrap_or_else(|e| panic!("{src}: no source beside it: {e}"));
-        let title = diagrams::parse(&toml).unwrap().title;
+        let title = diagrams::parse(&toml).unwrap().title().to_string();
         let tag = &rest[..rest.find('>').unwrap()];
         let alt = tag.split("alt=\"").nth(1).and_then(|a| a.split('"').next()).unwrap_or_else(|| panic!("{src} has no alt"));
         assert_eq!(unescape(alt), title, "{src}: the alt text should be the diagram's title");
