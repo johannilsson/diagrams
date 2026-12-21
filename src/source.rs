@@ -631,18 +631,12 @@ impl Reader<'_> {
         let title = self.title(d.title)?;
         let (nodes, edges) = (self.nodes(d.nodes, d.node)?, self.edges(d.edges, d.edge)?);
         let stops = self.stops(&nodes, &edges, d.tone)?;
-        // `stops` checked that every end names a stop, so indexing cannot fail;
-        // if that check ever changes, this panics rather than drawing a wrong line.
+        // If the check in `stops` ever changes, this panics rather than drawing a wrong line.
         let index: BTreeMap<&str, usize> = nodes.iter().enumerate().map(|(i, n)| (n.id.as_str(), i)).collect();
+        let at = |id: &str| *index.get(id).expect("`stops` checked that every end names a stop");
         let links = edges
             .into_iter()
-            .map(|e| Link {
-                from: index[e.edge.from.as_str()],
-                to: index[e.edge.to.as_str()],
-                label: e.edge.label,
-                tone: e.edge.tone,
-                style: e.edge.style,
-            })
+            .map(|e| Link { from: at(&e.edge.from), to: at(&e.edge.to), label: e.edge.label, tone: e.edge.tone, style: e.edge.style })
             .collect();
         Ok(Diagram { title, theme: d.theme, background: d.background, body: Body::Line(Line { stops, links, end: d.end, tone: d.tone }) })
     }
