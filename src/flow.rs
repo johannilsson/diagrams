@@ -24,6 +24,7 @@
 //!    Two edges that trade lines in one gap first have one line moved a lane over.
 //!    Arrowheads alone on a side are centred on it, spread evenly.
 
+use crate::geom::Rect;
 use crate::model::{Direction, Graph, LineStyle, Node, Routing, Shape, Tone};
 use crate::svg::{self, Svg, LABEL, NOTE, TAG, LINE_GAP};
 use std::collections::{BTreeMap, BTreeSet};
@@ -59,23 +60,6 @@ const JOG: f64 = 4.0;
 /// it moves to stay level with what it heads for.
 const CORNER_ROOM: f64 = 10.0;
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Rect {
-    pub x: f64,
-    pub y: f64,
-    pub w: f64,
-    pub h: f64,
-}
-
-#[cfg(test)]
-impl Rect {
-    fn intersects(&self, o: &Rect) -> bool {
-        self.x < o.x + o.w && o.x < self.x + self.w && self.y < o.y + o.h && o.y < self.y + self.h
-    }
-    fn contains(&self, o: &Rect) -> bool {
-        o.x >= self.x && o.y >= self.y && o.x + o.w <= self.x + self.w && o.y + o.h <= self.y + self.h
-    }
-}
 
 pub struct Laid {
     pub w: f64,
