@@ -24,6 +24,7 @@ pub use error::{Error, Location};
 pub use model::{Diagram, Kind};
 pub use source::parse;
 use model::Body;
+use geom::Picture;
 use svg::Svg;
 
 /// Space around the whole picture.
@@ -45,28 +46,17 @@ impl Diagram {
         let mut s = Svg::new();
         // Each kind lays itself out from (0, 0), then draws inside the margin.
         let (w, h) = match &self.body {
-            Body::Flow(g) => {
-                let l = flow::layout(g);
-                flow::draw(&l, &mut s, MARGIN, MARGIN);
-                (l.w, l.h)
-            }
-            Body::Compare(panels) => {
-                let l = compare::layout(panels);
-                compare::draw(&l, &mut s, MARGIN, MARGIN);
-                (l.w, l.h)
-            }
-            Body::Line(line) => {
-                let l = line::layout(line);
-                line::draw(&l, &mut s, MARGIN, MARGIN);
-                (l.w, l.h)
-            }
-            Body::Stack(stack) => {
-                let l = stack::layout(stack);
-                stack::draw(&l, &mut s, MARGIN, MARGIN);
-                (l.w, l.h)
-            }
+            Body::Flow(g) => put(&flow::layout(g), &mut s),
+            Body::Compare(panels) => put(&compare::layout(panels), &mut s),
+            Body::Line(line) => put(&line::layout(line), &mut s),
+            Body::Stack(stack) => put(&stack::layout(stack), &mut s),
         };
         s.finish(w + 2.0 * MARGIN, h + 2.0 * MARGIN, &self.title, self.theme, self.background)
     }
 }
 
+/// Draws `p` inside the margin, and gives its size.
+fn put(p: &impl Picture, s: &mut Svg) -> (f64, f64) {
+    p.draw(s, MARGIN, MARGIN);
+    p.size()
+}

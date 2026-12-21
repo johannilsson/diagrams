@@ -1,6 +1,6 @@
 //! `stack`: the nodes as layers, the first on top, all one width.
 
-use crate::geom::{Anchor, Rect, Text};
+use crate::geom::{Anchor, Picture, Rect, Role, Text};
 use crate::model::{self, Tone};
 use crate::svg::{self, Svg, LABEL, LINE_GAP, NOTE};
 
@@ -34,8 +34,8 @@ pub fn layout(stack: &model::Stack) -> Laid {
         let lh = svg::block_height(&n.label, LABEL);
         let nh = n.note.as_deref().map_or(0.0, |t| LINE_GAP + 2.0 + svg::block_height(t, NOTE));
         let h = lh + nh + 2.0 * PAD_Y;
-        let label = Text { x: PAD_X, y: y + PAD_Y, text: n.label.clone(), size: LABEL, bold: true, anchor: Anchor::Start };
-        let note = n.note.as_ref().map(|note| Text { x: PAD_X, y: y + PAD_Y + lh + LINE_GAP + 2.0, text: note.clone(), size: NOTE, bold: false, anchor: Anchor::Start });
+        let label = Text { x: PAD_X, y: y + PAD_Y, text: n.label.clone(), role: Role::Layer, anchor: Anchor::Start };
+        let note = n.note.as_ref().map(|note| Text { x: PAD_X, y: y + PAD_Y + lh + LINE_GAP + 2.0, text: note.clone(), role: Role::Note, anchor: Anchor::Start });
         let tone = n.tone;
         layers.push(Layer { rect: Rect { x: 0.0, y, w, h }, tone, label, note });
         y += h + GAP;
@@ -43,14 +43,19 @@ pub fn layout(stack: &model::Stack) -> Laid {
     Laid { w, h: y - GAP, layers }
 }
 
-/// Draws `l` moved by (dx, dy).
-pub fn draw(l: &Laid, s: &mut Svg, dx: f64, dy: f64) {
-    for layer in &l.layers {
-        let r = layer.rect;
-        s.rect([r.x + dx, r.y + dy, r.w, r.h], 6.0, layer.tone, "box");
-        layer.label.draw(s, dx, dy, "label");
-        if let Some(note) = &layer.note {
-            note.draw(s, dx, dy, "note");
+impl Picture for Laid {
+    fn size(&self) -> (f64, f64) {
+        (self.w, self.h)
+    }
+
+    fn draw(&self, s: &mut Svg, dx: f64, dy: f64) {
+        for layer in &self.layers {
+            let r = layer.rect;
+            s.rect([r.x + dx, r.y + dy, r.w, r.h], 6.0, layer.tone, "box");
+            layer.label.draw(s, dx, dy);
+            if let Some(note) = &layer.note {
+                note.draw(s, dx, dy);
+            }
         }
     }
 }
@@ -58,7 +63,7 @@ pub fn draw(l: &Laid, s: &mut Svg, dx: f64, dy: f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::geom::Rng;
+    use crate::geom::testing::Rng;
     use crate::source::parse;
 
     #[test]

@@ -2,8 +2,8 @@
 //! above its footer; every panel's flow starts at the same height.
 
 use crate::flow;
-use crate::geom::{Anchor, Text};
-use crate::model::{Panel, Tone};
+use crate::geom::{Anchor, Picture, Point, Role, Text};
+use crate::model::Panel;
 use crate::svg::{self, Svg, NOTE, TITLE};
 
 const PANEL_GAP: f64 = 56.0;
@@ -25,8 +25,8 @@ struct Column {
     title: Text,
     flow: flow::Laid,
     /// Where the flow's (0, 0) is.
-    at: (f64, f64),
-    footer: Option<(Text, Tone)>,
+    at: Point,
+    footer: Option<Text>,
 }
 
 pub fn layout(panels: &[Panel]) -> Laid {
@@ -42,27 +42,36 @@ pub fn layout(panels: &[Panel]) -> Laid {
     for (p, l) in panels.iter().zip(laid) {
         let footer_w = p.footer.as_deref().map_or(0.0, |f| svg::block_width(f, NOTE, true));
         let w = l.w.max(svg::block_width(&p.title, TITLE, true)).max(footer_w);
-        let title = Text { x, y: 0.0, text: p.title.clone(), size: TITLE, bold: true, anchor: Anchor::Start };
-        let footer = p.footer.as_ref().map(|f| (Text { x: x + w / 2.0, y: body_top + body_h + FOOTER_GAP, text: f.clone(), size: NOTE, bold: true, anchor: Anchor::Middle }, p.footer_tone));
-        let at = (x + (w - l.w) / 2.0, body_top);
+        let title = Text { x, y: 0.0, text: p.title.clone(), role: Role::Heading, anchor: Anchor::Start };
+        let footer = p.footer.as_ref().map(|f| {
+            let (x, y) = (x + w / 2.0, body_top + body_h + FOOTER_GAP);
+            Text { x, y, text: f.clone(), role: Role::Foot(p.footer_tone), anchor: Anchor::Middle }
+        });
+        let at = Point { x: x + (w - l.w) / 2.0, y: body_top };
         columns.push(Column { x, title, flow: l, at, footer });
         x += w + PANEL_GAP;
     }
     Laid { w: x - PANEL_GAP, h, panels: columns }
 }
 
-/// Draws `l` moved by (dx, dy).
-pub fn draw(l: &Laid, s: &mut Svg, dx: f64, dy: f64) {
-    for (i, p) in l.panels.iter().enumerate() {
-        // A rule in the middle of the gap before each panel but the first.
-        if i > 0 {
-            let rx = p.x - PANEL_GAP / 2.0;
-            s.raw(&format!(r#"<line class="rule" x1="{}" y1="{}" x2="{}" y2="{}"/>"#, svg::n(rx + dx), svg::n(dy), svg::n(rx + dx), svg::n(dy + l.h)));
-        }
-        p.title.draw(s, dx, dy, "title");
-        flow::draw(&p.flow, s, p.at.0 + dx, p.at.1 + dy);
-        if let Some((f, tone)) = &p.footer {
-            f.draw(s, dx, dy, &format!("foot t-{}", svg::tone_class(*tone)));
+impl Picture for Laid {
+    fn size(&self) -> (f64, f64) {
+        (self.w, self.h)
+    }
+
+    fn draw(&self, s: &mut Svg, dx: f64, dy: f64) {
+        let l = self;
+        for (i, p) in l.panels.iter().enumerate() {
+            // A rule in the middle of the gap before each panel but the first.
+            if i > 0 {
+                let rx = p.x - PANEL_GAP / 2.0;
+                s.raw(&format!(r#"<line class="rule" x1="{}" y1="{}" x2="{}" y2="{}"/>"#, svg::n(rx + dx), svg::n(dy), svg::n(rx + dx), svg::n(dy + l.h)));
+            }
+            p.title.draw(s, dx, dy);
+            p.flow.draw(s, p.at.x + dx, p.at.y + dy);
+            if let Some(f) = &p.footer {
+                f.draw(s, dx, dy);
+            }
         }
     }
 }
@@ -70,7 +79,8 @@ pub fn draw(l: &Laid, s: &mut Svg, dx: f64, dy: f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::geom::{Rect, Rng};
+    use crate::geom::Rect;
+    use crate::geom::testing::Rng;
     use crate::source::parse;
 
     fn random_compare(seed: u64) -> String {
@@ -99,7 +109,7 @@ mod tests {
         for seed in 0..300 {
             let l = layout(&parse(&random_compare(seed)).unwrap().into_panels());
             let mut fail = |what: String| broken.push(format!("seed {seed}: {what}"));
-            let tops: Vec<f64> = l.panels.iter().map(|p| p.at.1).collect();
+            let tops: Vec<f64> = l.panels.iter().map(|p| p.at.y).collect();
             if tops.iter().any(|t| *t != tops[0]) {
                 fail(format!("the flows do not start at one height: {tops:?}"));
             }
@@ -107,14 +117,14 @@ mod tests {
                 // A panel's column ends at the gap before the next, or at the picture's edge.
                 let end = l.panels.get(i + 1).map_or(l.w, |q| q.x - PANEL_GAP);
                 let column = Rect { x: p.x - 0.01, y: -0.01, w: end - p.x + 0.02, h: l.h + 0.02 };
-                let flow = Rect { x: p.at.0, y: p.at.1, w: p.flow.w, h: p.flow.h };
+                let flow = Rect { x: p.at.x, y: p.at.y, w: p.flow.w, h: p.flow.h };
                 if !column.contains(&flow) || !column.contains(&p.title.rect()) {
                     fail(format!("panel {i}: its flow or title is outside its column {column:?}"));
                 }
                 if p.title.rect().y + p.title.rect().h > flow.y {
                     fail(format!("panel {i}: the title runs into the flow"));
                 }
-                if let Some((f, _)) = &p.footer
+                if let Some(f) = &p.footer
                     && (!column.contains(&f.rect()) || f.rect().y < flow.y + flow.h)
                 {
                     fail(format!("panel {i}: the footer is outside its column, or over the flow"));
