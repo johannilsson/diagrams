@@ -112,7 +112,7 @@ fn every_link_within_the_site_goes_somewhere() {
                 continue;
             }
             if let Some(("", id)) = href.split_once('#') {
-                assert!(html.contains(&format!("id=\"{id}\"")), "{page}: #{id} goes nowhere")
+                assert!(html.contains(&format!("id=\"{id}\"")), "{page}: #{id} goes nowhere");
             } else {
                 let target = Path::new("site").join(href.split('#').next().unwrap());
                 assert!(target.exists() || href == "./", "{page}: {href} goes nowhere");

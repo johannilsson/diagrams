@@ -1,24 +1,8 @@
 //! A diagram as the layouts read it. `source` reads and checks the TOML and
 //! builds these, so every id an edge or a node names is one that exists, and
 //! nothing a kind does not draw is set.
-//!
-//! [`Diagram::render`] is here too: it hands each kind to its layout, then draws
-//! what that laid out inside the margin.
 
 use serde::Deserialize;
-
-use crate::geom::Picture;
-use crate::svg::Svg;
-use crate::{compare, flow, line, stack};
-
-/// Space around the whole picture.
-const MARGIN: f64 = 16.0;
-
-/// Draws `p` inside the margin, and gives its size.
-fn put(p: &impl Picture, s: &mut Svg) -> (f64, f64) {
-    p.draw(s, MARGIN, MARGIN);
-    p.size()
-}
 
 /// What a diagram draws: the `kind` at the top of its source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -219,20 +203,6 @@ pub struct Diagram {
 }
 
 impl Diagram {
-    /// The diagram as one self-contained SVG document.
-    #[must_use]
-    pub fn render(&self) -> String {
-        let mut s = Svg::new();
-        // Each kind lays itself out from (0, 0), then draws inside the margin.
-        let (w, h) = match &self.body {
-            Body::Flow(g) => put(&flow::layout(g), &mut s),
-            Body::Compare(panels) => put(&compare::layout(panels), &mut s),
-            Body::Line(line) => put(&line::layout(line), &mut s),
-            Body::Stack(stack) => put(&stack::layout(stack), &mut s),
-        };
-        s.finish(w + 2.0 * MARGIN, h + 2.0 * MARGIN, &self.title, self.theme, self.background)
-    }
-
     /// Which kind of diagram it is: its source's `kind`.
     #[must_use]
     pub fn kind(&self) -> Kind {

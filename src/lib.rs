@@ -16,6 +16,7 @@ mod flow;
 mod geom;
 mod line;
 mod model;
+mod render;
 mod source;
 mod stack;
 mod svg;

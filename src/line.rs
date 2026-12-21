@@ -128,18 +128,24 @@ pub fn layout(line: &model::Line) -> Laid {
     let x0 = cx[0] - cols[0] / 2.0 + 4.0;
     // The track runs a little further when a label follows it.
     let x1 = cx[cx.len() - 1] + LEAD + if line.end.is_some() { 10.0 } else { 0.0 };
-    let end =
-        line.end.as_ref().map(|end| Text { x: x1 + R, y: track - LABEL * 0.6, text: end.clone(), role: Role::Stop, anchor: Anchor::Start });
+    let end = line.end.as_ref().map(|end| Text {
+        x: x1 + R,
+        y: track - LABEL * 0.6,
+        content: end.clone(),
+        role: Role::Stop,
+        anchor: Anchor::Start,
+    });
     let stops: Vec<Stop> = stops
         .iter()
         .enumerate()
         .map(|(i, n)| {
             let lh = svg::block_height(&n.label, LABEL);
-            let label = Text { x: cx[i], y: label_top + (label_h - lh), text: n.label.clone(), role: Role::Stop, anchor: Anchor::Middle };
+            let label =
+                Text { x: cx[i], y: label_top + (label_h - lh), content: n.label.clone(), role: Role::Stop, anchor: Anchor::Middle };
             let note = n.note.as_ref().map(|note| Text {
                 x: cx[i],
                 y: track + R + 12.0,
-                text: note.clone(),
+                content: note.clone(),
                 role: Role::Note,
                 anchor: Anchor::Middle,
             });
@@ -329,7 +335,7 @@ mod tests {
                     fail(format!("arc {i}'s label {r:?} is not between its feet {lo}..{hi}"));
                 }
                 for k in 0..=40 {
-                    let p = on_curve(&arc.curve, k as f64 / 40.0);
+                    let p = on_curve(&arc.curve, f64::from(k) / 40.0);
                     if texts.iter().any(|r| inside(r, p)) {
                         fail(format!("arc {i} runs through a stop's text at {p:?}"));
                     }
