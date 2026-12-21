@@ -1,4 +1,4 @@
-# A Mermaid flowchart, converted one to one: the terminal is the decision, so a diamond.
+# The terminal is the decision, so a diamond.
 kind = "flow"
 title = "A renderer turns Markdown into terminal output, in the best image format the terminal supports."
 routing = "orthogonal"
