@@ -27,13 +27,13 @@ enum Failure {
     /// The arguments were wrong; the usage follows the message.
     Usage(String),
     /// A diagram is wrong or out of date, or a file could not be read or written.
-    Diagram(String),
+    Run(String),
 }
 
 impl Failure {
     fn code(&self) -> u8 {
         match self {
-            Failure::Diagram(_) => 1,
+            Failure::Run(_) => 1,
             Failure::Usage(_) => 2,
         }
     }
@@ -43,13 +43,13 @@ impl std::fmt::Display for Failure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Failure::Usage(msg) => write!(f, "diagrams: {msg}\n{USAGE}"),
-            Failure::Diagram(msg) => f.write_str(msg),
+            Failure::Run(msg) => f.write_str(msg),
         }
     }
 }
 
 fn io(path: &Path, e: &std::io::Error) -> Failure {
-    Failure::Diagram(format!("{}: {e}", path.display()))
+    Failure::Run(format!("{}: {e}", path.display()))
 }
 
 fn svg_path(src: &Path) -> PathBuf {
@@ -58,7 +58,7 @@ fn svg_path(src: &Path) -> PathBuf {
 
 fn render_file(src: &Path) -> Result<String, Failure> {
     let text = std::fs::read_to_string(src).map_err(|e| io(src, &e))?;
-    diagrams::render(&text).map_err(|e| Failure::Diagram(e.in_file(src).to_string()))
+    diagrams::render(&text).map_err(|e| Failure::Run(e.in_file(src).to_string()))
 }
 
 fn run(args: &[String]) -> Result<(), Failure> {
@@ -104,7 +104,7 @@ fn run(args: &[String]) -> Result<(), Failure> {
                     },
                 }
             }
-            if failed.is_empty() { Ok(()) } else { Err(Failure::Diagram(failed.join("\n"))) }
+            if failed.is_empty() { Ok(()) } else { Err(Failure::Run(failed.join("\n"))) }
         }
         other => Err(Failure::Usage(format!("unknown command {other:?}"))),
     }

@@ -72,9 +72,26 @@ impl Error {
     pub fn in_file<'a>(&'a self, file: &'a Path) -> InFile<'a> {
         InFile { error: self, file }
     }
+
+    /// Writes the error after `place` when it has a location, or after
+    /// `no_place` when it has none.
+    fn write(&self, f: &mut fmt::Formatter<'_>, place: &str, no_place: &str) -> fmt::Result {
+        let Some(at) = &self.at else { return write!(f, "{no_place}{}", self.message) };
+        let Location { line, column } = at.location;
+        let gutter = " ".repeat(line.to_string().len());
+        write!(
+            f,
+            "{place}{line}:{column}: {}\n{gutter} |\n{line} | {}\n{gutter} | {}{}",
+            self.message,
+            at.text,
+            " ".repeat(column - 1),
+            "^".repeat(at.width)
+        )
+    }
 }
 
 /// An [`Error`] with the file it is in: see [`Error::in_file`].
+#[derive(Debug)]
 pub struct InFile<'a> {
     error: &'a Error,
     file: &'a Path,
@@ -99,24 +116,6 @@ fn floor_char_boundary(s: &str, mut i: usize) -> usize {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.write(f, "", "")
-    }
-}
-
-impl Error {
-    /// Writes the error after `place` when it has a location, or after
-    /// `no_place` when it has none.
-    fn write(&self, f: &mut fmt::Formatter<'_>, place: &str, no_place: &str) -> fmt::Result {
-        let Some(at) = &self.at else { return write!(f, "{no_place}{}", self.message) };
-        let Location { line, column } = at.location;
-        let gutter = " ".repeat(line.to_string().len());
-        write!(
-            f,
-            "{place}{line}:{column}: {}\n{gutter} |\n{line} | {}\n{gutter} | {}{}",
-            self.message,
-            at.text,
-            " ".repeat(column - 1),
-            "^".repeat(at.width)
-        )
     }
 }
 

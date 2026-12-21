@@ -37,11 +37,11 @@ pub fn layout(stack: &model::Stack) -> Laid {
         let lh = svg::block_height(&n.label, LABEL);
         let nh = n.note.as_deref().map_or(0.0, |t| LINE_GAP + 2.0 + svg::block_height(t, NOTE));
         let h = lh + nh + 2.0 * PAD_Y;
-        let label = Text { x: PAD_X, y: y + PAD_Y, text: n.label.clone(), role: Role::Layer, anchor: Anchor::Start };
+        let label = Text { x: PAD_X, y: y + PAD_Y, content: n.label.clone(), role: Role::Layer, anchor: Anchor::Start };
         let note = n.note.as_ref().map(|note| Text {
             x: PAD_X,
             y: y + PAD_Y + lh + LINE_GAP + 2.0,
-            text: note.clone(),
+            content: note.clone(),
             role: Role::Note,
             anchor: Anchor::Start,
         });
@@ -89,7 +89,7 @@ mod tests {
         for seed in 0..300 {
             let mut r = Rng::new(seed);
             let mut src = "kind = \"stack\"\ntitle = \"t\"\n".to_string();
-            for v in 0..1 + r.below(6) {
+            for v in 0..=r.below(6) {
                 src += &format!("[[node]]\nid = \"n{v}\"\nlabel = \"{}\"\n", r.pick(&words));
                 if r.below(2) == 0 {
                     src += &format!("note = \"{}\"\n", r.pick(&words));
@@ -111,7 +111,7 @@ mod tests {
                 let inner = Rect { x: r.x + PAD_X, y: r.y + PAD_Y - 0.01, w: r.w - 2.0 * PAD_X + 0.01, h: r.h - 2.0 * PAD_Y + 0.02 };
                 for t in std::iter::once(&layer.label).chain(&layer.note) {
                     if !inner.contains(&t.rect()) {
-                        fail(format!("layer {i}: {:?} is outside its padding", t.text));
+                        fail(format!("layer {i}: {:?} is outside its padding", t.content));
                     }
                 }
                 if let Some(note) = &layer.note

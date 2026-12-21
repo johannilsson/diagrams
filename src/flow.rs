@@ -300,6 +300,13 @@ enum Visit {
     Done,
 }
 
+/// A node on the path the depth-first walk in `layers` is on.
+struct Frame {
+    node: usize,
+    /// How many of its out-edges are done.
+    next: usize,
+}
+
 /// The layer of each node, and which edges count for layering (false: closes a cycle).
 fn layers(n: usize, ends: &[(usize, usize)]) -> (Vec<usize>, Vec<bool>) {
     let mut out: Vec<Vec<usize>> = vec![vec![]; n];
@@ -309,17 +316,16 @@ fn layers(n: usize, ends: &[(usize, usize)]) -> (Vec<usize>, Vec<bool>) {
     // Depth-first from each node in input order; an edge to a node on the stack is a back edge.
     let mut forward = vec![true; ends.len()];
     let mut state = vec![Visit::New; n];
-    // The path being walked: each node on it, and how many of its edges are done.
-    let mut stack: Vec<(usize, usize)> = vec![];
+    let mut stack: Vec<Frame> = vec![];
     for root in 0..n {
         if state[root] != Visit::New {
             continue;
         }
         state[root] = Visit::OnStack;
-        stack.push((root, 0));
-        while let Some((v, next)) = stack.last_mut() {
-            let Some(&i) = out[*v].get(*next) else {
-                state[*v] = Visit::Done;
+        stack.push(Frame { node: root, next: 0 });
+        while let Some(Frame { node, next }) = stack.last_mut() {
+            let Some(&i) = out[*node].get(*next) else {
+                state[*node] = Visit::Done;
                 stack.pop();
                 continue;
             };
@@ -328,7 +334,7 @@ fn layers(n: usize, ends: &[(usize, usize)]) -> (Vec<usize>, Vec<bool>) {
             match state[b] {
                 Visit::New => {
                     state[b] = Visit::OnStack;
-                    stack.push((b, 0));
+                    stack.push(Frame { node: b, next: 0 });
                 }
                 Visit::OnStack => forward[i] = false,
                 Visit::Done => {}
@@ -1532,7 +1538,7 @@ fn polylines(lays: &[Lay], ends: &Ends, paths: &[Vec<Pt>], lane: &BTreeMap<(usiz
             out
         };
         // One corner, or less; else past the head's corner, up to three.
-        let tries = (0..=12).rev().chain(13..=36).map(|step| CORNER * step as f64 / 12.0);
+        let tries = (0..=12).rev().chain(13..=36).map(|step| CORNER * f64::from(step) / 12.0);
         let mut out = tries.map(along).find(|tried| on_straight(&polys[h], tried[tried.len() - 1])).unwrap_or_else(|| along(CORNER));
         out.dedup_by(|a, b| (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01);
         if !lay.forward {
@@ -1843,6 +1849,7 @@ impl Picture for Laid {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::geom::testing::Rng;
     use crate::model::parse;
 
     fn laid(src: &str) -> Laid {
@@ -1993,7 +2000,7 @@ mod tests {
                     }
                     for c in &e.curves {
                         for k in 0..=20 {
-                            let p = on_curve(c, k as f64 / 20.0);
+                            let p = on_curve(c, f64::from(k) / 20.0);
                             assert!(!inside(r, p), "edge {}->{} runs through {} at {p:?}", ge.from, ge.to, n.id);
                         }
                     }
@@ -2008,7 +2015,7 @@ mod tests {
         let b = at(&l, "b");
         for c in &l.edges[2].curves {
             for k in 0..=20 {
-                let p = on_curve(c, k as f64 / 20.0);
+                let p = on_curve(c, f64::from(k) / 20.0);
                 assert!(!inside(b, p), "a->c runs through b at {p:?}");
             }
         }
@@ -2099,7 +2106,7 @@ mod tests {
             let e = &l.edges[graph.edges.iter().position(|e| e.from == "orders" && e.to == "fulfil").unwrap()];
             for c in &e.curves {
                 for k in 0..=20 {
-                    let p = on_curve(c, k as f64 / 20.0);
+                    let p = on_curve(c, f64::from(k) / 20.0);
                     assert!(inside(host, p), "orders->fulfil leaves the platform box at {p:?}");
                 }
             }
@@ -2133,11 +2140,8 @@ mod tests {
     /// A small seeded random graph: up to 9 nodes with labels of mixed width,
     /// edges mostly forward, up to two groups, either direction.
     fn random_graph(seed: u64) -> String {
-        let mut x = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-        let mut rnd = move |n: u64| {
-            x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            (x >> 33) % n
-        };
+        let mut r = Rng::new(seed);
+        let mut rnd = move |n: u64| r.below(n as usize) as u64;
         let n = 3 + rnd(7) as usize;
         let words = ["db", "cache", "a rather long service name", "queue", "the gateway in front", "x"];
         let mut src = format!("direction = \"{}\"\n", if rnd(2) == 0 { "right" } else { "down" });
@@ -2196,7 +2200,7 @@ mod tests {
                 (c[0].0 + d.0 * t - p.0).hypot(c[0].1 + d.1 * t - p.1) <= 1.0
             } else {
                 (0..=40).any(|k| {
-                    let q = on_curve(c, k as f64 / 40.0);
+                    let q = on_curve(c, f64::from(k) / 40.0);
                     (q.0 - p.0).hypot(q.1 - p.1) <= 1.0
                 })
             }
@@ -2239,7 +2243,7 @@ mod tests {
             out += line;
             out.push('\n');
             if let Some(v) = line.strip_prefix("id = \"n").and_then(|r| r.strip_suffix('"')).and_then(|v| v.parse::<u64>().ok()) {
-                let h = (seed * 31 + v).wrapping_mul(0x9E3779B97F4A7C15) >> 59;
+                let h = (seed * 31 + v).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 59;
                 out += &format!("shape = \"{}\"\n", shapes[h as usize % 4]);
             }
         }
@@ -2286,7 +2290,7 @@ mod tests {
                 let down = axes.down();
                 let (lo, len) = room(shape, &r, axes);
                 for k in 0..=10 {
-                    let c = lo + len * k as f64 / 10.0;
+                    let c = lo + len * f64::from(k) / 10.0;
                     let d = inset(shape, &r, axes, c);
                     for p in if down { [(c, d), (c, r.h - d)] } else { [(d, c), (r.w - d, c)] } {
                         assert!(off_outline(shape, &r, p).abs() < 0.01, "{shape:?} down {down} at {p:?}: {}", off_outline(shape, &r, p));
@@ -2401,8 +2405,8 @@ mod tests {
                 // No piece doubles back on the one before it.
                 let way = |a: (f64, f64), b: (f64, f64)| (b.0 - a.0, b.1 - a.1);
                 for w in e.curves.windows(2) {
-                    let out = if w[0][3] != w[0][2] { way(w[0][2], w[0][3]) } else { way(w[0][0], w[0][3]) };
-                    let on = if w[1][1] != w[1][0] { way(w[1][0], w[1][1]) } else { way(w[1][0], w[1][3]) };
+                    let out = if w[0][3] == w[0][2] { way(w[0][0], w[0][3]) } else { way(w[0][2], w[0][3]) };
+                    let on = if w[1][1] == w[1][0] { way(w[1][0], w[1][3]) } else { way(w[1][0], w[1][1]) };
                     if out.0 * on.0 + out.1 * on.1 < -0.01 {
                         fail(format!("{}->{} doubles back: {:?} then {:?}", ge.from, ge.to, w[0], w[1]));
                     }
@@ -2512,7 +2516,7 @@ mod tests {
                     if n.id == ge.from || n.id == ge.to {
                         continue;
                     }
-                    if e.curves.iter().any(|c| (0..=20).any(|k| inside(r, on_curve(c, k as f64 / 20.0)))) {
+                    if e.curves.iter().any(|c| (0..=20).any(|k| inside(r, on_curve(c, f64::from(k) / 20.0)))) {
                         fail(format!("{}->{} runs through {}", ge.from, ge.to, n.id));
                     }
                 }

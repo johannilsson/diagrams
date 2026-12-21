@@ -295,6 +295,9 @@ impl<'de, T: Entry> Visitor<'de> for OneEntry<'_, T> {
     }
 }
 
+/// How toml's error for a key a struct does not take starts.
+const UNKNOWN: &str = "unknown field `";
+
 /// The source as one kind's document, or what is wrong with it, where.
 fn read<T: DeserializeOwned>(src: &str, kind: Option<Kind>) -> Result<T, Error> {
     toml::from_str(src).map_err(|e| {
@@ -303,7 +306,6 @@ fn read<T: DeserializeOwned>(src: &str, kind: Option<Kind>) -> Result<T, Error> 
         // An unknown key: toml points at the table it is in, so find the key,
         // and say which kinds take it, if any do.
         // A short entry's error starts with what it is about: `node "a": `.
-        const UNKNOWN: &str = "unknown field `";
         if let Some(at) = message.find(UNKNOWN)
             && let Some(key) = message[at + UNKNOWN.len()..].split('`').next()
         {

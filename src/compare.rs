@@ -42,10 +42,10 @@ pub fn layout(panels: &[Panel]) -> Laid {
     for (p, l) in panels.iter().zip(laid) {
         let footer_w = p.footer.as_deref().map_or(0.0, |f| svg::block_width(f, NOTE, true));
         let w = l.w.max(svg::block_width(&p.title, TITLE, true)).max(footer_w);
-        let title = Text { x, y: 0.0, text: p.title.clone(), role: Role::Heading, anchor: Anchor::Start };
+        let title = Text { x, y: 0.0, content: p.title.clone(), role: Role::Heading, anchor: Anchor::Start };
         let footer = p.footer.as_ref().map(|f| {
             let (x, y) = (x + w / 2.0, body_top + body_h + FOOTER_GAP);
-            Text { x, y, text: f.clone(), role: Role::Foot(p.footer_tone), anchor: Anchor::Middle }
+            Text { x, y, content: f.clone(), role: Role::Foot(p.footer_tone), anchor: Anchor::Middle }
         });
         let at = Point { x: x + (w - l.w) / 2.0, y: body_top };
         columns.push(Column { x, title, flow: l, at, footer });
