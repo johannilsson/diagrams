@@ -35,7 +35,7 @@ for a decision, a cylinder for a store.
 ## Use
 
 ```sh
-cargo install --path .
+cargo install diagrams               # or, from a checkout: cargo install --path .
 diagrams render flow.toml            # the SVG on stdout
 diagrams render flow.toml -o out.svg
 diagrams build docs/*.toml           # each as docs/<name>.svg beside its source

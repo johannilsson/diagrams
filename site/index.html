@@ -8,10 +8,12 @@
 <style>
 :root {
   --ink: #16191d; --muted: #5b6370; --line: #e3e6ea; --code: #f5f6f8; --bg: #ffffff; --accent: #0a5cff;
+  --tok-key: #0a4fd6; --tok-str: #00733f; --tok-lit: #9a5b00; --tok-com: #6b7380;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --ink: #e6e9ee; --muted: #9aa3ae; --line: #262c34; --code: #161b22; --bg: #0d1117; --accent: #5c93ff; }
+  :root { --ink: #e6e9ee; --muted: #9aa3ae; --line: #262c34; --code: #161b22; --bg: #0d1117; --accent: #5c93ff;
+    --tok-key: #7aa7ff; --tok-str: #5ccb93; --tok-lit: #e3a948; --tok-com: #8b949e; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
@@ -26,6 +28,13 @@ a { color: var(--accent); }
 code, pre { font: 13.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 code { background: var(--code); padding: 1px 5px; border-radius: 4px; }
 pre { background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin: 0; overflow-x: auto; }
+/* Highlighting, added by the script at the end; without it the code is plain. */
+.tk-key { color: var(--tok-key); }
+.tk-str { color: var(--tok-str); }
+.tk-lit { color: var(--tok-lit); }
+.tk-com { color: var(--tok-com); font-style: italic; }
+.tk-head { font-weight: 700; }
+.tk-op { color: var(--ink); font-weight: 700; }
 figure { margin: 0; }
 figure { overflow-x: auto; min-width: 0; max-width: 100%; }
 .pair > *, .side > *, .kinds > *, .kind > * { min-width: 0; }
@@ -168,13 +177,44 @@ routings, and checks each of them.</p>
 </ul>
 
 <h2>Use</h2>
-<pre>cargo install --path .
+<pre class="sh">cargo install diagrams
 diagrams render flow.toml -o flow.svg   # one diagram
-diagrams build docs/*.toml               # each as an SVG beside its source
-diagrams check docs/*.toml               # exit 1 if an SVG is missing or out of date</pre>
+diagrams build docs/*.toml              # each as an SVG beside its source
+diagrams check docs/*.toml              # exit 1 if an SVG is missing or out of date</pre>
 <p style="margin-top:16px">Every key, and what each kind takes, is in the <a href="https://github.com/johannilsson/diagrams#readme">README</a>.</p>
 
 <footer>diagrams · TOML in, one SVG out.</footer>
 </main>
+<script>
+// Colours the TOML blocks (and the comments in the shell one) in place. The
+// text stays exactly as it was, so the page shows the example files as they are.
+(() => {
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const span = (k, s) => `<span class="tk-${k}">${esc(s)}</span>`;
+  // In a string, an edge's arrow in the ink colour, so the short form shows its shape.
+  const str = s => `<span class="tk-str">${esc(s).replace(/-&gt;|\.\.&gt;/g, a => `<span class="tk-op">${a}</span>`)}</span>`;
+  const rules = [
+    ["com", /#.*/y],
+    ["str", /"(?:\\.|[^"\\])*"/y],
+    ["key", /[A-Za-z0-9_-]+(?=\s*=)/y],
+    ["lit", /(?:true|false|-?\d+(?:\.\d+)?)\b/y],
+  ];
+  const toml = line => {
+    const head = line.match(/^(\s*)(\[\[?[A-Za-z0-9_.-]+\]\]?)(\s*(?:#.*)?)$/);
+    if (head) return esc(head[1]) + span("head", head[2]) + (head[3].trim() ? span("com", head[3]) : esc(head[3]));
+    let out = "", i = 0;
+    while (i < line.length) {
+      const hit = rules.map(([k, re]) => { re.lastIndex = i; const m = re.exec(line); return m && [k, m[0]]; }).find(Boolean);
+      if (hit) { out += hit[0] === "str" ? str(hit[1]) : span(hit[0], hit[1]); i += hit[1].length; } else { out += esc(line[i]); i += 1; }
+    }
+    return out;
+  };
+  const shell = line => { const k = line.indexOf("#"); return k < 0 ? esc(line) : esc(line.slice(0, k)) + span("com", line.slice(k)); };
+  for (const pre of document.querySelectorAll("pre[data-source], pre.sh")) {
+    const each = pre.classList.contains("sh") ? shell : toml;
+    pre.innerHTML = pre.textContent.split("\n").map(each).join("\n");
+  }
+})();
+</script>
 </body>
 </html>
