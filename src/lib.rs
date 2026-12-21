@@ -21,6 +21,7 @@ mod svg;
 pub use error::{Error, Location};
 pub use model::{Diagram, Kind};
 pub use source::parse;
+use model::{Body, Panel};
 use svg::{Svg, NOTE, TITLE};
 
 /// Space around the whole picture.
@@ -41,33 +42,32 @@ impl Diagram {
     #[must_use]
     pub fn render(&self) -> String {
         let mut s = Svg::new();
-        let (w, h) = match self.kind {
-            Kind::Flow => {
-                let l = flow::layout(&self.graph);
+        let (w, h) = match &self.body {
+            Body::Flow(g) => {
+                let l = flow::layout(g);
                 flow::draw(&l, &mut s, MARGIN, MARGIN);
                 (l.w, l.h)
             }
-            Kind::Line => line::draw(self, &mut s, MARGIN, MARGIN),
-            Kind::Stack => stack::draw(self, &mut s, MARGIN, MARGIN),
-            Kind::Compare => compare(self, &mut s),
+            Body::Line(line) => line::draw(line, &mut s, MARGIN, MARGIN),
+            Body::Stack(stack) => stack::draw(stack, &mut s, MARGIN, MARGIN),
+            Body::Compare(panels) => compare(panels, &mut s),
         };
         s.finish(w + 2.0 * MARGIN, h + 2.0 * MARGIN, &self.title, self.theme, self.background)
     }
 }
 
-
 /// Panels side by side, a rule between them, each flow under its title and
 /// above its footer; every panel's content starts at the same height.
-fn compare(d: &Diagram, s: &mut Svg) -> (f64, f64) {
-    let laid: Vec<flow::Laid> = d.panels.iter().map(|p| flow::layout(&p.graph)).collect();
-    let title_h = d.panels.iter().map(|p| svg::block_height(&p.title, TITLE)).fold(0.0, f64::max);
+fn compare(panels: &[Panel], s: &mut Svg) -> (f64, f64) {
+    let laid: Vec<flow::Laid> = panels.iter().map(|p| flow::layout(&p.graph)).collect();
+    let title_h = panels.iter().map(|p| svg::block_height(&p.title, TITLE)).fold(0.0, f64::max);
     let body_top = MARGIN + title_h + 16.0;
     let body_h = laid.iter().map(|l| l.h).fold(0.0, f64::max);
-    let has_footer = d.panels.iter().any(|p| p.footer.is_some());
-    let footer_h = d.panels.iter().filter_map(|p| p.footer.as_deref()).map(|f| svg::block_height(f, NOTE)).fold(0.0, f64::max);
+    let has_footer = panels.iter().any(|p| p.footer.is_some());
+    let footer_h = panels.iter().filter_map(|p| p.footer.as_deref()).map(|f| svg::block_height(f, NOTE)).fold(0.0, f64::max);
     let total_h = title_h + 16.0 + body_h + if has_footer { 18.0 + footer_h } else { 0.0 };
     let mut x = MARGIN;
-    for (i, (p, l)) in d.panels.iter().zip(&laid).enumerate() {
+    for (i, (p, l)) in panels.iter().zip(&laid).enumerate() {
         let footer_w = p.footer.as_deref().map_or(0.0, |f| svg::block_width(f, NOTE, true));
         let w = l.w.max(svg::block_width(&p.title, TITLE, true)).max(footer_w);
         if i > 0 {

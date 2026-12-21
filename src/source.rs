@@ -4,7 +4,7 @@
 //! at the place that is wrong.
 
 use crate::error::Error;
-use crate::model::{Diagram, Direction, Edge, Graph, Group, Kind, LineStyle, Node, Panel, Routing, Shape, Theme, Tone};
+use crate::model::{Body, Diagram, Direction, Edge, Graph, Group, Kind, Line, LineStyle, Link, Node, Panel, Routing, Shape, Stack, Stop, Theme, Tone};
 use serde::de::{self, DeserializeOwned, DeserializeSeed, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 use std::collections::BTreeSet;
@@ -201,38 +201,32 @@ trait Entry: DeserializeOwned {
     /// What it is called in an error: "node", "group".
     const WHAT: &'static str;
     fn labelled(label: String) -> Self;
-    fn has_id(&self) -> bool;
+    /// The `id` in its table: the full form's, which the short form leaves out.
+    fn id(&self) -> Option<&Spanned<String>>;
+    fn take_id(&mut self) -> Option<Spanned<String>>;
 }
 
-impl Entry for FlowNode {
-    const WHAT: &'static str = "node";
-    fn labelled(label: String) -> Self {
-        FlowNode { label: Some(label), ..FlowNode::default() }
-    }
-    fn has_id(&self) -> bool {
-        self.id.is_some()
-    }
+/// The three kinds of entry differ only in their type and what they are called.
+macro_rules! entry {
+    ($t:ty, $what:literal) => {
+        impl Entry for $t {
+            const WHAT: &'static str = $what;
+            fn labelled(label: String) -> Self {
+                Self { label: Some(label), ..Self::default() }
+            }
+            fn id(&self) -> Option<&Spanned<String>> {
+                self.id.as_ref()
+            }
+            fn take_id(&mut self) -> Option<Spanned<String>> {
+                self.id.take()
+            }
+        }
+    };
 }
 
-impl Entry for PlainNode {
-    const WHAT: &'static str = "node";
-    fn labelled(label: String) -> Self {
-        PlainNode { label: Some(label), ..PlainNode::default() }
-    }
-    fn has_id(&self) -> bool {
-        self.id.is_some()
-    }
-}
-
-impl Entry for FullGroup {
-    const WHAT: &'static str = "group";
-    fn labelled(label: String) -> Self {
-        FullGroup { label: Some(label), ..FullGroup::default() }
-    }
-    fn has_id(&self) -> bool {
-        self.id.is_some()
-    }
-}
+entry!(FlowNode, "node");
+entry!(PlainNode, "node");
+entry!(FullGroup, "group");
 
 /// `[nodes]` or `[groups]`: each id, where it is, and what it holds, in the
 /// order written.
@@ -286,7 +280,7 @@ impl<'de, T: Entry> Visitor<'de> for OneEntry<'_, T> {
     fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<T, A::Error> {
         let (what, id) = (T::WHAT, self.0);
         let t = T::deserialize(de::value::MapAccessDeserializer::new(map)).map_err(|e| de::Error::custom(format!("{what} {id:?}: {e}")))?;
-        if t.has_id() {
+        if t.id().is_some() {
             return Err(de::Error::custom(format!("{what} {id:?}: the key before `=` is the id; leave `id` out of the table")));
         }
         Ok(t)
@@ -358,6 +352,14 @@ fn key_in(src: &str, table: Span, key: &str) -> Option<Span> {
     None
 }
 
+/// `s` without the white space around it, and where what is left is, when `s`
+/// starts at `at`.
+fn trimmed(s: &str, at: usize) -> (&str, Span) {
+    let start = at + (s.len() - s.trim_start().len());
+    let t = s.trim();
+    (t, start..start + t.len())
+}
+
 /// `"from -> to"` or `"from ..> to"` (dashed), then an optional `[tone]`, then
 /// an optional `: label`. With the edge, where its two ids are in `s`.
 fn short_edge(s: &str) -> Result<(Edge, Span, Span), String> {
@@ -366,13 +368,14 @@ fn short_edge(s: &str) -> Result<(Edge, Span, Span), String> {
         Some((h, l)) => (h, Some(l.trim()).filter(|l| !l.is_empty()).map(str::to_string)),
         None => (s, None),
     };
-    let (from, rest, style) = if let Some((f, r)) = head.split_once("..>") {
-        (f, r, LineStyle::Dashed)
-    } else if let Some((f, r)) = head.split_once("->") {
-        (f, r, LineStyle::Solid)
-    } else {
-        return Err(bad());
+    let (arrow, len, style) = match (head.find("..>"), head.find("->")) {
+        (Some(i), _) => (i, 3, LineStyle::Dashed),
+        (None, Some(i)) => (i, 2, LineStyle::Solid),
+        (None, None) => return Err(bad()),
     };
+    let (from, from_at) = trimmed(&head[..arrow], 0);
+    let rest_at = arrow + len;
+    let rest = &head[rest_at..];
     let (to, tone) = match rest.split_once('[') {
         Some((to, t)) => {
             let t = t.trim().strip_suffix(']').ok_or_else(bad)?.trim();
@@ -381,26 +384,45 @@ fn short_edge(s: &str) -> Result<(Edge, Span, Span), String> {
         }
         None => (rest, Tone::Plain),
     };
-    let (from, to) = (from.trim(), to.trim());
+    let (to, to_at) = trimmed(to, rest_at);
     let id = |x: &str| !x.is_empty() && !x.contains(char::is_whitespace);
     if !id(from) || !id(to) {
         return Err(bad());
     }
-    // Both are slices of `s`.
-    let within = |x: &str| {
-        let at = x.as_ptr() as usize - s.as_ptr() as usize;
-        at..at + x.len()
-    };
-    let spans = (within(from), within(to));
-    Ok((Edge { from: from.into(), to: to.into(), label, tone, style }, spans.0, spans.1))
+    Ok((Edge { from: from.into(), to: to.into(), label, tone, style }, from_at, to_at))
 }
 
 // What the checks work on: the diagram's parts, with where their ids are.
 
-struct NodeAt {
-    node: Node,
-    id: Span,
-    group: Option<Span>,
+/// A node as written, and what it becomes once checked.
+trait Written: Entry {
+    type Node;
+    /// The node, under the id checked for it, and the group it names, if any.
+    fn into_node(self, id: String) -> (Self::Node, Option<Spanned<String>>);
+}
+
+impl Written for FlowNode {
+    type Node = Node;
+    fn into_node(self, id: String) -> (Node, Option<Spanned<String>>) {
+        let group = self.group.as_ref().map(|g| g.get_ref().clone());
+        (Node { id, label: self.label, tag: self.tag, note: self.note, tone: self.tone, shape: self.shape, group }, self.group)
+    }
+}
+
+/// A stop's tone is left as written here; `Reader::stops` gives it the diagram's.
+impl Written for PlainNode {
+    type Node = Stop;
+    fn into_node(self, id: String) -> (Stop, Option<Spanned<String>>) {
+        (Stop { label: self.label.unwrap_or(id), note: self.note, tone: self.tone }, None)
+    }
+}
+
+struct NodeAt<T> {
+    node: T,
+    id: String,
+    span: Span,
+    /// The group it names, and where.
+    group: Option<Spanned<String>>,
 }
 
 struct EdgeAt {
@@ -424,12 +446,16 @@ struct FlowParts {
     groups: Short<FullGroup>,
 }
 
-/// The parts of one flow, `line` or `stack`, before they are checked.
-#[derive(Default)]
-struct Parts {
-    nodes: Vec<NodeAt>,
-    edges: Vec<EdgeAt>,
-    groups: Vec<GroupAt>,
+impl From<FlowDoc> for FlowParts {
+    fn from(d: FlowDoc) -> FlowParts {
+        FlowParts { node: d.node, nodes: d.nodes, edge: d.edge, edges: d.edges, group: d.group, groups: d.groups }
+    }
+}
+
+impl From<PanelDoc> for FlowParts {
+    fn from(p: PanelDoc) -> FlowParts {
+        FlowParts { node: p.node, nodes: p.nodes, edge: p.edge, edges: p.edges, group: p.group, groups: p.groups }
+    }
 }
 
 struct Reader<'a> {
@@ -457,41 +483,34 @@ impl Reader<'_> {
         Ok((id.get_ref().clone(), id.span()))
     }
 
-    fn flow_node(&self, short: Option<Spanned<String>>, n: FlowNode, table: Span) -> Result<NodeAt, Error> {
-        let (id, span) = self.id("node", short, n.id, table)?;
-        let group = n.group.as_ref().map(Spanned::span);
-        let node = Node { id, label: n.label, tag: n.tag, note: n.note, tone: n.tone, shape: n.shape, group: n.group.map(Spanned::into_inner) };
-        Ok(NodeAt { node, id: span, group })
-    }
-
-    fn plain_node(&self, short: Option<Spanned<String>>, n: PlainNode, table: Span) -> Result<NodeAt, Error> {
-        let (id, span) = self.id("node", short, n.id, table)?;
-        let node = Node { id, label: n.label, tag: None, note: n.note, tone: n.tone, shape: Shape::Box, group: None };
-        Ok(NodeAt { node, id: span, group: None })
-    }
-
     /// Short entries first, then full ones, each in the order written.
-    fn nodes<T>(&self, short: Short<T>, full: Vec<Spanned<T>>, one: impl Fn(Option<Spanned<String>>, T, Span) -> Result<NodeAt, Error>) -> Result<Vec<NodeAt>, Error> {
+    fn nodes<T: Written>(&self, short: Short<T>, full: Vec<Spanned<T>>) -> Result<Vec<NodeAt<T::Node>>, Error> {
         let short = short.0.into_iter().map(|(id, n)| {
-            let span = id.span();
-            one(Some(id), n, span)
+            let table = id.span();
+            (Some(id), n, table)
         });
         let full = full.into_iter().map(|n| {
-            let span = n.span();
-            one(None, n.into_inner(), span)
+            let table = n.span();
+            (None, n.into_inner(), table)
         });
-        short.chain(full).collect()
+        short.chain(full).map(|(short, mut n, table)| {
+            let (id, span) = self.id("node", short, n.take_id(), table)?;
+            let (node, group) = n.into_node(id.clone());
+            Ok(NodeAt { node, id, span, group })
+        }).collect()
     }
 
     fn groups(&self, short: Short<FullGroup>, full: Vec<Spanned<FullGroup>>) -> Result<Vec<GroupAt>, Error> {
-        let short = short.0.into_iter().map(|(id, g)| (Some(id), g, None));
-        let full = full.into_iter().map(|g| {
-            let span = g.span();
-            (None, g.into_inner(), Some(span))
+        let short = short.0.into_iter().map(|(id, g)| {
+            let table = id.span();
+            (Some(id), g, table)
         });
-        short.chain(full).map(|(short, g, table)| {
-            let table = table.or_else(|| short.as_ref().map(Spanned::span)).unwrap_or_default();
-            let (id, span) = self.id("group", short, g.id, table)?;
+        let full = full.into_iter().map(|g| {
+            let table = g.span();
+            (None, g.into_inner(), table)
+        });
+        short.chain(full).map(|(short, mut g, table)| {
+            let (id, span) = self.id("group", short, g.take_id(), table)?;
             Ok(GroupAt { group: Group { id, label: g.label, tone: g.tone }, id: span })
         }).collect()
     }
@@ -518,35 +537,35 @@ impl Reader<'_> {
     }
 
     /// Every id is unique, and every reference to one resolves.
-    fn check(&self, p: Parts, direction: Direction, routing: Option<Routing>) -> Result<Graph, Error> {
-        if p.nodes.is_empty() {
+    fn check<T>(&self, nodes: &[NodeAt<T>], edges: &[EdgeAt], groups: &[GroupAt]) -> Result<(), Error> {
+        if nodes.is_empty() {
             return Err(Error::new("no [[node]]s"));
         }
         let mut ids = BTreeSet::new();
-        for n in &p.nodes {
-            if !ids.insert(n.node.id.as_str()) {
-                return Err(self.err(n.id.clone(), format!("two nodes have the id {:?}", n.node.id)));
+        for n in nodes {
+            if !ids.insert(n.id.as_str()) {
+                return Err(self.err(n.span.clone(), format!("two nodes have the id {:?}", n.id)));
             }
         }
-        let mut groups = BTreeSet::new();
-        for g in &p.groups {
-            if !groups.insert(g.group.id.as_str()) {
+        let mut declared = BTreeSet::new();
+        for g in groups {
+            if !declared.insert(g.group.id.as_str()) {
                 return Err(self.err(g.id.clone(), format!("two groups have the id {:?}", g.group.id)));
             }
         }
-        for n in &p.nodes {
-            if let (Some(g), Some(span)) = (&n.node.group, &n.group)
-                && !groups.contains(g.as_str())
+        for n in nodes {
+            if let Some(g) = &n.group
+                && !declared.contains(g.get_ref().as_str())
             {
-                return Err(self.err(span.clone(), format!("node {:?} is in group {g:?}, which no [[group]] declares", n.node.id)));
+                return Err(self.err(g.span(), format!("node {:?} is in group {:?}, which no [[group]] declares", n.id, g.get_ref())));
             }
         }
-        for g in &p.groups {
-            if !p.nodes.iter().any(|n| n.node.group.as_deref() == Some(&g.group.id)) {
+        for g in groups {
+            if !nodes.iter().any(|n| n.group.as_ref().is_some_and(|ng| *ng.get_ref() == g.group.id)) {
                 return Err(self.err(g.id.clone(), format!("group {:?} has no nodes", g.group.id)));
             }
         }
-        for e in &p.edges {
+        for e in edges {
             let (from, to) = (&e.edge.from, &e.edge.to);
             for (end, span) in [(from, &e.from), (to, &e.to)] {
                 if !ids.contains(end.as_str()) {
@@ -557,29 +576,31 @@ impl Reader<'_> {
                 return Err(self.err(e.to.clone(), format!("edge {from:?} -> {to:?} goes from a node to itself")));
             }
         }
+        Ok(())
+    }
+
+    fn flow_graph(&self, f: FlowParts, direction: Direction, routing: Option<Routing>) -> Result<Graph, Error> {
+        let (nodes, edges, groups) = (self.nodes(f.nodes, f.node)?, self.edges(f.edges, f.edge)?, self.groups(f.groups, f.group)?);
+        self.check(&nodes, &edges, &groups)?;
         Ok(Graph {
-            nodes: p.nodes.into_iter().map(|n| n.node).collect(),
-            edges: p.edges.into_iter().map(|e| e.edge).collect(),
-            groups: p.groups.into_iter().map(|g| g.group).collect(),
+            nodes: nodes.into_iter().map(|n| n.node).collect(),
+            edges: edges.into_iter().map(|e| e.edge).collect(),
+            groups: groups.into_iter().map(|g| g.group).collect(),
             direction,
             routing,
         })
     }
 
-    fn flow_graph(&self, f: FlowParts, direction: Direction, routing: Option<Routing>) -> Result<Graph, Error> {
-        let parts = Parts {
-            nodes: self.nodes(f.nodes, f.node, |s, n, t| self.flow_node(s, n, t))?,
-            edges: self.edges(f.edges, f.edge)?,
-            groups: self.groups(f.groups, f.group)?,
-        };
-        self.check(parts, direction, routing)
+    /// A line's stops or a stack's layers, checked, each in the diagram's tone where it sets none.
+    fn stops(&self, nodes: &[NodeAt<Stop>], edges: &[EdgeAt], tone: Tone) -> Result<Vec<Stop>, Error> {
+        self.check(nodes, edges, &[])?;
+        Ok(nodes.iter().map(|n| Stop { tone: if n.node.tone == Tone::Plain { tone } else { n.node.tone }, ..n.node.clone() }).collect())
     }
 
     fn flow(&self, d: FlowDoc) -> Result<Diagram, Error> {
-        let title = self.title(d.title)?;
-        let parts = FlowParts { node: d.node, nodes: d.nodes, edge: d.edge, edges: d.edges, group: d.group, groups: d.groups };
-        let graph = self.flow_graph(parts, d.direction, d.routing)?;
-        Ok(Diagram { kind: Kind::Flow, title, theme: d.theme, background: d.background, end: None, tone: Tone::Plain, panels: vec![], graph })
+        let (title, theme, background, direction, routing) = (self.title(d.title.clone())?, d.theme, d.background, d.direction, d.routing);
+        let graph = self.flow_graph(d.into(), direction, routing)?;
+        Ok(Diagram { title, theme, background, body: Body::Flow(graph) })
     }
 
     fn compare(&self, d: CompareDoc) -> Result<Diagram, Error> {
@@ -590,26 +611,28 @@ impl Reader<'_> {
         let mut panels = vec![];
         for p in d.panel {
             let name = format!("panel {:?}", p.title.get_ref());
-            let title = self.title(p.title)?;
-            let parts = FlowParts { node: p.node, nodes: p.nodes, edge: p.edge, edges: p.edges, group: p.group, groups: p.groups };
-            let graph = self.flow_graph(parts, p.direction.or(d.direction).unwrap_or_default(), p.routing.or(d.routing)).map_err(|e| e.within(&name))?;
-            panels.push(Panel { title, footer: p.footer, footer_tone: p.footer_tone, graph });
+            let (title, footer, footer_tone) = (self.title(p.title.clone())?, p.footer.clone(), p.footer_tone);
+            let (direction, routing) = (p.direction.or(d.direction).unwrap_or_default(), p.routing.or(d.routing));
+            let graph = self.flow_graph(p.into(), direction, routing).map_err(|e| e.within(&name))?;
+            panels.push(Panel { title, footer, footer_tone, graph });
         }
-        Ok(Diagram { kind: Kind::Compare, title, theme: d.theme, background: d.background, end: None, tone: Tone::Plain, panels, graph: Graph::default() })
+        Ok(Diagram { title, theme: d.theme, background: d.background, body: Body::Compare(panels) })
     }
 
     fn line(&self, d: LineDoc) -> Result<Diagram, Error> {
         let title = self.title(d.title)?;
-        let parts = Parts { nodes: self.nodes(d.nodes, d.node, |s, n, t| self.plain_node(s, n, t))?, edges: self.edges(d.edges, d.edge)?, groups: vec![] };
-        let graph = self.check(parts, Direction::Right, None)?;
-        Ok(Diagram { kind: Kind::Line, title, theme: d.theme, background: d.background, end: d.end, tone: d.tone, panels: vec![], graph })
+        let (nodes, edges) = (self.nodes(d.nodes, d.node)?, self.edges(d.edges, d.edge)?);
+        let stops = self.stops(&nodes, &edges, d.tone)?;
+        // Every end names a stop: `stops` checked it.
+        let at = |id: &str| nodes.iter().position(|n| n.id == id).unwrap_or_default();
+        let links = edges.into_iter().map(|e| Link { from: at(&e.edge.from), to: at(&e.edge.to), label: e.edge.label, tone: e.edge.tone, style: e.edge.style }).collect();
+        Ok(Diagram { title, theme: d.theme, background: d.background, body: Body::Line(Line { stops, links, end: d.end, tone: d.tone }) })
     }
 
     fn stack(&self, d: StackDoc) -> Result<Diagram, Error> {
         let title = self.title(d.title)?;
-        let parts = Parts { nodes: self.nodes(d.nodes, d.node, |s, n, t| self.plain_node(s, n, t))?, ..Parts::default() };
-        let graph = self.check(parts, Direction::Right, None)?;
-        Ok(Diagram { kind: Kind::Stack, title, theme: d.theme, background: d.background, end: None, tone: d.tone, panels: vec![], graph })
+        let layers = self.stops(&self.nodes(d.nodes, d.node)?, &[], d.tone)?;
+        Ok(Diagram { title, theme: d.theme, background: d.background, body: Body::Stack(Stack { layers }) })
     }
 }
 
@@ -619,6 +642,21 @@ mod tests {
 
     /// What is wrong, without the place: the place shows the source line, which
     /// would hold whatever word a test looks for.
+    fn panels(d: &Diagram) -> &[Panel] {
+        match &d.body {
+            Body::Compare(p) => p,
+            _ => panic!("not a compare"),
+        }
+    }
+
+    fn stops(d: &Diagram) -> Vec<&str> {
+        match &d.body {
+            Body::Line(l) => l.stops.iter().map(|s| s.label.as_str()).collect(),
+            Body::Stack(s) => s.layers.iter().map(|s| s.label.as_str()).collect(),
+            _ => panic!("no stops"),
+        }
+    }
+
     fn err(src: &str) -> String {
         parse(src).unwrap_err().message().to_string()
     }
@@ -634,8 +672,8 @@ mod tests {
     #[test]
     fn a_small_flow_parses() {
         let d = parse(OK).unwrap();
-        assert_eq!((d.kind, d.graph.nodes.len(), d.graph.edges.len()), (Kind::Flow, 2, 1));
-        assert_eq!(d.graph.nodes[0].label(), "a", "the label defaults to the id");
+        assert_eq!((d.kind(), d.graph().nodes.len(), d.graph().edges.len()), (Kind::Flow, 2, 1));
+        assert_eq!(d.graph().nodes[0].label(), "a", "the label defaults to the id");
     }
 
     #[test]
@@ -665,7 +703,7 @@ mod tests {
         assert!(parse(&OK.replace("id = \"b\"", "id = \"b\"\ntag = \"t\"")).is_ok());
         assert!(err(&OK.replace("flow", "stack").replace("[[edge]]\nfrom = \"a\"\nto = \"b\"\n", "").replace("id = \"b\"", "id = \"b\"\nshape = \"round\"")).contains("`shape` is only for"));
         assert!(err(&OK.replace("id = \"b\"", "id = \"b\"\nshape = \"circle\"")).contains("circle"));
-        assert_eq!(parse(&OK.replace("id = \"b\"", "id = \"b\"\nshape = \"diamond\"")).unwrap().graph.nodes[1].shape, Shape::Diamond);
+        assert_eq!(parse(&OK.replace("id = \"b\"", "id = \"b\"\nshape = \"diamond\"")).unwrap().graph().nodes[1].shape, Shape::Diamond);
         assert!(err(&OK.replace("title = \"t\"", "title = \" \"")).contains("`title` is empty"));
     }
 
@@ -673,7 +711,7 @@ mod tests {
     const FULL: &str = "kind = \"flow\"\ntitle = \"t\"\n[[group]]\nid = \"g\"\nlabel = \"G\"\n[[group]]\nid = \"h\"\nlabel = \"H\"\ntone = \"accent\"\n[[node]]\nid = \"a\"\nlabel = \"A\"\n[[node]]\nid = \"b\"\nlabel = \"B\"\ntag = \"service\"\ngroup = \"g\"\n[[node]]\nid = \"c\"\ngroup = \"h\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\nlabel = \"GET: /x\"\n[[edge]]\nfrom = \"b\"\nto = \"c\"\ntone = \"warn\"\nstyle = \"dashed\"\n[[edge]]\nfrom = \"c\"\nto = \"a\"\nlabel = \"retry\"\ntone = \"bad\"\n";
 
     fn lists(d: &Diagram) -> String {
-        format!("{:?}\n{:?}\n{:?}", d.graph.nodes, d.graph.edges, d.graph.groups)
+        format!("{:?}\n{:?}\n{:?}", d.graph().nodes, d.graph().edges, d.graph().groups)
     }
 
     #[test]
@@ -685,7 +723,7 @@ mod tests {
     fn short_nodes_keep_the_order_they_are_written_in() {
         // A line's stops and a stack's layers come in this order, so it must not be sorted.
         let d = parse("kind = \"line\"\ntitle = \"t\"\n[nodes]\nzeta = \"Z\"\nalpha = \"A\"\nmid = \"M\"\n[[node]]\nid = \"last\"\n").unwrap();
-        assert_eq!(d.graph.nodes.iter().map(|n| n.id.as_str()).collect::<Vec<_>>(), ["zeta", "alpha", "mid", "last"]);
+        assert_eq!(stops(&d), ["Z", "A", "M", "last"], "and a stop with no label takes its id");
     }
 
     #[test]
@@ -706,8 +744,8 @@ mod tests {
     #[test]
     fn short_and_full_forms_mix_short_first() {
         let d = parse(&format!("{SHORT}[[node]]\nid = \"d\"\n[[edge]]\nfrom = \"d\"\nto = \"a\"\n")).unwrap();
-        assert_eq!(d.graph.nodes.last().unwrap().id, "d");
-        assert_eq!(d.graph.edges.iter().map(|e| e.from.as_str()).collect::<Vec<_>>(), ["a", "b", "c", "d"]);
+        assert_eq!(d.graph().nodes.last().unwrap().id, "d");
+        assert_eq!(d.graph().edges.iter().map(|e| e.from.as_str()).collect::<Vec<_>>(), ["a", "b", "c", "d"]);
     }
 
     #[test]
@@ -716,7 +754,7 @@ mod tests {
         let e = err(src);
         assert!(e.contains("panel \"Two\"") && e.contains("zz"), "{e}");
         let d = parse(&src.replace("a -> zz", "a -> a2").replace("[panel.nodes]\na = \"A\"\n", "[panel.nodes]\na = \"A\"\na2 = \"A2\"\n")).unwrap_or_else(|e| panic!("{e}"));
-        assert_eq!(d.panels[1].graph.nodes.len(), 2);
+        assert_eq!(panels(&d)[1].graph.nodes.len(), 2);
     }
 
     #[test]
@@ -727,10 +765,10 @@ mod tests {
         assert!(err.contains("square"), "{err}");
         let panel = |r: &str| format!("[[panel]]\ntitle = \"p\"\n{r}[[panel.node]]\nid = \"a\"\n");
         let d = parse(&format!("kind = \"compare\"\ntitle = \"t\"\nrouting = \"orthogonal\"\n{}{}", panel(""), panel("routing = \"curved\"\n"))).unwrap();
-        assert_eq!(d.panels[0].graph.routing, Some(Routing::Orthogonal));
-        assert_eq!(d.panels[1].graph.routing, Some(Routing::Curved), "a panel's own routing wins");
+        assert_eq!(panels(&d)[0].graph.routing, Some(Routing::Orthogonal));
+        assert_eq!(panels(&d)[1].graph.routing, Some(Routing::Curved), "a panel's own routing wins");
         let d = parse(&format!("kind = \"compare\"\ntitle = \"t\"\ndirection = \"down\"\n{}{}", panel(""), panel("direction = \"right\"\n"))).unwrap();
-        assert_eq!((d.panels[0].graph.direction, d.panels[1].graph.direction), (Direction::Down, Direction::Right), "and so does its direction");
+        assert_eq!((panels(&d)[0].graph.direction, panels(&d)[1].graph.direction), (Direction::Down, Direction::Right), "and so does its direction");
     }
 
     #[test]

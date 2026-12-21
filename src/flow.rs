@@ -1669,7 +1669,7 @@ mod tests {
     use crate::model::parse;
 
     fn laid(src: &str) -> Laid {
-        layout(&parse(&format!("kind = \"flow\"\ntitle = \"t\"\n{src}")).unwrap().graph)
+        layout(&parse(&format!("kind = \"flow\"\ntitle = \"t\"\n{src}")).unwrap().into_graph())
     }
     fn at<'a>(l: &'a Laid, id: &str) -> &'a Rect {
         &l.nodes.iter().find(|(_, n)| n.id == id).unwrap().0
@@ -1746,7 +1746,7 @@ mod tests {
     fn both_ways() -> Vec<(Laid, Graph)> {
         ["right", "down"].iter().map(|d| {
             let src = COMPONENTS.replacen("kind = \"flow\"", &format!("kind = \"flow\"\ndirection = \"{d}\""), 1);
-            let g = parse(&src).unwrap().graph;
+            let g = parse(&src).unwrap().into_graph();
             (layout(&g), g)
         }).collect()
     }
@@ -2083,8 +2083,8 @@ mod tests {
         for (seed, with_shapes) in [(4282, true), (7275, false), (11726, false), (14879, false), (17915, false)] {
             let graph = if with_shapes { shaped(seed, &random_graph(seed)) } else { random_graph(seed) };
             let g = parse(&format!("kind = \"flow\"\ntitle = \"t\"\n{ORTH}{graph}")).unwrap();
-            let l = layout(&g.graph);
-            let pairs: Vec<_> = l.edges.iter().zip(&g.graph.edges).collect();
+            let l = layout(g.graph());
+            let pairs: Vec<_> = l.edges.iter().zip(&g.graph().edges).collect();
             for (i, (e, ge)) in pairs.iter().enumerate() {
                 for (o, oe) in &pairs[i + 1..] {
                     let joined = oe.to == ge.to && oe.tone == ge.tone && oe.style == ge.style;
@@ -2104,7 +2104,7 @@ mod tests {
             let graph = if with_shapes { shaped(seed, &random_graph(seed)) } else { random_graph(seed) };
             let src = format!("kind = \"flow\"\ntitle = \"t\"\nrouting = \"{routing}\"\n{graph}");
             let g = parse(&src).unwrap();
-            let l = layout(&g.graph);
+            let l = layout(g.graph());
             let steps = if with_shapes { &mut shaped_steps } else { &mut steps };
             let shapes = if with_shapes { " shaped" } else { "" };
             let mut fail = |what: String| broken.push(format!("seed {seed} {routing}{shapes}: {what}"));
@@ -2113,7 +2113,7 @@ mod tests {
                     if r.intersects(o) { fail(format!("{} overlaps {}", n.id, m.id)); }
                 }
                 for (j, (gr, ..)) in l.groups.iter().enumerate() {
-                    let member = n.group.as_deref() == Some(g.graph.groups[j].id.as_str());
+                    let member = n.group.as_deref() == Some(g.graph().groups[j].id.as_str());
                     // Half a gap of clear space around a box that is not the node's.
                     let m = GAP_CROSS / 2.0;
                     let around = Rect { x: gr.x - m, y: gr.y - m, w: gr.w + 2.0 * m, h: gr.h + 2.0 * m };
@@ -2122,7 +2122,7 @@ mod tests {
             }
             // Boxes drawn together, in one layer (one centre along the arrows) and
             // one group, are one size along the arrows; a diamond keeps its own.
-            let along = |r: &Rect| if g.graph.direction == Direction::Down { (r.y + r.h / 2.0, r.h) } else { (r.x + r.w / 2.0, r.w) };
+            let along = |r: &Rect| if g.graph().direction == Direction::Down { (r.y + r.h / 2.0, r.h) } else { (r.x + r.w / 2.0, r.w) };
             for (i, (r, n)) in l.nodes.iter().enumerate() {
                 for (o, m) in &l.nodes[i + 1..] {
                     let (same_layer, same_group) = ((along(r).0 - along(o).0).abs() < 0.01, n.group == m.group);
@@ -2141,10 +2141,10 @@ mod tests {
                     if lr.intersects(o) { fail("two labels overlap".into()); }
                 }
             }
-            let down = g.graph.direction == Direction::Down;
+            let down = g.graph().direction == Direction::Down;
             let cross = |p: (f64, f64)| if down { p.0 } else { p.1 };
             let main = |p: (f64, f64)| if down { p.1 } else { p.0 };
-            let pairs: Vec<(&LaidEdge, &crate::model::Edge)> = l.edges.iter().zip(&g.graph.edges).collect();
+            let pairs: Vec<(&LaidEdge, &crate::model::Edge)> = l.edges.iter().zip(&g.graph().edges).collect();
             for (i, &(e, ge)) in pairs.iter().enumerate() {
                 let to = at(&l, &ge.to);
                 let (first, last) = (e.curves[0], e.curves[e.curves.len() - 1]);
@@ -2245,13 +2245,13 @@ mod tests {
                 // group, and clear of the box when not.
                 if let Some((x, y, t)) = &e.label {
                     let lr = label_rect(*x, *y, t);
-                    let group_of = |id: &str| g.graph.nodes.iter().find(|n| n.id == id).and_then(|n| n.group.clone());
+                    let group_of = |id: &str| g.graph().nodes.iter().find(|n| n.id == id).and_then(|n| n.group.clone());
                     let (ga, gb) = (group_of(&ge.from), group_of(&ge.to));
                     for (j, (gr, ..)) in l.groups.iter().enumerate() {
-                        let id = Some(g.graph.groups[j].id.clone());
+                        let id = Some(g.graph().groups[j].id.clone());
                         let own = ga == id && gb == id;
                         if own != gr.contains(&lr) || (!own && gr.intersects(&lr)) {
-                            fail(format!("{}->{}'s label and group {}", ge.from, ge.to, g.graph.groups[j].id));
+                            fail(format!("{}->{}'s label and group {}", ge.from, ge.to, g.graph().groups[j].id));
                         }
                     }
                 }
@@ -2351,8 +2351,8 @@ mod tests {
 
     #[test]
     fn a_tag_makes_room_for_itself() {
-        let plain = node_size(&parse("kind = \"flow\"\ntitle = \"t\"\n[[node]]\nid = \"a\"\n").unwrap().graph.nodes[0]);
-        let tagged = node_size(&parse("kind = \"flow\"\ntitle = \"t\"\n[[node]]\nid = \"a\"\ntag = \"a rather long tag\"\n").unwrap().graph.nodes[0]);
+        let plain = node_size(&parse("kind = \"flow\"\ntitle = \"t\"\n[[node]]\nid = \"a\"\n").unwrap().into_graph().nodes[0]);
+        let tagged = node_size(&parse("kind = \"flow\"\ntitle = \"t\"\n[[node]]\nid = \"a\"\ntag = \"a rather long tag\"\n").unwrap().into_graph().nodes[0]);
         assert!(tagged.1 > plain.1 + TAG && tagged.0 > plain.0 + 60.0, "{plain:?} {tagged:?}");
     }
 
@@ -2476,8 +2476,8 @@ mod tests {
         // before the head turns stops short of the turn.
         let src = format!("kind = \"flow\"\ntitle = \"t\"\n{ORTH}{}", random_graph(748));
         let g = parse(&src).unwrap();
-        let l = layout(&g.graph);
-        let pairs: Vec<_> = l.edges.iter().zip(&g.graph.edges).collect();
+        let l = layout(g.graph());
+        let pairs: Vec<_> = l.edges.iter().zip(&g.graph().edges).collect();
         for (e, ge) in &pairs {
             if e.head { continue; }
             let end = e.curves[e.curves.len() - 1][3];
@@ -2493,7 +2493,7 @@ mod tests {
         for routing in ["curved", "orthogonal"] {
             for direction in ["right", "down"] {
                 let src = COMPONENTS.replacen("kind = \"flow\"\n", &format!("kind = \"flow\"\nrouting = \"{routing}\"\ndirection = \"{direction}\"\n"), 1);
-                let g = parse(&src).unwrap().graph;
+                let g = parse(&src).unwrap().into_graph();
                 let l = layout(&g);
                 let down = direction == "down";
                 let box_of = |id: &str| l.groups[g.groups.iter().position(|x| x.id == id).unwrap()].0;
@@ -2528,8 +2528,8 @@ mod tests {
         for seed in [765, 3890, 6573] {
             let src = format!("kind = \"flow\"\ntitle = \"t\"\n{ORTH}{}", random_graph(seed));
             let g = parse(&src).unwrap();
-            let l = layout(&g.graph);
-            let pairs: Vec<_> = l.edges.iter().zip(&g.graph.edges).collect();
+            let l = layout(g.graph());
+            let pairs: Vec<_> = l.edges.iter().zip(&g.graph().edges).collect();
             for (k, (e, ge)) in pairs.iter().enumerate() {
                 for (o, og) in &pairs[k + 1..] {
                     let same = og.to == ge.to && og.tone == ge.tone && og.style == ge.style;
