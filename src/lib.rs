@@ -23,12 +23,6 @@ mod svg;
 pub use error::{Error, InFile, Location};
 pub use model::{Diagram, Kind};
 pub use source::parse;
-use model::Body;
-use geom::Picture;
-use svg::Svg;
-
-/// Space around the whole picture.
-const MARGIN: f64 = 16.0;
 
 /// The SVG for a diagram's TOML source.
 ///
@@ -37,26 +31,4 @@ const MARGIN: f64 = 16.0;
 /// What is wrong with the source, as [`parse`] finds it.
 pub fn render(src: &str) -> Result<String, Error> {
     Ok(parse(src)?.render())
-}
-
-impl Diagram {
-    /// The diagram as one self-contained SVG document.
-    #[must_use]
-    pub fn render(&self) -> String {
-        let mut s = Svg::new();
-        // Each kind lays itself out from (0, 0), then draws inside the margin.
-        let (w, h) = match &self.body {
-            Body::Flow(g) => put(&flow::layout(g), &mut s),
-            Body::Compare(panels) => put(&compare::layout(panels), &mut s),
-            Body::Line(line) => put(&line::layout(line), &mut s),
-            Body::Stack(stack) => put(&stack::layout(stack), &mut s),
-        };
-        s.finish(w + 2.0 * MARGIN, h + 2.0 * MARGIN, &self.title, self.theme, self.background)
-    }
-}
-
-/// Draws `p` inside the margin, and gives its size.
-fn put(p: &impl Picture, s: &mut Svg) -> (f64, f64) {
-    p.draw(s, MARGIN, MARGIN);
-    p.size()
 }

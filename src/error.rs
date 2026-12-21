@@ -16,7 +16,9 @@ pub struct Error {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Location {
+    /// The line, counted from 1.
     pub line: usize,
+    /// The column on that line, in characters, counted from 1.
     pub column: usize,
 }
 

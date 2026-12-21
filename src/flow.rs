@@ -28,6 +28,7 @@ use crate::geom::{Picture, Rect};
 use crate::model::{Direction, Graph, LineStyle, Node, Routing, Shape, Tone};
 use crate::svg::{self, Svg, LABEL, NOTE, TAG, LINE_GAP};
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write;
 
 const PAD_X: f64 = 14.0;
 const PAD_Y: f64 = 10.0;
@@ -178,7 +179,7 @@ fn inset(shape: Shape, r: &Rect, axes: Axes, c: f64) -> f64 {
 fn median(mut v: Vec<f64>) -> f64 {
     v.sort_by(f64::total_cmp);
     let n = v.len();
-    if n % 2 == 1 { v[n / 2] } else { (v[n / 2 - 1] + v[n / 2]) / 2.0 }
+    if n.is_multiple_of(2) { f64::midpoint(v[n / 2 - 1], v[n / 2]) } else { v[n / 2] }
 }
 
 fn label_size(s: &str) -> (f64, f64) {
@@ -308,21 +309,30 @@ fn layers(n: usize, ends: &[(usize, usize)]) -> (Vec<usize>, Vec<bool>) {
     // Depth-first from each node in input order; an edge to a node on the stack is a back edge.
     let mut forward = vec![true; ends.len()];
     let mut state = vec![Visit::New; n];
-    fn visit(v: usize, ends: &[(usize, usize)], out: &[Vec<usize>], state: &mut [Visit], forward: &mut [bool]) {
-        state[v] = Visit::OnStack;
-        for &i in &out[v] {
+    // The path being walked: each node on it, and how many of its edges are done.
+    let mut stack: Vec<(usize, usize)> = vec![];
+    for root in 0..n {
+        if state[root] != Visit::New {
+            continue;
+        }
+        state[root] = Visit::OnStack;
+        stack.push((root, 0));
+        while let Some((v, next)) = stack.last_mut() {
+            let Some(&i) = out[*v].get(*next) else {
+                state[*v] = Visit::Done;
+                stack.pop();
+                continue;
+            };
+            *next += 1;
             let b = ends[i].1;
             match state[b] {
-                Visit::New => visit(b, ends, out, state, forward),
+                Visit::New => {
+                    state[b] = Visit::OnStack;
+                    stack.push((b, 0));
+                }
                 Visit::OnStack => forward[i] = false,
-                _ => {}
+                Visit::Done => {}
             }
-        }
-        state[v] = Visit::Done;
-    }
-    for v in 0..n {
-        if state[v] == Visit::New {
-            visit(v, ends, &out, &mut state, &mut forward);
         }
     }
     // Longest path over forward edges, in topological order (Kahn, ties by input order).
@@ -513,12 +523,15 @@ fn bands<'g>(v: &Verts<'g>, rank: &[f64]) -> Vec<Band<'g>> {
     let mut blocks: Vec<Block> = vec![];
     let mut block_of = vec![0usize; v.len()];
     for (u, gr) in v.group.iter().enumerate() {
-        block_of[u] = match gr.and_then(|gr| blocks.iter().position(|b| b.group == Some(gr))) {
-            Some(k) => { blocks[k].members.push(u); k }
-            None => { blocks.push(Block { key: 0.0, group: *gr, members: vec![u] }); blocks.len() - 1 }
+        block_of[u] = if let Some(k) = gr.and_then(|gr| blocks.iter().position(|b| b.group == Some(gr))) {
+            blocks[k].members.push(u);
+            k
+        } else {
+            blocks.push(Block { key: 0.0, group: *gr, members: vec![u] });
+            blocks.len() - 1
         };
     }
-    for b in blocks.iter_mut() {
+    for b in &mut blocks {
         b.key = b.members.iter().map(|u| rank[*u]).sum::<f64>() / b.members.len() as f64;
     }
     // A node in no group goes beside the bands it is joined to: its key is the
@@ -591,7 +604,7 @@ fn toward(v: &Verts, cross: &[f64], u: usize) -> Option<f64> {
     };
     let (sum, n) = [centres(&v.ins[u]), centres(&v.outs[u])].iter().filter(|c| !c.is_empty()).fold((0.0, 0), |(sum, n), c| {
         let k = c.len();
-        let mid = if k % 2 == 1 { c[k / 2] } else { (c[k / 2 - 1] + c[k / 2]) / 2.0 };
+        let mid = if k.is_multiple_of(2) { f64::midpoint(c[k / 2 - 1], c[k / 2]) } else { c[k / 2] };
         (sum + mid * k as f64, n + k)
     });
     (n > 0).then(|| sum / n as f64)
@@ -924,7 +937,7 @@ fn attach(g: &Graph, lays: &[Lay], rects: &[Rect], axes: Axes, routing: Routing)
                 None => slots.push(Slot { at: c, edges: vec![e] }),
             }
         }
-        for s in slots.iter_mut() {
+        for s in &mut slots {
             s.at /= s.edges.len() as f64;
         }
         slots.sort_by(|x, y| x.at.total_cmp(&y.at).then(x.edges[0].cmp(&y.edges[0])));
@@ -1059,7 +1072,7 @@ fn level_ends(clear: &Clear, lays: &[Lay], ends: &mut Ends, rects: &mut [Rect]) 
         if (c0 - c1).abs() >= JOG || (c0 - c1).abs() < 0.01 {
             continue;
         }
-        for c in [c1, c0, (c0 + c1) / 2.0] {
+        for c in [c1, c0, f64::midpoint(c0, c1)] {
             let along = lay.chain.iter().all(|&u| clear.free(rects, u, c));
             if along && ends.may_take(s0, c) && ends.may_take(s1, c) {
                 ends.take(s0, i, c);
@@ -1181,7 +1194,7 @@ fn points(v: &Verts, lays: &[Lay], ends: &Ends, rects: &[Rect], gaps: &Gaps, axe
         for &u in &lay.chain {
             let r = &rects[u];
             if v.layer[u] % 2 == 1 && !orth {
-                pts.push(pt((axes.lead(r) + axes.tail(r)) / 2.0, axes.centre(r), false));
+                pts.push(pt(f64::midpoint(axes.lead(r), axes.tail(r)), axes.centre(r), false));
             } else {
                 pts.push(pt(axes.lead(r), axes.centre(r), true));
                 if axes.tail(r) > axes.lead(r) {
@@ -1310,7 +1323,7 @@ fn lanes(lays: &[Lay], ends: &Ends, paths: &[Vec<Pt>], gaps: &Gaps) -> (BTreeMap
         let want = (n - 1) as f64 * LANE;
         short[l] = want - (hi - lo);
         for (t, k) in list.into_iter().zip(at_lane) {
-            let at = if n == 1 || hi - lo < want { (lo + hi) / 2.0 - want / 2.0 + LANE * k as f64 } else { lo + (hi - lo) * k as f64 / (n - 1) as f64 };
+            let at = if n == 1 || hi - lo < want { f64::midpoint(lo, hi) - want / 2.0 + LANE * k as f64 } else { lo + (hi - lo) * k as f64 / (n - 1) as f64 };
             lane.insert((t.edge, t.at), at);
         }
     }
@@ -1439,7 +1452,7 @@ fn polylines(lays: &[Lay], ends: &Ends, paths: &[Vec<Pt>], lane: &BTreeMap<(usiz
         }
     }
     // Level to the last bit, so a run is a run.
-    for verts in polys.iter_mut() {
+    for verts in &mut polys {
         for k in 1..verts.len() {
             let p = verts[k - 1];
             if (verts[k].0 - p.0).abs() < 0.01 { verts[k].0 = p.0; }
@@ -1461,27 +1474,24 @@ fn rounded(verts: &[(f64, f64)], axes: Axes) -> Vec<Curve> {
         let (v, next) = (verts[k], verts.get(k + 1).copied());
         let d1 = unit(verts[k - 1], v);
         let turn = next.map(|nx| (unit(v, nx), nx)).filter(|(d2, _)| (d2.0 - d1.0).abs() + (d2.1 - d1.1).abs() > 0.01);
-        match turn {
-            Some((d2, nx)) => {
-                let r = CORNER.min(len(verts[k - 1], v) / 2.0).min(len(v, nx) / 2.0);
-                let s0 = (v.0 - d1.0 * r, v.1 - d1.1 * r);
-                let e0 = (v.0 + d2.0 * r, v.1 + d2.1 * r);
-                if len(at, s0) > 0.01 {
-                    curves.push([at, at, s0, s0]);
-                }
-                let k4 = 0.5523 * r;
-                curves.push([s0, (s0.0 + d1.0 * k4, s0.1 + d1.1 * k4), (e0.0 - d2.0 * k4, e0.1 - d2.1 * k4), e0]);
-                at = e0;
+        if let Some((d2, nx)) = turn {
+            let r = CORNER.min(len(verts[k - 1], v) / 2.0).min(len(v, nx) / 2.0);
+            let s0 = (v.0 - d1.0 * r, v.1 - d1.1 * r);
+            let e0 = (v.0 + d2.0 * r, v.1 + d2.1 * r);
+            if len(at, s0) > 0.01 {
+                curves.push([at, at, s0, s0]);
             }
-            None => {
-                if len(at, v) > 0.01 {
-                    curves.push([at, at, v, v]);
-                }
-                at = v;
+            let k4 = 0.5523 * r;
+            curves.push([s0, (s0.0 + d1.0 * k4, s0.1 + d1.1 * k4), (e0.0 - d2.0 * k4, e0.1 - d2.1 * k4), e0]);
+            at = e0;
+        } else {
+            if len(at, v) > 0.01 {
+                curves.push([at, at, v, v]);
             }
+            at = v;
         }
     }
-    for c in curves.iter_mut() {
+    for c in &mut curves {
         for q in c.iter_mut() {
             *q = axes.pt(q.0, q.1);
         }
@@ -1537,16 +1547,16 @@ fn laid_edges(g: &Graph, lays: &[Lay], ends: &Ends, rects: &[Rect], paths: &[Vec
             Some(polys) => rounded(&polys[i], axes),
             None => smooth(&paths[i], axes),
         };
-        let mid = match lay.label {
-            Some(v) => { let r = &rects[v]; (r.x + r.w / 2.0, r.y + r.h / 2.0) }
-            None => {
-                let p = curves[curves.len() / 2];
-                ((p[0].0 + 3.0 * p[1].0 + 3.0 * p[2].0 + p[3].0) / 8.0, (p[0].1 + 3.0 * p[1].1 + 3.0 * p[2].1 + p[3].1) / 8.0)
-            }
+        let mid = if let Some(v) = lay.label {
+            let r = &rects[v];
+            (r.x + r.w / 2.0, r.y + r.h / 2.0)
+        } else {
+            let p = curves[curves.len() / 2];
+            ((p[0].0 + 3.0 * p[1].0 + 3.0 * p[2].0 + p[3].0) / 8.0, (p[0].1 + 3.0 * p[1].1 + 3.0 * p[2].1 + p[3].1) / 8.0)
         };
         if !lay.forward {
             curves.reverse();
-            for c in curves.iter_mut() {
+            for c in &mut curves {
                 c.reverse();
             }
         }
@@ -1663,7 +1673,8 @@ impl Picture for Laid {
             let p = |(x, y): (f64, f64)| format!("{} {}", svg::n(x + dx), svg::n(y + dy));
             let mut d = format!("M{}", p(e.curves[0][0]));
             for c in &e.curves {
-                d.push_str(&format!(" C{} {} {}", p(c[1]), p(c[2]), p(c[3])));
+                // Writing to a `String` cannot fail.
+                let _ = write!(d, " C{} {} {}", p(c[1]), p(c[2]), p(c[3]));
             }
             s.arrow(&d, e.tone, e.style, e.head);
         }

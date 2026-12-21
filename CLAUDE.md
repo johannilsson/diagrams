@@ -4,10 +4,10 @@ TOML in, one self-contained SVG out. `README.md` is the format reference; keep i
 with `src/source.rs`.
 
 ## Layout
-`src/source.rs` the TOML of each kind, its own type taking only the keys that kind draws, and every check, with where each id is · `src/model.rs` the checked diagram the layouts read; only `source::parse` makes one · `src/error.rs` `Error`, with the line and column · `src/svg.rs` escaping, number
+`src/source.rs` the TOML of each kind, its own type taking only the keys that kind draws, and every check, with where each id is · `src/model.rs` the checked diagram the layouts read, and `Diagram::render`, which hands it to its kind's layout; only `source::parse` makes one · `src/error.rs` `Error`, with the line and column, and `in_file` for the CLI's `file:line:col` · `src/svg.rs` escaping, number
 formatting, text width, the theme and tones · `src/geom.rs` `Rect` and placed `Text`, what
 layouts produce · `src/flow.rs` the layered layout (`flow`, and each `compare` panel) ·
-`src/compare.rs` · `src/line.rs` · `src/stack.rs` · `src/lib.rs` `render` · `src/main.rs` the CLI · `examples/` one source per kind, with its committed SVG. · `site/` the project page (`index.html`) and the docs (`docs.html`), sharing `style.css` and `highlight.js`, no build step; `tests/site.rs` holds their sources to the examples, renders every docs snippet and checks the docs name every key. A new key goes into `site/docs.html` too.
+`src/compare.rs` · `src/line.rs` · `src/stack.rs` · `src/lib.rs` the public API · `src/main.rs` the CLI · `examples/` one source per kind, with its committed SVG. · `site/` the project page (`index.html`) and the docs (`docs.html`), sharing `style.css` and `highlight.js`, no build step; `tests/site.rs` holds their sources to the examples, renders every docs snippet and checks the docs name every key. A new key goes into `site/docs.html` too.
 
 ## Commands
 - `cargo test` — everything. `cargo clippy --all-targets` — zero warnings.

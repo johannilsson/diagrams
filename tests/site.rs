@@ -109,12 +109,9 @@ fn every_link_within_the_site_goes_somewhere() {
             if href.starts_with("http") {
                 continue;
             }
-            match href.split_once('#') {
-                Some(("", id)) => assert!(html.contains(&format!("id=\"{id}\"")), "{page}: #{id} goes nowhere"),
-                _ => {
-                    let target = Path::new("site").join(href.split('#').next().unwrap());
-                    assert!(target.exists() || href == "./", "{page}: {href} goes nowhere");
-                }
+            if let Some(("", id)) = href.split_once('#') { assert!(html.contains(&format!("id=\"{id}\"")), "{page}: #{id} goes nowhere") } else {
+                let target = Path::new("site").join(href.split('#').next().unwrap());
+                assert!(target.exists() || href == "./", "{page}: {href} goes nowhere");
             }
         }
         for asset in ["style.css", "highlight.js"] {

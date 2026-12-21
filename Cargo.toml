@@ -19,3 +19,18 @@ toml = { version = "1.2.3", features = ["preserve_order"] }
 
 [dev-dependencies]
 roxmltree = "0.21.3"
+
+# CI runs clippy with `-D warnings`, so each of these stays fixed once it is.
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+explicit_iter_loop = "warn"
+manual_is_multiple_of = "warn"
+manual_midpoint = "warn"
+match_wildcard_for_single_variants = "warn"
+missing_errors_doc = "warn"
+missing_panics_doc = "warn"
+must_use_candidate = "warn"
+single_match_else = "warn"

@@ -143,7 +143,7 @@ pub fn layout(line: &model::Line) -> Laid {
         let top = foot - rise / 0.75;
         // Just above the curve's highest point, clear of the arc itself.
         let apex = foot - rise;
-        let label = e.label.as_ref().zip(*bx).map(|(l, (_, h))| ArcLabel { cx: (xa + xb) / 2.0, cy: apex - h / 2.0 - LABEL_LIFT, text: l.clone() });
+        let label = e.label.as_ref().zip(*bx).map(|(l, (_, h))| ArcLabel { cx: f64::midpoint(xa, xb), cy: apex - h / 2.0 - LABEL_LIFT, text: l.clone() });
         Arc { curve: [(xa, foot), (xa, top), (xb, top), (xb, foot)], tone: e.tone, style: e.style, label }
     }).collect();
     // The picture holds the track, the end label and every stop's text, however wide.
