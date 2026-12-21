@@ -52,7 +52,7 @@ fn every_picture_is_a_committed_example_with_its_title_as_alt() {
         let svg = Path::new("site").join(&src);
         assert!(svg.exists(), "{src} does not exist");
         let toml = std::fs::read_to_string(svg.with_extension("toml")).unwrap_or_else(|e| panic!("{src}: no source beside it: {e}"));
-        let title = diagrams::parse(&toml).unwrap().title;
+        let title = diagrams::parse(&toml).unwrap().title().to_string();
         let tag = &rest[..rest.find('>').unwrap()];
         let alt = tag.split("alt=\"").nth(1).and_then(|a| a.split('"').next()).unwrap_or_else(|| panic!("{src} has no alt"));
         assert_eq!(unescape(alt), title, "{src}: the alt text should be the diagram's title");
@@ -72,22 +72,27 @@ fn every_snippet_in_the_docs_renders() {
 /// The keys one part of the format takes, as its own error lists them.
 fn keys_of(src: &str) -> Vec<String> {
     let err = diagrams::parse(src).unwrap_err();
-    let list = err.split("expected one of ").nth(1).unwrap_or_else(|| panic!("no key list in: {err}"));
+    let list = err.message().split("expected one of ").nth(1).unwrap_or_else(|| panic!("no key list in: {err}"));
     list.split(", ").map(|k| k.trim_matches(|c: char| c == '`' || c.is_whitespace()).to_string()).collect()
 }
 
 #[test]
 fn the_docs_name_every_key_the_format_takes() {
     let docs = read("site/docs.html");
+    // Every part of every kind: its error for an unknown key lists the keys it takes.
     let base = "kind = \"flow\"\ntitle = \"t\"\n";
-    let mut keys = keys_of(&format!("{base}[[node]]\nid = \"a\"\nzzz = 1\n"));
+    let mut keys = keys_of(&format!("{base}zzz = 1\n"));
+    keys.extend(keys_of(&format!("{base}[[node]]\nid = \"a\"\nzzz = 1\n")));
     keys.extend(keys_of(&format!("{base}[[node]]\nid = \"a\"\n[[node]]\nid = \"b\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\nzzz = 1\n")));
     keys.extend(keys_of(&format!("{base}[[group]]\nid = \"g\"\nzzz = 1\n[[node]]\nid = \"a\"\ngroup = \"g\"\n")));
-    // The top level and a panel are flattened, so their errors list no keys:
-    // these are named here, and a key added to the model must be added to both.
-    for k in ["kind", "title", "theme", "background", "end", "tone", "direction", "routing", "nodes", "edges", "groups", "panel", "footer", "footer_tone"] {
-        keys.push(k.to_string());
+    keys.extend(keys_of("kind = \"compare\"\ntitle = \"t\"\nzzz = 1\n"));
+    keys.extend(keys_of("kind = \"compare\"\ntitle = \"t\"\n[[panel]]\ntitle = \"p\"\nzzz = 1\n"));
+    for kind in ["line", "stack"] {
+        keys.extend(keys_of(&format!("kind = \"{kind}\"\ntitle = \"t\"\nzzz = 1\n")));
+        keys.extend(keys_of(&format!("kind = \"{kind}\"\ntitle = \"t\"\n[[node]]\nid = \"a\"\nzzz = 1\n")));
     }
+    keys.sort();
+    keys.dedup();
     // `id` is the key before `=` in the short form; the docs say so in words.
     for k in keys.iter().filter(|k| *k != "id") {
         // A table's key is written as TOML writes it: [nodes], [[panel]].

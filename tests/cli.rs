@@ -59,7 +59,8 @@ fn a_wrong_source_names_the_file_and_the_problem() {
     let out = bin().args(["build", src.to_str().unwrap()]).output().unwrap();
     assert_eq!(out.status.code(), Some(1));
     let err = String::from_utf8_lossy(&out.stderr);
-    assert!(err.contains("bad.toml") && err.contains("no node has the id \"zz\""), "{err}");
+    assert!(err.contains("bad.toml:7:6: edge \"a\" -> \"zz\": no node has the id \"zz\""), "file:line:column, as editors read it: {err}");
+    assert!(err.contains("7 | to = \"zz\"\n  |      ^^^^"), "the line, with the id marked: {err}");
     assert!(!d.join("bad.svg").exists(), "nothing is written for a wrong source");
 }
 

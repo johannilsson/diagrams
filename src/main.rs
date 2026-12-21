@@ -32,7 +32,8 @@ fn svg_path(src: &Path) -> PathBuf {
 
 fn render_file(src: &Path) -> Result<String, (u8, String)> {
     let text = std::fs::read_to_string(src).map_err(|e| (1, format!("{}: {e}", src.display())))?;
-    diagrams::render(&text).map_err(|e| (1, format!("{}: {e}", src.display())))
+    // `file:line:column: message`, as compilers write it, so editors can jump there.
+    diagrams::render(&text).map_err(|e| (1, format!("{}{}{e}", src.display(), if e.location().is_some() { ":" } else { ": " })))
 }
 
 fn run(args: &[String]) -> Result<(), (u8, String)> {

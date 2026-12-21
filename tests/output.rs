@@ -13,7 +13,7 @@ fn examples() -> Vec<PathBuf> {
 
 #[test]
 fn every_kind_has_an_example() {
-    let kinds: Vec<String> = examples().iter().map(|p| diagrams::parse(&std::fs::read_to_string(p).unwrap()).unwrap()).map(|d| format!("{:?}", d.kind)).collect();
+    let kinds: Vec<String> = examples().iter().map(|p| diagrams::parse(&std::fs::read_to_string(p).unwrap()).unwrap()).map(|d| format!("{:?}", d.kind())).collect();
     for k in ["Flow", "Compare", "Line", "Stack"] {
         assert!(kinds.iter().any(|x| x == k), "no example of {k}: {kinds:?}");
     }
@@ -41,15 +41,15 @@ fn rendering_is_deterministic() {
 fn every_example_is_well_formed_svg_with_a_title_and_a_size() {
     for src in examples() {
         let d = diagrams::parse(&std::fs::read_to_string(&src).unwrap()).unwrap();
-        let svg = diagrams::render_diagram(&d).unwrap();
+        let svg = d.render();
         let doc = roxmltree::Document::parse(&svg).unwrap_or_else(|e| panic!("{}: {e}", src.display()));
         let root = doc.root_element();
         assert_eq!(root.tag_name().name(), "svg");
         assert_eq!(root.tag_name().namespace(), Some("http://www.w3.org/2000/svg"));
-        assert_eq!(root.attribute("aria-label"), Some(d.title.as_str()));
+        assert_eq!(root.attribute("aria-label"), Some(d.title()));
         assert_eq!(root.attribute("role"), Some("img"));
         let title = root.children().find(|n| n.has_tag_name("title")).expect("a <title>");
-        assert_eq!(title.text(), Some(d.title.as_str()));
+        assert_eq!(title.text(), Some(d.title()));
         let vb: Vec<f64> = root.attribute("viewBox").unwrap().split(' ').map(|n| n.parse().unwrap()).collect();
         assert!(vb[2] > 100.0 && vb[3] > 50.0, "{}: {vb:?}", src.display());
         // Every marker an edge uses is defined.
