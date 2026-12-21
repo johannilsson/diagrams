@@ -62,6 +62,7 @@ text{fill:var(--ink)}.note,.foot{fill-opacity:.72}.tag{fill-opacity:.6;font-weig
 <text class="title" x="42" y="418.6" font-size="12" text-anchor="start">alt</text>
 <text class="lbl t-good" x="68.2" y="418.6" font-size="12" text-anchor="start">approved</text>
 <text class="lbl t-bad" x="68.2" y="527.6" font-size="12" text-anchor="start">declined</text>
+<path class="ko" d="M259.6 195L410.3 195L418.3 203L418.3 239L259.6 239Z"/>
 <path class="box t-plain" d="M259.6 195L410.3 195L418.3 203L418.3 239L259.6 239Z"/>
 <path class="box t-plain" d="M410.3 195L410.3 203L418.3 203" style="fill:none"/>
 <text class="note" x="338.9" y="212.6" font-size="12" text-anchor="middle">The customer approves</text>

@@ -170,6 +170,12 @@ impl Svg {
         let _ = writeln!(self.body, r#"<path class="box t-{}" d="{d}"{fill}/>"#, tone_class(tone));
     }
 
+    /// An opaque ground in the background colour, for what must read on any page
+    /// and in a tinted frame.
+    pub fn ground(&mut self, d: &str) {
+        let _ = writeln!(self.body, r#"<path class="ko" d="{d}"/>"#);
+    }
+
     /// Text, one <text> per line, top of the first line at `y`.
     pub fn text(&mut self, x: f64, y: f64, s: &str, size: f64, anchor: &str, class: &str) {
         for (i, line) in lines(s).iter().enumerate() {

@@ -459,7 +459,9 @@ impl LaidNote {
         let Rect { x, y, w, h } = self.rect;
         let (right, bottom) = (x + w, y + h);
         let (fold, below) = (p(right - FOLD, y), p(right, y + FOLD));
-        s.outline(&format!("M{}L{fold}L{below}L{}L{}Z", p(x, y), p(right, bottom), p(x, bottom)), self.tone, true);
+        let paper = format!("M{}L{fold}L{below}L{}L{}Z", p(x, y), p(right, bottom), p(x, bottom));
+        s.ground(&paper);
+        s.outline(&paper, self.tone, true);
         s.outline(&format!("M{fold}L{}L{below}", p(right - FOLD, y + FOLD)), self.tone, false);
         self.text.draw(s, dx, dy);
     }

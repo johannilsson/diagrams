@@ -277,7 +277,8 @@ in `edges`; frames and notes cannot.
 - A frame holds its own messages and no others, and reaches from the first participant in
   it to the last. The frames in it are inset from its border.
 - A note has a row of its own, between the messages it is written between, and covers the
-  lifelines it is over and no others.
+  lifelines it is over and no others. It is filled with the theme's background, so it reads
+  in a tinted frame and on a page of another colour.
 - A label or a condition sits on no arrow, border or other text. A lifeline stops above a
   text or a note in its way, and goes on below it.
 
