@@ -109,7 +109,14 @@ impl Error {
         let Some(at) = &self.at else { return write!(f, "{no_place}{}", self.message) };
         let Location { line, column } = at.location;
         let gutter = " ".repeat(line.to_string().len());
-        write!(f, "{place}{line}:{column}: {}\n{gutter} |\n{line} | {}\n{gutter} | {}{}", self.message, at.text, " ".repeat(column - 1), "^".repeat(at.width))
+        write!(
+            f,
+            "{place}{line}:{column}: {}\n{gutter} |\n{line} | {}\n{gutter} | {}{}",
+            self.message,
+            at.text,
+            " ".repeat(column - 1),
+            "^".repeat(at.width)
+        )
     }
 }
 

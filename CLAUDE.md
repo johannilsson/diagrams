@@ -10,7 +10,8 @@ layouts produce · `src/flow.rs` the layered layout (`flow`, and each `compare` 
 `src/compare.rs` · `src/line.rs` · `src/stack.rs` · `src/lib.rs` the public API · `src/main.rs` the CLI · `examples/` one source per kind, with its committed SVG. · `site/` the project page (`index.html`) and the docs (`docs.html`), sharing `style.css` and `highlight.js`, no build step; `tests/site.rs` holds their sources to the examples, renders every docs snippet and checks the docs name every key. A new key goes into `site/docs.html` too.
 
 ## Commands
-- `cargo test` — everything. `cargo clippy --all-targets` — zero warnings.
+- `cargo test` — everything. `cargo clippy --all-targets` — zero warnings. `cargo fmt` before
+  committing; CI runs `cargo fmt --check`.
 - `cargo run -- build examples/*.toml` — after any change to how something is drawn, then
   look at the diff in `examples/*.svg` (and at the pictures) before committing.
 

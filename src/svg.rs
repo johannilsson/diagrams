@@ -123,7 +123,16 @@ impl Svg {
 
     /// A box: tinted fill and coloured stroke for a tone, a quiet outline for plain.
     pub fn rect(&mut self, [x, y, w, h]: [f64; 4], rx: f64, tone: Tone, class: &str) {
-        let _ = writeln!(self.body, r#"<rect class="{class} t-{}" x="{}" y="{}" width="{}" height="{}" rx="{}"/>"#, tone_class(tone), n(x), n(y), n(w), n(h), n(rx));
+        let _ = writeln!(
+            self.body,
+            r#"<rect class="{class} t-{}" x="{}" y="{}" width="{}" height="{}" rx="{}"/>"#,
+            tone_class(tone),
+            n(x),
+            n(y),
+            n(w),
+            n(h),
+            n(rx)
+        );
     }
 
     /// A node's outline as a path, styled like a box; `filled` false for a line
@@ -137,14 +146,28 @@ impl Svg {
     pub fn text(&mut self, x: f64, y: f64, s: &str, size: f64, anchor: &str, class: &str) {
         for (i, line) in lines(s).iter().enumerate() {
             let base = y + size * 0.8 + i as f64 * (size + LINE_GAP);
-            let _ = writeln!(self.body, r#"<text class="{class}" x="{}" y="{}" font-size="{}" text-anchor="{anchor}">{}</text>"#, n(x), n(base), n(size), esc(line));
+            let _ = writeln!(
+                self.body,
+                r#"<text class="{class}" x="{}" y="{}" font-size="{}" text-anchor="{anchor}">{}</text>"#,
+                n(x),
+                n(base),
+                n(size),
+                esc(line)
+            );
         }
     }
 
     /// A label on a line: an opaque box in the background colour behind it.
     pub fn knockout_text(&mut self, cx: f64, cy: f64, s: &str, tone: Tone) {
         let (w, h) = knockout_size(s);
-        let _ = writeln!(self.body, r#"<rect class="ko" x="{}" y="{}" width="{}" height="{}" rx="3"/>"#, n(cx - w / 2.0), n(cy - h / 2.0), n(w), n(h));
+        let _ = writeln!(
+            self.body,
+            r#"<rect class="ko" x="{}" y="{}" width="{}" height="{}" rx="3"/>"#,
+            n(cx - w / 2.0),
+            n(cy - h / 2.0),
+            n(w),
+            n(h)
+        );
         self.text(cx, cy - h / 2.0 + 2.0, s, NOTE, "middle", &format!("lbl t-{}", tone_class(tone)));
     }
 
@@ -169,7 +192,11 @@ impl Svg {
     pub fn finish(self, w: f64, h: f64, title: &str, theme: Theme, background: bool) -> String {
         let mut s = String::new();
         let (w, h) = (w.ceil(), h.ceil());
-        let _ = writeln!(s, r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="{}" font-family="{FONT}">"#, esc(title));
+        let _ = writeln!(
+            s,
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="{}" font-family="{FONT}">"#,
+            esc(title)
+        );
         let _ = writeln!(s, "<title>{}</title>", esc(title));
         s.push_str("<style>\n");
         s.push_str(match theme {
@@ -190,7 +217,10 @@ impl Svg {
         for t in TONES {
             if let Some(c) = hue(t) {
                 let k = tone_class(t);
-                let _ = writeln!(s, ".box.t-{k},.grp.t-{k}{{stroke:{c};stroke-opacity:1;fill:{c};fill-opacity:.13}}.edge.t-{k},.stop.t-{k},.track.t-{k}{{stroke:{c};stroke-opacity:1}}.head.t-{k}{{fill:{c}}}.tint.t-{k}{{fill:{c};fill-opacity:.13}}.lbl.t-{k},.foot.t-{k}{{fill:{c};fill-opacity:1;font-weight:600}}");
+                let _ = writeln!(
+                    s,
+                    ".box.t-{k},.grp.t-{k}{{stroke:{c};stroke-opacity:1;fill:{c};fill-opacity:.13}}.edge.t-{k},.stop.t-{k},.track.t-{k}{{stroke:{c};stroke-opacity:1}}.head.t-{k}{{fill:{c}}}.tint.t-{k}{{fill:{c};fill-opacity:.13}}.lbl.t-{k},.foot.t-{k}{{fill:{c};fill-opacity:1;font-weight:600}}"
+                );
             }
         }
         s.push_str("</style>\n");
@@ -198,7 +228,11 @@ impl Svg {
             s.push_str("<defs>\n");
             for (i, t) in TONES.iter().enumerate() {
                 if self.used[i] {
-                    let _ = writeln!(s, r#"<marker id="a-{k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-{k}" d="M0 0L10 5L0 10z"/></marker>"#, k = tone_class(*t));
+                    let _ = writeln!(
+                        s,
+                        r#"<marker id="a-{k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-{k}" d="M0 0L10 5L0 10z"/></marker>"#,
+                        k = tone_class(*t)
+                    );
                 }
             }
             s.push_str("</defs>\n");

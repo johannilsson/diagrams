@@ -6,14 +6,19 @@ use std::path::PathBuf;
 
 fn examples() -> Vec<PathBuf> {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples");
-    let mut v: Vec<PathBuf> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "toml")).collect();
+    let mut v: Vec<PathBuf> =
+        std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "toml")).collect();
     v.sort();
     v
 }
 
 #[test]
 fn every_kind_has_an_example() {
-    let kinds: Vec<String> = examples().iter().map(|p| diagrams::parse(&std::fs::read_to_string(p).unwrap()).unwrap()).map(|d| format!("{:?}", d.kind())).collect();
+    let kinds: Vec<String> = examples()
+        .iter()
+        .map(|p| diagrams::parse(&std::fs::read_to_string(p).unwrap()).unwrap())
+        .map(|d| format!("{:?}", d.kind()))
+        .collect();
     for k in ["Flow", "Compare", "Line", "Stack"] {
         assert!(kinds.iter().any(|x| x == k), "no example of {k}: {kinds:?}");
     }
@@ -24,7 +29,8 @@ fn each_committed_example_svg_is_what_its_source_renders() {
     for src in examples() {
         let want = diagrams::render(&std::fs::read_to_string(&src).unwrap()).unwrap();
         let svg = src.with_extension("svg");
-        let have = std::fs::read_to_string(&svg).unwrap_or_else(|_| panic!("{} is missing: cargo run -- build examples/*.toml", svg.display()));
+        let have =
+            std::fs::read_to_string(&svg).unwrap_or_else(|_| panic!("{} is missing: cargo run -- build examples/*.toml", svg.display()));
         assert!(have == want, "{} is out of date: cargo run -- build examples/*.toml", svg.display());
     }
 }
@@ -82,7 +88,12 @@ fn everything_drawn_is_inside_the_picture() {
                 "text" => (f(&n, "x").unwrap(), f(&n, "y").unwrap() - 12.0, f(&n, "x").unwrap(), f(&n, "y").unwrap()),
                 _ => continue,
             };
-            assert!(x0 >= 0.0 && y0 >= 0.0 && x1 <= vb[2] && y1 <= vb[3], "{}: {} at {x0},{y0}-{x1},{y1} is outside {vb:?}", src.display(), n.tag_name().name());
+            assert!(
+                x0 >= 0.0 && y0 >= 0.0 && x1 <= vb[2] && y1 <= vb[3],
+                "{}: {} at {x0},{y0}-{x1},{y1} is outside {vb:?}",
+                src.display(),
+                n.tag_name().name()
+            );
         }
     }
 }
@@ -93,7 +104,9 @@ fn text_from_the_source_is_never_markup() {
     let toml_str = evil.replace('\\', "\\\\").replace('"', "\\\"");
     for kind in ["flow", "line", "stack"] {
         let edge = if kind == "stack" { String::new() } else { format!("[[edge]]\nfrom = \"a\"\nto = \"b\"\nlabel = \"{toml_str}\"\n") };
-        let src = format!("kind = \"{kind}\"\ntitle = \"{toml_str}\"\n[[node]]\nid = \"a\"\nlabel = \"{toml_str}\"\nnote = \"{toml_str}\"\n[[node]]\nid = \"b\"\n{edge}");
+        let src = format!(
+            "kind = \"{kind}\"\ntitle = \"{toml_str}\"\n[[node]]\nid = \"a\"\nlabel = \"{toml_str}\"\nnote = \"{toml_str}\"\n[[node]]\nid = \"b\"\n{edge}"
+        );
         let svg = diagrams::render(&src).unwrap();
         let doc = roxmltree::Document::parse(&svg).unwrap_or_else(|e| panic!("{kind}: {e}\n{svg}"));
         assert!(!doc.descendants().any(|n| n.has_tag_name("script")), "{kind}: a <script> element appeared");
@@ -101,7 +114,9 @@ fn text_from_the_source_is_never_markup() {
         assert!(doc.descendants().filter(|n| n.has_tag_name("text")).any(|n| n.text() == Some(evil)), "{kind}: the label survives as text");
     }
     // A node's tag and a group's title, which only flow and compare draw.
-    let src = format!("kind = \"flow\"\ntitle = \"t\"\n[[group]]\nid = \"g\"\nlabel = \"{toml_str}\"\n[[node]]\nid = \"a\"\ngroup = \"g\"\ntag = \"{toml_str}\"\n");
+    let src = format!(
+        "kind = \"flow\"\ntitle = \"t\"\n[[group]]\nid = \"g\"\nlabel = \"{toml_str}\"\n[[node]]\nid = \"a\"\ngroup = \"g\"\ntag = \"{toml_str}\"\n"
+    );
     let svg = diagrams::render(&src).unwrap();
     let doc = roxmltree::Document::parse(&svg).unwrap_or_else(|e| panic!("{e}\n{svg}"));
     assert!(!doc.descendants().any(|n| n.has_tag_name("script")), "a <script> element appeared");

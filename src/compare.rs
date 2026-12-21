@@ -4,7 +4,7 @@
 use crate::flow;
 use crate::geom::{Anchor, Picture, Point, Role, Text};
 use crate::model::Panel;
-use crate::svg::{self, Svg, NOTE, TITLE};
+use crate::svg::{self, NOTE, Svg, TITLE};
 
 const PANEL_GAP: f64 = 56.0;
 /// From the panels' titles to their flows, and from the flows to their footers.
@@ -65,7 +65,13 @@ impl Picture for Laid {
             // A rule in the middle of the gap before each panel but the first.
             if i > 0 {
                 let rx = p.x - PANEL_GAP / 2.0;
-                s.raw(&format!(r#"<line class="rule" x1="{}" y1="{}" x2="{}" y2="{}"/>"#, svg::n(rx + dx), svg::n(dy), svg::n(rx + dx), svg::n(dy + l.h)));
+                s.raw(&format!(
+                    r#"<line class="rule" x1="{}" y1="{}" x2="{}" y2="{}"/>"#,
+                    svg::n(rx + dx),
+                    svg::n(dy),
+                    svg::n(rx + dx),
+                    svg::n(dy + l.h)
+                ));
             }
             p.title.draw(s, dx, dy);
             p.flow.draw(s, p.at.x + dx, p.at.y + dy);
