@@ -72,22 +72,27 @@ fn every_snippet_in_the_docs_renders() {
 /// The keys one part of the format takes, as its own error lists them.
 fn keys_of(src: &str) -> Vec<String> {
     let err = diagrams::parse(src).unwrap_err();
-    let list = err.split("expected one of ").nth(1).unwrap_or_else(|| panic!("no key list in: {err}"));
+    let list = err.message().split("expected one of ").nth(1).unwrap_or_else(|| panic!("no key list in: {err}"));
     list.split(", ").map(|k| k.trim_matches(|c: char| c == '`' || c.is_whitespace()).to_string()).collect()
 }
 
 #[test]
 fn the_docs_name_every_key_the_format_takes() {
     let docs = read("site/docs.html");
+    // Every part of every kind: its error for an unknown key lists the keys it takes.
     let base = "kind = \"flow\"\ntitle = \"t\"\n";
-    let mut keys = keys_of(&format!("{base}[[node]]\nid = \"a\"\nzzz = 1\n"));
+    let mut keys = keys_of(&format!("{base}zzz = 1\n"));
+    keys.extend(keys_of(&format!("{base}[[node]]\nid = \"a\"\nzzz = 1\n")));
     keys.extend(keys_of(&format!("{base}[[node]]\nid = \"a\"\n[[node]]\nid = \"b\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\nzzz = 1\n")));
     keys.extend(keys_of(&format!("{base}[[group]]\nid = \"g\"\nzzz = 1\n[[node]]\nid = \"a\"\ngroup = \"g\"\n")));
-    // The top level and a panel are flattened, so their errors list no keys:
-    // these are named here, and a key added to the model must be added to both.
-    for k in ["kind", "title", "theme", "background", "end", "tone", "direction", "routing", "nodes", "edges", "groups", "panel", "footer", "footer_tone"] {
-        keys.push(k.to_string());
+    keys.extend(keys_of("kind = \"compare\"\ntitle = \"t\"\nzzz = 1\n"));
+    keys.extend(keys_of("kind = \"compare\"\ntitle = \"t\"\n[[panel]]\ntitle = \"p\"\nzzz = 1\n"));
+    for kind in ["line", "stack"] {
+        keys.extend(keys_of(&format!("kind = \"{kind}\"\ntitle = \"t\"\nzzz = 1\n")));
+        keys.extend(keys_of(&format!("kind = \"{kind}\"\ntitle = \"t\"\n[[node]]\nid = \"a\"\nzzz = 1\n")));
     }
+    keys.sort();
+    keys.dedup();
     // `id` is the key before `=` in the short form; the docs say so in words.
     for k in keys.iter().filter(|k| *k != "id") {
         // A table's key is written as TOML writes it: [nodes], [[panel]].

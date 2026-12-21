@@ -65,9 +65,9 @@ search see it.
 ```toml
 kind = "flow"
 title = "A request goes through the cache to the database; a miss fills the cache."
-direction = "right"        # flow and compare panels: "right" (default) or "down"
-routing = "curved"         # flow and compare: "curved" (default) or "orthogonal"; a
-                           # compare's panels take it from the top unless they set their own
+direction = "right"        # flow and compare: "right" (default) or "down"
+routing = "curved"         # flow and compare: "curved" (default) or "orthogonal"; a compare's
+                           # panels take both from the top unless they set their own
 theme = "auto"             # "auto" (default) or "inherit"; see Themes
 background = false         # fill the picture with the theme's background
 

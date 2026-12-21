@@ -77,7 +77,8 @@ struct CompareDoc {
     theme: Theme,
     #[serde(default)]
     background: bool,
-    /// The default for the panels.
+    /// The defaults for the panels.
+    direction: Option<Direction>,
     routing: Option<Routing>,
     #[serde(default)]
     panel: Vec<PanelDoc>,
@@ -90,8 +91,7 @@ struct PanelDoc {
     footer: Option<String>,
     #[serde(default)]
     footer_tone: Tone,
-    #[serde(default)]
-    direction: Direction,
+    direction: Option<Direction>,
     routing: Option<Routing>,
     #[serde(default)]
     node: Vec<Spanned<FlowNode>>,
@@ -325,7 +325,7 @@ fn unknown_key(kind: Kind, key: &str) -> Option<String> {
     let flowish = matches!(kind, Kind::Flow | Kind::Compare);
     let why = match key {
         "edge" | "edges" if kind == Kind::Stack => return Some("`stack` draws no edges: its layers are in order".into()),
-        "node" | "nodes" | "edge" | "edges" | "group" | "groups" | "direction" if kind == Kind::Compare => "goes inside each [[panel]] of a `compare`",
+        "node" | "nodes" | "edge" | "edges" | "group" | "groups" if kind == Kind::Compare => "goes inside each [[panel]] of a `compare`",
         "tag" | "shape" | "group" | "groups" | "direction" | "routing" if !flowish => "is only for `flow` and `compare`",
         "end" => "is only for `line`",
         "panel" => "is only for `compare`",
@@ -592,7 +592,7 @@ impl Reader<'_> {
             let name = format!("panel {:?}", p.title.get_ref());
             let title = self.title(p.title)?;
             let parts = FlowParts { node: p.node, nodes: p.nodes, edge: p.edge, edges: p.edges, group: p.group, groups: p.groups };
-            let graph = self.flow_graph(parts, p.direction, p.routing.or(d.routing)).map_err(|e| e.within(&name))?;
+            let graph = self.flow_graph(parts, p.direction.or(d.direction).unwrap_or_default(), p.routing.or(d.routing)).map_err(|e| e.within(&name))?;
             panels.push(Panel { title, footer: p.footer, footer_tone: p.footer_tone, graph });
         }
         Ok(Diagram { kind: Kind::Compare, title, theme: d.theme, background: d.background, end: None, tone: Tone::Plain, panels, graph: Graph::default() })
@@ -729,6 +729,8 @@ mod tests {
         let d = parse(&format!("kind = \"compare\"\ntitle = \"t\"\nrouting = \"orthogonal\"\n{}{}", panel(""), panel("routing = \"curved\"\n"))).unwrap();
         assert_eq!(d.panels[0].graph.routing, Some(Routing::Orthogonal));
         assert_eq!(d.panels[1].graph.routing, Some(Routing::Curved), "a panel's own routing wins");
+        let d = parse(&format!("kind = \"compare\"\ntitle = \"t\"\ndirection = \"down\"\n{}{}", panel(""), panel("direction = \"right\"\n"))).unwrap();
+        assert_eq!((d.panels[0].graph.direction, d.panels[1].graph.direction), (Direction::Down, Direction::Right), "and so does its direction");
     }
 
     #[test]
@@ -757,7 +759,7 @@ mod tests {
         assert_eq!(err(&line.replace("[nodes]\na = \"A\"", "[nodes]\na = { label = \"A\", tag = \"x\" }")), "node \"a\": `tag` is only for `flow` and `compare`");
         assert_eq!(err(&OK.replace("title", "tone = \"bad\"\ntitle")), "`tone` for the whole diagram is only for `line` and `stack`; give each node its own");
         assert_eq!(err(&OK.replace("title", "footer = \"x\"\ntitle")), "`footer` belongs to a [[panel]] of a `compare`");
-        let compare = "kind = \"compare\"\ntitle = \"t\"\ndirection = \"down\"\n";
-        assert_eq!(err(compare), "`direction` goes inside each [[panel]] of a `compare`");
+        let compare = "kind = \"compare\"\ntitle = \"t\"\nedges = [\"a -> b\"]\n";
+        assert_eq!(err(compare), "`edges` goes inside each [[panel]] of a `compare`");
     }
 }
