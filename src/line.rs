@@ -84,14 +84,14 @@ pub fn layout(line: &model::Line) -> Laid {
     // Each label fits between its arc's feet: where it does not, the gaps
     // between the stops the arc spans widen, evenly, until it does.
     let centres = |extra: &[f64]| -> Vec<f64> {
-        let mut x = 0.0;
+        // Each stop's column starts where the last one ended, after its extra room.
         cols.iter()
             .zip(extra)
-            .map(|(w, e)| {
-                x += e;
-                let c = x + w / 2.0;
-                x += w;
-                c
+            .scan(0.0, |x, (w, e)| {
+                *x += e;
+                let c = *x + w / 2.0;
+                *x += w;
+                Some(c)
             })
             .collect()
     };

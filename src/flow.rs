@@ -366,7 +366,8 @@ fn layers(n: usize, ends: &[(usize, usize)]) -> (Vec<usize>, Vec<bool>) {
 /// Steps 1–2, layers and the waypoints of the edges.
 fn vertices(g: &Graph, axes: Axes) -> (Verts<'_>, Vec<Lay>) {
     let idx: BTreeMap<&str, usize> = g.nodes.iter().enumerate().map(|(i, n)| (n.id.as_str(), i)).collect();
-    let ends: Vec<(usize, usize)> = g.edges.iter().map(|e| (idx[e.from.as_str()], idx[e.to.as_str()])).collect();
+    let at = |id: &str| *idx.get(id).expect("parse checked that every edge's ends name nodes");
+    let ends: Vec<(usize, usize)> = g.edges.iter().map(|e| (at(&e.from), at(&e.to))).collect();
     let (layer, forward) = layers(g.nodes.len(), &ends);
     // Nodes go in the even layers; the odd layers between hold edge labels and
     // the points where edges pass, so a label is placed like a node and can never

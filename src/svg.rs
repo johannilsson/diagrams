@@ -90,6 +90,15 @@ pub fn tone_class(t: Tone) -> &'static str {
 
 const TONES: [Tone; 6] = [Tone::Plain, Tone::Muted, Tone::Accent, Tone::Good, Tone::Bad, Tone::Warn];
 
+// `TONES` is in declaration order, so a tone's index in it is `tone as usize`.
+const _: () = {
+    let mut i = 0;
+    while i < TONES.len() {
+        assert!(TONES[i] as usize == i, "TONES must list the tones in the order `Tone` declares them");
+        i += 1;
+    }
+};
+
 /// The fixed hue of a tone, or None for the ink colour.
 fn hue(t: Tone) -> Option<&'static str> {
     match t {
@@ -112,8 +121,7 @@ impl Svg {
     }
 
     fn mark(&mut self, t: Tone) {
-        let i = TONES.iter().position(|x| *x == t).unwrap();
-        self.used[i] = true;
+        self.used[t as usize] = true;
     }
 
     pub fn raw(&mut self, s: &str) {
