@@ -7,7 +7,7 @@ use crate::error::Error;
 use crate::model::{Body, Diagram, Direction, Edge, Graph, Group, Kind, Line, LineStyle, Link, Node, Panel, Routing, Shape, Stack, Stop, Theme, Tone};
 use serde::de::{self, DeserializeOwned, DeserializeSeed, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::marker::PhantomData;
 use std::ops::Range;
@@ -446,18 +446,6 @@ struct FlowParts {
     groups: Short<FullGroup>,
 }
 
-impl From<FlowDoc> for FlowParts {
-    fn from(d: FlowDoc) -> FlowParts {
-        FlowParts { node: d.node, nodes: d.nodes, edge: d.edge, edges: d.edges, group: d.group, groups: d.groups }
-    }
-}
-
-impl From<PanelDoc> for FlowParts {
-    fn from(p: PanelDoc) -> FlowParts {
-        FlowParts { node: p.node, nodes: p.nodes, edge: p.edge, edges: p.edges, group: p.group, groups: p.groups }
-    }
-}
-
 struct Reader<'a> {
     src: &'a str,
 }
@@ -598,8 +586,9 @@ impl Reader<'_> {
     }
 
     fn flow(&self, d: FlowDoc) -> Result<Diagram, Error> {
-        let (title, theme, background, direction, routing) = (self.title(d.title.clone())?, d.theme, d.background, d.direction, d.routing);
-        let graph = self.flow_graph(d.into(), direction, routing)?;
+        let FlowDoc { _kind, title, theme, background, direction, routing, node, nodes, edge, edges, group, groups } = d;
+        let title = self.title(title)?;
+        let graph = self.flow_graph(FlowParts { node, nodes, edge, edges, group, groups }, direction, routing)?;
         Ok(Diagram { title, theme, background, body: Body::Flow(graph) })
     }
 
@@ -610,10 +599,12 @@ impl Reader<'_> {
         }
         let mut panels = vec![];
         for p in d.panel {
-            let name = format!("panel {:?}", p.title.get_ref());
-            let (title, footer, footer_tone) = (self.title(p.title.clone())?, p.footer.clone(), p.footer_tone);
-            let (direction, routing) = (p.direction.or(d.direction).unwrap_or_default(), p.routing.or(d.routing));
-            let graph = self.flow_graph(p.into(), direction, routing).map_err(|e| e.within(&name))?;
+            let PanelDoc { title, footer, footer_tone, direction, routing, node, nodes, edge, edges, group, groups } = p;
+            let name = format!("panel {:?}", title.get_ref());
+            let title = self.title(title)?;
+            let (direction, routing) = (direction.or(d.direction).unwrap_or_default(), routing.or(d.routing));
+            let parts = FlowParts { node, nodes, edge, edges, group, groups };
+            let graph = self.flow_graph(parts, direction, routing).map_err(|e| e.within(&name))?;
             panels.push(Panel { title, footer, footer_tone, graph });
         }
         Ok(Diagram { title, theme: d.theme, background: d.background, body: Body::Compare(panels) })
@@ -623,9 +614,13 @@ impl Reader<'_> {
         let title = self.title(d.title)?;
         let (nodes, edges) = (self.nodes(d.nodes, d.node)?, self.edges(d.edges, d.edge)?);
         let stops = self.stops(&nodes, &edges, d.tone)?;
-        // Every end names a stop: `stops` checked it.
-        let at = |id: &str| nodes.iter().position(|n| n.id == id).unwrap_or_default();
-        let links = edges.into_iter().map(|e| Link { from: at(&e.edge.from), to: at(&e.edge.to), label: e.edge.label, tone: e.edge.tone, style: e.edge.style }).collect();
+        // `stops` checked that every end names a stop, so indexing cannot fail;
+        // if that check ever changes, this panics rather than drawing a wrong line.
+        let index: BTreeMap<&str, usize> = nodes.iter().enumerate().map(|(i, n)| (n.id.as_str(), i)).collect();
+        let links = edges
+            .into_iter()
+            .map(|e| Link { from: index[e.edge.from.as_str()], to: index[e.edge.to.as_str()], label: e.edge.label, tone: e.edge.tone, style: e.edge.style })
+            .collect();
         Ok(Diagram { title, theme: d.theme, background: d.background, body: Body::Line(Line { stops, links, end: d.end, tone: d.tone }) })
     }
 
@@ -724,6 +719,14 @@ mod tests {
         // A line's stops and a stack's layers come in this order, so it must not be sorted.
         let d = parse("kind = \"line\"\ntitle = \"t\"\n[nodes]\nzeta = \"Z\"\nalpha = \"A\"\nmid = \"M\"\n[[node]]\nid = \"last\"\n").unwrap();
         assert_eq!(stops(&d), ["Z", "A", "M", "last"], "and a stop with no label takes its id");
+    }
+
+    #[test]
+    fn a_lines_links_point_at_their_stops() {
+        let d = parse("kind = \"line\"\ntitle = \"t\"\nedges = [\"c -> b\", \"a -> c\"]\n[nodes]\na = \"A\"\nb = \"B\"\nc = \"C\"\n").unwrap();
+        let Body::Line(line) = &d.body else { panic!("not a line") };
+        let ends: Vec<(usize, usize)> = line.links.iter().map(|l| (l.from, l.to)).collect();
+        assert_eq!(ends, [(2, 1), (0, 2)]);
     }
 
     #[test]
