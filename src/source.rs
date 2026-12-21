@@ -5,7 +5,8 @@
 
 use crate::error::Error;
 use crate::model::{
-    Body, Diagram, Direction, Edge, Graph, Group, Kind, Line, LineStyle, Link, Node, Panel, Routing, Shape, Stack, Stop, Theme, Tone,
+    Body, Branch, Diagram, Direction, Edge, Face, Frame, Graph, Group, Kind, Line, LineStyle, Link, Message, Node, Panel, Routing,
+    Sequence, Shape, Stack, Step, Stop, Theme, Tone,
 };
 use serde::de::{self, DeserializeOwned, DeserializeSeed, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
@@ -37,6 +38,7 @@ pub fn parse(src: &str) -> Result<Diagram, Error> {
         Kind::Compare => r.compare(read(src, Some(kind))?),
         Kind::Line => r.line(read(src, Some(kind))?),
         Kind::Stack => r.stack(read(src, Some(kind))?),
+        Kind::Sequence => r.sequence(read(src, Some(kind))?),
     }
 }
 
@@ -150,6 +152,76 @@ struct StackDoc {
     nodes: Short<PlainNode>,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SequenceDoc {
+    #[serde(rename = "kind")]
+    _kind: IgnoredAny,
+    title: Spanned<String>,
+    #[serde(default)]
+    theme: Theme,
+    #[serde(default)]
+    background: bool,
+    #[serde(default)]
+    node: Vec<Spanned<PartNode>>,
+    #[serde(default)]
+    nodes: Short<PartNode>,
+    #[serde(default)]
+    edge: Vec<FullEdge>,
+    #[serde(default)]
+    edges: Vec<Spanned<StepDoc>>,
+}
+
+/// The `edges` of a frame or of one of its branches.
+type StepsDoc = Spanned<Vec<Spanned<StepDoc>>>;
+
+/// One entry of a sequence's `edges`: a message as a string, or a frame as a table.
+enum StepDoc {
+    Message(String),
+    Frame(FrameDoc),
+}
+
+/// A frame as written; `Reader::frame` checks that it is one of the three.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FrameDoc {
+    #[serde(rename = "loop")]
+    repeat: Option<Spanned<String>>,
+    opt: Option<Spanned<String>>,
+    alt: Option<Spanned<Vec<BranchDoc>>>,
+    tone: Option<Spanned<Tone>>,
+    edges: Option<StepsDoc>,
+}
+
+/// One of the ways an `alt` can go.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BranchDoc {
+    when: Spanned<String>,
+    #[serde(default)]
+    tone: Tone,
+    edges: StepsDoc,
+}
+
+impl<'de> Deserialize<'de> for StepDoc {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        struct OneStep;
+        impl<'de> Visitor<'de> for OneStep {
+            type Value = StepDoc;
+            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+                write!(f, "a message such as \"a -> b: label\", or a frame such as {{ loop = \"until done\", edges = [...] }}")
+            }
+            fn visit_str<E: de::Error>(self, message: &str) -> Result<StepDoc, E> {
+                Ok(StepDoc::Message(message.to_string()))
+            }
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<StepDoc, A::Error> {
+                FrameDoc::deserialize(de::value::MapAccessDeserializer::new(map)).map(StepDoc::Frame)
+            }
+        }
+        d.deserialize_any(OneStep)
+    }
+}
+
 /// A node of `flow` and `compare`. The id is in the table in the full form, and
 /// the key before it in the short form, where the table must leave it out.
 #[derive(Deserialize, Default)]
@@ -164,6 +236,20 @@ struct FlowNode {
     #[serde(default)]
     shape: Shape,
     group: Option<Spanned<String>>,
+}
+
+/// A participant of `sequence`.
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct PartNode {
+    id: Option<Spanned<String>>,
+    label: Option<String>,
+    tag: Option<String>,
+    note: Option<String>,
+    #[serde(default)]
+    tone: Tone,
+    #[serde(default)]
+    shape: Shape,
 }
 
 /// A stop of `line`, a layer of `stack`.
@@ -208,7 +294,7 @@ trait Entry: DeserializeOwned {
     fn take_id(&mut self) -> Option<Spanned<String>>;
 }
 
-/// The three kinds of entry differ only in their type and what they are called.
+/// The kinds of entry differ only in their type and what they are called.
 macro_rules! entry {
     ($t:ty, $what:literal) => {
         impl Entry for $t {
@@ -227,6 +313,7 @@ macro_rules! entry {
 }
 
 entry!(FlowNode, "node");
+entry!(PartNode, "node");
 entry!(PlainNode, "node");
 entry!(FullGroup, "group");
 
@@ -326,11 +413,13 @@ fn unknown_key(kind: Kind, key: &str) -> Option<String> {
     let why = match key {
         "edge" | "edges" if kind == Kind::Stack => return Some("`stack` draws no edges: its layers are in order".into()),
         "node" | "nodes" | "edge" | "edges" | "group" | "groups" if kind == Kind::Compare => "goes inside each [[panel]] of a `compare`",
-        "tag" | "shape" | "group" | "groups" | "direction" | "routing" if !flowish => "is only for `flow` and `compare`",
+        "tag" | "shape" if matches!(kind, Kind::Line | Kind::Stack) => "is only for `flow`, `compare` and `sequence`",
+        "group" | "groups" | "direction" | "routing" if !flowish => "is only for `flow` and `compare`",
         "end" => "is only for `line`",
         "panel" => "is only for `compare`",
         "footer" | "footer_tone" => "belongs to a [[panel]] of a `compare`",
-        "tone" if flowish => "for the whole diagram is only for `line` and `stack`; give each node its own",
+        "loop" | "opt" | "alt" => "is a frame around some of the `edges` of a `sequence`: { loop = \"...\", edges = [...] }",
+        "tone" if flowish || kind == Kind::Sequence => "for the whole diagram is only for `line` and `stack`; give each node its own",
         _ => return None,
     };
     Some(format!("`{key}` {why}"))
@@ -416,7 +505,16 @@ impl Written for FlowNode {
     type Node = Node;
     fn into_node(self, id: String) -> (Node, Option<Spanned<String>>) {
         let group = self.group.as_ref().map(|g| g.get_ref().clone());
-        (Node { id, label: self.label, tag: self.tag, note: self.note, tone: self.tone, shape: self.shape, group }, self.group)
+        let label = self.label.unwrap_or_else(|| id.clone());
+        let face = Face { label, tag: self.tag, note: self.note, tone: self.tone, shape: self.shape };
+        (Node { id, face, group }, self.group)
+    }
+}
+
+impl Written for PartNode {
+    type Node = Face;
+    fn into_node(self, id: String) -> (Face, Option<Spanned<String>>) {
+        (Face { label: self.label.unwrap_or(id), tag: self.tag, note: self.note, tone: self.tone, shape: self.shape }, None)
     }
 }
 
@@ -442,6 +540,12 @@ struct EdgeAt {
     to: Span,
 }
 
+fn full_edge(e: FullEdge) -> EdgeAt {
+    let (from, to) = (e.from.span(), e.to.span());
+    let edge = Edge { from: e.from.into_inner(), to: e.to.into_inner(), label: e.label, tone: e.tone, style: e.style };
+    EdgeAt { edge, from, to }
+}
+
 struct GroupAt {
     group: Group,
     id: Span,
@@ -456,6 +560,9 @@ struct FlowParts {
     group: Vec<Spanned<FullGroup>>,
     groups: Short<FullGroup>,
 }
+
+/// Which participant each id is, from the left.
+type Places<'a> = BTreeMap<&'a str, usize>;
 
 struct Reader<'a> {
     src: &'a str,
@@ -521,24 +628,32 @@ impl Reader<'_> {
     }
 
     fn edges(&self, short: Vec<Spanned<String>>, full: Vec<FullEdge>) -> Result<Vec<EdgeAt>, Error> {
-        let mut out = vec![];
-        for s in short {
-            let (edge, from, to) = short_edge(s.get_ref()).map_err(|e| self.err(s.span(), e))?;
-            // Point at the id itself where the string is written as it reads: no escapes.
-            let (start, raw) = (s.span().start, &self.src[s.span()]);
-            let (from, to) = if raw.len() == s.get_ref().len() + 2 {
-                (start + 1 + from.start..start + 1 + from.end, start + 1 + to.start..start + 1 + to.end)
-            } else {
-                (s.span(), s.span())
-            };
-            out.push(EdgeAt { edge, from, to });
+        let short = short.into_iter().map(|s| self.short_edge(s.get_ref(), s.span()));
+        short.chain(full.into_iter().map(|e| Ok(full_edge(e)))).collect()
+    }
+
+    /// The edge a string at `span` is.
+    fn short_edge(&self, s: &str, span: Span) -> Result<EdgeAt, Error> {
+        let (edge, from, to) = short_edge(s).map_err(|e| self.err(span.clone(), e))?;
+        // Point at the id itself where the string is written as it reads: no escapes.
+        let (start, raw) = (span.start, &self.src[span.clone()]);
+        let (from, to) = if raw.len() == s.len() + 2 {
+            (start + 1 + from.start..start + 1 + from.end, start + 1 + to.start..start + 1 + to.end)
+        } else {
+            (span.clone(), span)
+        };
+        Ok(EdgeAt { edge, from, to })
+    }
+
+    /// Both ends of an edge are nodes, `known` by their ids.
+    fn ends(&self, e: &EdgeAt, known: impl Fn(&str) -> bool) -> Result<(), Error> {
+        let (from, to) = (&e.edge.from, &e.edge.to);
+        for (end, span) in [(from, &e.from), (to, &e.to)] {
+            if !known(end) {
+                return Err(self.err(span.clone(), format!("edge {from:?} -> {to:?}: no node has the id {end:?}")));
+            }
         }
-        for e in full {
-            let (from, to) = (e.from.span(), e.to.span());
-            let edge = Edge { from: e.from.into_inner(), to: e.to.into_inner(), label: e.label, tone: e.tone, style: e.style };
-            out.push(EdgeAt { edge, from, to });
-        }
-        Ok(out)
+        Ok(())
     }
 
     /// Every id is unique, and every reference to one resolves.
@@ -572,11 +687,7 @@ impl Reader<'_> {
         }
         for e in edges {
             let (from, to) = (&e.edge.from, &e.edge.to);
-            for (end, span) in [(from, &e.from), (to, &e.to)] {
-                if !ids.contains(end.as_str()) {
-                    return Err(self.err(span.clone(), format!("edge {from:?} -> {to:?}: no node has the id {end:?}")));
-                }
-            }
+            self.ends(e, |id| ids.contains(id))?;
             if from == to {
                 return Err(self.err(e.to.clone(), format!("edge {from:?} -> {to:?} goes from a node to itself")));
             }
@@ -646,6 +757,82 @@ impl Reader<'_> {
         let layers = self.stops(&self.nodes(d.nodes, d.node)?, &[], d.tone)?;
         Ok(Diagram { title, theme: d.theme, background: d.background, body: Body::Stack(Stack { layers }) })
     }
+
+    fn sequence(&self, d: SequenceDoc) -> Result<Diagram, Error> {
+        let title = self.title(d.title)?;
+        let nodes = self.nodes(d.nodes, d.node)?;
+        self.check(&nodes, &[], &[])?;
+        let places: Places = nodes.iter().enumerate().map(|(i, n)| (n.id.as_str(), i)).collect();
+        let mut steps = self.steps(d.edges, &places)?;
+        for e in d.edge {
+            steps.push(Step::Message(self.message(full_edge(e), &places)?));
+        }
+        if steps.is_empty() {
+            return Err(Error::new("no messages: a `sequence` needs `edges`"));
+        }
+        let participants = nodes.into_iter().map(|n| n.node).collect();
+        Ok(Diagram { title, theme: d.theme, background: d.background, body: Body::Sequence(Sequence { participants, steps }) })
+    }
+
+    fn steps(&self, steps: Vec<Spanned<StepDoc>>, places: &Places) -> Result<Vec<Step>, Error> {
+        steps
+            .into_iter()
+            .map(|s| {
+                let span = s.span();
+                match s.into_inner() {
+                    StepDoc::Message(m) => Ok(Step::Message(self.message(self.short_edge(&m, span)?, places)?)),
+                    StepDoc::Frame(f) => Ok(Step::Frame(self.frame(f, span, places)?)),
+                }
+            })
+            .collect()
+    }
+
+    fn message(&self, e: EdgeAt, places: &Places) -> Result<Message, Error> {
+        self.ends(&e, |id| places.contains_key(id))?;
+        let Edge { from, to, label, tone, style } = e.edge;
+        Ok(Message { from: places[from.as_str()], to: places[to.as_str()], label, tone, style })
+    }
+
+    /// Exactly one of `loop`, `opt` and `alt`, with what that one takes.
+    fn frame(&self, f: FrameDoc, span: Span, places: &Places) -> Result<Frame, Error> {
+        let FrameDoc { repeat, opt, alt, tone, edges } = f;
+        // A `loop` or an `opt`: one branch.
+        let one = |word: &str, when: Spanned<String>, edges: Option<StepsDoc>| {
+            let edges =
+                edges.ok_or_else(|| self.err(span.clone(), format!("`{word}` has no `edges`: put its messages in `edges = [...]`")))?;
+            self.branch(word, when, tone.as_ref().map_or(Tone::Plain, |t| *t.get_ref()), edges, places)
+        };
+        match (repeat, opt, alt) {
+            (Some(when), None, None) => Ok(Frame::Loop(one("loop", when, edges)?)),
+            (None, Some(when), None) => Ok(Frame::Opt(one("opt", when, edges)?)),
+            (None, None, Some(alt)) => {
+                let beside = [("edges", edges.as_ref().map(Spanned::span)), ("tone", tone.as_ref().map(Spanned::span))];
+                for (key, at) in beside {
+                    if let Some(at) = at {
+                        return Err(self.err(at, format!("an `alt` takes no `{key}` of its own: give each of its branches one")));
+                    }
+                }
+                if alt.get_ref().len() < 2 {
+                    let found = alt.get_ref().len();
+                    return Err(self.err(alt.span(), format!("an `alt` needs at least two branches, found {found}; use `opt` for steps that may not happen")));
+                }
+                let branches = alt.into_inner().into_iter().map(|b| self.branch("when", b.when, b.tone, b.edges, places));
+                Ok(Frame::Alt(branches.collect::<Result<_, _>>()?))
+            }
+            _ => Err(self.err(span, "a frame is one of `loop`, `opt` and `alt`: { loop = \"...\", edges = [...] } or { alt = [{ when = \"...\", edges = [...] }, ...] }")),
+        }
+    }
+
+    /// The steps of a frame or of one of its branches; `key` is where `when` is written.
+    fn branch(&self, key: &str, when: Spanned<String>, tone: Tone, edges: StepsDoc, places: &Places) -> Result<Branch, Error> {
+        if when.get_ref().trim().is_empty() {
+            return Err(self.err(when.span(), format!("`{key}` is empty: say when these steps happen")));
+        }
+        if edges.get_ref().is_empty() {
+            return Err(self.err(edges.span(), format!("nothing happens in {:?}: its `edges` are empty", when.get_ref())));
+        }
+        Ok(Branch { when: when.into_inner(), tone, steps: self.steps(edges.into_inner(), places)? })
+    }
 }
 
 #[cfg(test)]
@@ -685,7 +872,7 @@ mod tests {
     fn a_small_flow_parses() {
         let d = parse(OK).unwrap();
         assert_eq!((d.kind(), d.graph().nodes.len(), d.graph().edges.len()), (Kind::Flow, 2, 1));
-        assert_eq!(d.graph().nodes[0].label(), "a", "the label defaults to the id");
+        assert_eq!(d.graph().nodes[0].face.label, "a", "the label defaults to the id");
     }
 
     #[test]
@@ -714,7 +901,7 @@ mod tests {
         assert!(err(&OK.replace("flow", "stack")).contains("draws no edges"));
         assert!(err(&format!("end = \"x\"\n{OK}")).contains("only for `line`"));
         let tagged = OK.replace("flow", "line").replace("id = \"b\"", "id = \"b\"\ntag = \"t\"");
-        assert_eq!((err(&tagged), at(&tagged)), ("`tag` is only for `flow` and `compare`".into(), (7, 1)));
+        assert_eq!((err(&tagged), at(&tagged)), ("`tag` is only for `flow`, `compare` and `sequence`".into(), (7, 1)));
         assert!(parse(&OK.replace("id = \"b\"", "id = \"b\"\ntag = \"t\"")).is_ok());
         assert!(
             err(&OK
@@ -724,7 +911,10 @@ mod tests {
             .contains("`shape` is only for")
         );
         assert!(err(&OK.replace("id = \"b\"", "id = \"b\"\nshape = \"circle\"")).contains("circle"));
-        assert_eq!(parse(&OK.replace("id = \"b\"", "id = \"b\"\nshape = \"diamond\"")).unwrap().graph().nodes[1].shape, Shape::Diamond);
+        assert_eq!(
+            parse(&OK.replace("id = \"b\"", "id = \"b\"\nshape = \"diamond\"")).unwrap().graph().nodes[1].face.shape,
+            Shape::Diamond
+        );
         assert!(err(&OK.replace("title = \"t\"", "title = \" \"")).contains("`title` is empty"));
     }
 
@@ -839,7 +1029,7 @@ mod tests {
         assert_eq!(err(&line.replace("title", "direction = \"down\"\ntitle")), "`direction` is only for `flow` and `compare`");
         assert_eq!(
             err(&line.replace("[nodes]\na = \"A\"", "[nodes]\na = { label = \"A\", tag = \"x\" }")),
-            "node \"a\": `tag` is only for `flow` and `compare`"
+            "node \"a\": `tag` is only for `flow`, `compare` and `sequence`"
         );
         assert_eq!(
             err(&OK.replace("title", "tone = \"bad\"\ntitle")),
@@ -848,5 +1038,50 @@ mod tests {
         assert_eq!(err(&OK.replace("title", "footer = \"x\"\ntitle")), "`footer` belongs to a [[panel]] of a `compare`");
         let compare = "kind = \"compare\"\ntitle = \"t\"\nedges = [\"a -> b\"]\n";
         assert_eq!(err(compare), "`edges` goes inside each [[panel]] of a `compare`");
+    }
+
+    const SEQ: &str = "kind = \"sequence\"\ntitle = \"t\"\nedges = [\n  \"a -> b: hi\",\n  { loop = \"often\", edges = [\n    \"b -> b\",\n    { alt = [\n      { when = \"yes\", tone = \"good\", edges = [\"b ..> a [good]: ok\"] },\n      { when = \"no\", edges = [\"b ..> a\"] },\n    ] },\n  ] },\n]\n[nodes]\na = \"A\"\nb = { label = \"B\", tag = \"service\" }\n";
+
+    #[test]
+    fn a_sequence_keeps_its_steps_in_order_and_nested() {
+        let s = parse(SEQ).unwrap().into_sequence();
+        assert_eq!(s.participants.iter().map(|p| p.label.as_str()).collect::<Vec<_>>(), ["A", "B"]);
+        let [Step::Message(hi), Step::Frame(Frame::Loop(often))] = &s.steps[..] else { panic!("{:?}", s.steps) };
+        assert_eq!((hi.from, hi.to, hi.label.as_deref()), (0, 1, Some("hi")));
+        assert_eq!(often.when, "often");
+        let [Step::Message(itself), Step::Frame(Frame::Alt(ways))] = &often.steps[..] else { panic!("{:?}", often.steps) };
+        assert_eq!((itself.from, itself.to), (1, 1), "a message to itself is one a sequence draws");
+        let ways: Vec<(&str, Tone, usize)> = ways.iter().map(|b| (b.when.as_str(), b.tone, b.steps.len())).collect();
+        assert_eq!(ways, [("yes", Tone::Good, 1), ("no", Tone::Plain, 1)]);
+        let full = parse(&format!("{SEQ}[[edge]]\nfrom = \"b\"\nto = \"a\"\nlabel = \"last\"\n")).unwrap().into_sequence();
+        assert!(matches!(&full.steps[2], Step::Message(m) if m.label.as_deref() == Some("last")), "a [[edge]] comes after `edges`");
+    }
+
+    #[test]
+    fn a_wrong_sequence_says_what_is_wrong_and_where() {
+        let cases = [
+            ("a -> b: hi", "a -> zz: hi", (4, 9), "no node has the id \"zz\""),
+            ("b ..> a [good]: ok", "b ..> zz [good]: ok", (8, 54), "no node has the id \"zz\""),
+            ("b ..> a [good]: ok", "b => a", (8, 47), "write it as \"from -> to\""),
+            ("when = \"no\"", "whn = \"no\"", (9, 9), "unknown field `whn`"),
+            ("when = \"no\"", "when = \" \"", (9, 16), "`when` is empty"),
+            ("loop = \"often\"", "loop = \"\"", (5, 12), "`loop` is empty"),
+            ("loop = \"often\"", "loop = \"often\", opt = \"x\"", (5, 3), "a frame is one of `loop`, `opt` and `alt`"),
+            ("{ loop = \"often\", edges", "{ edges", (5, 3), "a frame is one of `loop`, `opt` and `alt`"),
+            ("[\"b ..> a\"]", "[]", (9, 30), "nothing happens in \"no\""),
+            ("      { when = \"no\", edges = [\"b ..> a\"] },\n", "", (7, 13), "needs at least two branches, found 1"),
+            ("{ alt = [", "{ tone = \"bad\", alt = [", (7, 14), "an `alt` takes no `tone` of its own"),
+            ("\"b -> b\"", "{ opt = \"x\" }", (6, 5), "`opt` has no `edges`"),
+            ("\"b -> b\"", "3", (6, 5), "expected a message such as"),
+            ("a = \"A\"", "a = { group = \"g\" }", (14, 7), "`group` is only for `flow` and `compare`"),
+            ("edges = [\n", "loop = \"x\"\nedges = [\n", (3, 1), "is a frame around some of the `edges`"),
+        ];
+        for (from, to, place, what) in cases {
+            assert!(SEQ.contains(from), "{from}");
+            let src = SEQ.replacen(from, to, 1);
+            assert!(err(&src).contains(what), "{} does not say {what}", err(&src));
+            assert_eq!(at(&src), place, "{what}");
+        }
+        assert!(err("kind = \"sequence\"\ntitle = \"t\"\n[nodes]\na = \"A\"\n").contains("no messages"));
     }
 }

@@ -19,7 +19,7 @@ fn every_kind_has_an_example() {
         .map(|p| diagrams::parse(&std::fs::read_to_string(p).unwrap()).unwrap())
         .map(|d| format!("{:?}", d.kind()))
         .collect();
-    for k in ["Flow", "Compare", "Line", "Stack"] {
+    for k in ["Flow", "Compare", "Line", "Stack", "Sequence"] {
         assert!(kinds.iter().any(|x| x == k), "no example of {k}: {kinds:?}");
     }
 }
@@ -102,7 +102,7 @@ fn everything_drawn_is_inside_the_picture() {
 fn text_from_the_source_is_never_markup() {
     let evil = r#"</text><script>alert(1)</script><text x="0" y="0"> & "quotes" 'too'"#;
     let toml_str = evil.replace('\\', "\\\\").replace('"', "\\\"");
-    for kind in ["flow", "line", "stack"] {
+    for kind in ["flow", "line", "stack", "sequence"] {
         let edge = if kind == "stack" { String::new() } else { format!("[[edge]]\nfrom = \"a\"\nto = \"b\"\nlabel = \"{toml_str}\"\n") };
         let src = format!(
             "kind = \"{kind}\"\ntitle = \"{toml_str}\"\n[[node]]\nid = \"a\"\nlabel = \"{toml_str}\"\nnote = \"{toml_str}\"\n[[node]]\nid = \"b\"\n{edge}"
@@ -122,6 +122,13 @@ fn text_from_the_source_is_never_markup() {
     assert!(!doc.descendants().any(|n| n.has_tag_name("script")), "a <script> element appeared");
     let texts: Vec<&str> = doc.descendants().filter(|n| n.has_tag_name("text")).filter_map(|n| n.text()).collect();
     assert!(texts.contains(&evil) && texts.contains(&evil.to_uppercase().as_str()), "{texts:?}");
+    // When a sequence's frame's steps happen.
+    let src =
+        format!("kind = \"sequence\"\ntitle = \"t\"\nedges = [{{ loop = \"{toml_str}\", edges = [\"a -> a\"] }}]\n[nodes]\na = \"A\"\n");
+    let svg = diagrams::render(&src).unwrap();
+    let doc = roxmltree::Document::parse(&svg).unwrap_or_else(|e| panic!("{e}\n{svg}"));
+    assert!(!doc.descendants().any(|n| n.has_tag_name("script")), "a <script> element appeared");
+    assert!(doc.descendants().any(|n| n.has_tag_name("text") && n.text() == Some(evil)), "the condition survives as text");
 }
 
 #[test]

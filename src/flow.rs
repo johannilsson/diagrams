@@ -26,13 +26,11 @@
 
 use crate::geom::{Picture, Rect};
 use crate::model::{Direction, Graph, LineStyle, Node, Routing, Shape, Tone};
-use crate::svg::{self, LABEL, LINE_GAP, NOTE, Svg, TAG};
+use crate::node::{self, cap};
+use crate::svg::{self, LABEL, NOTE, Svg};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
-const PAD_X: f64 = 14.0;
-const PAD_Y: f64 = 10.0;
-const MIN_W: f64 = 64.0;
 const GAP_CROSS: f64 = 14.0;
 const GAP_MAIN: f64 = 64.0;
 const GROUP_PAD: f64 = 12.0;
@@ -91,48 +89,6 @@ struct LaidEdge {
     style: LineStyle,
     /// Draws the arrowhead; false when it meets another edge's, which does.
     head: bool,
-}
-
-fn node_size(n: &Node) -> (f64, f64) {
-    let label = n.label();
-    let mut w = svg::block_width(label, LABEL, true);
-    let mut h = svg::block_height(label, LABEL);
-    if let Some(tag) = &n.tag {
-        w = w.max(svg::block_width(&tag.to_uppercase(), TAG, true) * 1.08);
-        h += LINE_GAP + svg::block_height(tag, TAG);
-    }
-    if let Some(note) = &n.note {
-        w = w.max(svg::block_width(note, NOTE, false));
-        h += LINE_GAP + 2.0 + svg::block_height(note, NOTE);
-    }
-    match n.shape {
-        Shape::Box => ((w + 2.0 * PAD_X).max(MIN_W), h + 2.0 * PAD_Y),
-        // The text on the straight stretch, the ends half circles beyond it.
-        Shape::Round => {
-            let h = h + 2.0 * PAD_Y;
-            ((w + h).max(MIN_W), h)
-        }
-        // The text's box, padded, inside the diamond: its corners on the
-        // diamond's sides, which are flatter than the box is.
-        Shape::Diamond => {
-            let (w, h) = (w + 12.0, h + 8.0);
-            ((w * (1.0 + DIAMOND)).max(MIN_W), h * (1.0 + 1.0 / DIAMOND))
-        }
-        // Room for the top's whole ellipse and the bottom's front half.
-        Shape::Cylinder => {
-            let w = (w + 2.0 * PAD_X).max(MIN_W);
-            (w, h + 2.0 * PAD_Y + 3.0 * cap(w))
-        }
-    }
-}
-
-/// A diamond's flatness: the share of its half-width the text's box takes is
-/// 1 / (1 + this), of its half-height this / (1 + this).
-const DIAMOND: f64 = 0.6;
-
-/// A cylinder's caps: the half-height of the ellipse at each end.
-pub fn cap(w: f64) -> f64 {
-    (w * 0.08).clamp(6.0, 10.0)
 }
 
 /// The stretch of a node's side, across the arrows, that edge ends may use:
@@ -379,7 +335,7 @@ fn vertices(g: &Graph, axes: Axes) -> (Verts<'_>, Vec<Lay>) {
         .nodes
         .iter()
         .map(|n| {
-            let (w, h) = node_size(n);
+            let (w, h) = node::size(&n.face);
             if axes.down() { (h, w) } else { (w, h) }
         })
         .collect();
@@ -485,7 +441,7 @@ fn main_positions(g: &Graph, v: &mut Verts, extra: &[f64], axes: Axes) -> Depths
     // of them lines up on both sides, as a person would draw it. It costs no
     // room: the layer is that size already. A diamond keeps its proportions.
     let mut together: BTreeMap<(usize, Option<&str>), f64> = BTreeMap::new();
-    let boxes = || (0..v.real).filter(|&u| g.nodes[u].shape != Shape::Diamond);
+    let boxes = || (0..v.real).filter(|&u| g.nodes[u].face.shape != Shape::Diamond);
     for u in boxes() {
         let m = together.entry((v.layer[u], v.group[u])).or_insert(0.0);
         *m = m.max(v.size[u].0);
@@ -981,7 +937,7 @@ fn attach(g: &Graph, lays: &[Lay], rects: &[Rect], axes: Axes, routing: Routing)
             s.at /= s.edges.len() as f64;
         }
         slots.sort_by(|x, y| x.at.total_cmp(&y.at).then(x.edges[0].cmp(&y.edges[0])));
-        let (lo, len) = room(g.nodes[v].shape, &rects[v], axes);
+        let (lo, len) = room(g.nodes[v].face.shape, &rects[v], axes);
         let span = len * 0.76;
         let k = slots.len();
         // Routed orthogonally, each end sits level with the point it heads for
@@ -1647,7 +1603,7 @@ fn laid_edges(
     // each goes on along the arrows, to the outline.
     let to_outline = |v: usize, p: (f64, f64)| {
         let r = &rects[v];
-        let d = inset(g.nodes[v].shape, r, axes, axes.cross_of(p));
+        let d = inset(g.nodes[v].face.shape, r, axes, axes.cross_of(p));
         let d = if axes.main_of(p) < axes.mid(r) { d } else { -d };
         if axes.down() { (p.0, p.1 + d) } else { (p.0 + d, p.1) }
     };
@@ -1801,40 +1757,7 @@ impl Picture for Laid {
             s.arrow(&d, e.tone, e.style, e.head);
         }
         for LaidNode { rect: r, node: n } in &l.nodes {
-            let (x, y, w, h) = (r.x + dx, r.y + dy, r.w, r.h);
-            let p = |a: f64, b: f64| format!("{} {}", svg::n(a), svg::n(b));
-            let mut lower = 0.0;
-            match n.shape {
-                Shape::Box => s.rect([x, y, w, h], 6.0, n.tone, "box"),
-                Shape::Round => s.rect([x, y, w, h], w.min(h) / 2.0, n.tone, "box"),
-                Shape::Diamond => {
-                    let d = format!("M{}L{}L{}L{}Z", p(x + w / 2.0, y), p(x + w, y + h / 2.0), p(x + w / 2.0, y + h), p(x, y + h / 2.0));
-                    s.outline(&d, n.tone, true);
-                }
-                Shape::Cylinder => {
-                    let c = cap(w);
-                    let arc = |a: f64, b: f64, sweep: u8| format!("A{} 0 0 {sweep} {}", p(w / 2.0, c), p(a, b));
-                    let body = format!("M{}{}V{}{}Z", p(x, y + c), arc(x + w, y + c, 1), svg::n(y + h - c), arc(x, y + h - c, 1));
-                    s.outline(&body, n.tone, true);
-                    // The top's front rim, over the body.
-                    s.outline(&format!("M{}{}", p(x, y + c), arc(x + w, y + c, 0)), n.tone, false);
-                    // The text sits on the body, below the top.
-                    lower = c / 2.0;
-                }
-            }
-            let label = n.label();
-            let lh = svg::block_height(label, LABEL);
-            let th = n.tag.as_deref().map_or(0.0, |t| LINE_GAP + svg::block_height(t, TAG));
-            let nh = n.note.as_deref().map_or(0.0, |t| LINE_GAP + 2.0 + svg::block_height(t, NOTE));
-            let top = y + (h - lh - th - nh) / 2.0 + lower;
-            let x = r.x + dx + r.w / 2.0;
-            s.text(x, top, label, LABEL, "middle", "label");
-            if let Some(tag) = &n.tag {
-                s.text(x, top + lh + LINE_GAP, &tag.to_uppercase(), TAG, "middle", "tag");
-            }
-            if let Some(note) = &n.note {
-                s.text(x, top + lh + th + LINE_GAP + 2.0, note, NOTE, "middle", "note");
-            }
+            node::draw(&n.face, r, s, dx, dy);
         }
         for LaidGroup { rect: r, title, tone } in &l.groups {
             s.group_title(r.x + dx + GROUP_PAD, r.y + dy + 8.0, title, *tone);
@@ -2355,7 +2278,7 @@ mod tests {
             for (i, LaidNode { rect: r, node: n }) in l.nodes.iter().enumerate() {
                 for LaidNode { rect: o, node: m } in &l.nodes[i + 1..] {
                     let (same_layer, same_group) = ((along(r).0 - along(o).0).abs() < 0.01, n.group == m.group);
-                    let boxes = n.shape != Shape::Diamond && m.shape != Shape::Diamond;
+                    let boxes = n.face.shape != Shape::Diamond && m.face.shape != Shape::Diamond;
                     if same_layer && same_group && boxes && (along(r).1 - along(o).1).abs() > 0.01 {
                         fail(format!("{} and {} share a layer and a group but not a size", n.id, m.id));
                     }
@@ -2502,14 +2425,14 @@ mod tests {
                 // ends 2 short of it, along the arrows.
                 let node = |id: &str| l.nodes.iter().find(|n| n.node.id == id).unwrap();
                 let LaidNode { rect: from, node: fnode } = node(&ge.from);
-                let off = off_outline(fnode.shape, from, first[0]);
+                let off = off_outline(fnode.face.shape, from, first[0]);
                 if !(-0.01..=0.01).contains(&off) {
                     fail(format!("{}->{} starts {off} from its node", ge.from, ge.to));
                 }
                 let (x, y) = last[3];
                 let inward = |r: &Rect, m: f64| if m < main((r.x + r.w / 2.0, r.y + r.h / 2.0)) { 2.0 } else { -2.0 };
                 let tip = if down { (x, y + inward(to, y)) } else { (x + inward(to, x), y) };
-                let gap = off_outline(node(&ge.to).node.shape, to, tip);
+                let gap = off_outline(node(&ge.to).node.face.shape, to, tip);
                 if e.head && !(-0.01..=0.01).contains(&gap) {
                     fail(format!("{}->{} ends {} from its node", ge.from, ge.to, gap + 2.0));
                 }
@@ -2543,7 +2466,7 @@ mod tests {
             }
             for ((k, side), mut ends) in sides {
                 // The stretch of the side that ends may use: all of a box's.
-                let (lo, len) = room(l.nodes[k].node.shape, &l.nodes[k].rect, Axes(g.direction));
+                let (lo, len) = room(l.nodes[k].node.face.shape, &l.nodes[k].rect, Axes(g.direction));
                 ends.sort_by(f64::total_cmp);
                 ends.dedup_by(|a, b| (*a - *b).abs() < 0.01);
                 let n = ends.len();
@@ -2559,7 +2482,7 @@ mod tests {
                 // On a diamond, the middle three fifths of the side, clear of the far corners.
                 let r = &l.nodes[k].rect;
                 let (mid, half) = if down { (r.x + r.w / 2.0, r.w / 2.0) } else { (r.y + r.h / 2.0, r.h / 2.0) };
-                if l.nodes[k].node.shape == Shape::Diamond && ends.iter().any(|c| (c - mid).abs() > 0.6 * half + 0.01) {
+                if l.nodes[k].node.face.shape == Shape::Diamond && ends.iter().any(|c| (c - mid).abs() > 0.6 * half + 0.01) {
                     fail(format!("an end near a far corner of diamond {}: {ends:?}", l.nodes[k].node.id));
                 }
                 // Routed orthogonally, arrowheads alone on a side are centred on it,
@@ -2598,11 +2521,12 @@ mod tests {
 
     #[test]
     fn a_tag_makes_room_for_itself() {
-        let plain = node_size(&parse("kind = \"flow\"\ntitle = \"t\"\n[[node]]\nid = \"a\"\n").unwrap().into_graph().nodes[0]);
-        let tagged = node_size(
-            &parse("kind = \"flow\"\ntitle = \"t\"\n[[node]]\nid = \"a\"\ntag = \"a rather long tag\"\n").unwrap().into_graph().nodes[0],
+        let plain = node::size(&parse("kind = \"flow\"\ntitle = \"t\"\n[[node]]\nid = \"a\"\n").unwrap().into_graph().nodes[0].face);
+        let tagged = node::size(
+            &parse("kind = \"flow\"\ntitle = \"t\"\n[[node]]\nid = \"a\"\ntag = \"a rather long tag\"\n").unwrap().into_graph().nodes[0]
+                .face,
         );
-        assert!(tagged.1 > plain.1 + TAG && tagged.0 > plain.0 + 60.0, "{plain:?} {tagged:?}");
+        assert!(tagged.1 > plain.1 + svg::TAG && tagged.0 > plain.0 + 60.0, "{plain:?} {tagged:?}");
     }
 
     #[test]

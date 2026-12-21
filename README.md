@@ -7,7 +7,7 @@ a docs site or a page shows it as an image.
 
 ![Before and after: who calls the payment SDK](examples/before-after.svg)
 
-Four kinds of diagram, each with a layout of its own rather than one general engine:
+Five kinds of diagram, each with a layout of its own rather than one general engine:
 
 | Kind | Draws | Example |
 |---|---|---|
@@ -15,6 +15,7 @@ Four kinds of diagram, each with a layout of its own rather than one general eng
 | `compare` | two or more flows side by side, each under a title, a line under each | [before-after](examples/before-after.toml) |
 | `line` | stops on one track in order, notes under them, arcs between them | [deploy](examples/deploy.toml) |
 | `stack` | layers from top to bottom | [layers](examples/layers.toml) |
+| `sequence` | participants side by side, and the messages between them in order, with loops and alternatives | [order](examples/order.toml), [payment](examples/payment.toml) |
 
 `flow` with groups and tags makes a component diagram in the spirit of C4: boundaries,
 what each part is, what it does, and what the parts say to each other, without C4's
@@ -31,6 +32,11 @@ Nodes take a `shape`, so a flowchart reads as one: a pill to start and end, a di
 for a decision, a cylinder for a store.
 
 ![A flowchart: request, cache check, database](examples/decision.svg)
+
+A `sequence` shows who says what to whom, in order, and frames around what repeats or can
+go more than one way.
+
+![A payment: the shop polls until it is settled or declined](examples/payment.svg)
 
 ## Use
 
@@ -126,7 +132,7 @@ and `[panel.nodes]`, `[panel.groups]`. `examples/components.toml` is written thi
 Unknown keys and values are errors, not ignored, so a typo shows up at once. So are an edge
 to a node that does not exist, an edge from a node to itself, two nodes with one id, a group
 with no nodes, and a key the kind does not draw: `tag` or `direction` on a `stack`, `tone`
-at the top of a `flow`, `end` anywhere but a `line`. The error says which kinds take it.
+at the top of a `flow`, `end` anywhere but a `line`. (A `sequence` does take an edge from a node to itself.) The error says which kinds take it.
 
 ### `flow`
 
@@ -222,6 +228,56 @@ end = "ready"              # a label at the end of the track
 The nodes are layers, the first on top, all one width. No edges. `tone` at the top is the
 default for layers that set none.
 
+### `sequence`
+
+The nodes are the participants, from left to right in the order they are listed; they take
+`label`, `tag`, `note`, `tone` and `shape`, as in a `flow`. The edges are the messages, from
+top to bottom in the order they are listed: `->` for a call, `..>` for a reply. A message
+from a node to itself is drawn as a turn beside its lifeline.
+
+```toml
+kind = "sequence"
+title = "The app polls until the job is done or has failed."
+edges = [
+  "app -> api: start the job",
+  { loop = "every 2 s", edges = [
+    "app -> api: status?",
+    "api -> api: check the token",
+    { alt = [
+      { when = "done", tone = "good", edges = ["api ..> app [good]: the result"] },
+      { when = "failed", tone = "bad", edges = ["api ..> app [bad]: the reason"] },
+    ] },
+  ] },
+  { opt = "the user asked for it", edges = ["app -> api: delete the job"] },
+]
+
+[nodes]
+app = "App"
+api = { label = "API", tag = "service" }
+```
+
+Among the messages in `edges`, a table is a frame around messages of its own, and frames
+hold frames:
+
+| Frame | For |
+|---|---|
+| `{ loop = "...", edges = [...] }` | steps that repeat; the text says how often or until when |
+| `{ opt = "...", edges = [...] }` | steps that may not happen; the text says when they do |
+| `{ alt = [{ when = "...", edges = [...] }, ...] }` | two or more branches, of which one happens |
+
+A `loop`, an `opt` and each branch of an `alt` take a `tone`. A frame or a branch with no
+messages is an error. Messages can also be written as `[[edge]]`s, which come after everything
+in `edges`; frames cannot.
+
+- Each message has a row of its own. Its label sits above its arrow, between the two
+  lifelines, which move apart until it fits.
+- A frame holds its own messages and no others, and reaches from the first participant in
+  it to the last. The frames in it are inset from its border.
+- A label or a condition sits on no arrow, border or other text. A lifeline stops above a
+  text in its way, and goes on below it.
+
+A test lays out hundreds of random sequences and checks each of these.
+
 ## Tones
 
 A tone says what a mark means. Each has one fixed hue that reads on light and dark
@@ -267,7 +323,8 @@ Use one or two per picture. With every box in a colour, none of them stands out.
   every label against every other arc.
 - What it does not do: minimise edge crossings exactly (it uses the usual barycentre
   heuristic, so a dense graph can have crossings a person would avoid), nest groups, or
-  put a node in two groups. Graphviz's `dot` does the same kind of layered layout, far
+  put a node in two groups; in a `sequence`, activation bars, notes, parallel frames, or
+  participants that come and go. Graphviz's `dot` does the same kind of layered layout, far
   more refined; this trades that for a small, readable format and one look.
 
 ## Development

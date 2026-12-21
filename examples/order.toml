@@ -1,0 +1,19 @@
+# One request, from the top down: `->` is a call, `..>` a reply.
+kind = "sequence"
+title = "The app reads an order through the cache; a miss goes to the database and fills the cache."
+edges = [
+  "app -> api: GET /orders/42",
+  "api -> api: check token",
+  "api -> cache [accent]: get order:42",
+  "cache ..> api [accent]: miss",
+  "api -> db: SELECT",
+  "db ..> api: row",
+  "api -> cache: set, 30 s TTL",
+  "api ..> app: 200 OK",
+]
+
+[nodes]
+app = "App"
+api = { label = "Orders API", tag = "service" }
+cache = { label = "Cache", tone = "accent" }
+db = { label = "Database", tag = "postgres", shape = "cylinder" }
