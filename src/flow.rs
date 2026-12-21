@@ -26,7 +26,7 @@
 
 use crate::model::{Direction, Graph, LineStyle, Node, Routing, Shape, Tone};
 use crate::svg::{self, Svg, LABEL, NOTE, TAG, LINE_GAP};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 const PAD_X: f64 = 14.0;
 const PAD_Y: f64 = 10.0;
@@ -175,28 +175,6 @@ fn inset(shape: Shape, r: &Rect, down: bool, c: f64) -> f64 {
     }
 }
 
-/// Where a node's centre wants to be, across the arrows: on each side, the
-/// middle of what it is joined to there, and the two sides weighed by how many
-/// edges each has. So a node with a fan of three sits over the middle one, as a
-/// person would draw it, whatever the widths around it; with a fan of two, over
-/// the mean of the two. None for a node joined to nothing.
-fn toward(segs: &[(usize, usize)], cross: &[f64], size: &[(f64, f64)], v: usize) -> Option<f64> {
-    let centres = |before: bool| -> Vec<f64> {
-        let mut c: Vec<f64> = segs.iter().filter_map(|&(a, b)| {
-            let other = if before && b == v { a } else if !before && a == v { b } else { return None };
-            Some(cross[other] + size[other].1 / 2.0)
-        }).collect();
-        c.sort_by(f64::total_cmp);
-        c
-    };
-    let (sum, n) = [centres(true), centres(false)].iter().filter(|c| !c.is_empty()).fold((0.0, 0), |(sum, n), c| {
-        let k = c.len();
-        let mid = if k % 2 == 1 { c[k / 2] } else { (c[k / 2 - 1] + c[k / 2]) / 2.0 };
-        (sum + mid * k as f64, n + k)
-    });
-    (n > 0).then(|| sum / n as f64)
-}
-
 /// The middle value; of an even count, the mean of the two in the middle.
 fn median(mut v: Vec<f64>) -> f64 {
     v.sort_by(f64::total_cmp);
@@ -208,21 +186,125 @@ fn label_size(s: &str) -> (f64, f64) {
     (svg::block_width(s, NOTE, false) + 8.0, svg::block_height(s, NOTE) + 4.0)
 }
 
+/// The two axes: "main" along the arrows, "cross" across them.
+#[derive(Clone, Copy)]
+struct Axes {
+    down: bool,
+}
+
+impl Axes {
+    /// (main, cross) to (x, y).
+    fn pt(self, main: f64, cross: f64) -> (f64, f64) {
+        if self.down { (cross, main) } else { (main, cross) }
+    }
+    fn main_of(self, p: (f64, f64)) -> f64 {
+        if self.down { p.1 } else { p.0 }
+    }
+    fn cross_of(self, p: (f64, f64)) -> f64 {
+        if self.down { p.0 } else { p.1 }
+    }
+    /// A box at `main`, `cross`, of `size` (main, cross).
+    fn rect(self, main: f64, cross: f64, size: (f64, f64)) -> Rect {
+        if self.down { Rect { x: cross, y: main, w: size.1, h: size.0 } } else { Rect { x: main, y: cross, w: size.0, h: size.1 } }
+    }
+    /// A box's start and end along the arrows.
+    fn lead(self, r: &Rect) -> f64 {
+        if self.down { r.y } else { r.x }
+    }
+    fn tail(self, r: &Rect) -> f64 {
+        if self.down { r.y + r.h } else { r.x + r.w }
+    }
+    /// A box's middle along the arrows.
+    fn mid(self, r: &Rect) -> f64 {
+        if self.down { r.y + r.h / 2.0 } else { r.x + r.w / 2.0 }
+    }
+    /// A box's start and end across the arrows.
+    fn across(self, r: &Rect) -> (f64, f64) {
+        if self.down { (r.x, r.x + r.w) } else { (r.y, r.y + r.h) }
+    }
+    /// A box's middle across the arrows.
+    fn centre(self, r: &Rect) -> f64 {
+        if self.down { r.x + r.w / 2.0 } else { r.y + r.h / 2.0 }
+    }
+    /// Moves a box across the arrows, its middle to `c`.
+    fn set(self, r: &mut Rect, c: f64) {
+        if self.down { r.x = c - r.w / 2.0 } else { r.y = c - r.h / 2.0 }
+    }
+}
+
+/// What the layout orders and places: the nodes, in input order, then the
+/// waypoints of the edges. Sizes are (main, cross).
+struct Verts<'g> {
+    size: Vec<(f64, f64)>,
+    group: Vec<Option<&'g str>>,
+    layer: Vec<usize>,
+    /// Waypoints that hold an edge's label.
+    is_label: Vec<bool>,
+    /// The one-layer steps that order and place everything, earlier end first.
+    segs: Vec<(usize, usize)>,
+    /// Each vertex's neighbours along `segs`: in the layer before, in the layer
+    /// after, and both. In the order of `segs`, which sums and ties depend on.
+    ins: Vec<Vec<usize>>,
+    outs: Vec<Vec<usize>>,
+    nbrs: Vec<Vec<usize>>,
+    /// The nodes are the first `real`.
+    real: usize,
+    /// Layers.
+    count: usize,
+}
+
+impl Verts<'_> {
+    fn len(&self) -> usize {
+        self.size.len()
+    }
+}
+
+/// An edge as laid out: from its earlier end to its later one.
+struct Lay {
+    a: usize,
+    b: usize,
+    /// False for an edge that closes a cycle: laid out reversed, then drawn the
+    /// right way round.
+    forward: bool,
+    /// Its waypoints, from `a` to `b`.
+    chain: Vec<usize>,
+    /// The waypoint that is its label.
+    label: Option<usize>,
+}
+
+impl Lay {
+    /// Its ends as drawn: from, to.
+    fn ends(&self) -> (usize, usize) {
+        if self.forward { (self.a, self.b) } else { (self.b, self.a) }
+    }
+    /// Whether its arrowhead meets node `v`'s side (`leaving`: the side edges leave by).
+    fn arrives(&self, v: usize, leaving: bool) -> bool {
+        if self.forward { !leaving && self.b == v } else { leaving && self.a == v }
+    }
+    /// The point after its start, and the one before its end.
+    fn next(&self) -> usize {
+        self.chain.first().copied().unwrap_or(self.b)
+    }
+    fn prev(&self) -> usize {
+        self.chain.last().copied().unwrap_or(self.a)
+    }
+}
+
 /// The layer of each node, and which edges count for layering (false: closes a cycle).
-fn layers(g: &Graph, idx: &BTreeMap<&str, usize>) -> (Vec<usize>, Vec<bool>) {
-    let n = g.nodes.len();
-    let ends: Vec<(usize, usize)> = g.edges.iter().map(|e| (idx[e.from.as_str()], idx[e.to.as_str()])).collect();
+fn layers(n: usize, ends: &[(usize, usize)]) -> (Vec<usize>, Vec<bool>) {
+    let mut out: Vec<Vec<usize>> = vec![vec![]; n];
+    for (i, &(a, _)) in ends.iter().enumerate() {
+        out[a].push(i);
+    }
     // Depth-first from each node in input order; an edge to a node on the stack is a back edge.
     let mut forward = vec![true; ends.len()];
     let mut state = vec![0u8; n]; // 0 new, 1 on stack, 2 done
-    fn visit(v: usize, ends: &[(usize, usize)], state: &mut [u8], forward: &mut [bool]) {
+    fn visit(v: usize, ends: &[(usize, usize)], out: &[Vec<usize>], state: &mut [u8], forward: &mut [bool]) {
         state[v] = 1;
-        for (i, &(a, b)) in ends.iter().enumerate() {
-            if a != v {
-                continue;
-            }
+        for &i in &out[v] {
+            let b = ends[i].1;
             match state[b] {
-                0 => visit(b, ends, state, forward),
+                0 => visit(b, ends, out, state, forward),
                 1 => forward[i] = false,
                 _ => {}
             }
@@ -231,7 +313,7 @@ fn layers(g: &Graph, idx: &BTreeMap<&str, usize>) -> (Vec<usize>, Vec<bool>) {
     }
     for v in 0..n {
         if state[v] == 0 {
-            visit(v, &ends, &mut state, &mut forward);
+            visit(v, ends, &out, &mut state, &mut forward);
         }
     }
     // Longest path over forward edges, in topological order (Kahn, ties by input order).
@@ -242,21 +324,1234 @@ fn layers(g: &Graph, idx: &BTreeMap<&str, usize>) -> (Vec<usize>, Vec<bool>) {
         }
     }
     let mut layer = vec![0usize; n];
-    let mut ready: Vec<usize> = (0..n).filter(|v| indeg[*v] == 0).collect();
-    while !ready.is_empty() {
-        let v = ready.remove(0);
-        for (i, &(a, b)) in ends.iter().enumerate() {
-            if forward[i] && a == v {
-                layer[b] = layer[b].max(layer[v] + 1);
-                indeg[b] -= 1;
-                if indeg[b] == 0 {
-                    let at = ready.partition_point(|x| *x < b);
-                    ready.insert(at, b);
-                }
+    let mut ready: BTreeSet<usize> = (0..n).filter(|v| indeg[*v] == 0).collect();
+    while let Some(v) = ready.pop_first() {
+        for &i in out[v].iter().filter(|&&i| forward[i]) {
+            let b = ends[i].1;
+            layer[b] = layer[b].max(layer[v] + 1);
+            indeg[b] -= 1;
+            if indeg[b] == 0 {
+                ready.insert(b);
             }
         }
     }
     (layer, forward)
+}
+
+/// Steps 1–2, layers and the waypoints of the edges.
+fn vertices(g: &Graph, axes: Axes) -> (Verts<'_>, Vec<Lay>) {
+    let idx: BTreeMap<&str, usize> = g.nodes.iter().enumerate().map(|(i, n)| (n.id.as_str(), i)).collect();
+    let ends: Vec<(usize, usize)> = g.edges.iter().map(|e| (idx[e.from.as_str()], idx[e.to.as_str()])).collect();
+    let (layer, forward) = layers(g.nodes.len(), &ends);
+    // Nodes go in the even layers; the odd layers between hold edge labels and
+    // the points where edges pass, so a label is placed like a node and can never
+    // sit on a node, a group's border or another label.
+    let mut layer: Vec<usize> = layer.into_iter().map(|l| 2 * l).collect();
+    let count = layer.iter().max().map_or(0, |m| m + 1);
+    let real = g.nodes.len();
+    let mut size: Vec<(f64, f64)> = g.nodes.iter().map(|n| {
+        let (w, h) = node_size(n);
+        if axes.down { (h, w) } else { (w, h) }
+    }).collect();
+    let mut group: Vec<Option<&str>> = g.nodes.iter().map(|n| n.group.as_deref()).collect();
+    let mut is_label = vec![false; real];
+
+    // Every edge is laid out from its earlier end to its later one. It gets a
+    // waypoint in each layer it crosses, ordered and placed like a node, so it
+    // goes around the nodes there. Its label, if any, is the waypoint in the
+    // middle label layer, and as big as the label.
+    let mut segs: Vec<(usize, usize)> = vec![];
+    let mut lays = Vec::with_capacity(g.edges.len());
+    for (e, (&(from, to), &forward)) in g.edges.iter().zip(ends.iter().zip(&forward)) {
+        let (a, b) = if forward { (from, to) } else { (to, from) };
+        let span = layer[b] - layer[a];
+        let mid = if (span / 2) % 2 == 1 { span / 2 } else { span / 2 - 1 };
+        let (mut chain, mut label) = (vec![], None);
+        let mut prev = a;
+        for k in 1..span {
+            let v = size.len();
+            let lab = if k == mid { e.label.as_deref() } else { None };
+            size.push(match lab {
+                Some(l) => { let (lw, lh) = label_size(l); if axes.down { (lh, lw) } else { (lw, lh) } }
+                None => (0.0, WAYPOINT),
+            });
+            if lab.is_some() {
+                label = Some(v);
+            }
+            is_label.push(lab.is_some());
+            group.push(if group[a] == group[b] { group[a] } else { None });
+            layer.push(layer[a] + k);
+            chain.push(v);
+            segs.push((prev, v));
+            prev = v;
+        }
+        segs.push((prev, b));
+        lays.push(Lay { a, b, forward, chain, label });
+    }
+    let all = size.len();
+    let (mut ins, mut outs, mut nbrs) = (vec![vec![]; all], vec![vec![]; all], vec![vec![]; all]);
+    for &(a, b) in &segs {
+        outs[a].push(b);
+        ins[b].push(a);
+        nbrs[a].push(b);
+        nbrs[b].push(a);
+    }
+    (Verts { size, group, layer, is_label, segs, ins, outs, nbrs, real, count }, lays)
+}
+
+/// Step 3, the order within each layer: sweeps of barycentres. The layers' rows, in
+/// order, and each vertex's rank, where it sits in its row (0 to 1).
+fn order(v: &Verts) -> (Vec<Vec<usize>>, Vec<f64>) {
+    let mut rows: Vec<Vec<usize>> = vec![vec![]; v.count];
+    for u in 0..v.len() {
+        rows[v.layer[u]].push(u);
+    }
+    let mut rank = vec![0.0f64; v.len()];
+    let set_rank = |row: &[usize], rank: &mut [f64]| {
+        for (i, u) in row.iter().enumerate() {
+            rank[*u] = (i as f64 + 0.5) / row.len() as f64;
+        }
+    };
+    for row in &rows {
+        set_rank(row, &mut rank);
+    }
+    for sweep in 0..4 {
+        let downward = sweep % 2 == 0;
+        let order: Vec<usize> = if downward { (1..v.count).collect() } else { (0..v.count.saturating_sub(1)).rev().collect() };
+        for l in order {
+            let mut keyed: Vec<(f64, usize)> = rows[l].iter().map(|&u| {
+                let nb = if downward { &v.ins[u] } else { &v.outs[u] };
+                (if nb.is_empty() { rank[u] } else { nb.iter().map(|&o| rank[o]).sum::<f64>() / nb.len() as f64 }, u)
+            }).collect();
+            keyed.sort_by(|x, y| x.0.total_cmp(&y.0).then(rank[x.1].total_cmp(&rank[y.1])));
+            rows[l] = keyed.into_iter().map(|(_, u)| u).collect();
+            set_rank(&rows[l], &mut rank);
+        }
+    }
+    (rows, rank)
+}
+
+/// Each layer along the arrows: where it starts and how deep it is.
+struct Depths {
+    start: Vec<f64>,
+    extent: Vec<f64>,
+}
+
+/// Main positions: each layer as deep as its deepest node or label. Also gives
+/// the boxes of a layer and a group one depth, and a passing edge the layer's.
+fn main_positions(g: &Graph, v: &mut Verts, extra: &[f64], axes: Axes) -> Depths {
+    let mut extent = vec![0.0f64; v.count];
+    for u in 0..v.len() {
+        extent[v.layer[u]] = extent[v.layer[u]].max(v.size[u].0);
+    }
+    // Boxes drawn together, in one layer and one group (or in no group), take
+    // the size of the biggest of them along the arrows, so a column (or a row)
+    // of them lines up on both sides, as a person would draw it. It costs no
+    // room: the layer is that size already. A diamond keeps its proportions.
+    let mut together: BTreeMap<(usize, Option<&str>), f64> = BTreeMap::new();
+    let boxes = || (0..v.real).filter(|&u| g.nodes[u].shape != Shape::Diamond);
+    for u in boxes() {
+        let m = together.entry((v.layer[u], v.group[u])).or_insert(0.0);
+        *m = m.max(v.size[u].0);
+    }
+    for u in boxes().collect::<Vec<_>>() {
+        v.size[u].0 = together[&(v.layer[u], v.group[u])];
+    }
+    // An edge passing a layer runs straight along all of it, clear of its nodes.
+    for u in v.real..v.len() {
+        if !v.is_label[u] {
+            v.size[u].0 = extent[v.layer[u]];
+        }
+    }
+    // When the arrows run down, a group's title sits before its first layer.
+    let mut first: BTreeMap<&str, usize> = BTreeMap::new();
+    for u in 0..v.real {
+        if let Some(gr) = v.group[u] {
+            let f = first.entry(gr).or_insert(v.layer[u]);
+            *f = (*f).min(v.layer[u]);
+        }
+    }
+    let mut start = vec![0.0f64; v.count];
+    for l in 1..v.count {
+        let title = axes.down && first.values().any(|&f| f == l);
+        let wider = extra.get(l - 1).copied().unwrap_or(0.0).max(0.0);
+        start[l] = start[l - 1] + extent[l - 1] + GAP_MAIN / 2.0 + wider + if title { GROUP_TITLE } else { 0.0 };
+    }
+    Depths { start, extent }
+}
+
+fn title_of(g: &Graph, id: &str) -> String {
+    let gr = g.groups.iter().find(|x| x.id == id).expect("checked");
+    gr.label.clone().unwrap_or_else(|| gr.id.clone())
+}
+
+/// A band across every layer: one group's, or nodes in no group.
+struct Band<'g> {
+    group: Option<&'g str>,
+    members: Vec<usize>,
+}
+
+/// Step 4, cross positions, in bands. Each group is one band across every layer, so
+/// its box can only hold its own nodes; the nodes in no group fill the bands
+/// between. Bands are ordered by the mean rank of their nodes.
+fn bands<'g>(v: &Verts<'g>, rank: &[f64]) -> Vec<Band<'g>> {
+    /// A group, or one node in no group, and where it goes.
+    struct Block<'g> {
+        key: f64,
+        group: Option<&'g str>,
+        members: Vec<usize>,
+    }
+    let mut blocks: Vec<Block> = vec![];
+    let mut block_of = vec![0usize; v.len()];
+    for (u, gr) in v.group.iter().enumerate() {
+        block_of[u] = match gr.and_then(|gr| blocks.iter().position(|b| b.group == Some(gr))) {
+            Some(k) => { blocks[k].members.push(u); k }
+            None => { blocks.push(Block { key: 0.0, group: *gr, members: vec![u] }); blocks.len() - 1 }
+        };
+    }
+    for b in blocks.iter_mut() {
+        b.key = b.members.iter().map(|u| rank[*u]).sum::<f64>() / b.members.len() as f64;
+    }
+    // A node in no group goes beside the bands it is joined to: its key is the
+    // mean of its neighbours' keys (twice, for chains of such nodes).
+    for _ in 0..2 {
+        let key_of: Vec<f64> = block_of.iter().map(|&k| blocks[k].key).collect();
+        for b in blocks.iter_mut().filter(|b| b.group.is_none()) {
+            let nb = &v.nbrs[b.members[0]];
+            if !nb.is_empty() {
+                b.key = nb.iter().map(|&o| key_of[o]).sum::<f64>() / nb.len() as f64;
+            }
+        }
+    }
+    blocks.sort_by(|x, y| x.key.total_cmp(&y.key)); // stable: ties keep input order
+    let mut bands: Vec<Band> = vec![];
+    for b in blocks {
+        match bands.last_mut() {
+            Some(last) if last.group.is_none() && b.group.is_none() => last.members.extend(b.members),
+            _ => bands.push(Band { group: b.group, members: b.members }),
+        }
+    }
+    bands
+}
+
+/// First positions, band after band: each vertex at the mean of the neighbours
+/// already placed, or as near as its row allows.
+fn first_fit(g: &Graph, v: &Verts, rows: &[Vec<usize>], bands: &[Band], title_room: f64, axes: Axes) -> Vec<f64> {
+    let mut band_of = vec![0usize; v.len()];
+    for (k, b) in bands.iter().enumerate() {
+        for &u in &b.members {
+            band_of[u] = k;
+        }
+    }
+    let mut cross = vec![0.0f64; v.len()];
+    let mut placed = vec![false; v.len()];
+    let mut cursor = 0.0f64;
+    for (k, band) in bands.iter().enumerate() {
+        let lo = cursor + if band.group.is_some() { GROUP_PAD + title_room } else { 0.0 };
+        let mut hi = lo;
+        if let (Some(id), true) = (band.group, axes.down) {
+            hi = lo + svg::text_width(&title_of(g, id), LABEL, true);
+        }
+        for row in rows {
+            let mut end = f64::NEG_INFINITY;
+            for &u in row.iter().filter(|&&u| band_of[u] == k) {
+                let nb: Vec<f64> = v.nbrs[u].iter().filter(|&&o| placed[o]).map(|&o| cross[o] + v.size[o].1 / 2.0).collect();
+                let want = (!nb.is_empty()).then(|| nb.iter().sum::<f64>() / nb.len() as f64 - v.size[u].1 / 2.0);
+                let min = if end.is_finite() { end + GAP_CROSS } else { lo };
+                cross[u] = want.map_or(min, |w| w.max(min));
+                end = cross[u] + v.size[u].1;
+                hi = hi.max(end);
+                placed[u] = true;
+            }
+        }
+        cursor = hi + if band.group.is_some() { GROUP_PAD } else { 0.0 } + GAP_CROSS;
+    }
+    cross
+}
+
+/// Where a node's centre wants to be, across the arrows: on each side, the
+/// middle of what it is joined to there, and the two sides weighed by how many
+/// edges each has. So a node with a fan of three sits over the middle one, as a
+/// person would draw it, whatever the widths around it; with a fan of two, over
+/// the mean of the two. None for a node joined to nothing.
+fn toward(v: &Verts, cross: &[f64], u: usize) -> Option<f64> {
+    let centres = |nb: &[usize]| -> Vec<f64> {
+        let mut c: Vec<f64> = nb.iter().map(|&o| cross[o] + v.size[o].1 / 2.0).collect();
+        c.sort_by(f64::total_cmp);
+        c
+    };
+    let (sum, n) = [centres(&v.ins[u]), centres(&v.outs[u])].iter().filter(|c| !c.is_empty()).fold((0.0, 0), |(sum, n), c| {
+        let k = c.len();
+        let mid = if k % 2 == 1 { c[k / 2] } else { (c[k / 2 - 1] + c[k / 2]) / 2.0 };
+        (sum + mid * k as f64, n + k)
+    });
+    (n > 0).then(|| sum / n as f64)
+}
+
+/// A group's box across the arrows, and the layers it spans.
+#[derive(Clone, Copy)]
+struct Span {
+    lo: f64,
+    hi: f64,
+    l0: usize,
+    l1: usize,
+}
+
+impl Span {
+    fn holds(&self, l: usize) -> bool {
+        (self.l0..=self.l1).contains(&l)
+    }
+}
+
+/// A group's band while it slides.
+struct Held<'a> {
+    members: &'a [usize],
+    l0: usize,
+    l1: usize,
+    /// Its edges to the outside, (inside, outside), in the order of `segs`.
+    out: Vec<(usize, usize)>,
+}
+
+impl Held<'_> {
+    fn span(&self, v: &Verts, cross: &[f64], title_room: f64) -> Span {
+        let m = self.members;
+        let lo = m.iter().map(|u| cross[*u]).fold(f64::INFINITY, f64::min) - GROUP_PAD - title_room;
+        let hi = m.iter().map(|u| cross[*u] + v.size[*u].1).fold(f64::NEG_INFINITY, f64::max) + GROUP_PAD;
+        Span { lo, hi, l0: self.l0, l1: self.l1 }
+    }
+}
+
+/// Then each node in no group slides toward the mean of its neighbours, kept
+/// in its order within the layer and out of the boxes of the groups that
+/// reach its layer: a group only blocks the layers it spans. And each group
+/// slides whole toward what it is joined to, kept clear of what shares its
+/// layers, so the layout closes up.
+fn slide(v: &Verts, rows: &[Vec<usize>], bands: &[Band], title_room: f64, cross: &mut [f64]) {
+    let mut band_of = vec![0usize; v.len()];
+    for (k, b) in bands.iter().enumerate() {
+        for &u in &b.members {
+            band_of[u] = k;
+        }
+    }
+    let held: Vec<Held> = bands.iter().enumerate().filter(|(_, b)| b.group.is_some()).map(|(k, b)| {
+        let out = v.segs.iter().filter_map(|&(a, b)| match (band_of[a] == k, band_of[b] == k) {
+            (true, false) => Some((a, b)),
+            (false, true) => Some((b, a)),
+            _ => None,
+        }).collect();
+        let l0 = b.members.iter().map(|u| v.layer[*u]).min().expect("not empty");
+        let l1 = b.members.iter().map(|u| v.layer[*u]).max().expect("not empty");
+        Held { members: &b.members, l0, l1, out }
+    }).collect();
+    let size = &v.size;
+    // Each pass halves the slack roughly; stop when nothing moves any more.
+    for round in 0..200 {
+        let spans: Vec<Span> = held.iter().map(|h| h.span(v, cross, title_room)).collect();
+        let mut moved = 0.0f64;
+        let order: Vec<usize> = if round % 2 == 0 { (0..v.count).collect() } else { (0..v.count).rev().collect() };
+        for l in order {
+            let mut row = rows[l].clone();
+            row.sort_by(|a, b| cross[*a].total_cmp(&cross[*b]));
+            for j in 0..row.len() {
+                let u = row[j];
+                if v.group[u].is_some() {
+                    continue;
+                }
+                let Some(c) = toward(v, cross, u) else { continue };
+                let want = c - size[u].1 / 2.0;
+                let mut lower = if j > 0 { cross[row[j - 1]] + size[row[j - 1]].1 + GAP_CROSS } else { f64::NEG_INFINITY };
+                let mut upper = if j + 1 < row.len() { cross[row[j + 1]] - GAP_CROSS - size[u].1 } else { f64::INFINITY };
+                for s in spans.iter().filter(|s| s.holds(l)) {
+                    if cross[u] >= s.hi {
+                        lower = lower.max(s.hi + GAP_CROSS);
+                    } else {
+                        upper = upper.min(s.lo - GAP_CROSS - size[u].1);
+                    }
+                }
+                if lower <= upper {
+                    let to = want.clamp(lower, upper);
+                    moved = moved.max((to - cross[u]).abs());
+                    cross[u] = to;
+                }
+            }
+            // Nodes jammed against each other move as one block, to the mean of
+            // where each wants to be: one alone cannot move off the one it rests
+            // on, so a fan of edges would stay lopsided.
+            let mut j = 0;
+            while j < row.len() {
+                let mut k = j;
+                while k + 1 < row.len()
+                    && v.group[row[k]].is_none()
+                    && v.group[row[k + 1]].is_none()
+                    && cross[row[k + 1]] - cross[row[k]] - size[row[k]].1 <= GAP_CROSS + 0.01
+                {
+                    k += 1;
+                }
+                if k > j {
+                    let block = &row[j..=k];
+                    let pulls: Vec<f64> = block.iter().filter_map(|&u| toward(v, cross, u).map(|c| c - size[u].1 / 2.0 - cross[u])).collect();
+                    if !pulls.is_empty() {
+                        let want = median(pulls);
+                        let mut least = if j > 0 { cross[row[j - 1]] + size[row[j - 1]].1 + GAP_CROSS - cross[row[j]] } else { f64::NEG_INFINITY };
+                        let mut most = if k + 1 < row.len() { cross[row[k + 1]] - GAP_CROSS - size[row[k]].1 - cross[row[k]] } else { f64::INFINITY };
+                        for s in spans.iter().filter(|s| s.holds(l)) {
+                            for &u in block {
+                                if cross[u] >= s.hi {
+                                    least = least.max(s.hi + GAP_CROSS - cross[u]);
+                                } else {
+                                    most = most.min(s.lo - GAP_CROSS - size[u].1 - cross[u]);
+                                }
+                            }
+                        }
+                        if least <= most {
+                            let shift = want.clamp(least, most);
+                            if shift.abs() > 0.01 {
+                                moved = moved.max(shift.abs());
+                                for &u in block {
+                                    cross[u] += shift;
+                                }
+                            }
+                        }
+                    }
+                }
+                j = k + 1;
+            }
+        }
+        for (k, h) in held.iter().enumerate() {
+            // The shift that brings the group's edges to the outside straightest, on average.
+            if h.out.is_empty() {
+                continue;
+            }
+            let want = h.out.iter().map(|&(inside, other)| cross[other] + size[other].1 / 2.0 - cross[inside] - size[inside].1 / 2.0).sum::<f64>() / h.out.len() as f64;
+            let Span { lo, hi, l0, l1 } = h.span(v, cross, title_room);
+            let (mut least, mut most) = (f64::NEG_INFINITY, f64::INFINITY);
+            // What shares its layers stays on its side: nodes in no group, and other groups' boxes.
+            let mut keep_clear = |a: f64, b: f64| if b <= lo + 0.01 { least = least.max(b + GAP_CROSS - lo) } else { most = most.min(a - GAP_CROSS - hi) };
+            for &u in rows[l0..=l1].iter().flatten().filter(|&&u| v.group[u].is_none()) {
+                keep_clear(cross[u], cross[u] + size[u].1);
+            }
+            for (j, o) in held.iter().enumerate() {
+                let s = o.span(v, cross, title_room);
+                if j != k && s.l0 <= l1 && l0 <= s.l1 {
+                    keep_clear(s.lo, s.hi);
+                }
+            }
+            if least <= most {
+                let shift = want.clamp(least, most);
+                if shift.abs() > 0.01 {
+                    moved = moved.max(shift.abs());
+                    for &u in h.members {
+                        cross[u] += shift;
+                    }
+                }
+            }
+        }
+        if moved < 0.001 {
+            break;
+        }
+    }
+}
+
+/// To (x, y) boxes, waypoints included, and the groups' boxes around their
+/// members, shifted so nothing is above or left of zero; and that shift along
+/// the arrows.
+fn boxes(g: &Graph, v: &Verts, depths: &Depths, cross: &[f64], axes: Axes) -> (Vec<Rect>, Vec<(Rect, String, Tone)>, f64) {
+    let Depths { start, extent } = depths;
+    let mut rects: Vec<Rect> = (0..v.len()).map(|u| {
+        let l = v.layer[u];
+        axes.rect(start[l] + (extent[l] - v.size[u].0) / 2.0, cross[u], v.size[u])
+    }).collect();
+    // Groups: around their nodes and the labels and points of the edges inside
+    // them, with the title inside the top.
+    let mut groups = vec![];
+    for gr in &g.groups {
+        let members: Vec<&Rect> = (0..v.len()).filter(|u| v.group[*u] == Some(gr.id.as_str())).map(|u| &rects[u]).collect();
+        let title = title_of(g, &gr.id);
+        let x0 = members.iter().map(|r| r.x).fold(f64::INFINITY, f64::min) - GROUP_PAD;
+        let y0 = members.iter().map(|r| r.y).fold(f64::INFINITY, f64::min) - GROUP_PAD - GROUP_TITLE;
+        let x1 = members.iter().map(|r| r.x + r.w).fold(f64::NEG_INFINITY, f64::max) + GROUP_PAD;
+        let y1 = members.iter().map(|r| r.y + r.h).fold(f64::NEG_INFINITY, f64::max) + GROUP_PAD;
+        let w = (x1 - x0).max(svg::text_width(&title, LABEL, true) + 2.0 * GROUP_PAD);
+        groups.push((Rect { x: x0, y: y0, w, h: y1 - y0 }, title, gr.tone));
+    }
+    let min_x = rects.iter().map(|r| r.x).chain(groups.iter().map(|g| g.0.x)).fold(f64::INFINITY, f64::min);
+    let min_y = rects.iter().map(|r| r.y).chain(groups.iter().map(|g| g.0.y)).fold(f64::INFINITY, f64::min);
+    for r in rects.iter_mut().chain(groups.iter_mut().map(|g| &mut g.0)) {
+        r.x -= min_x;
+        r.y -= min_y;
+    }
+    (rects, groups, if axes.down { min_y } else { min_x })
+}
+
+/// Each layer's start and end along the arrows, where the boxes are drawn.
+struct Gaps {
+    lead: Vec<f64>,
+    tail: Vec<f64>,
+}
+
+impl Gaps {
+    fn new(d: &Depths, shift: f64) -> Gaps {
+        Gaps {
+            lead: d.start.iter().map(|s| s - shift).collect(),
+            tail: d.start.iter().zip(&d.extent).map(|(s, e)| s + e - shift).collect(),
+        }
+    }
+    /// The gap a main position is in: after the last layer that starts before it.
+    fn of(&self, m: f64) -> usize {
+        (0..self.lead.len()).rev().find(|l| self.lead[*l] <= m + 0.01).unwrap_or(0)
+    }
+}
+
+/// One place on a side of a box, and the edges that meet it there: one, or
+/// several that share an arrowhead.
+struct Slot {
+    at: f64,
+    edges: Vec<usize>,
+}
+
+/// The edge ends on one side of a box: the stretch they may take, their
+/// slots in order, and whether those are centred and stay put.
+struct Side {
+    lo: f64,
+    hi: f64,
+    slots: Vec<Slot>,
+    pinned: bool,
+}
+
+/// Where a side's slot is: (node, leaving), and its place on the side.
+type SlotAt = ((usize, bool), usize);
+
+/// Where each edge meets its boxes, and which edges share an arrowhead.
+struct Ends {
+    /// (node, leaving) -> its side.
+    sides: BTreeMap<(usize, bool), Side>,
+    /// Each edge's cross position at its start and at its end, in layout order.
+    at: Vec<[f64; 2]>,
+    /// Draws its arrowhead; false when it meets another edge's, which does.
+    head: Vec<bool>,
+    /// The edge that draws an edge's arrowhead.
+    head_of: Vec<usize>,
+}
+
+impl Ends {
+    fn get(&self, i: usize, leaving: bool) -> f64 {
+        self.at[i][usize::from(!leaving)]
+    }
+    fn slot_of(&self, lays: &[Lay], i: usize, leaving: bool) -> SlotAt {
+        let key = (if leaving { lays[i].a } else { lays[i].b }, leaving);
+        let j = self.sides[&key].slots.iter().position(|s| s.edges.contains(&i)).expect("every end has a slot");
+        (key, j)
+    }
+    /// Whether an end may move to `c`, along its side.
+    fn may_take(&self, (key, j): SlotAt, c: f64) -> bool {
+        let Side { lo, hi, slots, pinned } = &self.sides[&key];
+        // A centred arrowhead moves off the middle only by less than a step, to
+        // save its line one; other ends move freely.
+        if *pinned && (c - slots[j].at).abs() >= JOG {
+            return false;
+        }
+        slots[j].edges.len() == 1 && *lo - 0.01 <= c && c <= *hi + 0.01
+            && (j == 0 || c >= slots[j - 1].at + SLOT_GAP) && (j + 1 == slots.len() || c <= slots[j + 1].at - SLOT_GAP)
+    }
+    fn take(&mut self, (key, j): SlotAt, i: usize, leaving: bool, c: f64) {
+        self.sides.get_mut(&key).expect("slot").slots[j].at = c;
+        self.at[i][usize::from(!leaving)] = c;
+    }
+}
+
+/// Step 5, edges: each side of a node spreads its edges by where their next point is.
+/// Edges that arrive at one node on one side, in one tone and style, meet just
+/// before it and share one arrowhead: they are one slot. The first of them
+/// draws the shared run and the head; the others end where they meet it.
+fn attach(g: &Graph, lays: &[Lay], rects: &[Rect], axes: Axes, orth: bool) -> Ends {
+    let mut side_slots: BTreeMap<(usize, bool), Vec<(f64, usize)>> = BTreeMap::new(); // (node, leaving) -> (other cross centre, edge)
+    for (i, lay) in lays.iter().enumerate() {
+        side_slots.entry((lay.a, true)).or_default().push((axes.centre(&rects[lay.next()]), i));
+        side_slots.entry((lay.b, false)).or_default().push((axes.centre(&rects[lay.prev()]), i));
+    }
+    let n = lays.len();
+    let mut ends = Ends { sides: BTreeMap::new(), at: vec![[0.0; 2]; n], head: vec![true; n], head_of: (0..n).collect() };
+    for ((v, leaving), list) in side_slots {
+        let arrives = |e: usize| lays[e].arrives(v, leaving);
+        // Each slot first at the mean cross of its edges' other ends.
+        let mut slots: Vec<Slot> = vec![];
+        for (c, e) in list {
+            let joins = |s: &Slot| {
+                let f = s.edges[0];
+                arrives(e) && arrives(f) && g.edges[e].tone == g.edges[f].tone && g.edges[e].style == g.edges[f].style
+            };
+            match slots.iter_mut().find(|s| joins(s)) {
+                Some(s) => { s.at += c; s.edges.push(e); }
+                None => slots.push(Slot { at: c, edges: vec![e] }),
+            }
+        }
+        for s in slots.iter_mut() {
+            s.at /= s.edges.len() as f64;
+        }
+        slots.sort_by(|x, y| x.at.total_cmp(&y.at).then(x.edges[0].cmp(&y.edges[0])));
+        let (lo, len) = room(g.nodes[v].shape, &rects[v], axes.down);
+        let span = len * 0.76;
+        let k = slots.len();
+        // Routed orthogonally, each end sits level with the point it heads for
+        // where the side allows, so a straight line stays straight; ends keep
+        // their order and SLOT_GAP apart. On a side that only arrowheads meet,
+        // they are centred instead: one in the middle, several spread evenly
+        // about it; the line bends before it, not at the box.
+        // Clear of the corners by a share of the side.
+        let margin = (len * 0.15).max(SLOT_GAP / 2.0);
+        let heads_only = orth && slots.iter().all(|s| s.edges.iter().all(|&e| arrives(e)));
+        let (level, fits) = if heads_only {
+            let step = if k > 1 { ((len - 2.0 * margin) / (k - 1) as f64).min(2.0 * SLOT_GAP) } else { 0.0 };
+            let level: Vec<f64> = (0..k).map(|j| lo + len / 2.0 + (j as f64 - (k - 1) as f64 / 2.0) * step).collect();
+            (level, k == 1 || step >= SLOT_GAP - 0.01)
+        } else {
+            let mut level: Vec<f64> = slots.iter().map(|s| s.at.clamp(lo + margin, lo + len - margin)).collect();
+            for j in 1..k {
+                level[j] = level[j].max(level[j - 1] + SLOT_GAP);
+            }
+            for j in (0..k).rev() {
+                let cap = if j + 1 < k { level[j + 1] - SLOT_GAP } else { lo + len - margin };
+                level[j] = level[j].min(cap);
+            }
+            let fits = level.first().is_none_or(|f| *f >= lo + margin - 0.01);
+            (level, fits)
+        };
+        for (j, s) in slots.iter_mut().enumerate() {
+            s.at = if orth && fits { level[j] } else if k == 1 { lo + len / 2.0 } else { lo + (len - span) / 2.0 + span * j as f64 / (k - 1) as f64 };
+            for (n, &e) in s.edges.iter().enumerate() {
+                ends.at[e][usize::from(!leaving)] = s.at;
+                if n > 0 {
+                    ends.head[e] = false;
+                    ends.head_of[e] = s.edges[0];
+                }
+            }
+        }
+        // To stay level with what it heads for, an end may come nearer a corner.
+        let near = margin.min(CORNER_ROOM);
+        ends.sides.insert((v, leaving), Side { lo: lo + near, hi: lo + len - near, slots, pinned: heads_only });
+    }
+    ends
+}
+
+/// Where a waypoint may go across the arrows, routed orthogonally.
+struct Clear<'a> {
+    g: &'a Graph,
+    v: &'a Verts<'a>,
+    rows: &'a [Vec<usize>],
+    groups: &'a [(Rect, String, Tone)],
+    axes: Axes,
+    title_room: f64,
+}
+
+impl Clear<'_> {
+    /// Whether waypoint `u` may be centred at `c`: clear of everything else in
+    /// its layer; a point of an edge in no group out of every group's box, one
+    /// in a group inside its own.
+    fn free(&self, rects: &[Rect], u: usize, c: f64) -> bool {
+        let axes = self.axes;
+        let r = &rects[u];
+        let (lo, hi) = if axes.down { (c - r.w / 2.0, c + r.w / 2.0) } else { (c - r.h / 2.0, c + r.h / 2.0) };
+        let (m0, m1) = (axes.lead(r), axes.tail(r));
+        let clear = self.rows[self.v.layer[u]].iter().filter(|&&o| o != u).all(|&o| {
+            let (a, b) = axes.across(&rects[o]);
+            b + GAP_CROSS / 2.0 <= lo || hi + GAP_CROSS / 2.0 <= a
+        });
+        clear && self.g.groups.iter().zip(self.groups).all(|(gr, (b, ..))| {
+            let (a0, a1) = axes.across(b);
+            let (n0, n1) = (axes.lead(b), axes.tail(b));
+            if self.v.group[u] == Some(gr.id.as_str()) {
+                a0 + GROUP_PAD + self.title_room <= lo + 0.01 && hi <= a1 - GROUP_PAD + 0.01
+            } else {
+                n1 <= m0 || m1 <= n0 || a1 + GAP_CROSS / 2.0 <= lo || hi + GAP_CROSS / 2.0 <= a0
+            }
+        })
+    }
+}
+
+/// Routed orthogonally, a long edge runs level where it can: each point where
+/// it passes a layer moves level with the one before it, then with the one
+/// after, when nothing else in that layer is in the way, a label's point and
+/// its label too.
+fn level_waypoints(clear: &Clear, lays: &[Lay], ends: &Ends, rects: &mut [Rect]) {
+    let axes = clear.axes;
+    // Edges go one at a time, so one can be in the way of another only
+    // until its own turn: the pass runs again while anything still moves.
+    for _ in 0..4 {
+        let before: Vec<f64> = rects.iter().map(|r| axes.centre(r)).collect();
+        for (i, lay) in lays.iter().enumerate() {
+            for backward in [false, true] {
+                let mut want = ends.get(i, !backward);
+                let n = lay.chain.len();
+                for k in 0..n {
+                    let u = if backward { lay.chain[n - 1 - k] } else { lay.chain[k] };
+                    if clear.free(rects, u, want) {
+                        axes.set(&mut rects[u], want);
+                    }
+                    want = axes.centre(&rects[u]);
+                }
+            }
+        }
+        if rects.iter().map(|r| axes.centre(r)).zip(&before).all(|(a, b)| (a - *b).abs() < 0.01) {
+            break;
+        }
+    }
+}
+
+/// An edge whose two ends are nearly level is made level, ends and all, where
+/// the sides and the layers allow: no step of a pixel or two.
+fn level_ends(clear: &Clear, lays: &[Lay], ends: &mut Ends, rects: &mut [Rect]) {
+    let axes = clear.axes;
+    for (i, lay) in lays.iter().enumerate() {
+        let (c0, c1) = (ends.get(i, true), ends.get(i, false));
+        let (s0, s1) = (ends.slot_of(lays, i, true), ends.slot_of(lays, i, false));
+        // An end off the point next to it, where that point cannot move: the
+        // end moves level with it, where its side has room.
+        for (s, leaving) in [(s0, true), (s1, false)] {
+            let c = ends.get(i, leaving);
+            let next = if leaving { lay.chain.first() } else { lay.chain.last() };
+            let Some(n) = next.map(|&u| axes.centre(&rects[u])) else { continue };
+            if (c - n).abs() > 0.01 && ends.may_take(s, n) {
+                ends.take(s, i, leaving, n);
+            }
+        }
+        if (c0 - c1).abs() >= JOG || (c0 - c1).abs() < 0.01 {
+            continue;
+        }
+        for c in [c1, c0, (c0 + c1) / 2.0] {
+            let along = lay.chain.iter().all(|&u| clear.free(rects, u, c));
+            if along && ends.may_take(s0, c) && ends.may_take(s1, c) {
+                ends.take(s0, i, true, c);
+                ends.take(s1, i, false, c);
+                for &u in &lay.chain {
+                    axes.set(&mut rects[u], c);
+                }
+                break;
+            }
+        }
+    }
+}
+
+/// What holds one of an edge's lines: an end (leaving or not), or a waypoint.
+#[derive(Clone, Copy)]
+enum Owner {
+    End(bool),
+    Point(usize),
+}
+
+/// One of an edge's lines: the layer it is in, what holds it, and where across.
+#[derive(Clone, Copy)]
+struct Line {
+    layer: usize,
+    owner: Owner,
+    c: f64,
+}
+
+/// Two edges that swap lines in one gap: one turns from line p to line q,
+/// the other from q to p. Whichever turns first runs along the other's
+/// line until the other turns, so no order of lanes keeps them apart.
+/// One of the four lines moves a lane's width off its partner, where it
+/// can: an end along its side, else a waypoint in its layer. The turns
+/// then have one order that works, and the two lines that share the gap
+/// run side by side, a lane apart.
+fn untangle(clear: &Clear, lays: &[Lay], ends: &mut Ends, rects: &mut [Rect]) {
+    let (axes, layer) = (clear.axes, &clear.v.layer);
+    // Each edge's lines, one per layer it touches.
+    let lines = |rects: &[Rect], ends: &Ends, i: usize| -> Vec<Line> {
+        let lay = &lays[i];
+        let mut out = vec![Line { layer: layer[lay.a], owner: Owner::End(true), c: ends.get(i, true) }];
+        out.extend(lay.chain.iter().map(|&u| Line { layer: layer[u], owner: Owner::Point(u), c: axes.centre(&rects[u]) }));
+        if ends.head[i] {
+            out.push(Line { layer: layer[lay.b], owner: Owner::End(false), c: ends.get(i, false) });
+        }
+        out
+    };
+    for _ in 0..4 {
+        let mut moved = false;
+        // Nothing moves until a pass ends, so the lines are read once a pass.
+        let all: Vec<Vec<Line>> = (0..lays.len()).map(|i| lines(rects, ends, i)).collect();
+        'pairs: for i in 0..lays.len() {
+            for k in i + 1..lays.len() {
+                let (li, lk) = (&all[i], &all[k]);
+                for a in li.windows(2) {
+                    let Some(b) = lk.windows(2).find(|b| b[0].layer == a[0].layer) else { continue };
+                    let same = |x: f64, y: f64| (x - y).abs() < 0.5;
+                    if (a[0].c - a[1].c).abs() <= 0.01 || !same(a[0].c, b[1].c) || !same(a[1].c, b[0].c) {
+                        continue;
+                    }
+                    // Ends first, then waypoints; each a lane to either side of its partner.
+                    let mut tries = [(i, a[0], b[1].c), (k, b[1], a[0].c), (i, a[1], b[0].c), (k, b[0], a[1].c)];
+                    tries.sort_by_key(|t| matches!(t.1.owner, Owner::Point(_)));
+                    for (e, line, partner) in tries {
+                        for c in [partner - LANE, partner + LANE] {
+                            match line.owner {
+                                Owner::End(leaving) => {
+                                    let s = ends.slot_of(lays, e, leaving);
+                                    if ends.may_take(s, c) {
+                                        ends.take(s, e, leaving, c);
+                                        moved = true;
+                                        break 'pairs;
+                                    }
+                                }
+                                Owner::Point(u) => {
+                                    if clear.free(rects, u, c) {
+                                        axes.set(&mut rects[u], c);
+                                        moved = true;
+                                        break 'pairs;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if !moved {
+            break;
+        }
+    }
+}
+
+/// A point an edge passes: along the arrows, across them, and whether the
+/// edge runs flat (along the arrows) there.
+#[derive(Clone, Copy)]
+struct Pt {
+    m: f64,
+    c: f64,
+    flat: bool,
+}
+
+/// Each edge as points along it. The arrowhead's end stops 2 short of its box.
+/// Straight to the end of the source's layer, and from the start of the
+/// target's: a neighbour there may be wider than either end. A waypoint in a
+/// node layer is a straight run along the layer, clear of the nodes there; a
+/// label's waypoint is a point the curve passes with a slope, or, routed
+/// orthogonally, a straight run under the label.
+fn points(v: &Verts, lays: &[Lay], ends: &Ends, rects: &[Rect], gaps: &Gaps, axes: Axes, orth: bool) -> Vec<Vec<Pt>> {
+    let pt = |m: f64, c: f64, flat: bool| Pt { m, c, flat };
+    lays.iter().enumerate().map(|(i, lay)| {
+        let (ra, rb) = (&rects[lay.a], &rects[lay.b]);
+        let (c0, c1) = (ends.get(i, true), ends.get(i, false));
+        let (begin, end) = if lay.forward { (axes.tail(ra), axes.lead(rb) - 2.0) } else { (axes.tail(ra) + 2.0, axes.lead(rb)) };
+        // Routed orthogonally the turns keep clear of the boxes themselves.
+        let out = if orth { begin } else { axes.tail(ra) + STUB };
+        let mut pts = vec![pt(begin, c0, true), pt(out.max(gaps.tail[v.layer[lay.a]]), c0, true)];
+        for &u in &lay.chain {
+            let r = &rects[u];
+            if v.layer[u] % 2 == 1 && !orth {
+                pts.push(pt((axes.lead(r) + axes.tail(r)) / 2.0, axes.centre(r), false));
+            } else {
+                pts.push(pt(axes.lead(r), axes.centre(r), true));
+                if axes.tail(r) > axes.lead(r) {
+                    pts.push(pt(axes.tail(r), axes.centre(r), true));
+                }
+            }
+        }
+        let into = if orth { end } else { end - STUB };
+        pts.push(pt(into.min(gaps.lead[v.layer[lay.b]]), c1, true));
+        pts.push(pt(end, c1, true));
+        if !ends.head[i] {
+            if lay.forward { pts.pop(); } else { pts.remove(0); }
+        }
+        pts
+    }).collect()
+}
+
+/// The turn onto the shared line before an arrowhead: the point it leaves.
+/// An edge without a head has one point fewer at that end.
+fn join(paths: &[Vec<Pt>], lays: &[Lay], head: &[bool], i: usize) -> usize {
+    let n = paths[i].len();
+    match (lays[i].forward, head[i]) { (true, true) => n - 3, (true, false) => n - 2, (false, true) => 1, (false, false) => 0 }
+}
+
+/// A turn in one gap: edge `edge` leaving its point `at`; the cross positions
+/// it runs from and to, with those of the edges that join it.
+struct Turn {
+    edge: usize,
+    at: usize,
+    froms: Vec<f64>,
+    tos: Vec<f64>,
+}
+
+/// Orthogonal: every change of cross position is a turn in the gap between two
+/// layers, and the turns in one gap each get a lane of their own, so parallel
+/// lines never run on top of each other. An edge that shares an arrowhead
+/// turns onto the shared line in the lane of the edge that draws it, so the
+/// two join like branches; it is not given a lane of its own.
+/// (edge, point it leaves) -> main of its turn; and how much each gap falls short.
+fn lanes(lays: &[Lay], ends: &Ends, paths: &[Vec<Pt>], gaps: &Gaps) -> (BTreeMap<(usize, usize), f64>, Vec<f64>) {
+    let (head, head_of) = (&ends.head, &ends.head_of);
+    let join = |i: usize| join(paths, lays, head, i);
+    let turns_at = |i: usize, j: usize| (paths[i][j].c - paths[i][j + 1].c).abs() > 0.01;
+    let follows = |i: usize| !head[i] && turns_at(i, join(i)) && turns_at(head_of[i], join(head_of[i]));
+    // The edges that join each head, in edge order.
+    let mut joiners: Vec<Vec<usize>> = vec![vec![]; lays.len()];
+    for o in (0..lays.len()).filter(|&o| follows(o) && head_of[o] != o) {
+        joiners[head_of[o]].push(o);
+    }
+    // A head's turn also stands for the turns of the edges that join it, in its lane.
+    // In layout order an edge's own line comes before the shared one when
+    // it runs forward, and after it when drawn back.
+    let joining = |i: usize, j: usize, fwd: bool| -> Vec<f64> {
+        if !(head[i] && j == join(i)) {
+            return vec![];
+        }
+        joiners[i].iter().filter(|&&o| lays[o].forward == fwd).map(|&o| if fwd { paths[o][join(o)].c } else { paths[o][join(o) + 1].c }).collect()
+    };
+    let mut turns: BTreeMap<usize, Vec<Turn>> = BTreeMap::new();
+    for (i, pts) in paths.iter().enumerate() {
+        for j in 0..pts.len() - 1 {
+            if turns_at(i, j) && !(follows(i) && j == join(i)) {
+                let froms = std::iter::once(pts[j].c).chain(joining(i, j, true)).collect();
+                let tos = std::iter::once(pts[j + 1].c).chain(joining(i, j, false)).collect();
+                turns.entry(gaps.of(pts[j].m)).or_default().push(Turn { edge: i, at: j, froms, tos });
+            }
+        }
+    }
+    let mut lane: BTreeMap<(usize, usize), f64> = BTreeMap::new();
+    let mut short = vec![0.0f64; gaps.lead.len()];
+    for (l, mut list) in turns {
+        // Nested turns that head the same way cross unless the outer one
+        // turns first: of those heading toward smaller cross positions,
+        // the one that starts nearest that side; of those heading the
+        // other way, the one that starts nearest the other side. Turns
+        // that head opposite ways and overlap cross once in any order.
+        let key = |t: &Turn| {
+            let (from, to) = (paths[t.edge][t.at].c, paths[t.edge][t.at + 1].c);
+            if to < from { from } else { -from }
+        };
+        list.sort_by(|x, y| key(x).total_cmp(&key(y)).then(x.edge.cmp(&y.edge)));
+        // A turn that leaves the line another turn arrives on goes first, so
+        // the two never run along that line together: a stable order that
+        // keeps to those constraints, by that sort otherwise. Each time, the
+        // first turn nothing left must precede; the first of all if each has one.
+        let before = |a: &Turn, b: &Turn| a.froms.iter().any(|f| b.tos.iter().any(|t| (f - t).abs() < 0.5));
+        let n = list.len();
+        let first: Vec<Vec<bool>> = (0..n).map(|a| (0..n).map(|b| a != b && before(&list[a], &list[b]) && !before(&list[b], &list[a])).collect()).collect();
+        let mut waits: Vec<usize> = (0..n).map(|b| (0..n).filter(|&a| first[a][b]).count()).collect();
+        let mut left: Vec<usize> = (0..n).collect();
+        let mut order = Vec::with_capacity(n);
+        while !left.is_empty() {
+            let k = left.iter().position(|&b| waits[b] == 0).unwrap_or(0);
+            let b = left.remove(k);
+            for &o in &left {
+                if first[b][o] {
+                    waits[o] -= 1;
+                }
+            }
+            order.push(b);
+        }
+        let mut list: Vec<Option<Turn>> = list.into_iter().map(Some).collect();
+        let list: Vec<Turn> = order.into_iter().map(|k| list[k].take().expect("once")).collect();
+        // Room for an arrowhead after the last lane where one arrives, and
+        // before the first where one leaves (an edge drawn back).
+        let into = list.iter().any(|t| head[t.edge] && lays[t.edge].forward && t.at == join(t.edge));
+        let out_of = list.iter().any(|t| head[t.edge] && !lays[t.edge].forward && t.at == join(t.edge));
+        let lo = gaps.tail[l] + if out_of { LANE_HEAD } else { LANE_END };
+        let hi = gaps.lead[l + 1] - if into { LANE_HEAD } else { LANE_END };
+        // Turns that can never touch share a lane: one whose stretch across
+        // the arrows, the lines of the edges that join it included, keeps a
+        // lane's width clear of another's, as far as two lanes are apart. Each takes the lane after the last of
+        // those it could touch that came before it, so the order holds
+        // wherever it matters, and a fan's two outer turns sit level.
+        let spans: Vec<(f64, f64)> = list.iter().map(|t| {
+            let all = || t.froms.iter().chain(&t.tos).copied();
+            (all().fold(f64::INFINITY, f64::min), all().fold(f64::NEG_INFINITY, f64::max))
+        }).collect();
+        let mut at_lane: Vec<usize> = vec![];
+        for k in 0..list.len() {
+            let (a0, a1) = spans[k];
+            let after = (0..k).filter(|&m| { let (b0, b1) = spans[m]; a0 < b1 + LANE - 0.01 && b0 < a1 + LANE - 0.01 }).map(|m| at_lane[m] + 1).max().unwrap_or(0);
+            at_lane.push(after);
+        }
+        let n = at_lane.iter().max().map_or(0, |m| m + 1);
+        let want = (n - 1) as f64 * LANE;
+        short[l] = want - (hi - lo);
+        for (t, k) in list.into_iter().zip(at_lane) {
+            let at = if n == 1 || hi - lo < want { (lo + hi) / 2.0 - want / 2.0 + LANE * k as f64 } else { lo + (hi - lo) * k as f64 / (n - 1) as f64 };
+            lane.insert((t.edge, t.at), at);
+        }
+    }
+    for (i, &h) in head_of.iter().enumerate() {
+        if follows(i) {
+            lane.insert((i, join(i)), lane[&(h, join(h))]);
+        }
+    }
+    (lane, short)
+}
+
+/// Curved: a gap is widened until no piece of curve across it is steeper
+/// than STEEP, so edges that converge on one arrowhead, or fan out of one
+/// box, spread out gently instead of bunching where they meet.
+fn steepness(paths: &[Vec<Pt>], gaps: &Gaps) -> Vec<f64> {
+    let mut short = vec![0.0f64; gaps.lead.len()];
+    for pts in paths {
+        for w in pts.windows(2) {
+            let (dm, dc) = (w[1].m - w[0].m, (w[1].c - w[0].c).abs());
+            if dm > 0.01 && dc > 0.01 {
+                let l = gaps.of(w[0].m);
+                short[l] = short[l].max(dc / STEEP - dm);
+            }
+        }
+    }
+    short
+}
+
+/// Whether a point on a polyline is off its rounded corners.
+fn on_straight(poly: &[(f64, f64)], p: (f64, f64)) -> bool {
+    let len = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() + (a.1 - b.1).abs();
+    let radius = |k: usize| if k == 0 || k + 1 == poly.len() { 0.0 } else { CORNER.min(len(poly[k - 1], poly[k]) / 2.0).min(len(poly[k], poly[k + 1]) / 2.0) };
+    (1..poly.len()).any(|k| {
+        let (a, b) = (poly[k - 1], poly[k]);
+        let l = len(a, b);
+        let on = (a.0.min(b.0) - 0.01..=a.0.max(b.0) + 0.01).contains(&p.0) && (a.1.min(b.1) - 0.01..=a.1.max(b.1) + 0.01).contains(&p.1);
+        let from_a = len(a, p);
+        on && from_a >= radius(k - 1) - 0.01 && l - from_a >= radius(k) - 0.01
+    })
+}
+
+/// Routed orthogonally, each edge as a polyline: (main, cross) corners.
+fn polylines(lays: &[Lay], ends: &Ends, paths: &[Vec<Pt>], lane: &BTreeMap<(usize, usize), f64>) -> Vec<Vec<(f64, f64)>> {
+    let mut polys: Vec<Vec<(f64, f64)>> = paths.iter().enumerate().map(|(i, pts)| {
+        let mut verts: Vec<(f64, f64)> = vec![(pts[0].m, pts[0].c)];
+        for j in 0..pts.len() - 1 {
+            let (p, q) = (pts[j], pts[j + 1]);
+            if let Some(&x) = lane.get(&(i, j)) {
+                verts.push((x, p.c));
+                verts.push((x, q.c));
+            }
+            verts.push((q.m, q.c));
+        }
+        verts.dedup_by(|a, b| (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01);
+        verts
+    }).collect();
+    // An edge without a head stops one corner past the first point where it
+    // meets the last stretch of the edge that draws its head: from the turn
+    // onto the shared line on. Lines that share one arrowhead join; they do
+    // not run on top of each other, where dashes would not line up.
+    for (i, lay) in lays.iter().enumerate() {
+        if ends.head[i] {
+            continue;
+        }
+        let h = ends.head_of[i];
+        let jh = join(paths, lays, &ends.head, h);
+        // The head's last stretch, near the box: past (or, drawn back, before) its last turn.
+        let from = paths[h][jh].m;
+        let theirs: Vec<((f64, f64), (f64, f64))> = polys[h].windows(2).map(|w| (w[0], w[1]))
+            .filter(|(a, b)| if lay.forward { a.0.min(b.0) >= from - 0.01 } else { a.0.max(b.0) <= paths[h][jh + 1].m + 0.01 }).collect();
+        // Walk the edge from its far end toward the shared one.
+        let mut mine = polys[i].clone();
+        if !lay.forward { mine.reverse(); }
+        let meet = |a: (f64, f64), b: (f64, f64)| -> Option<f64> {
+            // The least share of a -> b at which it touches one of theirs.
+            let len = (b.0 - a.0).abs() + (b.1 - a.1).abs();
+            if len < 0.01 { return None; }
+            let at = |t: f64| (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
+            let on = |p: (f64, f64), r: &((f64, f64), (f64, f64))| r.0.0.min(r.1.0) - 0.01 <= p.0 && p.0 <= r.0.0.max(r.1.0) + 0.01 && r.0.1.min(r.1.1) - 0.01 <= p.1 && p.1 <= r.0.1.max(r.1.1) + 0.01;
+            let mut best: Option<f64> = None;
+            for r in &theirs {
+                // Candidates: the start of a -> b, the ends of theirs, and a crossing.
+                let mut ts = vec![0.0, 1.0];
+                for q in [r.0, r.1] {
+                    ts.push(if (b.0 - a.0).abs() > 0.01 { (q.0 - a.0) / (b.0 - a.0) } else { (q.1 - a.1) / (b.1 - a.1) });
+                }
+                ts.push(if (b.0 - a.0).abs() > 0.01 { (r.0.0 - a.0) / (b.0 - a.0) } else { (r.0.1 - a.1) / (b.1 - a.1) });
+                for t in ts {
+                    if (-0.0001..=1.0001).contains(&t) && on(at(t), r) && best.is_none_or(|x| t < x) {
+                        best = Some(t.clamp(0.0, 1.0));
+                    }
+                }
+            }
+            best
+        };
+        let Some((k, t)) = (1..mine.len()).find_map(|k| meet(mine[k - 1], mine[k]).map(|t| (k, t))) else { continue };
+        let (a, b) = (mine[k - 1], mine[k]);
+        let touch = (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
+        // Up to one corner further along its own way, ending on a straight
+        // stretch of the head's line, not in its rounded corner.
+        let along = |ext: f64| -> Vec<(f64, f64)> {
+            let mut out: Vec<(f64, f64)> = mine[..k].to_vec();
+            let mut p = touch;
+            out.push(p);
+            let mut left = ext;
+            for &q in &mine[k..] {
+                let d = (q.0 - p.0).abs() + (q.1 - p.1).abs();
+                if d >= left {
+                    let f = left / d.max(1e-9);
+                    out.push((p.0 + (q.0 - p.0) * f, p.1 + (q.1 - p.1) * f));
+                    break;
+                }
+                out.push(q);
+                left -= d;
+                p = q;
+            }
+            out
+        };
+        // One corner, or less; else past the head's corner, up to three.
+        let tries = (0..=12).rev().chain(13..=36).map(|step| CORNER * step as f64 / 12.0);
+        let mut out = tries.map(along).find(|tried| on_straight(&polys[h], tried[tried.len() - 1])).unwrap_or_else(|| along(CORNER));
+        out.dedup_by(|a, b| (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01);
+        if !lay.forward { out.reverse(); }
+        if out.len() >= 2 {
+            polys[i] = out;
+        }
+    }
+    // Level to the last bit, so a run is a run.
+    for verts in polys.iter_mut() {
+        for k in 1..verts.len() {
+            let p = verts[k - 1];
+            if (verts[k].0 - p.0).abs() < 0.01 { verts[k].0 = p.0; }
+            if (verts[k].1 - p.1).abs() < 0.01 { verts[k].1 = p.1; }
+        }
+    }
+    polys
+}
+
+type Curve = [(f64, f64); 4];
+
+/// A polyline's corners, each rounded with a quarter circle; in (x, y).
+fn rounded(verts: &[(f64, f64)], axes: Axes) -> Vec<Curve> {
+    let mut curves = vec![];
+    let len = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() + (a.1 - b.1).abs();
+    let unit = |a: (f64, f64), b: (f64, f64)| { let d = len(a, b).max(1e-9); ((b.0 - a.0) / d, (b.1 - a.1) / d) };
+    let mut at = verts[0];
+    for k in 1..verts.len() {
+        let (v, next) = (verts[k], verts.get(k + 1).copied());
+        let d1 = unit(verts[k - 1], v);
+        let turn = next.map(|nx| (unit(v, nx), nx)).filter(|(d2, _)| (d2.0 - d1.0).abs() + (d2.1 - d1.1).abs() > 0.01);
+        match turn {
+            Some((d2, nx)) => {
+                let r = CORNER.min(len(verts[k - 1], v) / 2.0).min(len(v, nx) / 2.0);
+                let s0 = (v.0 - d1.0 * r, v.1 - d1.1 * r);
+                let e0 = (v.0 + d2.0 * r, v.1 + d2.1 * r);
+                if len(at, s0) > 0.01 {
+                    curves.push([at, at, s0, s0]);
+                }
+                let k4 = 0.5523 * r;
+                curves.push([s0, (s0.0 + d1.0 * k4, s0.1 + d1.1 * k4), (e0.0 - d2.0 * k4, e0.1 - d2.1 * k4), e0]);
+                at = e0;
+            }
+            None => {
+                if len(at, v) > 0.01 {
+                    curves.push([at, at, v, v]);
+                }
+                at = v;
+            }
+        }
+    }
+    for c in curves.iter_mut() {
+        for q in c.iter_mut() {
+            *q = axes.pt(q.0, q.1);
+        }
+    }
+    curves
+}
+
+/// One smooth curve through the points, in (x, y). Monotone slopes: none where
+/// the path turns back, else the harmonic mean of the two sides, so the curve
+/// never overshoots its points.
+fn smooth(pts: &[Pt], axes: Axes) -> Vec<Curve> {
+    let slope = |j: usize| -> f64 {
+        if pts[j].flat {
+            return 0.0;
+        }
+        let (p, m, q) = (pts[j - 1], pts[j], pts[j + 1]);
+        let (d1, d2) = ((m.c - p.c) / (m.m - p.m).max(0.01), (q.c - m.c) / (q.m - m.m).max(0.01));
+        if d1 * d2 <= 0.0 { 0.0 } else { 2.0 / (1.0 / d1 + 1.0 / d2) }
+    };
+    let mut curves = vec![];
+    for j in 0..pts.len() - 1 {
+        let (p, q) = (pts[j], pts[j + 1]);
+        if q.m - p.m < 0.01 {
+            continue;
+        }
+        // Each control point a third of the way along the main axis, so
+        // the curve never doubles back.
+        let k = (q.m - p.m) / 3.0;
+        let (sp, sq) = (slope(j), slope(j + 1));
+        curves.push([axes.pt(p.m, p.c), axes.pt(p.m + k, p.c + sp * k), axes.pt(q.m - k, q.c - sq * k), axes.pt(q.m, q.c)]);
+    }
+    curves
+}
+
+/// The edges as drawn: the right way round, their ends on the outlines, their
+/// labels placed.
+/// `polys`: routed orthogonally, the polylines; else the curves go through `paths`.
+fn laid_edges(g: &Graph, lays: &[Lay], ends: &Ends, rects: &[Rect], paths: &[Vec<Pt>], polys: Option<&[Vec<(f64, f64)>]>, axes: Axes) -> Vec<LaidEdge> {
+    // The ends meet the outline, not the box around it: the straight run at
+    // each goes on along the arrows, to the outline.
+    let to_outline = |v: usize, p: (f64, f64)| {
+        let r = &rects[v];
+        let d = inset(g.nodes[v].shape, r, axes.down, axes.cross_of(p));
+        let d = if axes.main_of(p) < axes.mid(r) { d } else { -d };
+        if axes.down { (p.0, p.1 + d) } else { (p.0 + d, p.1) }
+    };
+    // A pixel or more is a run of its own; less moves the end of the run
+    // there, which is straight along the arrows (a piece too short to see
+    // would turn the arrowhead any way).
+    let far = |p: (f64, f64), q: (f64, f64)| (p.0 - q.0).abs() + (p.1 - q.1).abs() >= 1.0;
+    g.edges.iter().zip(lays).enumerate().map(|(i, (e, lay))| {
+        let mut curves = match polys {
+            Some(polys) => rounded(&polys[i], axes),
+            None => smooth(&paths[i], axes),
+        };
+        let mid = match lay.label {
+            Some(v) => { let r = &rects[v]; (r.x + r.w / 2.0, r.y + r.h / 2.0) }
+            None => {
+                let p = curves[curves.len() / 2];
+                ((p[0].0 + 3.0 * p[1].0 + 3.0 * p[2].0 + p[3].0) / 8.0, (p[0].1 + 3.0 * p[1].1 + 3.0 * p[2].1 + p[3].1) / 8.0)
+            }
+        };
+        if !lay.forward {
+            curves.reverse();
+            for c in curves.iter_mut() {
+                c.reverse();
+            }
+        }
+        let (from, to) = lay.ends();
+        let p = curves[0][0];
+        let q = to_outline(from, p);
+        if far(p, q) {
+            curves.insert(0, [q, q, p, p]);
+        } else {
+            let c = &mut curves[0];
+            if c[1] == c[0] { c[1] = q; }
+            c[0] = q;
+        }
+        let head = ends.head[i];
+        if head {
+            let n = curves.len() - 1;
+            let p = curves[n][3];
+            let q = to_outline(to, p);
+            if far(p, q) {
+                curves.push([p, p, q, q]);
+            } else {
+                let c = &mut curves[n];
+                if c[2] == c[3] { c[2] = q; }
+                c[3] = q;
+            }
+        }
+        LaidEdge { curves, label: e.label.clone().map(|l| (mid.0, mid.1, l)), tone: e.tone, style: e.style, head }
+    }).collect()
+}
+
+/// The extent, edges and labels included.
+fn extent(nodes: &[Rect], groups: &[(Rect, String, Tone)], edges: &[LaidEdge]) -> (f64, f64) {
+    let mut w = nodes.iter().map(|r| r.x + r.w).chain(groups.iter().map(|g| g.0.x + g.0.w)).fold(0.0, f64::max);
+    let mut h = nodes.iter().map(|r| r.y + r.h).chain(groups.iter().map(|g| g.0.y + g.0.h)).fold(0.0, f64::max);
+    for e in edges {
+        for c in &e.curves {
+            for p in c {
+                w = w.max(p.0);
+                h = h.max(p.1);
+            }
+        }
+        if let Some((x, y, l)) = &e.label {
+            let (lw, lh) = label_size(l);
+            w = w.max(x + lw / 2.0);
+            h = h.max(y + lh / 2.0);
+        }
+    }
+    (w, h)
 }
 
 pub fn layout(g: &Graph) -> Result<Laid, String> {
@@ -273,994 +1568,39 @@ pub fn layout(g: &Graph) -> Result<Laid, String> {
 /// The layout, with each gap between layers widened by `extra`; and how much
 /// each gap falls short of the room its lanes need.
 fn layout_with(g: &Graph, extra: &[f64]) -> Result<(Laid, Vec<f64>), String> {
-    let idx: BTreeMap<&str, usize> = g.nodes.iter().enumerate().map(|(i, n)| (n.id.as_str(), i)).collect();
-    let (layer, forward) = layers(g, &idx);
-    // Nodes go in the even layers; the odd layers between hold edge labels and
-    // the points where edges pass, so a label is placed like a node and can never
-    // sit on a node, a group's border or another label.
-    let mut layer: Vec<usize> = layer.into_iter().map(|l| 2 * l).collect();
-    let count = layer.iter().max().map_or(0, |m| m + 1);
-    let ends: Vec<(usize, usize)> = g.edges.iter().map(|e| (idx[e.from.as_str()], idx[e.to.as_str()])).collect();
-    let down = g.direction == Direction::Down;
-    let real = g.nodes.len();
-
-    // Sizes in (main, cross), and each node's group.
-    let mut size: Vec<(f64, f64)> = g.nodes.iter().map(|n| {
-        let (w, h) = node_size(n);
-        if down { (h, w) } else { (w, h) }
-    }).collect();
-    let mut group: Vec<Option<&str>> = g.nodes.iter().map(|n| n.group.as_deref()).collect();
-
-    // Every edge is laid out from its earlier end to its later one: an edge that
-    // closes a cycle is laid out reversed, then drawn the right way round. It gets
-    // a waypoint in each layer it crosses, ordered and placed like a node, so it
-    // goes around the nodes there. Its label, if any, is the waypoint in the
-    // middle label layer, and as big as the label. `segs` are then the one-layer
-    // steps that order and place everything.
-    let lay: Vec<(usize, usize)> = ends.iter().zip(&forward).map(|(&(a, b), f)| if *f { (a, b) } else { (b, a) }).collect();
-    let mut chain: Vec<Vec<usize>> = vec![vec![]; g.edges.len()];
-    let mut label_at: Vec<Option<usize>> = vec![None; g.edges.len()];
-    let mut segs: Vec<(usize, usize)> = vec![];
-    for (i, &(a, b)) in lay.iter().enumerate() {
-        let span = layer[b] - layer[a];
-        let mid = if (span / 2) % 2 == 1 { span / 2 } else { span / 2 - 1 };
-        let mut prev = a;
-        for k in 1..span {
-            let v = size.len();
-            let lab = (k == mid).then_some(()).and(g.edges[i].label.as_deref());
-            size.push(match lab {
-                Some(l) => { let (lw, lh) = label_size(l); if down { (lh, lw) } else { (lw, lh) } }
-                None => (0.0, WAYPOINT),
-            });
-            if lab.is_some() {
-                label_at[i] = Some(v);
-            }
-            group.push(if group[a] == group[b] { group[a] } else { None });
-            layer.push(layer[a] + k);
-            chain[i].push(v);
-            segs.push((prev, v));
-            prev = v;
-        }
-        segs.push((prev, b));
-    }
-    let all = size.len();
-
-    // 2. Order within each layer.
-    let mut rows: Vec<Vec<usize>> = vec![vec![]; count];
-    for v in 0..all {
-        rows[layer[v]].push(v);
-    }
-    let mut rank = vec![0.0f64; all];
-    let set_rank = |rows: &Vec<Vec<usize>>, rank: &mut Vec<f64>| {
-        for row in rows {
-            for (i, v) in row.iter().enumerate() {
-                rank[*v] = (i as f64 + 0.5) / row.len() as f64;
-            }
-        }
-    };
-    set_rank(&rows, &mut rank);
-    for sweep in 0..4 {
-        let order: Vec<usize> = if sweep % 2 == 0 { (1..count).collect() } else { (0..count.saturating_sub(1)).rev().collect() };
-        for l in order {
-            let mut keyed: Vec<(f64, usize)> = rows[l].iter().map(|&v| {
-                let nb: Vec<f64> = segs.iter().filter_map(|&(a, b)| {
-                    if sweep % 2 == 0 && b == v { Some(rank[a]) } else if sweep % 2 == 1 && a == v { Some(rank[b]) } else { None }
-                }).collect();
-                (if nb.is_empty() { rank[v] } else { nb.iter().sum::<f64>() / nb.len() as f64 }, v)
-            }).collect();
-            keyed.sort_by(|x, y| x.0.total_cmp(&y.0).then(rank[x.1].total_cmp(&rank[y.1])));
-            rows[l] = keyed.into_iter().map(|(_, v)| v).collect();
-            set_rank(&rows, &mut rank);
-        }
-    }
-
-    // Main positions: each layer as wide as its widest node or label.
-    let mut extent = vec![0.0f64; count];
-    for v in 0..all {
-        extent[layer[v]] = extent[layer[v]].max(size[v].0);
-    }
-    // Boxes drawn together, in one layer and one group (or in no group), take
-    // the size of the biggest of them along the arrows, so a column (or a row)
-    // of them lines up on both sides, as a person would draw it. It costs no
-    // room: the layer is that size already. A diamond keeps its proportions.
-    let mut together: BTreeMap<(usize, Option<&str>), f64> = BTreeMap::new();
-    for v in (0..real).filter(|&v| g.nodes[v].shape != Shape::Diamond) {
-        let m = together.entry((layer[v], group[v])).or_insert(0.0);
-        *m = m.max(size[v].0);
-    }
-    for v in (0..real).filter(|&v| g.nodes[v].shape != Shape::Diamond) {
-        size[v].0 = together[&(layer[v], group[v])];
-    }
-    // An edge passing a layer runs straight along all of it, clear of its nodes.
-    for v in real..all {
-        if !label_at.contains(&Some(v)) {
-            size[v].0 = extent[layer[v]];
-        }
-    }
-    // When the arrows run down, a group's title sits before its first layer.
-    let mut start = vec![0.0f64; count];
-    for l in 1..count {
-        let title = down && (0..real).any(|v| group[v].is_some() && layer[v] == l && !(0..real).any(|u| group[u] == group[v] && layer[u] < l));
-        let wider = extra.get(l - 1).copied().unwrap_or(0.0).max(0.0);
-        start[l] = start[l - 1] + extent[l - 1] + GAP_MAIN / 2.0 + wider + if title { GROUP_TITLE } else { 0.0 };
-    }
+    let axes = Axes { down: g.direction == Direction::Down };
+    let orth = g.routing == Some(Routing::Orthogonal);
     // A group's title sits before its nodes on the cross axis when the arrows run
     // right (above them); when they run down, the band must be as wide as it.
-    let title_room = if down { 0.0 } else { GROUP_TITLE };
-    let title_of = |id: &str| -> String {
-        let gr = g.groups.iter().find(|x| x.id == id).expect("checked");
-        gr.label.clone().unwrap_or_else(|| gr.id.clone())
-    };
+    let title_room = if axes.down { 0.0 } else { GROUP_TITLE };
 
-    // 3. Cross positions, in bands. Each group is one band across every layer, so
-    // its box can only hold its own nodes; the nodes in no group fill the bands
-    // between. Bands are ordered by the mean rank of their nodes.
-    let mut blocks: Vec<(f64, Option<&str>, Vec<usize>)> = vec![];
-    for (v, gr) in group.iter().enumerate() {
-        match gr {
-            Some(gr) => match blocks.iter_mut().find(|b| b.1 == Some(*gr)) {
-                Some(b) => b.2.push(v),
-                None => blocks.push((0.0, Some(*gr), vec![v])),
-            },
-            None => blocks.push((0.0, None, vec![v])),
-        }
-    }
-    for b in blocks.iter_mut() {
-        b.0 = b.2.iter().map(|v| rank[*v]).sum::<f64>() / b.2.len() as f64;
-    }
-    // A node in no group goes beside the bands it is joined to: its key is the
-    // mean of its neighbours' keys (twice, for chains of such nodes).
-    for _ in 0..2 {
-        let key_of: Vec<f64> = (0..all).map(|v| blocks.iter().find(|b| b.2.contains(&v)).expect("every node").0).collect();
-        for b in blocks.iter_mut().filter(|b| b.1.is_none()) {
-            let v = b.2[0];
-            let nb: Vec<f64> = segs.iter().filter_map(|&(x, y)| if x == v { Some(key_of[y]) } else if y == v { Some(key_of[x]) } else { None }).collect();
-            if !nb.is_empty() {
-                b.0 = nb.iter().sum::<f64>() / nb.len() as f64;
-            }
-        }
-    }
-    blocks.sort_by(|x, y| x.0.total_cmp(&y.0)); // stable: ties keep input order
-    let mut bands: Vec<(Option<&str>, Vec<usize>)> = vec![];
-    for (_, gr, members) in blocks {
-        match bands.last_mut() {
-            Some((None, free)) if gr.is_none() => free.extend(members),
-            _ => bands.push((gr, members)),
-        }
-    }
-    let mut cross = vec![0.0f64; all];
-    let mut placed = vec![false; all];
-    let mut cursor = 0.0f64;
-    for (gr, members) in &bands {
-        let lo = cursor + if gr.is_some() { GROUP_PAD + title_room } else { 0.0 };
-        let mut hi = lo;
-        if let (Some(id), true) = (gr, down) {
-            hi = lo + svg::text_width(&title_of(id), LABEL, true);
-        }
-        for row in &rows {
-            let mut end = f64::NEG_INFINITY;
-            for &v in row.iter().filter(|v| members.contains(v)) {
-                let nb: Vec<f64> = segs.iter().filter_map(|&(a, b)| {
-                    let other = if b == v { a } else if a == v { b } else { return None };
-                    placed[other].then(|| cross[other] + size[other].1 / 2.0)
-                }).collect();
-                let want = (!nb.is_empty()).then(|| nb.iter().sum::<f64>() / nb.len() as f64 - size[v].1 / 2.0);
-                let min = if end.is_finite() { end + GAP_CROSS } else { lo };
-                cross[v] = want.map_or(min, |w| w.max(min));
-                end = cross[v] + size[v].1;
-                hi = hi.max(end);
-                placed[v] = true;
-            }
-        }
-        cursor = hi + if gr.is_some() { GROUP_PAD } else { 0.0 } + GAP_CROSS;
-    }
+    let (mut v, lays) = vertices(g, axes);
+    let (rows, rank) = order(&v);
+    let depths = main_positions(g, &mut v, extra, axes);
+    let bands = bands(&v, &rank);
+    let mut cross = first_fit(g, &v, &rows, &bands, title_room, axes);
+    slide(&v, &rows, &bands, title_room, &mut cross);
+    let (mut rects, groups, shift) = boxes(g, &v, &depths, &cross, axes);
+    let gaps = Gaps::new(&depths, shift);
 
-    // Then each node in no group slides toward the mean of its neighbours, kept
-    // in its order within the layer and out of the boxes of the groups that
-    // reach its layer: a group only blocks the layers it spans. And each group
-    // slides whole toward what it is joined to, kept clear of what shares its
-    // layers, so the layout closes up.
-    let members: Vec<&Vec<usize>> = bands.iter().filter(|b| b.0.is_some()).map(|b| &b.1).collect();
-    let span_of = |cross: &[f64], m: &[usize]| -> (f64, f64, usize, usize) {
-        let lo = m.iter().map(|v| cross[*v]).fold(f64::INFINITY, f64::min) - GROUP_PAD - title_room;
-        let hi = m.iter().map(|v| cross[*v] + size[*v].1).fold(f64::NEG_INFINITY, f64::max) + GROUP_PAD;
-        let l0 = m.iter().map(|v| layer[*v]).min().expect("not empty");
-        let l1 = m.iter().map(|v| layer[*v]).max().expect("not empty");
-        (lo, hi, l0, l1)
-    };
-    // Each pass halves the slack roughly; stop when nothing moves any more.
-    for round in 0..200 {
-        let spans: Vec<(f64, f64, usize, usize)> = members.iter().map(|m| span_of(&cross, m)).collect();
-        let mut moved = 0.0f64;
-        let order: Vec<usize> = if round % 2 == 0 { (0..count).collect() } else { (0..count).rev().collect() };
-        for l in order {
-            let mut row = rows[l].clone();
-            row.sort_by(|a, b| cross[*a].total_cmp(&cross[*b]));
-            for j in 0..row.len() {
-                let v = row[j];
-                if group[v].is_some() {
-                    continue;
-                }
-                let Some(c) = toward(&segs, &cross, &size, v) else { continue };
-                let want = c - size[v].1 / 2.0;
-                let mut lower = if j > 0 { cross[row[j - 1]] + size[row[j - 1]].1 + GAP_CROSS } else { f64::NEG_INFINITY };
-                let mut upper = if j + 1 < row.len() { cross[row[j + 1]] - GAP_CROSS - size[v].1 } else { f64::INFINITY };
-                for &(lo, hi, l0, l1) in &spans {
-                    if (l0..=l1).contains(&l) {
-                        if cross[v] >= hi {
-                            lower = lower.max(hi + GAP_CROSS);
-                        } else {
-                            upper = upper.min(lo - GAP_CROSS - size[v].1);
-                        }
-                    }
-                }
-                if lower <= upper {
-                    let to = want.clamp(lower, upper);
-                    moved = moved.max((to - cross[v]).abs());
-                    cross[v] = to;
-                }
-            }
-            // Nodes jammed against each other move as one block, to the mean of
-            // where each wants to be: one alone cannot move off the one it rests
-            // on, so a fan of edges would stay lopsided.
-            let mut j = 0;
-            while j < row.len() {
-                let mut k = j;
-                while k + 1 < row.len()
-                    && group[row[k]].is_none()
-                    && group[row[k + 1]].is_none()
-                    && cross[row[k + 1]] - cross[row[k]] - size[row[k]].1 <= GAP_CROSS + 0.01
-                {
-                    k += 1;
-                }
-                if k > j {
-                    let block = &row[j..=k];
-                    let pulls: Vec<f64> = block.iter().filter_map(|&v| toward(&segs, &cross, &size, v).map(|c| c - size[v].1 / 2.0 - cross[v])).collect();
-                    if !pulls.is_empty() {
-                        let want = median(pulls);
-                        let mut least = if j > 0 { cross[row[j - 1]] + size[row[j - 1]].1 + GAP_CROSS - cross[row[j]] } else { f64::NEG_INFINITY };
-                        let mut most = if k + 1 < row.len() { cross[row[k + 1]] - GAP_CROSS - size[row[k]].1 - cross[row[k]] } else { f64::INFINITY };
-                        for &(lo, hi, l0, l1) in &spans {
-                            if (l0..=l1).contains(&l) {
-                                for &v in block {
-                                    if cross[v] >= hi {
-                                        least = least.max(hi + GAP_CROSS - cross[v]);
-                                    } else {
-                                        most = most.min(lo - GAP_CROSS - size[v].1 - cross[v]);
-                                    }
-                                }
-                            }
-                        }
-                        if least <= most {
-                            let shift = want.clamp(least, most);
-                            if shift.abs() > 0.01 {
-                                moved = moved.max(shift.abs());
-                                for &v in block {
-                                    cross[v] += shift;
-                                }
-                            }
-                        }
-                    }
-                }
-                j = k + 1;
-            }
-        }
-        for (k, m) in members.iter().enumerate() {
-            // The shift that brings the group's edges to the outside straightest, on average.
-            let pulls: Vec<f64> = segs.iter().filter_map(|&(a, b)| {
-                let (inside, other) = if m.contains(&a) && !m.contains(&b) { (a, b) } else if m.contains(&b) && !m.contains(&a) { (b, a) } else { return None };
-                Some(cross[other] + size[other].1 / 2.0 - cross[inside] - size[inside].1 / 2.0)
-            }).collect();
-            if pulls.is_empty() {
-                continue;
-            }
-            let want = pulls.iter().sum::<f64>() / pulls.len() as f64;
-            let (lo, hi, l0, l1) = span_of(&cross, m);
-            let (mut least, mut most) = (f64::NEG_INFINITY, f64::INFINITY);
-            // What shares its layers stays on its side: nodes in no group, and other groups' boxes.
-            let mut keep_clear = |a: f64, b: f64| if b <= lo + 0.01 { least = least.max(b + GAP_CROSS - lo) } else { most = most.min(a - GAP_CROSS - hi) };
-            for v in (0..all).filter(|v| group[*v].is_none() && (l0..=l1).contains(&layer[*v])) {
-                keep_clear(cross[v], cross[v] + size[v].1);
-            }
-            let others: Vec<(f64, f64, usize, usize)> = members.iter().map(|o| span_of(&cross, o)).collect();
-            for (j, &(a, b, m0, m1)) in others.iter().enumerate() {
-                if j != k && m0 <= l1 && l0 <= m1 {
-                    keep_clear(a, b);
-                }
-            }
-            if least <= most {
-                let shift = want.clamp(least, most);
-                if shift.abs() > 0.01 {
-                    moved = moved.max(shift.abs());
-                    for &v in m.iter() {
-                        cross[v] += shift;
-                    }
-                }
-            }
-        }
-        if moved < 0.001 {
-            break;
-        }
-    }
-
-    // To (x, y) rectangles, waypoints included.
-    let rect = |v: usize| -> Rect {
-        let m = start[layer[v]] + (extent[layer[v]] - size[v].0) / 2.0;
-        if down { Rect { x: cross[v], y: m, w: size[v].1, h: size[v].0 } } else { Rect { x: m, y: cross[v], w: size[v].0, h: size[v].1 } }
-    };
-    let mut rects: Vec<Rect> = (0..all).map(rect).collect();
-
-    // Groups: around their nodes and the labels and points of the edges inside
-    // them, with the title inside the top.
-    let mut groups = vec![];
-    for gr in &g.groups {
-        let members: Vec<&Rect> = (0..all).filter(|v| group[*v] == Some(gr.id.as_str())).map(|v| &rects[v]).collect();
-        let title = title_of(&gr.id);
-        let x0 = members.iter().map(|r| r.x).fold(f64::INFINITY, f64::min) - GROUP_PAD;
-        let y0 = members.iter().map(|r| r.y).fold(f64::INFINITY, f64::min) - GROUP_PAD - GROUP_TITLE;
-        let x1 = members.iter().map(|r| r.x + r.w).fold(f64::NEG_INFINITY, f64::max) + GROUP_PAD;
-        let y1 = members.iter().map(|r| r.y + r.h).fold(f64::NEG_INFINITY, f64::max) + GROUP_PAD;
-        let w = (x1 - x0).max(svg::text_width(&title, LABEL, true) + 2.0 * GROUP_PAD);
-        groups.push((Rect { x: x0, y: y0, w, h: y1 - y0 }, title, gr.tone));
-    }
-    // Shift so nothing is above or left of zero.
-    let min_x = rects.iter().map(|r| r.x).chain(groups.iter().map(|g| g.0.x)).fold(f64::INFINITY, f64::min);
-    let min_y = rects.iter().map(|r| r.y).chain(groups.iter().map(|g| g.0.y)).fold(f64::INFINITY, f64::min);
-    for r in rects.iter_mut().chain(groups.iter_mut().map(|g| &mut g.0)) {
-        r.x -= min_x;
-        r.y -= min_y;
-    }
-
-    // Edges. Each side of a node spreads its edges by where their next point is.
-    let next = |i: usize| chain[i].first().copied().unwrap_or(lay[i].1);
-    let prev = |i: usize| chain[i].last().copied().unwrap_or(lay[i].0);
-    let mut side_slots: BTreeMap<(usize, bool), Vec<(f64, usize)>> = BTreeMap::new(); // (node, leaving) -> (other cross centre, edge)
-    let centre = |r: &Rect| if down { r.x + r.w / 2.0 } else { r.y + r.h / 2.0 };
-    for (i, &(a, b)) in lay.iter().enumerate() {
-        side_slots.entry((a, true)).or_default().push((centre(&rects[next(i)]), i));
-        side_slots.entry((b, false)).or_default().push((centre(&rects[prev(i)]), i));
-    }
-    // Edges that arrive at one node on one side, in one tone and style, meet just
-    // before it and share one arrowhead: they are one slot. The first of them
-    // draws the shared run and the head; the others end where they meet it.
-    let orth = g.routing == Some(Routing::Orthogonal);
-    let arrives = |i: usize, (v, leaving): (usize, bool)| if forward[i] { !leaving && lay[i].1 == v } else { leaving && lay[i].0 == v };
-    let mut attach: BTreeMap<(usize, bool), f64> = BTreeMap::new(); // (edge, at start) -> cross coordinate
-    let mut head = vec![true; g.edges.len()];
-    let mut head_of: Vec<usize> = (0..g.edges.len()).collect(); // the edge that draws an edge's arrowhead
-    // Each side's slots, in order, the stretch of the side they may take, and
-    // whether they are centred and stay put: (node, leaving) -> (lo, hi, [(cross, edges)], pinned).
-    type Side = (f64, f64, Vec<(f64, Vec<usize>)>, bool);
-    let mut sides: BTreeMap<(usize, bool), Side> = BTreeMap::new();
-    for ((v, leaving), list) in side_slots {
-        // Slots: (mean cross of the other ends, edges).
-        let mut slots: Vec<(f64, Vec<usize>)> = vec![];
-        for (c, e) in list {
-            let joins = |s: &(f64, Vec<usize>)| {
-                let f = s.1[0];
-                arrives(e, (v, leaving)) && arrives(f, (v, leaving)) && g.edges[e].tone == g.edges[f].tone && g.edges[e].style == g.edges[f].style
-            };
-            match slots.iter_mut().find(|s| joins(s)) {
-                Some(s) => { s.0 += c; s.1.push(e); }
-                None => slots.push((c, vec![e])),
-            }
-        }
-        for s in slots.iter_mut() {
-            s.0 /= s.1.len() as f64;
-        }
-        slots.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1[0].cmp(&y.1[0])));
-        let (lo, len) = room(g.nodes[v].shape, &rects[v], down);
-        let span = len * 0.76;
-        let k = slots.len();
-        // Routed orthogonally, each end sits level with the point it heads for
-        // where the side allows, so a straight line stays straight; ends keep
-        // their order and SLOT_GAP apart. On a side that only arrowheads meet,
-        // they are centred instead: one in the middle, several spread evenly
-        // about it; the line bends before it, not at the box.
-        // Clear of the corners by a share of the side.
-        let margin = (len * 0.15).max(SLOT_GAP / 2.0);
-        let heads_only = orth && slots.iter().all(|s| s.1.iter().all(|&e| arrives(e, (v, leaving))));
-        let (level, fits) = if heads_only {
-            let step = if k > 1 { ((len - 2.0 * margin) / (k - 1) as f64).min(2.0 * SLOT_GAP) } else { 0.0 };
-            let level: Vec<f64> = (0..k).map(|j| lo + len / 2.0 + (j as f64 - (k - 1) as f64 / 2.0) * step).collect();
-            (level, k == 1 || step >= SLOT_GAP - 0.01)
-        } else {
-            let mut level: Vec<f64> = slots.iter().map(|s| s.0.clamp(lo + margin, lo + len - margin)).collect();
-            for j in 1..k {
-                level[j] = level[j].max(level[j - 1] + SLOT_GAP);
-            }
-            for j in (0..k).rev() {
-                let cap = if j + 1 < k { level[j + 1] - SLOT_GAP } else { lo + len - margin };
-                level[j] = level[j].min(cap);
-            }
-            let fits = level.first().is_none_or(|f| *f >= lo + margin - 0.01);
-            (level, fits)
-        };
-        // To stay level with what it heads for, an end may come nearer a corner.
-        let near = margin.min(CORNER_ROOM);
-        let side = sides.entry((v, leaving)).or_insert((lo + near, lo + len - near, vec![], heads_only));
-        for (j, (_, es)) in slots.into_iter().enumerate() {
-            let es_head = es[0];
-            let at = if orth && fits { level[j] } else if k == 1 { lo + len / 2.0 } else { lo + (len - span) / 2.0 + span * j as f64 / (k - 1) as f64 };
-            side.2.push((at, es.clone()));
-            for (n, e) in es.into_iter().enumerate() {
-                attach.insert((e, leaving), at);
-                if n > 0 {
-                    head[e] = false;
-                    head_of[e] = es_head;
-                }
-            }
-        }
-    }
-    let pt = |main: f64, cross: f64| if down { (cross, main) } else { (main, cross) };
-    let shift = if down { min_y } else { min_x };
-    let layer_lead = |l: usize| start[l] - shift;
-    let layer_tail = |l: usize| start[l] + extent[l] - shift;
-    let lead = |r: &Rect| if down { r.y } else { r.x };
-    let tail = |r: &Rect| if down { r.y + r.h } else { r.x + r.w };
-    // Each edge as points along it: (main, cross, flat). The arrowhead's end
-    // stops 2 short of its box. Straight to the end of the source's layer, and
-    // from the start of the target's: a neighbour there may be wider than either
-    // end. A waypoint in a node layer is a straight run along the layer, clear of
-    // the nodes there; a label's waypoint is a point the curve passes with a
-    // slope, or, routed orthogonally, a straight run under the label.
+    let mut ends = attach(g, &lays, &rects, axes, orth);
     if orth {
-        // A long edge runs level where it can: each point where it passes a layer
-        // moves level with the one before it, then with the one after, when
-        // nothing else in that layer is in the way, a label's point and its label too.
-        // Clear of everything else in its layer; and a point of an edge in no
-        // group stays out of every group's box, one in a group stays inside its own.
-        let free = |rects: &[Rect], v: usize, c: f64| {
-            let r = &rects[v];
-            let (lo, hi) = if down { (c - r.w / 2.0, c + r.w / 2.0) } else { (c - r.h / 2.0, c + r.h / 2.0) };
-            let (m0, m1) = if down { (r.y, r.y + r.h) } else { (r.x, r.x + r.w) };
-            let clear = (0..all).filter(|&u| u != v && layer[u] == layer[v]).all(|u| {
-                let o = &rects[u];
-                let (a, b) = if down { (o.x, o.x + o.w) } else { (o.y, o.y + o.h) };
-                b + GAP_CROSS / 2.0 <= lo || hi + GAP_CROSS / 2.0 <= a
-            });
-            clear && g.groups.iter().zip(&groups).all(|(gr, (b, ..))| {
-                let (a0, a1) = if down { (b.x, b.x + b.w) } else { (b.y, b.y + b.h) };
-                let (n0, n1) = if down { (b.y, b.y + b.h) } else { (b.x, b.x + b.w) };
-                if group[v] == Some(gr.id.as_str()) {
-                    a0 + GROUP_PAD + title_room <= lo + 0.01 && hi <= a1 - GROUP_PAD + 0.01
-                } else {
-                    n1 <= m0 || m1 <= n0 || a1 + GAP_CROSS / 2.0 <= lo || hi + GAP_CROSS / 2.0 <= a0
-                }
-            })
-        };
-        let set = |r: &mut Rect, c: f64| if down { r.x = c - r.w / 2.0 } else { r.y = c - r.h / 2.0 };
-        // Edges go one at a time, so one can be in the way of another only
-        // until its own turn: the pass runs again while anything still moves.
-        for _ in 0..4 {
-            let before: Vec<f64> = rects.iter().map(centre).collect();
-            for i in 0..g.edges.len() {
-                let ends = [attach[&(i, true)], attach[&(i, false)]];
-                for backward in [false, true] {
-                    let mut order = chain[i].clone();
-                    if backward { order.reverse(); }
-                    let mut want = ends[backward as usize];
-                    for v in order {
-                        if free(&rects, v, want) {
-                            set(&mut rects[v], want);
-                        }
-                        want = centre(&rects[v]);
-                    }
-                }
-            }
-            if rects.iter().map(centre).zip(&before).all(|(a, b)| (a - *b).abs() < 0.01) {
-                break;
-            }
-        }
-        // An edge whose two ends are nearly level is made level, ends and all,
-        // where the sides and the layers allow: no step of a pixel or two.
-        let slot_of = |sides: &BTreeMap<(usize, bool), Side>, i: usize, leaving: bool| {
-            let key = (if leaving { lay[i].0 } else { lay[i].1 }, leaving);
-            let j = sides[&key].2.iter().position(|s| s.1.contains(&i)).expect("every end has a slot");
-            (key, j)
-        };
-        let may_take = |sides: &BTreeMap<(usize, bool), Side>, (key, j): ((usize, bool), usize), c: f64| {
-            let (lo, hi, slots, pinned) = &sides[&key];
-            // A centred arrowhead moves off the middle only by less than a step, to
-            // save its line one; other ends move freely.
-            if *pinned && (c - slots[j].0).abs() >= JOG {
-                return false;
-            }
-            slots[j].1.len() == 1 && *lo - 0.01 <= c && c <= *hi + 0.01
-                && (j == 0 || c >= slots[j - 1].0 + SLOT_GAP) && (j + 1 == slots.len() || c <= slots[j + 1].0 - SLOT_GAP)
-        };
-        for i in 0..g.edges.len() {
-            let (c0, c1) = (attach[&(i, true)], attach[&(i, false)]);
-            let (s0, s1) = (slot_of(&sides, i, true), slot_of(&sides, i, false));
-            // An end off the point next to it, where that point cannot move: the
-            // end moves level with it, where its side has room.
-            for (s, leaving) in [(s0, true), (s1, false)] {
-                let c = attach[&(i, leaving)];
-                let next = if leaving { chain[i].first() } else { chain[i].last() };
-                let Some(n) = next.map(|&v| centre(&rects[v])) else { continue };
-                if (c - n).abs() > 0.01 && may_take(&sides, s, n) {
-                    sides.get_mut(&s.0).expect("slot").2[s.1].0 = n;
-                    attach.insert((i, leaving), n);
-                }
-            }
-            if (c0 - c1).abs() >= JOG || (c0 - c1).abs() < 0.01 {
-                continue;
-            }
-            for c in [c1, c0, (c0 + c1) / 2.0] {
-                let along = chain[i].iter().all(|&v| free(&rects, v, c));
-                if along && may_take(&sides, s0, c) && may_take(&sides, s1, c) {
-                    for (s, leaving) in [(s0, true), (s1, false)] {
-                        sides.get_mut(&s.0).expect("slot").2[s.1].0 = c;
-                        attach.insert((i, leaving), c);
-                    }
-                    for &v in &chain[i] {
-                        set(&mut rects[v], c);
-                    }
-                    break;
-                }
-            }
-        }
-        // Two edges that swap lines in one gap: one turns from line p to line q,
-        // the other from q to p. Whichever turns first runs along the other's
-        // line until the other turns, so no order of lanes keeps them apart.
-        // One of the four lines moves a lane's width off its partner, where it
-        // can: an end along its side, else a waypoint in its layer. The turns
-        // then have one order that works, and the two lines that share the gap
-        // run side by side, a lane apart.
-        // Each edge's lines, one per layer it touches: (layer, owner), where the
-        // owner is an end, Err(leaving), or a waypoint, Ok(v).
-        let lines = |rects: &[Rect], attach: &BTreeMap<(usize, bool), f64>, i: usize| -> Vec<(usize, Result<usize, bool>, f64)> {
-            let mut out = vec![(layer[lay[i].0], Err(true), attach[&(i, true)])];
-            out.extend(chain[i].iter().map(|&v| (layer[v], Ok(v), centre(&rects[v]))));
-            if head[i] {
-                out.push((layer[lay[i].1], Err(false), attach[&(i, false)]));
-            }
-            out
-        };
-        for _ in 0..4 {
-            let mut moved = false;
-            'pairs: for i in 0..g.edges.len() {
-                for k in i + 1..g.edges.len() {
-                    let (li, lk) = (lines(&rects, &attach, i), lines(&rects, &attach, k));
-                    for a in li.windows(2) {
-                        let Some(b) = lk.windows(2).find(|b| b[0].0 == a[0].0) else { continue };
-                        let same = |x: f64, y: f64| (x - y).abs() < 0.5;
-                        if (a[0].2 - a[1].2).abs() <= 0.01 || !same(a[0].2, b[1].2) || !same(a[1].2, b[0].2) {
-                            continue;
-                        }
-                        // Ends first, then waypoints; each a lane to either side of its partner.
-                        let mut tries = vec![(i, a[0], b[1].2), (k, b[1], a[0].2), (i, a[1], b[0].2), (k, b[0], a[1].2)];
-                        tries.sort_by_key(|t| t.1.1.is_ok());
-                        for (e, (_, owner, _), partner) in tries {
-                            for c in [partner - LANE, partner + LANE] {
-                                match owner {
-                                    Err(leaving) => {
-                                        let s = slot_of(&sides, e, leaving);
-                                        if may_take(&sides, s, c) {
-                                            sides.get_mut(&s.0).expect("slot").2[s.1].0 = c;
-                                            attach.insert((e, leaving), c);
-                                            moved = true;
-                                            break 'pairs;
-                                        }
-                                    }
-                                    Ok(v) => {
-                                        if free(&rects, v, c) {
-                                            set(&mut rects[v], c);
-                                            moved = true;
-                                            break 'pairs;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            if !moved { break; }
-        }
+        let clear = Clear { g, v: &v, rows: &rows, groups: &groups, axes, title_room };
+        level_waypoints(&clear, &lays, &ends, &mut rects);
+        level_ends(&clear, &lays, &mut ends, &mut rects);
+        untangle(&clear, &lays, &mut ends, &mut rects);
     }
-    let mut paths: Vec<Vec<(f64, f64, bool)>> = vec![];
-    for i in 0..g.edges.len() {
-        let (a, b) = lay[i];
-        let (ra, rb) = (&rects[a], &rects[b]);
-        let (c0, c1) = (attach[&(i, true)], attach[&(i, false)]);
-        let (begin, end) = if forward[i] { (tail(ra), lead(rb) - 2.0) } else { (tail(ra) + 2.0, lead(rb)) };
-        // Routed orthogonally the turns keep clear of the boxes themselves.
-        let out = if orth { begin } else { tail(ra) + STUB };
-        let mut pts = vec![(begin, c0, true), (out.max(layer_tail(layer[a])), c0, true)];
-        for &v in &chain[i] {
-            let r = &rects[v];
-            if layer[v] % 2 == 1 && !orth {
-                pts.push(((lead(r) + tail(r)) / 2.0, centre(r), false));
-            } else {
-                pts.push((lead(r), centre(r), true));
-                if tail(r) > lead(r) {
-                    pts.push((tail(r), centre(r), true));
-                }
-            }
-        }
-        let into = if orth { end } else { end - STUB };
-        pts.push((into.min(layer_lead(layer[b])), c1, true));
-        pts.push((end, c1, true));
-        if !head[i] {
-            if forward[i] { pts.pop(); } else { pts.remove(0); }
-        }
-        paths.push(pts);
-    }
-
-    // Orthogonal: every change of cross position is a turn in the gap between two
-    // layers, and the turns in one gap each get a lane of their own, so parallel
-    // lines never run on top of each other. An edge that shares an arrowhead
-    // turns onto the shared line in the lane of the edge that draws it, so the
-    // two join like branches; it is not given a lane of its own.
-    let mut lane: BTreeMap<(usize, usize), f64> = BTreeMap::new(); // (edge, point it leaves) -> main of its turn
-    let mut short = vec![0.0f64; count];
-    // The turn onto the shared line: (edge, point it leaves), for an edge with a
-    // head and for one without, which has one point fewer at that end.
-    let join = |i: usize| -> usize {
-        let n = paths[i].len();
-        match (forward[i], head[i]) { (true, true) => n - 3, (true, false) => n - 2, (false, true) => 1, (false, false) => 0 }
+    let paths = points(&v, &lays, &ends, &rects, &gaps, axes, orth);
+    let (polys, short) = if orth {
+        let (lane, short) = lanes(&lays, &ends, &paths, &gaps);
+        (Some(polylines(&lays, &ends, &paths, &lane)), short)
+    } else {
+        (None, steepness(&paths, &gaps))
     };
+    let edges = laid_edges(g, &lays, &ends, &rects, &paths, polys.as_deref(), axes);
 
-    if orth {
-        let gap_after = |m: f64| (0..count).rev().find(|l| layer_lead(*l) <= m + 0.01).unwrap_or(0);
-        let turns_at = |i: usize, j: usize| (paths[i][j].1 - paths[i][j + 1].1).abs() > 0.01;
-        let follows = |i: usize| !head[i] && turns_at(i, join(i)) && turns_at(head_of[i], join(head_of[i]));
-        let mut turns: BTreeMap<usize, Vec<(f64, usize, usize)>> = BTreeMap::new(); // gap -> (mid cross, edge, point)
-        for (i, pts) in paths.iter().enumerate() {
-            for j in 0..pts.len() - 1 {
-                if turns_at(i, j) && !(follows(i) && j == join(i)) {
-                    turns.entry(gap_after(pts[j].0)).or_default().push(((pts[j].1 + pts[j + 1].1) / 2.0, i, j));
-                }
-            }
-        }
-        for (l, mut list) in turns {
-            // Nested turns that head the same way cross unless the outer one
-            // turns first: of those heading toward smaller cross positions,
-            // the one that starts nearest that side; of those heading the
-            // other way, the one that starts nearest the other side. Turns
-            // that head opposite ways and overlap cross once in any order.
-            let key = |&(_, i, j): &(f64, usize, usize)| {
-                let (from, to) = (paths[i][j].1, paths[i][j + 1].1);
-                if to < from { from } else { -from }
-            };
-            list.sort_by(|x, y| key(x).total_cmp(&key(y)).then(x.1.cmp(&y.1)));
-            // A turn that leaves the line another turn arrives on goes first, so
-            // the two never run along that line together: a stable order that
-            // keeps to those constraints, by mid cross otherwise.
-            // A head's turn also stands for the turns of the edges that join it, in its lane.
-            // In layout order an edge's own line comes before the shared one when
-            // it runs forward, and after it when drawn back.
-            let joining = |i: usize, j: usize, fwd: bool| -> Vec<f64> {
-                if !(head[i] && j == join(i)) {
-                    return vec![];
-                }
-                (0..g.edges.len()).filter(|&o| o != i && head_of[o] == i && follows(o) && forward[o] == fwd)
-                    .map(|o| if fwd { paths[o][join(o)].1 } else { paths[o][join(o) + 1].1 }).collect()
-            };
-            let froms = |&(_, i, j): &(f64, usize, usize)| -> Vec<f64> {
-                let mut f = vec![paths[i][j].1];
-                f.extend(joining(i, j, true));
-                f
-            };
-            let tos = |&(_, i, j): &(f64, usize, usize)| -> Vec<f64> {
-                let mut t = vec![paths[i][j + 1].1];
-                t.extend(joining(i, j, false));
-                t
-            };
-            let before = |a: &(f64, usize, usize), b: &(f64, usize, usize)| froms(a).iter().any(|f| tos(b).iter().any(|t| (f - t).abs() < 0.5));
-            let mut ordered = vec![];
-            while !list.is_empty() {
-                let k = (0..list.len()).find(|&k| !list.iter().enumerate().any(|(m, o)| m != k && before(o, &list[k]) && !before(&list[k], o))).unwrap_or(0);
-                ordered.push(list.remove(k));
-            }
-            let list = ordered;
-            // Room for an arrowhead after the last lane where one arrives, and
-            // before the first where one leaves (an edge drawn back).
-            let into = list.iter().any(|&(_, i, j)| head[i] && forward[i] && j == join(i));
-            let out_of = list.iter().any(|&(_, i, j)| head[i] && !forward[i] && j == join(i));
-            let lo = layer_tail(l) + if out_of { LANE_HEAD } else { LANE_END };
-            let hi = layer_lead(l + 1) - if into { LANE_HEAD } else { LANE_END };
-            // Turns that can never touch share a lane: one whose stretch across
-            // the arrows, the lines of the edges that join it included, keeps a
-            // lane's width clear of another's, as far as two lanes are apart. Each takes the lane after the last of
-            // those it could touch that came before it, so the order holds
-            // wherever it matters, and a fan's two outer turns sit level.
-            let span = |t: &(f64, usize, usize)| {
-                let all: Vec<f64> = froms(t).into_iter().chain(tos(t)).collect();
-                (all.iter().copied().fold(f64::INFINITY, f64::min), all.iter().copied().fold(f64::NEG_INFINITY, f64::max))
-            };
-            let spans: Vec<(f64, f64)> = list.iter().map(span).collect();
-            let mut at_lane: Vec<usize> = vec![];
-            for k in 0..list.len() {
-                let (a0, a1) = spans[k];
-                let after = (0..k).filter(|&m| { let (b0, b1) = spans[m]; a0 < b1 + LANE - 0.01 && b0 < a1 + LANE - 0.01 }).map(|m| at_lane[m] + 1).max().unwrap_or(0);
-                at_lane.push(after);
-            }
-            let n = at_lane.iter().max().map_or(0, |m| m + 1);
-            let want = (n - 1) as f64 * LANE;
-            short[l] = want - (hi - lo);
-            for ((_, i, j), k) in list.into_iter().zip(at_lane) {
-                let at = if n == 1 || hi - lo < want { (lo + hi) / 2.0 - want / 2.0 + LANE * k as f64 } else { lo + (hi - lo) * k as f64 / (n - 1) as f64 };
-                lane.insert((i, j), at);
-            }
-        }
-        for (i, &h) in head_of.iter().enumerate() {
-            if follows(i) {
-                lane.insert((i, join(i)), lane[&(h, join(h))]);
-            }
-        }
-    }
-
-    // Curved: a gap is widened until no piece of curve across it is steeper
-    // than STEEP, so edges that converge on one arrowhead, or fan out of one
-    // box, spread out gently instead of bunching where they meet.
-    if !orth {
-        let gap_of = |m: f64| (0..count).rev().find(|l| layer_lead(*l) <= m + 0.01).unwrap_or(0);
-        for pts in &paths {
-            for w in pts.windows(2) {
-                let (dm, dc) = (w[1].0 - w[0].0, (w[1].1 - w[0].1).abs());
-                if dm > 0.01 && dc > 0.01 {
-                    let l = gap_of(w[0].0);
-                    short[l] = short[l].max(dc / STEEP - dm);
-                }
-            }
-        }
-    }
-
-    // A point on a polyline, off its rounded corners.
-    let on_straight = |poly: &[(f64, f64)], p: (f64, f64)| -> bool {
-        let len = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() + (a.1 - b.1).abs();
-        let radius = |k: usize| if k == 0 || k + 1 == poly.len() { 0.0 } else { CORNER.min(len(poly[k - 1], poly[k]) / 2.0).min(len(poly[k], poly[k + 1]) / 2.0) };
-        (1..poly.len()).any(|k| {
-            let (a, b) = (poly[k - 1], poly[k]);
-            let l = len(a, b);
-            let on = (a.0.min(b.0) - 0.01..=a.0.max(b.0) + 0.01).contains(&p.0) && (a.1.min(b.1) - 0.01..=a.1.max(b.1) + 0.01).contains(&p.1);
-            let from_a = len(a, p);
-            on && from_a >= radius(k - 1) - 0.01 && l - from_a >= radius(k) - 0.01
-        })
-    };
-    // Routed orthogonally, each edge as a polyline: (main, cross) corners.
-    let mut polys: Vec<Vec<(f64, f64)>> = vec![];
-    if orth {
-        for (i, pts) in paths.iter().enumerate() {
-            let mut verts: Vec<(f64, f64)> = vec![(pts[0].0, pts[0].1)];
-            for j in 0..pts.len() - 1 {
-                let (p, q) = (pts[j], pts[j + 1]);
-                if let Some(&x) = lane.get(&(i, j)) {
-                    verts.push((x, p.1));
-                    verts.push((x, q.1));
-                }
-                verts.push((q.0, q.1));
-            }
-            verts.dedup_by(|a, b| (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01);
-            polys.push(verts);
-        }
-        // An edge without a head stops one corner past the first point where it
-        // meets the last stretch of the edge that draws its head: from the turn
-        // onto the shared line on. Lines that share one arrowhead join; they do
-        // not run on top of each other, where dashes would not line up.
-        for i in 0..g.edges.len() {
-            if head[i] {
-                continue;
-            }
-            let h = head_of[i];
-            // The head's last stretch, near the box: past (or, drawn back, before) its last turn.
-            let from = paths[h][join(h)].0;
-            let theirs: Vec<((f64, f64), (f64, f64))> = polys[h].windows(2).map(|w| (w[0], w[1]))
-                .filter(|(a, b)| if forward[i] { a.0.min(b.0) >= from - 0.01 } else { a.0.max(b.0) <= paths[h][join(h) + 1].0 + 0.01 }).collect();
-            // Walk the edge from its far end toward the shared one.
-            let mut mine = polys[i].clone();
-            if !forward[i] { mine.reverse(); }
-            let meet = |a: (f64, f64), b: (f64, f64)| -> Option<f64> {
-                // The least share of a -> b at which it touches one of theirs.
-                let len = (b.0 - a.0).abs() + (b.1 - a.1).abs();
-                if len < 0.01 { return None; }
-                let at = |t: f64| (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
-                let on = |p: (f64, f64), r: &((f64, f64), (f64, f64))| r.0.0.min(r.1.0) - 0.01 <= p.0 && p.0 <= r.0.0.max(r.1.0) + 0.01 && r.0.1.min(r.1.1) - 0.01 <= p.1 && p.1 <= r.0.1.max(r.1.1) + 0.01;
-                let mut best: Option<f64> = None;
-                for r in &theirs {
-                    // Candidates: the start of a -> b, the ends of theirs, and a crossing.
-                    let mut ts = vec![0.0, 1.0];
-                    for q in [r.0, r.1] {
-                        ts.push(if (b.0 - a.0).abs() > 0.01 { (q.0 - a.0) / (b.0 - a.0) } else { (q.1 - a.1) / (b.1 - a.1) });
-                    }
-                    ts.push(if (b.0 - a.0).abs() > 0.01 { (r.0.0 - a.0) / (b.0 - a.0) } else { (r.0.1 - a.1) / (b.1 - a.1) });
-                    for t in ts {
-                        if (-0.0001..=1.0001).contains(&t) && on(at(t), r) && best.is_none_or(|x| t < x) {
-                            best = Some(t.clamp(0.0, 1.0));
-                        }
-                    }
-                }
-                best
-            };
-            let mut cut = None;
-            for k in 1..mine.len() {
-                if let Some(t) = meet(mine[k - 1], mine[k]) {
-                    cut = Some((k, t));
-                    break;
-                }
-            }
-            let Some((k, t)) = cut else { continue };
-            let (a, b) = (mine[k - 1], mine[k]);
-            let touch = (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
-            // Up to one corner further along its own way, ending on a straight
-            // stretch of the head's line, not in its rounded corner.
-            let along = |ext: f64| -> Vec<(f64, f64)> {
-                let mut out: Vec<(f64, f64)> = mine[..k].to_vec();
-                let mut p = touch;
-                out.push(p);
-                let mut left = ext;
-                for &q in &mine[k..] {
-                    let d = (q.0 - p.0).abs() + (q.1 - p.1).abs();
-                    if d >= left {
-                        let f = left / d.max(1e-9);
-                        out.push((p.0 + (q.0 - p.0) * f, p.1 + (q.1 - p.1) * f));
-                        break;
-                    }
-                    out.push(q);
-                    left -= d;
-                    p = q;
-                }
-                out
-            };
-            // One corner, or less; else past the head's corner, up to three.
-            let tries = (0..=12).rev().chain(13..=36).map(|step| CORNER * step as f64 / 12.0);
-            let mut out = along(CORNER);
-            for ext in tries {
-                let tried = along(ext);
-                if on_straight(&polys[h], tried[tried.len() - 1]) {
-                    out = tried;
-                    break;
-                }
-            }
-            out.dedup_by(|a, b| (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01);
-            if !forward[i] { out.reverse(); }
-            if out.len() >= 2 {
-                polys[i] = out;
-            }
-        }
-    }
-    // Level to the last bit, so a run is a run.
-    for verts in polys.iter_mut() {
-        for k in 1..verts.len() {
-            let p = verts[k - 1];
-            if (verts[k].0 - p.0).abs() < 0.01 { verts[k].0 = p.0; }
-            if (verts[k].1 - p.1).abs() < 0.01 { verts[k].1 = p.1; }
-        }
-    }
-    let mut edges = vec![];
-    for (i, e) in g.edges.iter().enumerate() {
-        let pts = &paths[i];
-        let mut curves = vec![];
-        if orth {
-            // The corners of the polyline, each rounded with a quarter circle.
-            let verts = &polys[i];
-            let len = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() + (a.1 - b.1).abs();
-            let mut at = verts[0];
-            for k in 1..verts.len() {
-                let (v, next) = (verts[k], verts.get(k + 1).copied());
-                let unit = |a: (f64, f64), b: (f64, f64)| { let d = len(a, b).max(1e-9); ((b.0 - a.0) / d, (b.1 - a.1) / d) };
-                let d1 = unit(verts[k - 1], v);
-                let turn = next.map(|nx| (unit(v, nx), nx)).filter(|(d2, _)| (d2.0 - d1.0).abs() + (d2.1 - d1.1).abs() > 0.01);
-                match turn {
-                    Some((d2, nx)) => {
-                        let r = CORNER.min(len(verts[k - 1], v) / 2.0).min(len(v, nx) / 2.0);
-                        let s0 = (v.0 - d1.0 * r, v.1 - d1.1 * r);
-                        let e0 = (v.0 + d2.0 * r, v.1 + d2.1 * r);
-                        if len(at, s0) > 0.01 {
-                            curves.push([at, at, s0, s0]);
-                        }
-                        let k4 = 0.5523 * r;
-                        curves.push([s0, (s0.0 + d1.0 * k4, s0.1 + d1.1 * k4), (e0.0 - d2.0 * k4, e0.1 - d2.1 * k4), e0]);
-                        at = e0;
-                    }
-                    None => {
-                        if len(at, v) > 0.01 {
-                            curves.push([at, at, v, v]);
-                        }
-                        at = v;
-                    }
-                }
-            }
-            for c in curves.iter_mut() {
-                for q in c.iter_mut() {
-                    *q = pt(q.0, q.1);
-                }
-            }
-        } else {
-            // Monotone slopes: none where the path turns back, else the harmonic
-            // mean of the two sides, so the curve never overshoots its points.
-            let slope = |j: usize| -> f64 {
-                if pts[j].2 {
-                    return 0.0;
-                }
-                let (p, m, q) = (pts[j - 1], pts[j], pts[j + 1]);
-                let (d1, d2) = ((m.1 - p.1) / (m.0 - p.0).max(0.01), (q.1 - m.1) / (q.0 - m.0).max(0.01));
-                if d1 * d2 <= 0.0 { 0.0 } else { 2.0 / (1.0 / d1 + 1.0 / d2) }
-            };
-            for j in 0..pts.len() - 1 {
-                let (p, q) = (pts[j], pts[j + 1]);
-                if q.0 - p.0 < 0.01 {
-                    continue;
-                }
-                // Each control point a third of the way along the main axis, so
-                // the curve never doubles back.
-                let k = (q.0 - p.0) / 3.0;
-                let (sp, sq) = (slope(j), slope(j + 1));
-                curves.push([pt(p.0, p.1), pt(p.0 + k, p.1 + sp * k), pt(q.0 - k, q.1 - sq * k), pt(q.0, q.1)]);
-            }
-        }
-        let mid = match label_at[i] {
-            Some(v) => { let r = &rects[v]; (r.x + r.w / 2.0, r.y + r.h / 2.0) }
-            None => {
-                let p = curves[curves.len() / 2];
-                ((p[0].0 + 3.0 * p[1].0 + 3.0 * p[2].0 + p[3].0) / 8.0, (p[0].1 + 3.0 * p[1].1 + 3.0 * p[2].1 + p[3].1) / 8.0)
-            }
-        };
-        if !forward[i] {
-            curves.reverse();
-            for c in curves.iter_mut() {
-                c.reverse();
-            }
-        }
-        // The ends meet the outline, not the box around it: the straight run at
-        // each goes on along the arrows, to the outline.
-        let main_of = |p: (f64, f64)| if down { p.1 } else { p.0 };
-        let cross_of = |p: (f64, f64)| if down { p.0 } else { p.1 };
-        let to_outline = |v: usize, p: (f64, f64)| {
-            let r = &rects[v];
-            let d = inset(g.nodes[v].shape, r, down, cross_of(p));
-            let mid = if down { r.y + r.h / 2.0 } else { r.x + r.w / 2.0 };
-            let d = if main_of(p) < mid { d } else { -d };
-            if down { (p.0, p.1 + d) } else { (p.0 + d, p.1) }
-        };
-        // A pixel or more is a run of its own; less moves the end of the run
-        // there, which is straight along the arrows (a piece too short to see
-        // would turn the arrowhead any way).
-        let far = |p: (f64, f64), q: (f64, f64)| (p.0 - q.0).abs() + (p.1 - q.1).abs() >= 1.0;
-        let (from, to) = ends[i];
-        let p = curves[0][0];
-        let q = to_outline(from, p);
-        if far(p, q) {
-            curves.insert(0, [q, q, p, p]);
-        } else {
-            let c = &mut curves[0];
-            if c[1] == c[0] { c[1] = q; }
-            c[0] = q;
-        }
-        if head[i] {
-            let n = curves.len() - 1;
-            let p = curves[n][3];
-            let q = to_outline(to, p);
-            if far(p, q) {
-                curves.push([p, p, q, q]);
-            } else {
-                let c = &mut curves[n];
-                if c[2] == c[3] { c[2] = q; }
-                c[3] = q;
-            }
-        }
-        edges.push(LaidEdge { curves, label: e.label.clone().map(|l| (mid.0, mid.1, l)), tone: e.tone, style: e.style, head: head[i] });
-    }
-
-    // The extent, edges and labels included.
-    rects.truncate(real);
-    let mut w = rects.iter().map(|r| r.x + r.w).chain(groups.iter().map(|g| g.0.x + g.0.w)).fold(0.0, f64::max);
-    let mut h = rects.iter().map(|r| r.y + r.h).chain(groups.iter().map(|g| g.0.y + g.0.h)).fold(0.0, f64::max);
-    for e in &edges {
-        for c in &e.curves {
-            for p in c {
-                w = w.max(p.0);
-                h = h.max(p.1);
-            }
-        }
-        if let Some((x, y, l)) = &e.label {
-            let (lw, lh) = label_size(l);
-            w = w.max(x + lw / 2.0);
-            h = h.max(y + lh / 2.0);
-        }
-    }
+    rects.truncate(v.real);
+    let (w, h) = extent(&rects, &groups, &edges);
     let nodes = g.nodes.iter().cloned().zip(rects).map(|(n, r)| (r, n)).collect();
     Ok((Laid { w, h, nodes, groups, edges }, short))
 }
