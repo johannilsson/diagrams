@@ -26,24 +26,24 @@ text{fill:var(--ink)}.note,.foot{fill-opacity:.72}.tag{fill-opacity:.6;font-weig
 </defs>
 <text class="title" x="16" y="28" font-size="15" text-anchor="start">Before</text>
 <rect class="grp t-plain" x="16" y="47" width="206.4" height="406" rx="10"/>
-<path class="edge t-bad" d="M165 126.4 C165 126.4 210.4 126.4 210.4 126.4 C210.4 126.4 242.4 126.4 242.4 126.4 C242.4 126.4 247.4 126.4 247.4 126.4 C250.2 126.4 252.4 128.6 252.4 131.3 C252.4 131.3 252.4 232.5 252.4 232.5 C252.4 235.8 255.1 238.5 258.4 238.5 C258.4 238.5 272.4 238.5 272.4 238.5" marker-end="url(#a-bad)"/>
-<path class="edge t-bad" d="M175.1 191.4 C175.1 191.4 210.4 191.4 210.4 191.4 C210.4 191.4 242.4 191.4 242.4 191.4 C242.4 191.4 249.4 191.4 249.4 191.4 C251.1 191.4 252.4 192.7 252.4 194.4 C252.4 194.4 252.4 197.4 252.4 197.4"/>
-<path class="edge t-bad" d="M160.7 238.5 C160.7 238.5 210.4 238.5 210.4 238.5 C210.4 238.5 242.4 238.5 242.4 238.5 C242.4 238.5 252.4 238.5 252.4 238.5 C252.4 238.5 258.4 238.5 258.4 238.5"/>
-<path class="edge t-bad" d="M171.8 285.7 C171.8 285.7 210.4 285.7 210.4 285.7 C210.4 285.7 242.4 285.7 242.4 285.7 C242.4 285.7 247.4 285.7 247.4 285.7 C250.2 285.7 252.4 283.4 252.4 280.7 C252.4 280.7 252.4 241.5 252.4 241.5 C252.4 239.8 253.7 238.5 255.4 238.5 C255.4 238.5 258.4 238.5 258.4 238.5"/>
-<path class="edge t-bad" d="M178.2 350.7 C178.2 350.7 210.4 350.7 210.4 350.7 C210.4 350.7 242.4 350.7 242.4 350.7 C242.4 350.7 247.4 350.7 247.4 350.7 C250.2 350.7 252.4 348.4 252.4 345.7 C252.4 345.7 252.4 241.5 252.4 241.5 C252.4 239.8 253.7 238.5 255.4 238.5 C255.4 238.5 258.4 238.5 258.4 238.5"/>
-<rect class="box t-bad" x="73.4" y="83" width="91.6" height="51" rx="6"/>
+<path class="edge t-bad" d="M210.4 126.4 C210.4 126.4 242.4 126.4 242.4 126.4 C242.4 126.4 247.4 126.4 247.4 126.4 C250.2 126.4 252.4 128.6 252.4 131.3 C252.4 131.3 252.4 232.5 252.4 232.5 C252.4 235.8 255.1 238.5 258.4 238.5 C258.4 238.5 272.4 238.5 272.4 238.5" marker-end="url(#a-bad)"/>
+<path class="edge t-bad" d="M210.4 191.4 C210.4 191.4 242.4 191.4 242.4 191.4 C242.4 191.4 249.4 191.4 249.4 191.4 C251.1 191.4 252.4 192.7 252.4 194.4 C252.4 194.4 252.4 197.4 252.4 197.4"/>
+<path class="edge t-bad" d="M210.4 238.5 C210.4 238.5 242.4 238.5 242.4 238.5 C242.4 238.5 252.4 238.5 252.4 238.5 C252.4 238.5 258.4 238.5 258.4 238.5"/>
+<path class="edge t-bad" d="M210.4 285.7 C210.4 285.7 242.4 285.7 242.4 285.7 C242.4 285.7 247.4 285.7 247.4 285.7 C250.2 285.7 252.4 283.4 252.4 280.7 C252.4 280.7 252.4 241.5 252.4 241.5 C252.4 239.8 253.7 238.5 255.4 238.5 C255.4 238.5 258.4 238.5 258.4 238.5"/>
+<path class="edge t-bad" d="M210.4 350.7 C210.4 350.7 242.4 350.7 242.4 350.7 C242.4 350.7 247.4 350.7 247.4 350.7 C250.2 350.7 252.4 348.4 252.4 345.7 C252.4 345.7 252.4 241.5 252.4 241.5 C252.4 239.8 253.7 238.5 255.4 238.5 C255.4 238.5 258.4 238.5 258.4 238.5"/>
+<rect class="box t-bad" x="28" y="83" width="182.4" height="51" rx="6"/>
 <text class="label" x="119.2" y="103.4" font-size="13" text-anchor="middle">checkout</text>
 <text class="note" x="119.2" y="121.6" font-size="12" text-anchor="middle">cart, totals</text>
-<rect class="box t-bad" x="63.3" y="148" width="111.8" height="51" rx="6"/>
+<rect class="box t-bad" x="28" y="148" width="182.4" height="51" rx="6"/>
 <text class="label" x="119.2" y="168.4" font-size="13" text-anchor="middle">refunds</text>
 <text class="note" x="119.2" y="186.6" font-size="12" text-anchor="middle">partial refunds</text>
-<rect class="box t-bad" x="77.7" y="213" width="83.1" height="51" rx="6"/>
+<rect class="box t-bad" x="28" y="213" width="182.4" height="51" rx="6"/>
 <text class="label" x="119.2" y="233.4" font-size="13" text-anchor="middle">invoices</text>
 <text class="note" x="119.2" y="251.6" font-size="12" text-anchor="middle">PDF, tax</text>
-<rect class="box t-bad" x="66.6" y="278" width="105.3" height="51" rx="6"/>
+<rect class="box t-bad" x="28" y="278" width="182.4" height="51" rx="6"/>
 <text class="label" x="119.2" y="298.4" font-size="13" text-anchor="middle">renewals</text>
 <text class="note" x="119.2" y="316.6" font-size="12" text-anchor="middle">subscriptions</text>
-<rect class="box t-bad" x="60.2" y="343" width="118" height="51" rx="6"/>
+<rect class="box t-bad" x="28" y="343" width="182.4" height="51" rx="6"/>
 <text class="label" x="119.2" y="363.4" font-size="13" text-anchor="middle">admin</text>
 <text class="note" x="119.2" y="381.6" font-size="12" text-anchor="middle">manual charges</text>
 <rect class="box t-muted" x="28" y="408" width="182.4" height="33" rx="6"/>
@@ -58,20 +58,20 @@ text{fill:var(--ink)}.note,.foot{fill-opacity:.72}.tag{fill-opacity:.6;font-weig
 <line class="rule" x1="445.1" y1="16" x2="445.1" y2="483"/>
 <text class="title" x="473.1" y="28" font-size="15" text-anchor="start">After</text>
 <rect class="grp t-plain" x="473.1" y="47" width="233.9" height="211" rx="10"/>
-<path class="edge t-good" d="M684.4 177.5 C684.4 177.5 695.1 177.5 695.1 177.5 C695.1 177.5 727.1 177.5 727.1 177.5 C727.1 177.5 809.2 177.5 809.2 177.5 C809.2 177.5 840.2 177.5 840.2 177.5" marker-end="url(#a-good)"/>
+<path class="edge t-good" d="M695.1 177.5 C695.1 177.5 727.1 177.5 727.1 177.5 C727.1 177.5 809.2 177.5 809.2 177.5 C809.2 177.5 839.2 177.5 839.2 177.5" marker-end="url(#a-good)"/>
 <path class="edge t-accent" d="M695.1 104.5 C695.1 104.5 727.1 104.5 727.1 104.5 C727.1 104.5 809.2 104.5 809.2 104.5 C809.2 104.5 839.2 104.5 839.2 104.5" marker-end="url(#a-accent)"/>
 <rect class="box t-plain" x="485.1" y="83" width="209.9" height="51" rx="6"/>
 <text class="label" x="590.1" y="103.4" font-size="13" text-anchor="middle">checkout, refunds, invoices</text>
 <text class="note" x="590.1" y="121.6" font-size="12" text-anchor="middle">orders, totals</text>
-<rect class="box t-good" x="495.8" y="148" width="188.6" height="51" rx="6"/>
+<rect class="box t-good" x="485.1" y="148" width="209.9" height="51" rx="6"/>
 <text class="label" x="590.1" y="168.4" font-size="13" text-anchor="middle">payments</text>
 <text class="note" x="590.1" y="186.6" font-size="12" text-anchor="middle">charges, refunds, webhooks</text>
-<rect class="box t-muted" x="498.9" y="213" width="182.4" height="33" rx="6"/>
+<rect class="box t-muted" x="485.1" y="213" width="209.9" height="33" rx="6"/>
 <text class="label" x="590.1" y="233.4" font-size="13" text-anchor="middle">search, catalogue, auth</text>
 <rect class="box t-accent" x="841.2" y="79" width="144.6" height="51" rx="6"/>
 <text class="label" x="913.5" y="99.4" font-size="13" text-anchor="middle">money</text>
 <text class="note" x="913.5" y="117.6" font-size="12" text-anchor="middle">amounts, currencies</text>
-<rect class="box t-plain" x="842.2" y="144" width="142.7" height="67" rx="6"/>
+<rect class="box t-plain" x="841.2" y="144" width="144.6" height="67" rx="6"/>
 <text class="label" x="913.5" y="164.4" font-size="13" text-anchor="middle">payments-sdk</text>
 <text class="note" x="913.5" y="182.6" font-size="12" text-anchor="middle">the provider&apos;s client</text>
 <text class="note" x="913.5" y="198.6" font-size="12" text-anchor="middle">cards, webhooks</text>

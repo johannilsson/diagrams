@@ -359,6 +359,18 @@ fn layout_with(g: &Graph, extra: &[f64]) -> Result<(Laid, Vec<f64>), String> {
     for v in 0..all {
         extent[layer[v]] = extent[layer[v]].max(size[v].0);
     }
+    // Boxes drawn together, in one layer and one group (or in no group), take
+    // the size of the biggest of them along the arrows, so a column (or a row)
+    // of them lines up on both sides, as a person would draw it. It costs no
+    // room: the layer is that size already. A diamond keeps its proportions.
+    let mut together: BTreeMap<(usize, Option<&str>), f64> = BTreeMap::new();
+    for v in (0..real).filter(|&v| g.nodes[v].shape != Shape::Diamond) {
+        let m = together.entry((layer[v], group[v])).or_insert(0.0);
+        *m = m.max(size[v].0);
+    }
+    for v in (0..real).filter(|&v| g.nodes[v].shape != Shape::Diamond) {
+        size[v].0 = together[&(layer[v], group[v])];
+    }
     // An edge passing a layer runs straight along all of it, clear of its nodes.
     for v in real..all {
         if !label_at.contains(&Some(v)) {
@@ -1766,6 +1778,18 @@ mod tests {
                     let m = GAP_CROSS / 2.0;
                     let around = Rect { x: gr.x - m, y: gr.y - m, w: gr.w + 2.0 * m, h: gr.h + 2.0 * m };
                     if member != gr.contains(r) || (!member && around.intersects(r)) { fail(format!("group {j} and node {}", n.id)); }
+                }
+            }
+            // Boxes drawn together, in one layer (one centre along the arrows) and
+            // one group, are one size along the arrows; a diamond keeps its own.
+            let along = |r: &Rect| if g.graph.direction == Direction::Down { (r.y + r.h / 2.0, r.h) } else { (r.x + r.w / 2.0, r.w) };
+            for (i, (r, n)) in l.nodes.iter().enumerate() {
+                for (o, m) in &l.nodes[i + 1..] {
+                    let (same_layer, same_group) = ((along(r).0 - along(o).0).abs() < 0.01, n.group == m.group);
+                    let boxes = n.shape != Shape::Diamond && m.shape != Shape::Diamond;
+                    if same_layer && same_group && boxes && (along(r).1 - along(o).1).abs() > 0.01 {
+                        fail(format!("{} and {} share a layer and a group but not a size", n.id, m.id));
+                    }
                 }
             }
             let labels: Vec<Rect> = l.edges.iter().filter_map(|e| e.label.as_ref().map(|(x, y, t)| label_rect(*x, *y, t))).collect();

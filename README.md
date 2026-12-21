@@ -130,6 +130,9 @@ and drawn back. Within a layer, nodes are ordered to keep edges short.
   between them.
 - Groups then close up: each slides whole toward what it is joined to, as far as the
   nodes, labels and boxes that share its layers allow.
+- Boxes drawn together, in one layer and one group (or both in none), are one size
+  along the arrows: a column of them is one width, a row one height. A diamond keeps
+  its proportions.
 - Nodes packed against each other in a layer move as one block, so a fan of edges
   balances about the node it leaves: the middle branch of three runs straight across,
   and the node sits over it, whatever the widths of the boxes and labels beside it.
