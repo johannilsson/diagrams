@@ -96,6 +96,7 @@ fn the_docs_name_every_key_the_format_takes() {
     for step in ["{ zzz = 1 }", "{ alt = [{ zzz = 1 }] }"] {
         keys.extend(keys_of(&format!("kind = \"sequence\"\ntitle = \"t\"\nedges = [{step}]\n")));
     }
+    keys.extend(keys_of(&format!("{base}edges = [{{ zzz = 1 }}]\n")));
     keys.sort();
     keys.dedup();
     // `id` is the key before `=` in the short form; the docs say so in words.

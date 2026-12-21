@@ -5,8 +5,8 @@
 
 use crate::error::Error;
 use crate::model::{
-    Body, Branch, Diagram, Direction, Edge, Face, Frame, Graph, Group, Kind, Line, LineStyle, Link, Message, Node, Panel, Remark, Routing,
-    Sequence, Shape, Stack, Step, Stop, Theme, Tone,
+    Aside, Body, Branch, Diagram, Direction, Edge, Face, Frame, Graph, Group, Kind, Line, LineStyle, Link, Message, Node, Panel, Remark,
+    Routing, Sequence, Shape, Stack, Step, Stop, Theme, Tone,
 };
 use serde::de::{self, DeserializeOwned, DeserializeSeed, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
@@ -64,7 +64,7 @@ struct FlowDoc {
     #[serde(default)]
     edge: Vec<FullEdge>,
     #[serde(default)]
-    edges: Vec<Spanned<String>>,
+    edges: Vec<Spanned<FlowItem>>,
     #[serde(default)]
     group: Vec<Spanned<FullGroup>>,
     #[serde(default)]
@@ -104,7 +104,7 @@ struct PanelDoc {
     #[serde(default)]
     edge: Vec<FullEdge>,
     #[serde(default)]
-    edges: Vec<Spanned<String>>,
+    edges: Vec<Spanned<FlowItem>>,
     #[serde(default)]
     group: Vec<Spanned<FullGroup>>,
     #[serde(default)]
@@ -175,11 +175,37 @@ struct SequenceDoc {
 /// The `edges` of a frame or of one of its branches.
 type StepsDoc = Spanned<Vec<Spanned<StepDoc>>>;
 
-/// One entry of a sequence's `edges`: a message as a string, or a
-/// frame or a note as a table.
-enum StepDoc {
-    Message(String),
-    Table(Box<TableDoc>),
+/// One entry of `edges` where it can hold more than edges: an edge as a string,
+/// or what else the kind takes there as a table.
+enum Item<T> {
+    Edge(String),
+    Table(Box<T>),
+}
+
+/// What a table among the `edges` is, and how to say so in an error.
+trait Table: DeserializeOwned {
+    const EXPECTED: &'static str;
+}
+
+impl Table for TableDoc {
+    const EXPECTED: &'static str = "a message such as \"a -> b: label\", a frame such as { loop = \"until done\", edges = [...] }, or a note such as { note = \"...\", over = \"a\" }";
+}
+
+impl Table for NoteDoc {
+    const EXPECTED: &'static str = "an edge such as \"a -> b: label\", or a note such as { note = \"...\", on = \"a\" }";
+}
+
+type StepDoc = Item<TableDoc>;
+type FlowItem = Item<NoteDoc>;
+
+/// A note among the `edges` of a `flow`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NoteDoc {
+    note: Spanned<String>,
+    on: Spanned<String>,
+    #[serde(default)]
+    tone: Tone,
 }
 
 /// A frame or a note as written; `Reader::table` checks that it is one of them.
@@ -231,25 +257,22 @@ struct BranchDoc {
     edges: StepsDoc,
 }
 
-impl<'de> Deserialize<'de> for StepDoc {
+impl<'de, T: Table> Deserialize<'de> for Item<T> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        struct OneStep;
-        impl<'de> Visitor<'de> for OneStep {
-            type Value = StepDoc;
+        struct OneItem<T>(PhantomData<T>);
+        impl<'de, T: Table> Visitor<'de> for OneItem<T> {
+            type Value = Item<T>;
             fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-                write!(
-                    f,
-                    "a message such as \"a -> b: label\", a frame such as {{ loop = \"until done\", edges = [...] }}, or a note such as {{ note = \"...\", over = \"a\" }}"
-                )
+                f.write_str(T::EXPECTED)
             }
-            fn visit_str<E: de::Error>(self, message: &str) -> Result<StepDoc, E> {
-                Ok(StepDoc::Message(message.to_string()))
+            fn visit_str<E: de::Error>(self, edge: &str) -> Result<Item<T>, E> {
+                Ok(Item::Edge(edge.to_string()))
             }
-            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<StepDoc, A::Error> {
-                TableDoc::deserialize(de::value::MapAccessDeserializer::new(map)).map(|t| StepDoc::Table(Box::new(t)))
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Item<T>, A::Error> {
+                T::deserialize(de::value::MapAccessDeserializer::new(map)).map(|t| Item::Table(Box::new(t)))
             }
         }
-        d.deserialize_any(OneStep)
+        d.deserialize_any(OneItem(PhantomData))
     }
 }
 
@@ -450,6 +473,8 @@ fn unknown_key(kind: Kind, key: &str) -> Option<String> {
         "panel" => "is only for `compare`",
         "footer" | "footer_tone" => "belongs to a [[panel]] of a `compare`",
         "loop" | "opt" | "alt" => "is a frame around some of the `edges` of a `sequence`: { loop = \"...\", edges = [...] }",
+        "over" if flowish => "is for a note of a `sequence`; here a note is `on` one node: { note = \"...\", on = \"a\" }",
+        "on" => "is for a note among the `edges` of a `flow`: { note = \"...\", on = \"a\" }; in a `sequence` it is `over`",
         "over" => "is for a note among the `edges` of a `sequence`: { note = \"...\", over = \"a\" }",
         "tone" if flowish || kind == Kind::Sequence => "for the whole diagram is only for `line` and `stack`; give each node its own",
         _ => return None,
@@ -588,7 +613,7 @@ struct FlowParts {
     node: Vec<Spanned<FlowNode>>,
     nodes: Short<FlowNode>,
     edge: Vec<FullEdge>,
-    edges: Vec<Spanned<String>>,
+    edges: Vec<Spanned<FlowItem>>,
     group: Vec<Spanned<FullGroup>>,
     groups: Short<FullGroup>,
 }
@@ -728,15 +753,53 @@ impl Reader<'_> {
     }
 
     fn flow_graph(&self, f: FlowParts, direction: Direction, routing: Option<Routing>) -> Result<Graph, Error> {
-        let (nodes, edges, groups) = (self.nodes(f.nodes, f.node)?, self.edges(f.edges, f.edge)?, self.groups(f.groups, f.group)?);
+        let nodes = self.nodes(f.nodes, f.node)?;
+        let (mut edges, mut asides) = (vec![], vec![]);
+        for item in f.edges {
+            let span = item.span();
+            match item.into_inner() {
+                Item::Edge(e) => edges.push(self.short_edge(&e, span)?),
+                Item::Table(n) => asides.push(*n),
+            }
+        }
+        edges.extend(f.edge.into_iter().map(full_edge));
+        let groups = self.groups(f.groups, f.group)?;
         self.check(&nodes, &edges, &groups)?;
+        let notes = self.asides(asides, &nodes)?;
         Ok(Graph {
             nodes: nodes.into_iter().map(|n| n.node).collect(),
             edges: edges.into_iter().map(|e| e.edge).collect(),
             groups: groups.into_iter().map(|g| g.group).collect(),
+            notes,
             direction,
             routing,
         })
+    }
+
+    /// What a note says, which must be something.
+    fn note(&self, note: Spanned<String>) -> Result<String, Error> {
+        if note.get_ref().trim().is_empty() {
+            return Err(self.err(note.span(), "`note` is empty: say what there is to note"));
+        }
+        Ok(note.into_inner())
+    }
+
+    /// A flow's notes, each on a node of its own.
+    fn asides(&self, notes: Vec<NoteDoc>, nodes: &[NodeAt<Node>]) -> Result<Vec<Aside>, Error> {
+        let mut taken = BTreeSet::new();
+        let mut out = vec![];
+        for NoteDoc { note, on, tone } in notes {
+            let id = on.get_ref();
+            let i = nodes
+                .iter()
+                .position(|n| n.id == *id)
+                .ok_or_else(|| self.err(on.span(), format!("a note is on {id:?}: no node has that id")))?;
+            if !taken.insert(i) {
+                return Err(self.err(on.span(), format!("two notes are on {id:?}: put both in one, with \\n between them")));
+            }
+            out.push(Aside { text: self.note(note)?, on: i, tone });
+        }
+        Ok(out)
     }
 
     /// A line's stops or a stack's layers, checked, each in the diagram's tone where it sets none.
@@ -812,8 +875,8 @@ impl Reader<'_> {
             .map(|s| {
                 let span = s.span();
                 match s.into_inner() {
-                    StepDoc::Message(m) => Ok(Step::Message(self.message(self.short_edge(&m, span)?, places)?)),
-                    StepDoc::Table(t) => self.table(*t, span, places),
+                    Item::Edge(m) => Ok(Step::Message(self.message(self.short_edge(&m, span)?, places)?)),
+                    Item::Table(t) => self.table(*t, span, places),
                 }
             })
             .collect()
@@ -860,11 +923,8 @@ impl Reader<'_> {
                 }
                 let over = over.ok_or_else(|| self.err(span, "a `note` has no `over`: say which node it is over, or list several"))?;
                 let (from, to) = self.over(over, places)?;
-                if note.get_ref().trim().is_empty() {
-                    return Err(self.err(note.span(), "`note` is empty: say what there is to note"));
-                }
                 let tone = tone.map_or(Tone::Plain, Spanned::into_inner);
-                Ok(Step::Remark(Remark { text: note.into_inner(), from, to, tone }))
+                Ok(Step::Remark(Remark { text: self.note(note)?, from, to, tone }))
             }
             _ => Err(self.err(span, "a table among the messages is one of `loop`, `opt`, `alt` and `note`: { loop = \"...\", edges = [...] } or { alt = [{ when = \"...\", edges = [...] }, ...] }")),
         }
@@ -1103,6 +1163,30 @@ mod tests {
     }
 
     const SEQ: &str = "kind = \"sequence\"\ntitle = \"t\"\nedges = [\n  \"a -> b: hi\",\n  { loop = \"often\", edges = [\n    \"b -> b\",\n    { alt = [\n      { when = \"yes\", tone = \"good\", edges = [\"b ..> a [good]: ok\"] },\n      { when = \"no\", edges = [\"b ..> a\"] },\n    ] },\n  ] },\n]\n[nodes]\na = \"A\"\nb = { label = \"B\", tag = \"service\" }\n";
+
+    #[test]
+    fn a_flows_notes_are_on_its_nodes() {
+        let src = SHORT.replace("\"b ..> c [warn]\"", "{ note = \"slow\", on = \"b\", tone = \"warn\" }, \"b ..> c [warn]\"");
+        let d = parse(&src).unwrap();
+        let [n] = &d.graph().notes[..] else { panic!("{:?}", d.graph().notes) };
+        assert_eq!((n.text.as_str(), n.on, n.tone), ("slow", 1, Tone::Warn));
+        assert_eq!(d.graph().edges.len(), 3, "the edges around it stay");
+        let cases = [
+            ("on = \"b\"", "on = \"zz\"", (3, 51), "a note is on \"zz\": no node has that id"),
+            ("\"slow\"", "\"\"", (3, 38), "`note` is empty"),
+            ("on = \"b\", ", "", (3, 29), "missing field `on`"),
+            ("on = \"b\"", "over = \"b\"", (3, 46), "`over` is for a note of a `sequence`"),
+            ("}, \"b ..>", "}, { note = \"x\", on = \"b\" }, \"b ..>", (3, 92), "two notes are on \"b\""),
+            ("{ note = \"slow\", on = \"b\", tone = \"warn\" }", "3", (3, 29), "expected an edge such as"),
+        ];
+        for (from, to, place, what) in cases {
+            assert!(src.contains(from), "{from}");
+            let wrong = src.replacen(from, to, 1);
+            assert!(err(&wrong).contains(what), "{} does not say {what}", err(&wrong));
+            assert_eq!(at(&wrong), place, "{what}");
+        }
+        assert!(err(&SEQ.replace("\"b -> b\"", "{ note = \"x\", on = \"b\" }")).contains("in a `sequence` it is `over`"));
+    }
 
     #[test]
     fn a_sequence_keeps_its_steps_in_order_and_nested() {

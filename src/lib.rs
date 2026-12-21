@@ -19,6 +19,7 @@ mod model;
 mod node;
 mod render;
 mod sequence;
+mod sheet;
 mod source;
 mod stack;
 mod svg;

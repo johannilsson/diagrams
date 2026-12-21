@@ -9,6 +9,7 @@
 use crate::geom::{Anchor, Picture, Rect, Role, Text};
 use crate::model::{self, Face, Frame, LineStyle, Message, Remark, Shape, Step, Tone};
 use crate::node;
+use crate::sheet::{self, Sheet};
 use crate::svg::{self, Svg};
 
 /// Between two participants' boxes.
@@ -37,13 +38,8 @@ const TITLE_BELOW: f64 = 14.0;
 const FRAME_CORNER: f64 = 8.0;
 /// The lifelines run this far past the boxes before the first row, and past the last one.
 const LEAD: f64 = 18.0;
-/// From a note's border to its text.
-const NOTE_PAD_X: f64 = 12.0;
-const NOTE_PAD_Y: f64 = 8.0;
 /// How far a note over several lifelines goes past the first and the last.
 const NOTE_OUT: f64 = 20.0;
-/// The size of its folded corner.
-const FOLD: f64 = 8.0;
 /// Between a lifeline and the text it stops for.
 const CUT: f64 = 5.0;
 
@@ -55,7 +51,7 @@ pub struct Laid {
     arrows: Vec<Arrow>,
     /// Each before the frames inside it.
     frames: Vec<LaidFrame>,
-    notes: Vec<LaidNote>,
+    notes: Vec<Sheet>,
 }
 
 struct Participant {
@@ -96,12 +92,6 @@ struct LaidFrame {
     keyword: Text,
     /// From top to bottom; together they fill the frame.
     branches: Vec<LaidBranch>,
-}
-
-struct LaidNote {
-    rect: Rect,
-    tone: Tone,
-    text: Text,
 }
 
 struct LaidBranch {
@@ -168,13 +158,9 @@ fn back_reach(m: &Message) -> f64 {
     BACK_W + label_of(m).map_or(0.0, |l| BACK_LABEL + l.rect().w)
 }
 
-fn text_of(r: &Remark) -> Text {
-    text(&r.text, Role::Note, Anchor::Middle)
-}
-
 /// How far a note goes left of its first lifeline, and right of its last.
 fn note_out(r: &Remark) -> f64 {
-    if r.from == r.to { text_of(r).rect().w / 2.0 + NOTE_PAD_X } else { NOTE_OUT }
+    if r.from == r.to { sheet::size(&r.text).0 / 2.0 } else { NOTE_OUT }
 }
 
 fn keyword_of(f: &Frame) -> Text {
@@ -219,7 +205,7 @@ fn measure<'a>(steps: &'a [Step], count: usize, needs: &mut Vec<Need>) -> Vec<Me
             Step::Remark(r) => {
                 let out = note_out(r);
                 if r.from < r.to {
-                    needs.push(Need { from: r.from, to: r.to, by: text_of(r).rect().w + 2.0 * (NOTE_PAD_X - out) });
+                    needs.push(Need { from: r.from, to: r.to, by: sheet::size(&r.text).0 - 2.0 * out });
                 }
                 if r.from > 0 {
                     needs.push(Need { from: r.from - 1, to: r.from, by: out + CLEAR });
@@ -294,7 +280,7 @@ struct Rows<'a> {
     xs: &'a [f64],
     arrows: Vec<Arrow>,
     frames: Vec<LaidFrame>,
-    notes: Vec<LaidNote>,
+    notes: Vec<Sheet>,
 }
 
 impl Rows<'_> {
@@ -338,10 +324,8 @@ impl Rows<'_> {
 
     fn note(&mut self, r: &Remark, top: f64) -> f64 {
         let (left, right) = (self.xs[r.from] - note_out(r), self.xs[r.to] + note_out(r));
-        let mut text = text_of(r);
-        (text.x, text.y) = (f64::midpoint(left, right), top + NOTE_PAD_Y);
-        let rect = Rect { x: left, y: top, w: right - left, h: text.rect().h + 2.0 * NOTE_PAD_Y };
-        self.notes.push(LaidNote { rect, tone: r.tone, text });
+        let rect = Rect { x: left, y: top, w: right - left, h: sheet::size(&r.text).1 };
+        self.notes.push(Sheet::new(&r.text, r.tone, rect));
         top + rect.h
     }
 
@@ -449,19 +433,6 @@ pub fn layout(sequence: &model::Sequence) -> Laid {
 impl LaidFrame {
     fn texts(&self) -> impl Iterator<Item = &Text> {
         std::iter::once(&self.keyword).chain(self.branches.iter().map(|b| &b.when))
-    }
-}
-
-impl LaidNote {
-    /// A sheet with its top right corner folded over.
-    fn draw(&self, s: &mut Svg, dx: f64, dy: f64) {
-        let p = |x: f64, y: f64| format!("{} {}", svg::n(x + dx), svg::n(y + dy));
-        let Rect { x, y, w, h } = self.rect;
-        let (right, bottom) = (x + w, y + h);
-        let (fold, below) = (p(right - FOLD, y), p(right, y + FOLD));
-        s.outline(&format!("M{}L{fold}L{below}L{}L{}Z", p(x, y), p(right, bottom), p(x, bottom)), self.tone, true);
-        s.outline(&format!("M{fold}L{}L{below}", p(right - FOLD, y + FOLD)), self.tone, false);
-        self.text.draw(s, dx, dy);
     }
 }
 
@@ -704,7 +675,7 @@ mod tests {
             // was written between, and covers its own lifelines and no others.
             for (i, (laid, at)) in l.notes.iter().zip(&notes).enumerate() {
                 let r = laid.rect;
-                if !holds(&r, &laid.text.rect(), NOTE_PAD_Y) {
+                if !holds(&r, &laid.text.rect(), sheet::PAD_Y) {
                     fail(format!("note {i} {r:?} does not hold its text"));
                 }
                 if texts.iter().chain(&arrows).chain(l.notes[..i].iter().map(|n| &n.rect)).any(|o| r.intersects(o)) {
