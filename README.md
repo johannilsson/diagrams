@@ -263,3 +263,8 @@ as a file or served as it is. `tests/site.rs` fails if a source on it differs fr
 
 `tests/output.rs` fails if a committed example SVG is not what its source renders now, so a
 layout change shows up as a diff in `examples/*.svg`. Look at it before committing.
+
+## License
+
+Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT),
+at your option.
