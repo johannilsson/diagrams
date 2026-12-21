@@ -142,33 +142,121 @@ pub struct Panel {
     pub graph: Graph,
 }
 
+/// A stop of a `line`, or a layer of a `stack`.
+#[derive(Debug, Clone)]
+pub struct Stop {
+    /// Its own `label`, or its id. A `\n` starts a new line.
+    pub label: String,
+    pub note: Option<String>,
+    /// The diagram's tone when it sets none.
+    pub tone: Tone,
+}
+
+/// An edge of a `line`, between two of its stops.
+#[derive(Debug, Clone)]
+pub struct Link {
+    /// Indices into the line's stops, never the same one.
+    pub from: usize,
+    pub to: usize,
+    pub label: Option<String>,
+    pub tone: Tone,
+    pub style: LineStyle,
+}
+
+/// `line`: stops on one track, in order, and arcs between them.
+#[derive(Debug, Clone)]
+pub struct Line {
+    pub stops: Vec<Stop>,
+    pub links: Vec<Link>,
+    /// A label after the last stop, at the end of the track.
+    pub end: Option<String>,
+    /// The track's.
+    pub tone: Tone,
+}
+
+/// `stack`: layers from top to bottom.
+#[derive(Debug, Clone)]
+pub struct Stack {
+    pub layers: Vec<Stop>,
+}
+
+/// What a diagram draws: each kind holds only what it has.
+#[derive(Debug, Clone)]
+pub enum Body {
+    Flow(Graph),
+    /// Two or more.
+    Compare(Vec<Panel>),
+    Line(Line),
+    Stack(Stack),
+}
+
 /// A checked diagram, ready to draw. Only [`parse`](crate::parse) makes one.
 #[derive(Debug, Clone)]
 pub struct Diagram {
-    pub(crate) kind: Kind,
     /// What the picture shows, in a sentence: the SVG's `<title>` and `aria-label`.
     pub(crate) title: String,
     pub(crate) theme: Theme,
     /// Fill the whole picture with the theme's background.
     pub(crate) background: bool,
-    /// `line`: a label after the last stop, at the end of the track.
-    pub(crate) end: Option<String>,
-    /// `line` and `stack`: the tone of what sets none.
-    pub(crate) tone: Tone,
-    /// `compare` only.
-    pub(crate) panels: Vec<Panel>,
-    /// Empty for `compare`.
-    pub(crate) graph: Graph,
+    pub(crate) body: Body,
 }
 
 impl Diagram {
+    #[must_use]
     pub fn kind(&self) -> Kind {
-        self.kind
+        match self.body {
+            Body::Flow(_) => Kind::Flow,
+            Body::Compare(_) => Kind::Compare,
+            Body::Line(_) => Kind::Line,
+            Body::Stack(_) => Kind::Stack,
+        }
     }
 
     /// What the picture shows, in a sentence.
+    #[must_use]
     pub fn title(&self) -> &str {
         &self.title
+    }
+
+    /// The graph of a `flow`, for the layouts' tests.
+    #[cfg(test)]
+    pub fn graph(&self) -> &Graph {
+        match &self.body {
+            Body::Flow(g) => g,
+            _ => panic!("not a flow"),
+        }
+    }
+
+    #[cfg(test)]
+    pub fn into_graph(self) -> Graph {
+        match self.body {
+            Body::Flow(g) => g,
+            _ => panic!("not a flow"),
+        }
+    }
+
+    #[cfg(test)]
+    pub fn into_line(self) -> Line {
+        match self.body {
+            Body::Line(l) => l,
+            _ => panic!("not a line"),
+        }
+    }
+
+    #[cfg(test)]
+    pub fn into_stack(self) -> Stack {
+        match self.body {
+            Body::Stack(s) => s,
+            _ => panic!("not a stack"),
+        }
+    }
+
+    #[cfg(test)]
+    pub fn into_panels(self) -> Vec<Panel> {
+        match self.body {
+            Body::Compare(p) => p,
+            _ => panic!("not a compare"),
+        }
     }
 }
 

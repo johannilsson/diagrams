@@ -23,6 +23,7 @@ mod svg;
 pub use error::{Error, Location};
 pub use model::{Diagram, Kind};
 pub use source::parse;
+use model::Body;
 use svg::Svg;
 
 /// Space around the whole picture.
@@ -43,24 +44,24 @@ impl Diagram {
     pub fn render(&self) -> String {
         let mut s = Svg::new();
         // Each kind lays itself out from (0, 0), then draws inside the margin.
-        let (w, h) = match self.kind {
-            Kind::Flow => {
-                let l = flow::layout(&self.graph);
+        let (w, h) = match &self.body {
+            Body::Flow(g) => {
+                let l = flow::layout(g);
                 flow::draw(&l, &mut s, MARGIN, MARGIN);
                 (l.w, l.h)
             }
-            Kind::Compare => {
-                let l = compare::layout(self);
+            Body::Compare(panels) => {
+                let l = compare::layout(panels);
                 compare::draw(&l, &mut s, MARGIN, MARGIN);
                 (l.w, l.h)
             }
-            Kind::Line => {
-                let l = line::layout(self);
+            Body::Line(line) => {
+                let l = line::layout(line);
                 line::draw(&l, &mut s, MARGIN, MARGIN);
                 (l.w, l.h)
             }
-            Kind::Stack => {
-                let l = stack::layout(self);
+            Body::Stack(stack) => {
+                let l = stack::layout(stack);
                 stack::draw(&l, &mut s, MARGIN, MARGIN);
                 (l.w, l.h)
             }
@@ -68,5 +69,4 @@ impl Diagram {
         s.finish(w + 2.0 * MARGIN, h + 2.0 * MARGIN, &self.title, self.theme, self.background)
     }
 }
-
 

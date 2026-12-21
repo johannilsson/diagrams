@@ -1,7 +1,7 @@
 //! `stack`: the nodes as layers, the first on top, all one width.
 
 use crate::geom::{Anchor, Rect, Text};
-use crate::model::{Diagram, Tone};
+use crate::model::{self, Tone};
 use crate::svg::{self, Svg, LABEL, LINE_GAP, NOTE};
 
 const PAD_X: f64 = 16.0;
@@ -23,20 +23,20 @@ struct Layer {
     note: Option<Text>,
 }
 
-pub fn layout(d: &Diagram) -> Laid {
-    let nodes = &d.graph.nodes;
+pub fn layout(stack: &model::Stack) -> Laid {
+    let nodes = &stack.layers;
     let w = nodes.iter().map(|n| {
-        svg::block_width(n.label(), LABEL, true).max(n.note.as_deref().map_or(0.0, |t| svg::block_width(t, NOTE, false))) + 2.0 * PAD_X
+        svg::block_width(&n.label, LABEL, true).max(n.note.as_deref().map_or(0.0, |t| svg::block_width(t, NOTE, false))) + 2.0 * PAD_X
     }).fold(MIN_W, f64::max);
     let mut y = 0.0;
     let mut layers = vec![];
     for n in nodes {
-        let lh = svg::block_height(n.label(), LABEL);
+        let lh = svg::block_height(&n.label, LABEL);
         let nh = n.note.as_deref().map_or(0.0, |t| LINE_GAP + 2.0 + svg::block_height(t, NOTE));
         let h = lh + nh + 2.0 * PAD_Y;
-        let label = Text { x: PAD_X, y: y + PAD_Y, text: n.label().to_string(), size: LABEL, bold: true, anchor: Anchor::Start };
+        let label = Text { x: PAD_X, y: y + PAD_Y, text: n.label.clone(), size: LABEL, bold: true, anchor: Anchor::Start };
         let note = n.note.as_ref().map(|note| Text { x: PAD_X, y: y + PAD_Y + lh + LINE_GAP + 2.0, text: note.clone(), size: NOTE, bold: false, anchor: Anchor::Start });
-        let tone = if n.tone == Tone::Plain { d.tone } else { n.tone };
+        let tone = n.tone;
         layers.push(Layer { rect: Rect { x: 0.0, y, w, h }, tone, label, note });
         y += h + GAP;
     }
@@ -74,7 +74,7 @@ mod tests {
                     src += &format!("note = \"{}\"\n", r.pick(&words));
                 }
             }
-            let l = layout(&parse(&src).unwrap());
+            let l = layout(&parse(&src).unwrap().into_stack());
             let mut fail = |what: String| broken.push(format!("seed {seed}: {what}"));
             let picture = Rect { x: 0.0, y: 0.0, w: l.w, h: l.h };
             for (i, layer) in l.layers.iter().enumerate() {

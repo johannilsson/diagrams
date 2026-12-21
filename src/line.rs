@@ -3,7 +3,7 @@
 //! labels, so it never crosses a note.
 
 use crate::geom::{Anchor, Text};
-use crate::model::{Diagram, LineStyle, Tone};
+use crate::model::{self, LineStyle, Tone};
 use crate::svg::{self, Svg, LABEL, NOTE};
 
 const R: f64 = 13.0;
@@ -54,19 +54,17 @@ struct Arc {
     label: Option<(f64, f64, String)>,
 }
 
-pub fn layout(d: &Diagram) -> Laid {
-    let stops = &d.graph.nodes;
+pub fn layout(line: &model::Line) -> Laid {
+    let stops = &line.stops;
     let cols: Vec<f64> = stops.iter().map(|n| {
-        let w = svg::block_width(n.label(), LABEL, true).max(n.note.as_deref().map_or(0.0, |t| svg::block_width(t, NOTE, false)));
+        let w = svg::block_width(&n.label, LABEL, true).max(n.note.as_deref().map_or(0.0, |t| svg::block_width(t, NOTE, false)));
         (w + COL_PAD).max(MIN_COL)
     }).collect();
-    // Every id was checked to be a stop's.
-    let pos = |id: &str| stops.iter().position(|n| n.id == id).unwrap_or_default();
     // Arcs, nested by span: the widest outermost. Each needs a row of its own.
-    let mut order: Vec<(usize, usize, usize)> = d.graph.edges.iter().enumerate().map(|(i, e)| (pos(&e.from), pos(&e.to), i)).collect();
+    let mut order: Vec<(usize, usize, usize)> = line.links.iter().enumerate().map(|(i, e)| (e.from, e.to, i)).collect();
     order.sort_by_key(|(a, b, i)| (a.abs_diff(*b), *i));
     // The box each arc's label sits in, as `Svg::knockout_text` draws it.
-    let boxes: Vec<Option<(f64, f64)>> = order.iter().map(|&(_, _, i)| d.graph.edges[i].label.as_deref().map(|l| (svg::block_width(l, NOTE, false) + 8.0, svg::block_height(l, NOTE) + 4.0))).collect();
+    let boxes: Vec<Option<(f64, f64)>> = order.iter().map(|&(_, _, i)| line.links[i].label.as_deref().map(|l| (svg::block_width(l, NOTE, false) + 8.0, svg::block_height(l, NOTE) + 4.0))).collect();
 
     // Each label fits between its arc's feet: where it does not, the gaps
     // between the stops the arc spans widen, evenly, until it does.
@@ -104,30 +102,30 @@ pub fn layout(d: &Diagram) -> Laid {
     }
     let tallest = boxes.iter().flatten().map(|b| b.1).reduce(f64::max);
     let arc_room = rise.last().map_or(0.0, |r| r + FOOT_LIFT + tallest.map_or(FOOT_LIFT, |h| LABEL_LIFT + h + TOP_ROOM));
-    let label_h = stops.iter().map(|n| svg::block_height(n.label(), LABEL)).fold(0.0, f64::max);
+    let label_h = stops.iter().map(|n| svg::block_height(&n.label, LABEL)).fold(0.0, f64::max);
     let label_top = arc_room;
     let track = label_top + label_h + 14.0 + R;
 
     let x0 = cx[0] - cols[0] / 2.0 + 4.0;
     let mut x1 = cx[cx.len() - 1] + LEAD;
-    let end = d.end.as_ref().map(|end| {
+    let end = line.end.as_ref().map(|end| {
         x1 += 10.0;
         Text { x: x1 + R, y: track - LABEL * 0.6, text: end.clone(), size: LABEL, bold: true, anchor: Anchor::Start }
     });
     let mut bottom: f64 = track + R;
     let stops: Vec<Stop> = stops.iter().enumerate().map(|(i, n)| {
-        let lh = svg::block_height(n.label(), LABEL);
-        let label = Text { x: cx[i], y: label_top + (label_h - lh), text: n.label().to_string(), size: LABEL, bold: true, anchor: Anchor::Middle };
+        let lh = svg::block_height(&n.label, LABEL);
+        let label = Text { x: cx[i], y: label_top + (label_h - lh), text: n.label.clone(), size: LABEL, bold: true, anchor: Anchor::Middle };
         let note = n.note.as_ref().map(|note| {
             let top = track + R + 12.0;
             bottom = bottom.max(top + svg::block_height(note, NOTE));
             Text { x: cx[i], y: top, text: note.clone(), size: NOTE, bold: false, anchor: Anchor::Middle }
         });
-        Stop { cx: cx[i], tone: if n.tone == Tone::Plain { d.tone } else { n.tone }, label, note }
+        Stop { cx: cx[i], tone: n.tone, label, note }
     }).collect();
     // Arcs: up from the top of one stop's label, over, and down to the other's.
     let arcs = order.iter().zip(&rise).zip(&boxes).map(|((&(a, b, i), rise), bx)| {
-        let e = &d.graph.edges[i];
+        let e = &line.links[i];
         // The narrowest lowest, so no arc crosses another's ends.
         let (xa, xb) = (cx[a] + if a < b { FOOT } else { -FOOT }, cx[b] + if a < b { -FOOT } else { FOOT });
         let foot = label_top - FOOT_LIFT;
@@ -139,7 +137,7 @@ pub fn layout(d: &Diagram) -> Laid {
         Arc { curve: [(xa, foot), (xa, top), (xb, top), (xb, foot)], tone: e.tone, style: e.style, label }
     }).collect();
     // The picture holds the end label and every stop's text, however wide.
-    let mut w = x1 + d.end.as_deref().map_or(R, |t| R + svg::block_width(t, LABEL, true) + 6.0);
+    let mut w = x1 + line.end.as_deref().map_or(R, |t| R + svg::block_width(t, LABEL, true) + 6.0);
     for s in &stops {
         w = w.max(s.label.x + svg::block_width(&s.label.text, LABEL, true) / 2.0);
         if let Some(n) = &s.note {
@@ -149,7 +147,7 @@ pub fn layout(d: &Diagram) -> Laid {
     if let Some(end) = &end {
         bottom = bottom.max(end.y + svg::block_height(&end.text, LABEL));
     }
-    Laid { w, h: bottom, track: (x0, x1, track), tone: d.tone, stops, arcs, end }
+    Laid { w, h: bottom, track: (x0, x1, track), tone: line.tone, stops, arcs, end }
 }
 
 /// Draws `l` moved by (dx, dy).
@@ -232,7 +230,7 @@ mod tests {
     fn labels_are_drawn_over_every_arc() {
         let src = "kind = \"line\"\ntitle = \"t\"\nedges = [\"a -> c: over\", \"b -> d: across\"]\n[nodes]\na = \"A\"\nb = \"B\"\nc = \"C\"\nd = \"D\"\n";
         let mut s = Svg::new();
-        draw(&layout(&parse(src).unwrap()), &mut s, 0.0, 0.0);
+        draw(&layout(&parse(src).unwrap().into_line()), &mut s, 0.0, 0.0);
         let svg = s.finish(1.0, 1.0, "t", crate::model::Theme::Auto, false);
         let (last_arc, first_label) = (svg.rfind("class=\"edge").unwrap(), svg.find("class=\"ko\"").unwrap());
         assert!(first_label > last_arc, "a label is drawn under an arc");
@@ -243,7 +241,7 @@ mod tests {
         let mut broken = vec![];
         for seed in 0..500 {
             let src = random_line(seed);
-            let l = layout(&parse(&src).unwrap());
+            let l = layout(&parse(&src).unwrap().into_line());
             let mut fail = |what: String| broken.push(format!("seed {seed}: {what}"));
             let picture = Rect { x: 0.0, y: 0.0, w: l.w, h: l.h };
             let (x0, x1, track) = l.track;

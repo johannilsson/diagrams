@@ -3,7 +3,7 @@
 
 use crate::flow;
 use crate::geom::{Anchor, Text};
-use crate::model::{Diagram, Tone};
+use crate::model::{Panel, Tone};
 use crate::svg::{self, Svg, NOTE, TITLE};
 
 const PANEL_GAP: f64 = 56.0;
@@ -29,26 +29,26 @@ struct Column {
     footer: Option<(Text, Tone)>,
 }
 
-pub fn layout(d: &Diagram) -> Laid {
-    let laid: Vec<flow::Laid> = d.panels.iter().map(|p| flow::layout(&p.graph)).collect();
-    let title_h = d.panels.iter().map(|p| svg::block_height(&p.title, TITLE)).fold(0.0, f64::max);
+pub fn layout(panels: &[Panel]) -> Laid {
+    let laid: Vec<flow::Laid> = panels.iter().map(|p| flow::layout(&p.graph)).collect();
+    let title_h = panels.iter().map(|p| svg::block_height(&p.title, TITLE)).fold(0.0, f64::max);
     let body_top = title_h + TITLE_GAP;
     let body_h = laid.iter().map(|l| l.h).fold(0.0, f64::max);
-    let has_footer = d.panels.iter().any(|p| p.footer.is_some());
-    let footer_h = d.panels.iter().filter_map(|p| p.footer.as_deref()).map(|f| svg::block_height(f, NOTE)).fold(0.0, f64::max);
+    let has_footer = panels.iter().any(|p| p.footer.is_some());
+    let footer_h = panels.iter().filter_map(|p| p.footer.as_deref()).map(|f| svg::block_height(f, NOTE)).fold(0.0, f64::max);
     let h = title_h + TITLE_GAP + body_h + if has_footer { FOOTER_GAP + footer_h } else { 0.0 };
     let mut x = 0.0;
-    let mut panels = vec![];
-    for (p, l) in d.panels.iter().zip(laid) {
+    let mut columns = vec![];
+    for (p, l) in panels.iter().zip(laid) {
         let footer_w = p.footer.as_deref().map_or(0.0, |f| svg::block_width(f, NOTE, true));
         let w = l.w.max(svg::block_width(&p.title, TITLE, true)).max(footer_w);
         let title = Text { x, y: 0.0, text: p.title.clone(), size: TITLE, bold: true, anchor: Anchor::Start };
         let footer = p.footer.as_ref().map(|f| (Text { x: x + w / 2.0, y: body_top + body_h + FOOTER_GAP, text: f.clone(), size: NOTE, bold: true, anchor: Anchor::Middle }, p.footer_tone));
         let at = (x + (w - l.w) / 2.0, body_top);
-        panels.push(Column { x, title, flow: l, at, footer });
+        columns.push(Column { x, title, flow: l, at, footer });
         x += w + PANEL_GAP;
     }
-    Laid { w: x - PANEL_GAP, h, panels }
+    Laid { w: x - PANEL_GAP, h, panels: columns }
 }
 
 /// Draws `l` moved by (dx, dy).
@@ -97,7 +97,7 @@ mod tests {
     fn random_compares_keep_every_invariant() {
         let mut broken = vec![];
         for seed in 0..300 {
-            let l = layout(&parse(&random_compare(seed)).unwrap());
+            let l = layout(&parse(&random_compare(seed)).unwrap().into_panels());
             let mut fail = |what: String| broken.push(format!("seed {seed}: {what}"));
             let tops: Vec<f64> = l.panels.iter().map(|p| p.at.1).collect();
             if tops.iter().any(|t| *t != tops[0]) {
