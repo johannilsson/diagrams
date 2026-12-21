@@ -7,7 +7,7 @@ with `src/model.rs`.
 `src/model.rs` the input types and every check on them · `src/svg.rs` escaping, number
 formatting, text width, the theme and tones · `src/flow.rs` the layered layout (`flow`, and
 each `compare` panel) · `src/line.rs` · `src/stack.rs` · `src/lib.rs` `render` and
-`compare` · `src/main.rs` the CLI · `examples/` one source per kind, with its committed SVG. · `site/index.html` the project page, no build step; `tests/site.rs` holds its sources and pictures to the examples.
+`compare` · `src/main.rs` the CLI · `examples/` one source per kind, with its committed SVG. · `site/` the project page (`index.html`) and the docs (`docs.html`), sharing `style.css` and `highlight.js`, no build step; `tests/site.rs` holds their sources to the examples, renders every docs snippet and checks the docs name every key. A new key goes into `site/docs.html` too.
 
 ## Commands
 - `cargo test` — everything. `cargo clippy --all-targets` — zero warnings.
