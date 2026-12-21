@@ -32,3 +32,25 @@ formatting, text width, the theme and tones · `src/geom.rs` `Rect`, placed `Tex
 - A passing new test proves nothing until the code it guards has been broken and the test
   failed. Break it in place, run `cargo test`, restore.
 - Never write "verified" for something that was not run.
+
+## Rust style
+`[lints]` in `Cargo.toml` checks the mechanical rules. These are the ones it cannot check:
+- Types hold only what can be true. When some fields apply to only some kinds, use an enum
+  with a variant per kind, not fields that other kinds leave empty or fill with a default.
+- A flag with two meanings is a two-variant enum (`End::Leaving`), not a `bool` argument.
+  A state is an enum, not `0`/`1`/`2`.
+- Name what a struct field or type alias holds: use a small struct, not a positional tuple
+  such as `(f64, f64, String)` or `((usize, bool), usize)`. A plain point `(x, y)` or
+  size `(w, h)` is fine.
+- Write each measurement or rule once. Arithmetic that appears twice, such as a box's
+  padding or how text is sized, becomes a function both places call, tests included. Text
+  takes its size, weight and class from one place, so what is measured is what is drawn.
+- Unwrap something `parse` or the layout guarantees with `expect("why it holds")`. Never
+  use `unwrap_or_default()` or another fallback, which would draw a wrong picture in silence.
+- No pointer arithmetic to find offsets: keep track of them while splitting.
+- A closure passed to `map` computes a value and does not change outer variables; use a loop
+  or a fold for that.
+- Identical impls that differ only in their type come from a `macro_rules!` or default
+  methods, not copies.
+- To silence a lint on one item, use `#[expect(clippy::…, reason = "…")]`, not `#[allow]`.
+  A lint allowed for the whole crate goes in `[lints]`, with a comment saying why.
