@@ -134,6 +134,8 @@ and drawn back. Within a layer, nodes are ordered to keep edges short.
   balances about the node it leaves: the middle branch of three runs straight across,
   and the node sits over it, whatever the widths of the boxes and labels beside it.
 - Arrows leave and meet boxes square, and curves never overshoot the points they pass.
+  Routed curved, a gap is widened until no curve across it runs steeper than about 50°,
+  so edges that meet at one arrowhead, or fan out of one box, spread out gently.
 - Edges that arrive at one node in the same tone and style meet just before it and share
   one arrowhead; an edge in another tone or style keeps its own, so colour keeps its meaning.
 - Routed orthogonally, edges run along the axes, and each turn in a gap between layers

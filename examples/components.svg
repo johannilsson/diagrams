@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1548 454" width="1548" height="454" role="img" aria-label="An online shop&apos;s components: the storefront hands checkout to a service of its own; every call to a partner goes through the API gateway, and fulfilment ships the goods." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1592 454" width="1592" height="454" role="img" aria-label="An online shop&apos;s components: the storefront hands checkout to a service of its own; every call to a partner goes through the API gateway, and fulfilment ships the goods." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
 <title>An online shop&apos;s components: the storefront hands checkout to a service of its own; every call to a partner goes through the API gateway, and fulfilment ships the goods.</title>
 <style>
 svg{--ink:#16191d;--bg:#ffffff}
@@ -23,18 +23,18 @@ text{fill:var(--ink)}.note,.foot{fill-opacity:.72}.tag{fill-opacity:.6;font-weig
 <marker id="a-plain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-plain" d="M0 0L10 5L0 10z"/></marker>
 <marker id="a-good" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-good" d="M0 0L10 5L0 10z"/></marker>
 </defs>
-<rect class="grp t-plain" x="246.1" y="77" width="1004.2" height="187.5" rx="10"/>
-<rect class="grp t-accent" x="521.4" y="308.5" width="433.7" height="129" rx="10"/>
+<rect class="grp t-plain" x="246.1" y="77" width="1048.4" height="187.5" rx="10"/>
+<rect class="grp t-accent" x="552.6" y="308.5" width="438.8" height="129" rx="10"/>
 <path class="edge t-plain" d="M136.9 153.5 C140.2 153.5 143.5 153.5 146.9 153.5 C163.7 153.5 180.6 153.5 197.5 153.5 C213.7 153.5 229.9 153.5 246.1 153.5 C249.4 153.5 252.7 153.5 256.1 153.5" marker-end="url(#a-plain)"/>
-<path class="edge t-plain" d="M375.4 122.7 C378.7 122.7 382 122.7 385.4 122.7 C406.9 122.7 428.5 153.5 450 153.5 C470.9 153.5 491.8 153.5 512.6 153.5 C516 153.5 519.3 153.5 522.6 153.5" marker-end="url(#a-plain)"/>
-<path class="edge t-plain" d="M375.4 184.3 C378.7 184.3 382 184.3 385.4 184.3 C406.9 184.3 428.5 254.7 450 286.5 C473.8 321.6 497.6 385 521.4 385 C524.7 385 528.1 385 531.4 385" marker-end="url(#a-plain)"/>
-<path class="edge t-plain" d="M641.7 128.8 C645 128.8 648.3 128.8 651.7 128.8 C679 128.8 706.4 153.5 733.7 153.5 C760.4 153.5 787.1 122.7 813.7 122.7 C817.1 122.7 820.4 122.7 823.7 122.7" marker-end="url(#a-plain)"/>
-<path class="edge t-plain" d="M641.7 178.2 C645 178.2 648.3 178.2 651.7 178.2 C679 178.2 706.4 178.7 733.7 179.5 C764.4 180.4 795.1 212 825.7 212 C866.4 212 907 212 947.6 212 C975.7 212 1003.7 212 1031.8 212 C1059.9 212 1088 181.2 1116.1 181.2 C1123 181.2 1130 181.2 1137 181.2" stroke-dasharray="6 5" marker-end="url(#a-plain)"/>
-<path class="edge t-good" d="M632.9 354.2 C636.2 354.2 639.6 354.2 642.9 354.2 C673.2 354.2 703.4 315 733.7 286.5 C760.4 261.4 787.1 184.3 813.7 184.3 C817.1 184.3 820.4 184.3 823.7 184.3" marker-end="url(#a-good)"/>
-<path class="edge t-good" d="M947.6 153.5 C950.9 153.5 954.3 153.5 957.6 153.5 C982.3 153.5 1007.1 64.1 1031.8 55 C1055.9 46.1 1080 39.5 1104.1 39.5 C1107.4 39.5 1110.7 39.5 1114.1 39.5" marker-end="url(#a-good)"/>
-<path class="edge t-plain" d="M632.9 415.8 C636.2 415.8 639.6 415.8 642.9 415.8 C673.2 415.8 703.4 389.5 733.7 385 C761.9 380.8 790.1 377 818.2 377 C821.6 377 824.9 377 828.2 377" marker-end="url(#a-plain)"/>
-<path class="edge t-plain" d="M943.1 377 C946.4 377 949.8 377 953.1 377 C979.3 377 1005.6 314.8 1031.8 294.5 C1059.9 272.8 1088 242.8 1116.1 242.8 C1123 242.8 1130 242.8 1137 242.8" marker-end="url(#a-plain)"/>
-<path class="edge t-plain" d="M1238.3 212 C1245.9 212 1253.5 212 1261.2 212 C1287.9 212 1314.5 212 1341.2 212 C1363.9 212 1386.6 212 1409.3 212 C1412.6 212 1415.9 212 1419.3 212" marker-end="url(#a-plain)"/>
+<path class="edge t-plain" d="M375.4 122.7 C378.7 122.7 382 122.7 385.4 122.7 C413.8 122.7 442.1 153.5 470.5 153.5 C495 153.5 519.4 153.5 543.9 153.5 C547.2 153.5 550.5 153.5 553.9 153.5" marker-end="url(#a-plain)"/>
+<path class="edge t-plain" d="M375.4 184.3 C378.7 184.3 382 184.3 385.4 184.3 C413.8 184.3 442.1 252.4 470.5 286.5 C497.9 319.3 525.3 385 552.6 385 C556 385 559.3 385 562.6 385" marker-end="url(#a-plain)"/>
+<path class="edge t-plain" d="M672.9 128.8 C676.2 128.8 679.6 128.8 682.9 128.8 C710.2 128.8 737.6 153.5 764.9 153.5 C793.3 153.5 821.7 122.7 850.1 122.7 C853.5 122.7 856.8 122.7 860.1 122.7" marker-end="url(#a-plain)"/>
+<path class="edge t-plain" d="M672.9 178.2 C676.2 178.2 679.6 178.2 682.9 178.2 C710.2 178.2 737.6 178.7 764.9 179.5 C797.3 180.5 829.7 212 862.1 212 C902.7 212 943.3 212 984 212 C1014.7 212 1045.4 212 1076 212 C1104.1 212 1132.2 181.2 1160.3 181.2 C1167.3 181.2 1174.2 181.2 1181.2 181.2" stroke-dasharray="6 5" marker-end="url(#a-plain)"/>
+<path class="edge t-good" d="M664.1 354.2 C667.5 354.2 670.8 354.2 674.1 354.2 C704.4 354.2 734.7 314.3 764.9 286.5 C793.3 260.4 821.7 184.3 850.1 184.3 C853.5 184.3 856.8 184.3 860.1 184.3" marker-end="url(#a-good)"/>
+<path class="edge t-good" d="M984 153.5 C987.3 153.5 990.6 153.5 994 153.5 C1021.3 153.5 1048.7 65 1076 55 C1100.1 46.2 1124.2 39.5 1148.3 39.5 C1151.6 39.5 1155 39.5 1158.3 39.5" marker-end="url(#a-good)"/>
+<path class="edge t-plain" d="M664.1 415.8 C667.5 415.8 670.8 415.8 674.1 415.8 C704.4 415.8 734.7 389.3 764.9 385 C794.8 380.8 824.7 377 854.6 377 C857.9 377 861.3 377 864.6 377" marker-end="url(#a-plain)"/>
+<path class="edge t-plain" d="M979.5 377 C982.8 377 986.1 377 989.5 377 C1018.3 377 1047.2 316.1 1076 294.5 C1104.1 273.5 1132.2 242.8 1160.3 242.8 C1167.3 242.8 1174.2 242.8 1181.2 242.8" marker-end="url(#a-plain)"/>
+<path class="edge t-plain" d="M1282.5 212 C1290.1 212 1297.8 212 1305.4 212 C1332.1 212 1358.8 212 1385.4 212 C1408.1 212 1430.8 212 1453.5 212 C1456.8 212 1460.2 212 1463.5 212" marker-end="url(#a-plain)"/>
 <rect class="box t-muted" x="16" y="113" width="120.9" height="81" rx="6"/>
 <text class="label" x="76.4" y="133.4" font-size="13" text-anchor="middle">Customer</text>
 <text class="tag" x="76.4" y="148" font-size="10" text-anchor="middle">PERSON</text>
@@ -45,53 +45,53 @@ text{fill:var(--ink)}.note,.foot{fill-opacity:.72}.tag{fill-opacity:.6;font-weig
 <text class="tag" x="316.7" y="148" font-size="10" text-anchor="middle">WEB APP</text>
 <text class="note" x="316.7" y="165.6" font-size="12" text-anchor="middle">catalogue, cart,</text>
 <text class="note" x="316.7" y="181.6" font-size="12" text-anchor="middle">account</text>
-<rect class="box t-plain" x="524.6" y="121" width="117" height="65" rx="6"/>
-<text class="label" x="583.2" y="141.4" font-size="13" text-anchor="middle">Order service</text>
-<text class="tag" x="583.2" y="156" font-size="10" text-anchor="middle">SERVICE</text>
-<text class="note" x="583.2" y="173.6" font-size="12" text-anchor="middle">one per region</text>
-<rect class="box t-good" x="825.7" y="113" width="121.8" height="81" rx="6"/>
-<text class="label" x="886.7" y="133.4" font-size="13" text-anchor="middle">API gateway</text>
-<text class="tag" x="886.7" y="148" font-size="10" text-anchor="middle">GATEWAY</text>
-<text class="note" x="886.7" y="165.6" font-size="12" text-anchor="middle">rate limits; adds</text>
-<text class="note" x="886.7" y="181.6" font-size="12" text-anchor="middle">the partner keys</text>
-<rect class="box t-plain" x="1139" y="171.5" width="99.3" height="81" rx="6"/>
-<text class="label" x="1188.6" y="191.9" font-size="13" text-anchor="middle">Fulfilment</text>
-<text class="tag" x="1188.6" y="206.5" font-size="10" text-anchor="middle">SERVICE</text>
-<text class="note" x="1188.6" y="224.1" font-size="12" text-anchor="middle">picks, packs</text>
-<text class="note" x="1188.6" y="240.1" font-size="12" text-anchor="middle">and ships</text>
-<rect class="box t-plain" x="533.4" y="344.5" width="99.5" height="81" rx="6"/>
-<text class="label" x="583.2" y="364.9" font-size="13" text-anchor="middle">Cart</text>
-<text class="tag" x="583.2" y="379.5" font-size="10" text-anchor="middle">SERVICE</text>
-<text class="note" x="583.2" y="397.1" font-size="12" text-anchor="middle">items, taxes</text>
-<text class="note" x="583.2" y="413.1" font-size="12" text-anchor="middle">and totals</text>
-<rect class="box t-plain" x="830.2" y="344.5" width="112.9" height="65" rx="6"/>
-<text class="label" x="886.7" y="364.9" font-size="13" text-anchor="middle">Order events</text>
-<text class="tag" x="886.7" y="379.5" font-size="10" text-anchor="middle">PUBLISHER</text>
-<text class="note" x="886.7" y="397.1" font-size="12" text-anchor="middle">one per order</text>
-<rect class="box t-muted" x="1116.1" y="16" width="145.1" height="47" rx="6"/>
-<text class="label" x="1188.6" y="36.4" font-size="13" text-anchor="middle">Payment provider</text>
-<text class="tag" x="1188.6" y="51" font-size="10" text-anchor="middle">EXTERNAL</text>
-<rect class="box t-muted" x="1421.3" y="188.5" width="110.3" height="47" rx="6"/>
-<text class="label" x="1476.4" y="208.9" font-size="13" text-anchor="middle">Carrier APIs</text>
-<text class="tag" x="1476.4" y="223.5" font-size="10" text-anchor="middle">EXTERNAL</text>
+<rect class="box t-plain" x="555.9" y="121" width="117" height="65" rx="6"/>
+<text class="label" x="614.4" y="141.4" font-size="13" text-anchor="middle">Order service</text>
+<text class="tag" x="614.4" y="156" font-size="10" text-anchor="middle">SERVICE</text>
+<text class="note" x="614.4" y="173.6" font-size="12" text-anchor="middle">one per region</text>
+<rect class="box t-good" x="862.1" y="113" width="121.8" height="81" rx="6"/>
+<text class="label" x="923" y="133.4" font-size="13" text-anchor="middle">API gateway</text>
+<text class="tag" x="923" y="148" font-size="10" text-anchor="middle">GATEWAY</text>
+<text class="note" x="923" y="165.6" font-size="12" text-anchor="middle">rate limits; adds</text>
+<text class="note" x="923" y="181.6" font-size="12" text-anchor="middle">the partner keys</text>
+<rect class="box t-plain" x="1183.2" y="171.5" width="99.3" height="81" rx="6"/>
+<text class="label" x="1232.8" y="191.9" font-size="13" text-anchor="middle">Fulfilment</text>
+<text class="tag" x="1232.8" y="206.5" font-size="10" text-anchor="middle">SERVICE</text>
+<text class="note" x="1232.8" y="224.1" font-size="12" text-anchor="middle">picks, packs</text>
+<text class="note" x="1232.8" y="240.1" font-size="12" text-anchor="middle">and ships</text>
+<rect class="box t-plain" x="564.6" y="344.5" width="99.5" height="81" rx="6"/>
+<text class="label" x="614.4" y="364.9" font-size="13" text-anchor="middle">Cart</text>
+<text class="tag" x="614.4" y="379.5" font-size="10" text-anchor="middle">SERVICE</text>
+<text class="note" x="614.4" y="397.1" font-size="12" text-anchor="middle">items, taxes</text>
+<text class="note" x="614.4" y="413.1" font-size="12" text-anchor="middle">and totals</text>
+<rect class="box t-plain" x="866.6" y="344.5" width="112.9" height="65" rx="6"/>
+<text class="label" x="923" y="364.9" font-size="13" text-anchor="middle">Order events</text>
+<text class="tag" x="923" y="379.5" font-size="10" text-anchor="middle">PUBLISHER</text>
+<text class="note" x="923" y="397.1" font-size="12" text-anchor="middle">one per order</text>
+<rect class="box t-muted" x="1160.3" y="16" width="145.1" height="47" rx="6"/>
+<text class="label" x="1232.8" y="36.4" font-size="13" text-anchor="middle">Payment provider</text>
+<text class="tag" x="1232.8" y="51" font-size="10" text-anchor="middle">EXTERNAL</text>
+<rect class="box t-muted" x="1465.5" y="188.5" width="110.3" height="47" rx="6"/>
+<text class="label" x="1520.7" y="208.9" font-size="13" text-anchor="middle">Carrier APIs</text>
+<text class="tag" x="1520.7" y="223.5" font-size="10" text-anchor="middle">EXTERNAL</text>
 <rect class="ko" x="254.1" y="83" width="66.4" height="17" rx="3"/><rect class="tint t-plain" x="254.1" y="83" width="66.4" height="17" rx="3"/>
 <text class="title" x="258.1" y="95.4" font-size="13" text-anchor="start">Platform</text>
-<rect class="ko" x="529.4" y="314.5" width="69.8" height="17" rx="3"/><rect class="tint t-accent" x="529.4" y="314.5" width="69.8" height="17" rx="3"/>
-<text class="title" x="533.4" y="326.9" font-size="13" text-anchor="start">Checkout</text>
+<rect class="ko" x="560.6" y="314.5" width="69.8" height="17" rx="3"/><rect class="tint t-accent" x="560.6" y="314.5" width="69.8" height="17" rx="3"/>
+<text class="title" x="564.6" y="326.9" font-size="13" text-anchor="start">Checkout</text>
 <rect class="ko" x="168.9" y="145.5" width="57.2" height="16" rx="3"/>
 <text class="lbl t-plain" x="197.5" y="157.1" font-size="12" text-anchor="middle">browses</text>
-<rect class="ko" x="407.4" y="145.5" width="85.3" height="16" rx="3"/>
-<text class="lbl t-plain" x="450" y="157.1" font-size="12" text-anchor="middle">places orders</text>
-<rect class="ko" x="414.9" y="278.5" width="70.2" height="16" rx="3"/>
-<text class="lbl t-plain" x="450" y="290.1" font-size="12" text-anchor="middle">checks out</text>
-<rect class="ko" x="673.7" y="171.5" width="120.1" height="16" rx="3"/>
-<text class="lbl t-plain" x="733.7" y="183.1" font-size="12" text-anchor="middle">physical goods only</text>
-<rect class="ko" x="684.8" y="278.5" width="97.8" height="16" rx="3"/>
-<text class="lbl t-good" x="733.7" y="290.1" font-size="12" text-anchor="middle">all partner calls</text>
-<rect class="ko" x="979.6" y="47" width="104.5" height="16" rx="3"/>
-<text class="lbl t-good" x="1031.8" y="58.6" font-size="12" text-anchor="middle">allowed partners</text>
-<rect class="ko" x="983.7" y="286.5" width="96.3" height="16" rx="3"/>
-<text class="lbl t-plain" x="1031.8" y="298.1" font-size="12" text-anchor="middle">message queue</text>
-<rect class="ko" x="1293.2" y="204" width="96.1" height="16" rx="3"/>
-<text class="lbl t-plain" x="1341.2" y="215.6" font-size="12" text-anchor="middle">labels, tracking</text>
+<rect class="ko" x="427.9" y="145.5" width="85.3" height="16" rx="3"/>
+<text class="lbl t-plain" x="470.5" y="157.1" font-size="12" text-anchor="middle">places orders</text>
+<rect class="ko" x="435.5" y="278.5" width="70.2" height="16" rx="3"/>
+<text class="lbl t-plain" x="470.5" y="290.1" font-size="12" text-anchor="middle">checks out</text>
+<rect class="ko" x="704.9" y="171.5" width="120.1" height="16" rx="3"/>
+<text class="lbl t-plain" x="764.9" y="183.1" font-size="12" text-anchor="middle">physical goods only</text>
+<rect class="ko" x="716.1" y="278.5" width="97.8" height="16" rx="3"/>
+<text class="lbl t-good" x="764.9" y="290.1" font-size="12" text-anchor="middle">all partner calls</text>
+<rect class="ko" x="1023.8" y="47" width="104.5" height="16" rx="3"/>
+<text class="lbl t-good" x="1076" y="58.6" font-size="12" text-anchor="middle">allowed partners</text>
+<rect class="ko" x="1027.9" y="286.5" width="96.3" height="16" rx="3"/>
+<text class="lbl t-plain" x="1076" y="298.1" font-size="12" text-anchor="middle">message queue</text>
+<rect class="ko" x="1337.4" y="204" width="96.1" height="16" rx="3"/>
+<text class="lbl t-plain" x="1385.4" y="215.6" font-size="12" text-anchor="middle">labels, tracking</text>
 </svg>

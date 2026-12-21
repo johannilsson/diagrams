@@ -39,6 +39,9 @@ const GROUP_TITLE: f64 = 24.0;
 const WAYPOINT: f64 = 8.0;
 /// The straight run out of a box and into one, so arrowheads meet boxes square.
 const STUB: f64 = 10.0;
+/// Curved: the steepest a piece of curve may run between two of its points,
+/// across the arrows for each pixel along them; a gap is widened to keep to it.
+const STEEP: f64 = 1.2;
 /// The radius of a corner, routed orthogonally.
 const CORNER: f64 = 6.0;
 /// The least distance between two edge ends on one side of a box, routed
@@ -977,6 +980,22 @@ fn layout_with(g: &Graph, extra: &[f64]) -> Result<(Laid, Vec<f64>), String> {
         }
     }
 
+    // Curved: a gap is widened until no piece of curve across it is steeper
+    // than STEEP, so edges that converge on one arrowhead, or fan out of one
+    // box, spread out gently instead of bunching where they meet.
+    if !orth {
+        let gap_of = |m: f64| (0..count).rev().find(|l| layer_lead(*l) <= m + 0.01).unwrap_or(0);
+        for pts in &paths {
+            for w in pts.windows(2) {
+                let (dm, dc) = (w[1].0 - w[0].0, (w[1].1 - w[0].1).abs());
+                if dm > 0.01 && dc > 0.01 {
+                    let l = gap_of(w[0].0);
+                    short[l] = short[l].max(dc / STEEP - dm);
+                }
+            }
+        }
+    }
+
     // A point on a polyline, off its rounded corners.
     let on_straight = |poly: &[(f64, f64)], p: (f64, f64)| -> bool {
         let len = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() + (a.1 - b.1).abs();
@@ -1790,6 +1809,16 @@ mod tests {
                     let on = if w[1][1] != w[1][0] { way(w[1][0], w[1][1]) } else { way(w[1][0], w[1][3]) };
                     if out.0 * on.0 + out.1 * on.1 < -0.01 {
                         fail(format!("{}->{} doubles back: {:?} then {:?}", ge.from, ge.to, w[0], w[1]));
+                    }
+                }
+                // Curved, no piece runs steeper than STEEP between its two ends:
+                // its gap was widened for it.
+                if routing == "curved" {
+                    for c in &e.curves {
+                        let (dm, dc) = ((main(c[3]) - main(c[0])).abs(), (cross(c[3]) - cross(c[0])).abs());
+                        if dc > STEEP * dm + 0.01 {
+                            fail(format!("{}->{} runs {:.2} across for {:.2} along: {c:?}", ge.from, ge.to, dc, dm));
+                        }
                     }
                 }
                 // No curve overshoots its two ends across the arrows.
