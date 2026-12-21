@@ -15,29 +15,54 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match run(&args) {
         Ok(()) => ExitCode::SUCCESS,
-        Err((code, msg)) => {
-            eprintln!("{msg}");
-            ExitCode::from(code)
+        Err(f) => {
+            eprintln!("{f}");
+            ExitCode::from(f.code())
         }
     }
 }
 
-fn usage(msg: &str) -> (u8, String) {
-    (2, format!("diagrams: {msg}\n{USAGE}"))
+/// Why a run did not finish: each kind of failure has its exit status.
+enum Failure {
+    /// The arguments were wrong; the usage follows the message.
+    Usage(String),
+    /// A diagram is wrong or out of date, or a file could not be read or written.
+    Diagram(String),
+}
+
+impl Failure {
+    fn code(&self) -> u8 {
+        match self {
+            Failure::Diagram(_) => 1,
+            Failure::Usage(_) => 2,
+        }
+    }
+}
+
+impl std::fmt::Display for Failure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Failure::Usage(msg) => write!(f, "diagrams: {msg}\n{USAGE}"),
+            Failure::Diagram(msg) => f.write_str(msg),
+        }
+    }
+}
+
+fn io(path: &Path, e: &std::io::Error) -> Failure {
+    Failure::Diagram(format!("{}: {e}", path.display()))
 }
 
 fn svg_path(src: &Path) -> PathBuf {
     src.with_extension("svg")
 }
 
-fn render_file(src: &Path) -> Result<String, (u8, String)> {
-    let text = std::fs::read_to_string(src).map_err(|e| (1, format!("{}: {e}", src.display())))?;
-    // `file:line:column: message`, as compilers write it, so editors can jump there.
-    diagrams::render(&text).map_err(|e| (1, format!("{}{}{e}", src.display(), if e.location().is_some() { ":" } else { ": " })))
+fn render_file(src: &Path) -> Result<String, Failure> {
+    let text = std::fs::read_to_string(src).map_err(|e| io(src, &e))?;
+    diagrams::render(&text).map_err(|e| Failure::Diagram(e.in_file(src).to_string()))
 }
 
-fn run(args: &[String]) -> Result<(), (u8, String)> {
-    let Some((cmd, rest)) = args.split_first() else { return Err(usage("no command")) };
+fn run(args: &[String]) -> Result<(), Failure> {
+    let Some((cmd, rest)) = args.split_first() else { return Err(Failure::Usage("no command".into())) };
     match cmd.as_str() {
         "-h" | "--help" | "help" => {
             println!("{USAGE}");
@@ -47,30 +72,31 @@ fn run(args: &[String]) -> Result<(), (u8, String)> {
             let (src, out) = match rest {
                 [src] => (src, None),
                 [src, o, out] if o == "-o" => (src, Some(out)),
-                _ => return Err(usage("render takes one file, and optionally -o <file.svg>")),
+                _ => return Err(Failure::Usage("render takes one file, and optionally -o <file.svg>".into())),
             };
             let svg = render_file(Path::new(src))?;
             match out {
                 None => print!("{svg}"),
                 Some(out) if out == "-" => print!("{svg}"),
-                Some(out) => std::fs::write(out, svg).map_err(|e| (1, format!("{out}: {e}")))?,
+                Some(out) => std::fs::write(out, svg).map_err(|e| io(Path::new(out), &e))?,
             }
             Ok(())
         }
         "build" | "check" => {
             if rest.is_empty() {
-                return Err(usage(&format!("{cmd} needs at least one file")));
+                return Err(Failure::Usage(format!("{cmd} needs at least one file")));
+            }
+            // Every argument is checked before any file is written.
+            let srcs: Vec<&Path> = rest.iter().map(Path::new).collect();
+            if let Some(src) = srcs.iter().find(|s| s.extension().and_then(|e| e.to_str()) != Some("toml")) {
+                return Err(Failure::Usage(format!("{}: expected a .toml file", src.display())));
             }
             let mut failed = vec![];
-            for src in rest {
-                let src = Path::new(src);
-                if src.extension().and_then(|e| e.to_str()) != Some("toml") {
-                    return Err(usage(&format!("{}: expected a .toml file", src.display())));
-                }
+            for src in srcs {
                 let out = svg_path(src);
                 match render_file(src) {
-                    Err((_, e)) => failed.push(e),
-                    Ok(svg) if cmd == "build" => std::fs::write(&out, svg).map_err(|e| (1, format!("{}: {e}", out.display())))?,
+                    Err(e) => failed.push(e.to_string()),
+                    Ok(svg) if cmd == "build" => std::fs::write(&out, svg).map_err(|e| io(&out, &e))?,
                     Ok(svg) => match std::fs::read_to_string(&out) {
                         Ok(have) if have == svg => {}
                         Ok(_) => failed.push(format!("{}: out of date; run `diagrams build {}`", out.display(), src.display())),
@@ -78,8 +104,8 @@ fn run(args: &[String]) -> Result<(), (u8, String)> {
                     },
                 }
             }
-            if failed.is_empty() { Ok(()) } else { Err((1, failed.join("\n"))) }
+            if failed.is_empty() { Ok(()) } else { Err(Failure::Diagram(failed.join("\n"))) }
         }
-        other => Err(usage(&format!("unknown command {other:?}"))),
+        other => Err(Failure::Usage(format!("unknown command {other:?}"))),
     }
 }

@@ -7,6 +7,7 @@ use serde::Deserialize;
 /// What a diagram draws: the `kind` at the top of its source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum Kind {
     /// Boxes and labelled arrows, laid out in layers.
     Flow,

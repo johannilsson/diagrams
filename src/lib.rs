@@ -20,7 +20,7 @@ mod source;
 mod stack;
 mod svg;
 
-pub use error::{Error, Location};
+pub use error::{Error, InFile, Location};
 pub use model::{Diagram, Kind};
 pub use source::parse;
 use model::Body;

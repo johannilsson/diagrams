@@ -65,6 +65,25 @@ fn a_wrong_source_names_the_file_and_the_problem() {
 }
 
 #[test]
+fn build_writes_nothing_when_an_argument_is_wrong() {
+    let d = scratch("args");
+    let src = write(&d, "a.toml", SRC);
+    let out = bin().arg("build").arg(&src).arg(d.join("notes.txt")).output().unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(!d.join("a.svg").exists(), "a.svg was written before the usage error");
+}
+
+#[test]
+fn a_source_with_no_one_wrong_place_names_the_file() {
+    let d = scratch("noplace");
+    let src = write(&d, "empty.toml", "kind = \"flow\"\ntitle = \"t\"\n");
+    let out = bin().arg("render").arg(&src).output().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let err = String::from_utf8(out.stderr).unwrap();
+    assert!(err.starts_with(&format!("{}: no [[node]]s", src.display())), "{err}");
+}
+
+#[test]
 fn usage_errors_exit_2() {
     for args in [vec![], vec!["frobnicate"], vec!["build"], vec!["render", "a", "b"], vec!["build", "notes.txt"]] {
         assert_eq!(bin().args(&args).output().unwrap().status.code(), Some(2), "{args:?}");
