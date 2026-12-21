@@ -122,13 +122,15 @@ fn text_from_the_source_is_never_markup() {
     assert!(!doc.descendants().any(|n| n.has_tag_name("script")), "a <script> element appeared");
     let texts: Vec<&str> = doc.descendants().filter(|n| n.has_tag_name("text")).filter_map(|n| n.text()).collect();
     assert!(texts.contains(&evil) && texts.contains(&evil.to_uppercase().as_str()), "{texts:?}");
-    // When a sequence's frame's steps happen.
-    let src =
-        format!("kind = \"sequence\"\ntitle = \"t\"\nedges = [{{ loop = \"{toml_str}\", edges = [\"a -> a\"] }}]\n[nodes]\na = \"A\"\n");
+    // When a sequence's frame's steps happen, and a note.
+    let src = format!(
+        "kind = \"sequence\"\ntitle = \"t\"\nedges = [{{ loop = \"{toml_str}\", edges = [\"a -> a\"] }}, {{ note = \"{toml_str}\", over = \"a\" }}]\n[nodes]\na = \"A\"\n"
+    );
     let svg = diagrams::render(&src).unwrap();
     let doc = roxmltree::Document::parse(&svg).unwrap_or_else(|e| panic!("{e}\n{svg}"));
     assert!(!doc.descendants().any(|n| n.has_tag_name("script")), "a <script> element appeared");
-    assert!(doc.descendants().any(|n| n.has_tag_name("text") && n.text() == Some(evil)), "the condition survives as text");
+    let survive = doc.descendants().filter(|n| n.has_tag_name("text") && n.text() == Some(evil)).count();
+    assert_eq!(survive, 2, "the condition and the note survive as text");
 }
 
 #[test]

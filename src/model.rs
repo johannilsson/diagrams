@@ -232,10 +232,22 @@ impl Frame {
     }
 }
 
+/// A remark over one or more of a `sequence`'s lifelines.
+#[derive(Debug, Clone)]
+pub struct Remark {
+    pub text: String,
+    /// The leftmost and the rightmost participant it is over, by index; the same
+    /// one for a remark about one.
+    pub from: usize,
+    pub to: usize,
+    pub tone: Tone,
+}
+
 #[derive(Debug, Clone)]
 pub enum Step {
     Message(Message),
     Frame(Frame),
+    Remark(Remark),
 }
 
 /// `sequence`: participants side by side, and what they say to each other, downward.

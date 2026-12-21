@@ -204,13 +204,15 @@ data = { label = "Data", note = "the database and the queue" }</pre>
 <h2 id="sequence">sequence</h2>
 <p>Participants from left to right, and the messages between them from top to bottom, both in the order
 written: <code>-&gt;</code> for a call, <code>..&gt;</code> for a reply. A message may go from a node to
-itself. In <code>edges</code>, a table is a frame around messages of its own, and frames hold frames.</p>
+itself. In <code>edges</code>, a table is a note, or a frame around
+messages of its own; frames hold frames and notes too.</p>
 <pre data-parse>kind = "sequence"
 title = "The app polls until the job is done or has failed."
 edges = [
   "app -&gt; api: start the job",
   { loop = "every 2 s", edges = [
     "app -&gt; api: status?",
+    { note = "the token lasts an hour", over = "api" },
     "api -&gt; api: check the token",
     { alt = [
       { when = "done", tone = "good", edges = ["api ..&gt; app [good]: the result"] },
@@ -229,8 +231,10 @@ api = { label = "API", tag = "service" }</pre>
   <tr><td><code>opt</code></td><td>text</td><td>steps that may not happen: when they do</td></tr>
   <tr><td><code>alt</code></td><td>a list of branches</td><td>two or more, of which one happens</td></tr>
   <tr><td><code>when</code></td><td>text</td><td>on a branch of an <code>alt</code>: when it is the one</td></tr>
-  <tr><td><code>edges</code></td><td>messages and frames</td><td>on a <code>loop</code>, an <code>opt</code> or a branch: its steps, one or more</td></tr>
-  <tr><td><code>tone</code></td><td>a <a href="#tones">tone</a></td><td>on a <code>loop</code>, an <code>opt</code> or a branch: its colour</td></tr>
+  <tr><td><code>note</code></td><td>text</td><td>a remark at this point, on a sheet of its own</td></tr>
+  <tr><td><code>over</code></td><td>a node's id, or a list</td><td>on a <code>note</code>: whose lifeline it is over; a list reaches from the leftmost to the rightmost</td></tr>
+  <tr><td><code>edges</code></td><td>messages, frames and notes</td><td>on a <code>loop</code>, an <code>opt</code> or a branch: its steps, one or more</td></tr>
+  <tr><td><code>tone</code></td><td>a <a href="#tones">tone</a></td><td>on a <code>loop</code>, an <code>opt</code>, a branch or a <code>note</code>: its colour</td></tr>
 </table>
 
 <h2 id="commands">Commands</h2>

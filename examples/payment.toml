@@ -1,10 +1,11 @@
-# Frames: steps that repeat, and inside them two ways it can end.
+# Frames and a note: steps that repeat, and inside them two ways it can end.
 kind = "sequence"
 title = "A payment is approved in the bank's app; the shop polls until it is settled or declined."
 edges = [
   "shop -> pay: create payment",
   "pay ..> shop: pending, redirect URL",
   "shop -> bank: open the bank's app",
+  { note = "The customer approves\nor declines there", over = "bank" },
   { loop = "every 2 s, for up to 5 min", edges = [
     "shop -> pay: status?",
     "pay -> bank: status?",

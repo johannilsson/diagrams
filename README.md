@@ -33,8 +33,8 @@ for a decision, a cylinder for a store.
 
 ![A flowchart: request, cache check, database](examples/decision.svg)
 
-A `sequence` shows who says what to whom, in order, and frames around what repeats or can
-go more than one way.
+A `sequence` shows who says what to whom, in order, frames around what repeats or can
+go more than one way, and notes.
 
 ![A payment: the shop polls until it is settled or declined](examples/payment.svg)
 
@@ -242,6 +242,7 @@ edges = [
   "app -> api: start the job",
   { loop = "every 2 s", edges = [
     "app -> api: status?",
+    { note = "the token lasts an hour", over = "api" },
     "api -> api: check the token",
     { alt = [
       { when = "done", tone = "good", edges = ["api ..> app [good]: the result"] },
@@ -256,25 +257,29 @@ app = "App"
 api = { label = "API", tag = "service" }
 ```
 
-Among the messages in `edges`, a table is a frame around messages of its own, and frames
-hold frames:
+Among the messages in `edges`, a table is a note, or a frame around messages of its own.
+Frames hold frames and notes too:
 
-| Frame | For |
+| Table | For |
 |---|---|
 | `{ loop = "...", edges = [...] }` | steps that repeat; the text says how often or until when |
 | `{ opt = "...", edges = [...] }` | steps that may not happen; the text says when they do |
 | `{ alt = [{ when = "...", edges = [...] }, ...] }` | two or more branches, of which one happens |
+| `{ note = "...", over = "id" }` | a remark on a participant; `over = ["a", "b"]` reaches from the leftmost to the rightmost of several |
 
-A `loop`, an `opt` and each branch of an `alt` take a `tone`. A frame or a branch with no
+A `loop`, an `opt`, each branch of an `alt` and a `note` take a `tone`. This note is a sheet
+of its own at one point in time; the `note` of a node is text in its box. A frame or a branch with no
 messages is an error. Messages can also be written as `[[edge]]`s, which come after everything
-in `edges`; frames cannot.
+in `edges`; frames and notes cannot.
 
 - Each message has a row of its own. Its label sits above its arrow, between the two
   lifelines, which move apart until it fits.
 - A frame holds its own messages and no others, and reaches from the first participant in
   it to the last. The frames in it are inset from its border.
+- A note has a row of its own, between the messages it is written between, and covers the
+  lifelines it is over and no others.
 - A label or a condition sits on no arrow, border or other text. A lifeline stops above a
-  text in its way, and goes on below it.
+  text or a note in its way, and goes on below it.
 
 A test lays out hundreds of random sequences and checks each of these.
 
@@ -323,7 +328,7 @@ Use one or two per picture. With every box in a colour, none of them stands out.
   every label against every other arc.
 - What it does not do: minimise edge crossings exactly (it uses the usual barycentre
   heuristic, so a dense graph can have crossings a person would avoid), nest groups, or
-  put a node in two groups; in a `sequence`, activation bars, notes, parallel frames, or
+  put a node in two groups; in a `sequence`, activation bars, parallel frames, or
   participants that come and go. Graphviz's `dot` does the same kind of layered layout, far
   more refined; this trades that for a small, readable format and one look.
 

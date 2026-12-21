@@ -1,13 +1,13 @@
 //! `sequence`: the nodes side by side, a lifeline down from each, and the messages
 //! between them as rows, in the order they are sent. A frame is a box around the
-//! rows of its steps.
+//! rows of its steps, and a note a row of its own, over the lifelines it is about.
 //!
 //! The columns come first. Everything that needs room between two lifelines says
 //! how much (`Need`), and the gaps widen until all of them have it; then the rows
 //! go down the page, each below the one before.
 
 use crate::geom::{Anchor, Picture, Rect, Role, Text};
-use crate::model::{self, Face, Frame, LineStyle, Message, Shape, Step, Tone};
+use crate::model::{self, Face, Frame, LineStyle, Message, Remark, Shape, Step, Tone};
 use crate::node;
 use crate::svg::{self, Svg};
 
@@ -37,6 +37,13 @@ const TITLE_BELOW: f64 = 14.0;
 const FRAME_CORNER: f64 = 8.0;
 /// The lifelines run this far past the boxes before the first row, and past the last one.
 const LEAD: f64 = 18.0;
+/// From a note's border to its text.
+const NOTE_PAD_X: f64 = 12.0;
+const NOTE_PAD_Y: f64 = 8.0;
+/// How far a note over several lifelines goes past the first and the last.
+const NOTE_OUT: f64 = 20.0;
+/// The size of its folded corner.
+const FOLD: f64 = 8.0;
 /// Between a lifeline and the text it stops for.
 const CUT: f64 = 5.0;
 
@@ -48,6 +55,7 @@ pub struct Laid {
     arrows: Vec<Arrow>,
     /// Each before the frames inside it.
     frames: Vec<LaidFrame>,
+    notes: Vec<LaidNote>,
 }
 
 struct Participant {
@@ -58,7 +66,7 @@ struct Participant {
     lifeline: Vec<Run>,
 }
 
-/// A piece of a lifeline, which stops above a text and goes on below it.
+/// A piece of a lifeline, which stops above a text or a note and goes on below it.
 #[derive(Debug, Clone, Copy)]
 struct Run {
     top: f64,
@@ -90,6 +98,12 @@ struct LaidFrame {
     branches: Vec<LaidBranch>,
 }
 
+struct LaidNote {
+    rect: Rect,
+    tone: Tone,
+    text: Text,
+}
+
 struct LaidBranch {
     top: f64,
     bottom: f64,
@@ -105,17 +119,11 @@ struct Need {
     by: f64,
 }
 
-/// A place to the right of lifeline `of`, `by` away.
+/// A place beside lifeline `of`, `by` away.
 #[derive(Clone, Copy)]
 struct Reach {
     of: usize,
     by: f64,
-}
-
-impl Reach {
-    fn x(self, xs: &[f64]) -> f64 {
-        xs[self.of] + self.by
-    }
 }
 
 /// How wide a frame is, before the lifelines are placed.
@@ -135,7 +143,7 @@ impl Extent {
     }
 
     fn right(&self, xs: &[f64]) -> f64 {
-        self.reach.iter().map(|r| r.x(xs)).fold(f64::NEG_INFINITY, f64::max)
+        self.reach.iter().map(|r| xs[r.of] + r.by).fold(f64::NEG_INFINITY, f64::max)
     }
 }
 
@@ -143,6 +151,7 @@ impl Extent {
 enum Measured<'a> {
     Message(&'a Message),
     Frame { frame: &'a Frame, extent: Extent, branches: Vec<Vec<Measured<'a>>> },
+    Remark(&'a Remark),
 }
 
 fn text(content: &str, role: Role, anchor: Anchor) -> Text {
@@ -157,6 +166,15 @@ fn label_of(m: &Message) -> Option<Text> {
 /// How far right of its lifeline a message to itself reaches, label and all.
 fn back_reach(m: &Message) -> f64 {
     BACK_W + label_of(m).map_or(0.0, |l| BACK_LABEL + l.rect().w)
+}
+
+fn text_of(r: &Remark) -> Text {
+    text(&r.text, Role::Note, Anchor::Middle)
+}
+
+/// How far a note goes left of its first lifeline, and right of its last.
+fn note_out(r: &Remark) -> f64 {
+    if r.from == r.to { text_of(r).rect().w / 2.0 + NOTE_PAD_X } else { NOTE_OUT }
 }
 
 fn keyword_of(f: &Frame) -> Text {
@@ -198,6 +216,19 @@ fn measure<'a>(steps: &'a [Step], count: usize, needs: &mut Vec<Need>) -> Vec<Me
                 }
                 Measured::Frame { frame, extent, branches }
             }
+            Step::Remark(r) => {
+                let out = note_out(r);
+                if r.from < r.to {
+                    needs.push(Need { from: r.from, to: r.to, by: text_of(r).rect().w + 2.0 * (NOTE_PAD_X - out) });
+                }
+                if r.from > 0 {
+                    needs.push(Need { from: r.from - 1, to: r.from, by: out + CLEAR });
+                }
+                if r.to + 1 < count {
+                    needs.push(Need { from: r.to, to: r.to + 1, by: out + CLEAR });
+                }
+                Measured::Remark(r)
+            }
         });
     }
     out
@@ -206,6 +237,9 @@ fn measure<'a>(steps: &'a [Step], count: usize, needs: &mut Vec<Need>) -> Vec<Me
 /// The extent of a frame around `steps`.
 fn extent<'a>(frame: &Frame, steps: impl Iterator<Item = &'a Measured<'a>>) -> Extent {
     let mut e = Extent { lo: usize::MAX, hi: 0, out: INSET, reach: vec![] };
+    // How far left of a lifeline each frame and note in it goes. Only those at the
+    // first one count: any other keeps clear of the lifeline before its own.
+    let mut outs: Vec<Reach> = vec![];
     for step in steps {
         match step {
             Measured::Message(m) => {
@@ -215,11 +249,18 @@ fn extent<'a>(frame: &Frame, steps: impl Iterator<Item = &'a Measured<'a>>) -> E
                 }
             }
             Measured::Frame { extent: inner, .. } => {
-                (e.lo, e.hi, e.out) = (e.lo.min(inner.lo), e.hi.max(inner.hi), e.out.max(inner.out + INSET));
+                (e.lo, e.hi) = (e.lo.min(inner.lo), e.hi.max(inner.hi));
+                outs.push(Reach { of: inner.lo, by: inner.out + INSET });
                 e.reach.extend(inner.reach.iter().map(|r| Reach { of: r.of, by: r.by + INSET }));
+            }
+            Measured::Remark(r) => {
+                (e.lo, e.hi) = (e.lo.min(r.from), e.hi.max(r.to));
+                outs.push(Reach { of: r.from, by: note_out(r) + INSET });
+                e.reach.push(Reach { of: r.to, by: note_out(r) + INSET });
             }
         }
     }
+    e.out = outs.iter().filter(|o| o.of == e.lo).map(|o| o.by).fold(e.out, f64::max);
     e.reach.push(Reach { of: e.hi, by: INSET });
     let when = frame.branches().iter().map(|b| when_of(b).rect().w).fold(0.0, f64::max);
     e.reach.push(Reach { of: e.lo, by: when_at(frame) + when + TITLE_PAD - e.out });
@@ -253,6 +294,7 @@ struct Rows<'a> {
     xs: &'a [f64],
     arrows: Vec<Arrow>,
     frames: Vec<LaidFrame>,
+    notes: Vec<LaidNote>,
 }
 
 impl Rows<'_> {
@@ -263,6 +305,7 @@ impl Rows<'_> {
             y = match step {
                 Measured::Message(m) => self.message(m, top),
                 Measured::Frame { frame, extent, branches } => self.frame(frame, extent, branches, top),
+                Measured::Remark(r) => self.note(r, top),
             };
         }
         y
@@ -293,6 +336,15 @@ impl Rows<'_> {
         bottom
     }
 
+    fn note(&mut self, r: &Remark, top: f64) -> f64 {
+        let (left, right) = (self.xs[r.from] - note_out(r), self.xs[r.to] + note_out(r));
+        let mut text = text_of(r);
+        (text.x, text.y) = (f64::midpoint(left, right), top + NOTE_PAD_Y);
+        let rect = Rect { x: left, y: top, w: right - left, h: text.rect().h + 2.0 * NOTE_PAD_Y };
+        self.notes.push(LaidNote { rect, tone: r.tone, text });
+        top + rect.h
+    }
+
     fn frame(&mut self, frame: &Frame, extent: &Extent, inner: &[Vec<Measured>], top: f64) -> f64 {
         let (left, right) = (extent.left(self.xs), extent.right(self.xs));
         let mut keyword = keyword_of(frame);
@@ -318,16 +370,16 @@ impl Rows<'_> {
     }
 }
 
-/// A lifeline at `x` from `top` to `bottom`, stopping for each of `texts` it would
+/// A lifeline at `x` from `top` to `bottom`, stopping for each of `stops` it would
 /// run through. Those are in order down the page.
-fn lifeline(x: f64, top: f64, bottom: f64, texts: &[Rect]) -> Vec<Run> {
+fn lifeline(x: f64, top: f64, bottom: f64, stops: &[Rect]) -> Vec<Run> {
     let mut runs = vec![];
     let mut from = top;
-    for t in texts.iter().filter(|t| t.x - CUT < x && x < t.x + t.w + CUT) {
-        if t.y - CUT > from {
-            runs.push(Run { top: from, bottom: t.y - CUT });
+    for s in stops.iter().filter(|s| s.x < x && x < s.x + s.w) {
+        if s.y > from {
+            runs.push(Run { top: from, bottom: s.y });
         }
-        from = from.max(t.y + t.h + CUT);
+        from = from.max(s.y + s.h);
     }
     runs.push(Run { top: from, bottom });
     runs
@@ -353,23 +405,30 @@ pub fn layout(sequence: &model::Sequence) -> Laid {
         sizes.windows(2).enumerate().map(|(i, s)| Need { from: i, to: i + 1, by: f64::midpoint(s[0].0, s[1].0) + BOX_GAP }).collect();
     let steps = measure(&sequence.steps, faces.len(), &mut needs);
     let mut xs = columns(faces.len(), needs);
-    // Everything right of 0: the boxes, and the frames' left borders.
-    let frames_left = steps.iter().filter_map(|s| match s {
+    // Everything right of 0: the boxes, and the left borders of frames and notes.
+    let borders = steps.iter().filter_map(|s| match s {
         Measured::Message(_) => None,
         Measured::Frame { extent, .. } => Some(extent.left(&xs)),
+        Measured::Remark(r) => Some(xs[r.from] - note_out(r)),
     });
-    let left = xs.iter().zip(&sizes).map(|(x, s)| x - s.0 / 2.0).chain(frames_left).fold(f64::INFINITY, f64::min);
+    let left = xs.iter().zip(&sizes).map(|(x, s)| x - s.0 / 2.0).chain(borders).fold(f64::INFINITY, f64::min);
     for x in &mut xs {
         *x -= left;
     }
 
-    let mut rows = Rows { xs: &xs, arrows: vec![], frames: vec![] };
+    let mut rows = Rows { xs: &xs, arrows: vec![], frames: vec![], notes: vec![] };
     let h = rows.steps(&steps, boxes_h + LEAD) + LEAD - HEAD;
-    let Rows { arrows, frames, .. } = rows;
+    let Rows { arrows, frames, notes, .. } = rows;
 
-    let mut texts: Vec<Rect> =
+    let texts: Vec<Rect> =
         arrows.iter().filter_map(|a| a.label.as_ref()).chain(frames.iter().flat_map(LaidFrame::texts)).map(Text::rect).collect();
-    texts.sort_by(|a, b| a.y.total_cmp(&b.y));
+    // Lifelines keep a little off a text, and end at a note's border.
+    let mut stops: Vec<Rect> = texts
+        .iter()
+        .map(|t| Rect { x: t.x - CUT, y: t.y - CUT, w: t.w + 2.0 * CUT, h: t.h + 2.0 * CUT })
+        .chain(notes.iter().map(|n| n.rect))
+        .collect();
+    stops.sort_by(|a, b| a.y.total_cmp(&b.y));
     let participants: Vec<Participant> = faces
         .iter()
         .zip(&xs)
@@ -378,18 +437,31 @@ pub fn layout(sequence: &model::Sequence) -> Laid {
             rect: Rect { x: x - w / 2.0, y: boxes_h - fh, w, h: fh },
             face: face.clone(),
             x,
-            lifeline: lifeline(x, boxes_h, h, &texts),
+            lifeline: lifeline(x, boxes_h, h, &stops),
         })
         .collect();
     // A message to itself without a label goes out no further than its participant's box.
-    let rects = participants.iter().map(|p| p.rect).chain(frames.iter().map(|f| f.rect)).chain(texts.iter().copied());
+    let rects = participants.iter().map(|p| p.rect).chain(frames.iter().map(|f| f.rect)).chain(notes.iter().map(|n| n.rect)).chain(texts);
     let w = rects.map(|r| r.x + r.w).fold(0.0, f64::max);
-    Laid { w, h, participants, arrows, frames }
+    Laid { w, h, participants, arrows, frames, notes }
 }
 
 impl LaidFrame {
     fn texts(&self) -> impl Iterator<Item = &Text> {
         std::iter::once(&self.keyword).chain(self.branches.iter().map(|b| &b.when))
+    }
+}
+
+impl LaidNote {
+    /// A sheet with its top right corner folded over.
+    fn draw(&self, s: &mut Svg, dx: f64, dy: f64) {
+        let p = |x: f64, y: f64| format!("{} {}", svg::n(x + dx), svg::n(y + dy));
+        let Rect { x, y, w, h } = self.rect;
+        let (right, bottom) = (x + w, y + h);
+        let (fold, below) = (p(right - FOLD, y), p(right, y + FOLD));
+        s.outline(&format!("M{}L{fold}L{below}L{}L{}Z", p(x, y), p(right, bottom), p(x, bottom)), self.tone, true);
+        s.outline(&format!("M{fold}L{}L{below}", p(right - FOLD, y + FOLD)), self.tone, false);
+        self.text.draw(s, dx, dy);
     }
 }
 
@@ -454,6 +526,9 @@ impl Picture for Laid {
         for t in l.arrows.iter().filter_map(|a| a.label.as_ref()).chain(l.frames.iter().flat_map(LaidFrame::texts)) {
             t.draw(s, dx, dy);
         }
+        for n in &l.notes {
+            n.draw(s, dx, dy);
+        }
     }
 }
 
@@ -471,13 +546,21 @@ mod tests {
         let mut out = String::new();
         for _ in 0..=r.below(4) {
             let tone = r.pick(&TONES);
-            match r.below(if depth == 0 { 6 } else { 9 }) {
+            match r.below(if depth == 0 { 7 } else { 10 }) {
                 k @ 0..=5 => {
                     let label = if k == 0 { String::new() } else { format!(": {}", r.pick(&WORDS)) };
                     out += &format!("\"n{} {} n{} [{tone}]{label}\",", r.below(n), r.pick(&["->", "..>"]), r.below(n));
                 }
-                k @ (6 | 7) => {
-                    let (word, when) = (if k == 6 { "loop" } else { "opt" }, r.pick(&WORDS));
+                6 => {
+                    let over = if r.below(2) == 0 {
+                        format!("\"n{}\"", r.below(n))
+                    } else {
+                        format!("[\"n{}\", \"n{}\"]", r.below(n), r.below(n))
+                    };
+                    out += &format!("{{ note = \"{}\", tone = \"{tone}\", over = {over} }},", r.pick(&WORDS));
+                }
+                k @ (7 | 8) => {
+                    let (word, when) = (if k == 7 { "loop" } else { "opt" }, r.pick(&WORDS));
                     out += &format!("{{ {word} = \"{when}\", tone = \"{tone}\", edges = [{}] }},", random_steps(r, n, depth - 1));
                 }
                 _ => {
@@ -514,10 +597,23 @@ mod tests {
     struct Holds {
         messages: Vec<usize>,
         frames: Vec<usize>,
+        notes: Vec<usize>,
     }
 
-    /// Fills in each frame's `Holds`, and collects the messages.
-    fn walk<'a>(steps: &'a [Step], around: &mut Vec<usize>, messages: &mut Vec<&'a Message>, holds: &mut Vec<Holds>) {
+    /// A note of the model, and how many messages come before it.
+    struct NoteAt<'a> {
+        note: &'a Remark,
+        after: usize,
+    }
+
+    /// Fills in each frame's `Holds`, and collects the messages and the notes.
+    fn walk<'a>(
+        steps: &'a [Step],
+        around: &mut Vec<usize>,
+        messages: &mut Vec<&'a Message>,
+        notes: &mut Vec<NoteAt<'a>>,
+        holds: &mut Vec<Holds>,
+    ) {
         for s in steps {
             match s {
                 Step::Message(m) => {
@@ -534,9 +630,15 @@ mod tests {
                     holds.push(Holds::default());
                     around.push(i);
                     for b in f.branches() {
-                        walk(&b.steps, around, messages, holds);
+                        walk(&b.steps, around, messages, notes, holds);
                     }
                     around.pop();
+                }
+                Step::Remark(note) => {
+                    for &f in around.iter() {
+                        holds[f].notes.push(notes.len());
+                    }
+                    notes.push(NoteAt { note, after: messages.len() });
                 }
             }
         }
@@ -563,9 +665,9 @@ mod tests {
             let model = parse(&random_sequence(seed)).unwrap().into_sequence();
             let l = layout(&model);
             let mut fail = |what: String| broken.push(format!("seed {seed}: {what}"));
-            let (mut messages, mut held) = (vec![], vec![]);
-            walk(&model.steps, &mut vec![], &mut messages, &mut held);
-            assert_eq!((messages.len(), held.len()), (l.arrows.len(), l.frames.len()), "seed {seed}");
+            let (mut messages, mut notes, mut held) = (vec![], vec![], vec![]);
+            walk(&model.steps, &mut vec![], &mut messages, &mut notes, &mut held);
+            assert_eq!((messages.len(), notes.len(), held.len()), (l.arrows.len(), l.notes.len(), l.frames.len()), "seed {seed}");
             let xs: Vec<f64> = l.participants.iter().map(|p| p.x).collect();
             let texts: Vec<Rect> = l
                 .arrows
@@ -580,7 +682,7 @@ mod tests {
             let picture = Rect { x: 0.0, y: 0.0, w: l.w, h: l.h };
             let boxes: Vec<Rect> = l.participants.iter().map(|p| p.rect).collect();
             let below = boxes.iter().map(|b| b.y + b.h).fold(0.0, f64::max);
-            for r in texts.iter().chain(&arrows).chain(l.frames.iter().map(|f| &f.rect)) {
+            for r in texts.iter().chain(&arrows).chain(l.frames.iter().map(|f| &f.rect)).chain(l.notes.iter().map(|n| &n.rect)) {
                 if !holds(&picture, r, 0.0) || r.y < below {
                     fail(format!("{r:?} is outside the picture, or not below the boxes"));
                 }
@@ -595,6 +697,28 @@ mod tests {
             for (i, t) in texts.iter().enumerate() {
                 if texts[..i].iter().chain(&arrows).any(|o| t.intersects(o)) {
                     fail(format!("text {t:?} is on another text or an arrow"));
+                }
+            }
+
+            // A note holds its text and touches nothing else, is between the messages it
+            // was written between, and covers its own lifelines and no others.
+            for (i, (laid, at)) in l.notes.iter().zip(&notes).enumerate() {
+                let r = laid.rect;
+                if !holds(&r, &laid.text.rect(), NOTE_PAD_Y) {
+                    fail(format!("note {i} {r:?} does not hold its text"));
+                }
+                if texts.iter().chain(&arrows).chain(l.notes[..i].iter().map(|n| &n.rect)).any(|o| r.intersects(o)) {
+                    fail(format!("note {i} {r:?} is on a text, an arrow or another note"));
+                }
+                let (before, next) = (at.after.checked_sub(1).map(|j| arrows[j]), arrows.get(at.after));
+                if before.is_some_and(|b| b.y + b.h > r.y) || next.is_some_and(|n| r.y + r.h > n.y) {
+                    fail(format!("note {i} {r:?} is not after message {} and before the next", at.after));
+                }
+                for (j, x) in xs.iter().enumerate() {
+                    let over = r.x < x + CLEAR - 0.01 && x - CLEAR + 0.01 < r.x + r.w;
+                    if over != (at.note.from..=at.note.to).contains(&j) {
+                        fail(format!("note {i} {r:?} and lifeline {j} at {x}: it is over {} to {}", at.note.from, at.note.to));
+                    }
                 }
             }
 
@@ -620,15 +744,15 @@ mod tests {
                 }
             }
 
-            // A lifeline runs from its box to the bottom, stops for no reason but a
-            // text, runs through none, and is there where an arrow meets it.
+            // A lifeline runs from its box to the bottom, runs through no text or
+            // note, and is there where an arrow meets it.
             for (i, p) in l.participants.iter().enumerate() {
                 let on = |t: &&Rect| t.x < xs[i] && xs[i] < t.x + t.w;
                 let runs = &p.lifeline;
                 if runs[0].top != p.rect.y + p.rect.h || runs[runs.len() - 1].bottom != l.h || runs.iter().any(|r| r.top >= r.bottom) {
                     fail(format!("lifeline {i} does not run from its box to the bottom: {runs:?}"));
                 }
-                for t in texts.iter().filter(on) {
+                for t in texts.iter().chain(l.notes.iter().map(|n| &n.rect)).filter(on) {
                     if runs.iter().any(|r| r.top < t.y + t.h && t.y < r.bottom) {
                         fail(format!("lifeline {i} runs through {t:?}"));
                     }
@@ -660,13 +784,22 @@ mod tests {
                         fail(format!("frames {i} {:?} and {j} {:?}, which is {}in it", f.rect, o.rect, if mine { "" } else { "not " }));
                     }
                 }
+                for (j, n) in l.notes.iter().enumerate() {
+                    let mine = held.notes.contains(&j);
+                    if if mine { !holds(&f.rect, &n.rect, INSET - HEAD) } else { f.rect.intersects(&n.rect) } {
+                        fail(format!("frame {i} {:?} and note {j} {:?}, which is {}in it", f.rect, n.rect, if mine { "" } else { "not " }));
+                    }
+                }
                 for t in f.texts() {
                     if !holds(&f.rect, &t.rect(), TITLE_TOP) {
                         fail(format!("frame {i} {:?} does not hold its {:?}", f.rect, t.content));
                     }
                 }
                 // It reaches no lifeline but those from its first participant to its last.
-                let ends = || held.messages.iter().flat_map(|&m| [messages[m].from, messages[m].to]);
+                let ends = || {
+                    let of_notes = held.notes.iter().flat_map(|&n| [notes[n].note.from, notes[n].note.to]);
+                    held.messages.iter().flat_map(|&m| [messages[m].from, messages[m].to]).chain(of_notes)
+                };
                 let (lo, hi) = (ends().min().unwrap(), ends().max().unwrap());
                 for (j, x) in xs.iter().enumerate() {
                     let inside = f.rect.x < x + CLEAR - 0.01 && x - CLEAR + 0.01 < f.rect.x + f.rect.w;

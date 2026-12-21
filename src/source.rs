@@ -5,7 +5,7 @@
 
 use crate::error::Error;
 use crate::model::{
-    Body, Branch, Diagram, Direction, Edge, Face, Frame, Graph, Group, Kind, Line, LineStyle, Link, Message, Node, Panel, Routing,
+    Body, Branch, Diagram, Direction, Edge, Face, Frame, Graph, Group, Kind, Line, LineStyle, Link, Message, Node, Panel, Remark, Routing,
     Sequence, Shape, Stack, Step, Stop, Theme, Tone,
 };
 use serde::de::{self, DeserializeOwned, DeserializeSeed, IgnoredAny, MapAccess, SeqAccess, Visitor};
@@ -175,22 +175,50 @@ struct SequenceDoc {
 /// The `edges` of a frame or of one of its branches.
 type StepsDoc = Spanned<Vec<Spanned<StepDoc>>>;
 
-/// One entry of a sequence's `edges`: a message as a string, or a frame as a table.
+/// One entry of a sequence's `edges`: a message as a string, or a
+/// frame or a note as a table.
 enum StepDoc {
     Message(String),
-    Frame(FrameDoc),
+    Table(TableDoc),
 }
 
-/// A frame as written; `Reader::frame` checks that it is one of the three.
+/// A frame or a note as written; `Reader::table` checks that it is one of them.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct FrameDoc {
+struct TableDoc {
     #[serde(rename = "loop")]
     repeat: Option<Spanned<String>>,
     opt: Option<Spanned<String>>,
     alt: Option<Spanned<Vec<BranchDoc>>>,
+    note: Option<Spanned<String>>,
+    over: Option<Spanned<OverDoc>>,
     tone: Option<Spanned<Tone>>,
     edges: Option<StepsDoc>,
+}
+
+/// Which participants a note is over: one id, or a list of them.
+enum OverDoc {
+    One(String),
+    All(Vec<Spanned<String>>),
+}
+
+impl<'de> Deserialize<'de> for OverDoc {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        struct Ids;
+        impl<'de> Visitor<'de> for Ids {
+            type Value = OverDoc;
+            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+                write!(f, "a node's id, or a list of them")
+            }
+            fn visit_str<E: de::Error>(self, id: &str) -> Result<OverDoc, E> {
+                Ok(OverDoc::One(id.to_string()))
+            }
+            fn visit_seq<A: SeqAccess<'de>>(self, ids: A) -> Result<OverDoc, A::Error> {
+                Vec::deserialize(de::value::SeqAccessDeserializer::new(ids)).map(OverDoc::All)
+            }
+        }
+        d.deserialize_any(Ids)
+    }
 }
 
 /// One of the ways an `alt` can go.
@@ -209,13 +237,16 @@ impl<'de> Deserialize<'de> for StepDoc {
         impl<'de> Visitor<'de> for OneStep {
             type Value = StepDoc;
             fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-                write!(f, "a message such as \"a -> b: label\", or a frame such as {{ loop = \"until done\", edges = [...] }}")
+                write!(
+                    f,
+                    "a message such as \"a -> b: label\", a frame such as {{ loop = \"until done\", edges = [...] }}, or a note such as {{ note = \"...\", over = \"a\" }}"
+                )
             }
             fn visit_str<E: de::Error>(self, message: &str) -> Result<StepDoc, E> {
                 Ok(StepDoc::Message(message.to_string()))
             }
             fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<StepDoc, A::Error> {
-                FrameDoc::deserialize(de::value::MapAccessDeserializer::new(map)).map(StepDoc::Frame)
+                TableDoc::deserialize(de::value::MapAccessDeserializer::new(map)).map(StepDoc::Table)
             }
         }
         d.deserialize_any(OneStep)
@@ -419,6 +450,7 @@ fn unknown_key(kind: Kind, key: &str) -> Option<String> {
         "panel" => "is only for `compare`",
         "footer" | "footer_tone" => "belongs to a [[panel]] of a `compare`",
         "loop" | "opt" | "alt" => "is a frame around some of the `edges` of a `sequence`: { loop = \"...\", edges = [...] }",
+        "over" => "is for a note among the `edges` of a `sequence`: { note = \"...\", over = \"a\" }",
         "tone" if flowish || kind == Kind::Sequence => "for the whole diagram is only for `line` and `stack`; give each node its own",
         _ => return None,
     };
@@ -781,7 +813,7 @@ impl Reader<'_> {
                 let span = s.span();
                 match s.into_inner() {
                     StepDoc::Message(m) => Ok(Step::Message(self.message(self.short_edge(&m, span)?, places)?)),
-                    StepDoc::Frame(f) => Ok(Step::Frame(self.frame(f, span, places)?)),
+                    StepDoc::Table(t) => self.table(t, span, places),
                 }
             })
             .collect()
@@ -793,19 +825,22 @@ impl Reader<'_> {
         Ok(Message { from: places[from.as_str()], to: places[to.as_str()], label, tone, style })
     }
 
-    /// Exactly one of `loop`, `opt` and `alt`, with what that one takes.
-    fn frame(&self, f: FrameDoc, span: Span, places: &Places) -> Result<Frame, Error> {
-        let FrameDoc { repeat, opt, alt, tone, edges } = f;
+    /// Exactly one of `loop`, `opt`, `alt` and `note`, with what that one takes.
+    fn table(&self, t: TableDoc, span: Span, places: &Places) -> Result<Step, Error> {
+        let TableDoc { repeat, opt, alt, note, over, tone, edges } = t;
+        if let (Some(over), None) = (&over, &note) {
+            return Err(self.err(over.span(), "`over` is for a `note`; a frame reaches around the messages in it"));
+        }
         // A `loop` or an `opt`: one branch.
         let one = |word: &str, when: Spanned<String>, edges: Option<StepsDoc>| {
             let edges =
                 edges.ok_or_else(|| self.err(span.clone(), format!("`{word}` has no `edges`: put its messages in `edges = [...]`")))?;
             self.branch(word, when, tone.as_ref().map_or(Tone::Plain, |t| *t.get_ref()), edges, places)
         };
-        match (repeat, opt, alt) {
-            (Some(when), None, None) => Ok(Frame::Loop(one("loop", when, edges)?)),
-            (None, Some(when), None) => Ok(Frame::Opt(one("opt", when, edges)?)),
-            (None, None, Some(alt)) => {
+        match (repeat, opt, alt, note) {
+            (Some(when), None, None, None) => Ok(Step::Frame(Frame::Loop(one("loop", when, edges)?))),
+            (None, Some(when), None, None) => Ok(Step::Frame(Frame::Opt(one("opt", when, edges)?))),
+            (None, None, Some(alt), None) => {
                 let beside = [("edges", edges.as_ref().map(Spanned::span)), ("tone", tone.as_ref().map(Spanned::span))];
                 for (key, at) in beside {
                     if let Some(at) = at {
@@ -817,10 +852,37 @@ impl Reader<'_> {
                     return Err(self.err(alt.span(), format!("an `alt` needs at least two branches, found {found}; use `opt` for steps that may not happen")));
                 }
                 let branches = alt.into_inner().into_iter().map(|b| self.branch("when", b.when, b.tone, b.edges, places));
-                Ok(Frame::Alt(branches.collect::<Result<_, _>>()?))
+                Ok(Step::Frame(Frame::Alt(branches.collect::<Result<_, _>>()?)))
             }
-            _ => Err(self.err(span, "a frame is one of `loop`, `opt` and `alt`: { loop = \"...\", edges = [...] } or { alt = [{ when = \"...\", edges = [...] }, ...] }")),
+            (None, None, None, Some(note)) => {
+                if let Some(edges) = edges {
+                    return Err(self.err(edges.span(), "a `note` takes no `edges`: put them beside it"));
+                }
+                let over = over.ok_or_else(|| self.err(span, "a `note` has no `over`: say which node it is over, or list several"))?;
+                let (from, to) = self.over(over, places)?;
+                if note.get_ref().trim().is_empty() {
+                    return Err(self.err(note.span(), "`note` is empty: say what there is to note"));
+                }
+                let tone = tone.map_or(Tone::Plain, Spanned::into_inner);
+                Ok(Step::Remark(Remark { text: note.into_inner(), from, to, tone }))
+            }
+            _ => Err(self.err(span, "a table among the messages is one of `loop`, `opt`, `alt` and `note`: { loop = \"...\", edges = [...] } or { alt = [{ when = \"...\", edges = [...] }, ...] }")),
         }
+    }
+
+    /// The leftmost and the rightmost participant a note is over.
+    fn over(&self, over: Spanned<OverDoc>, places: &Places) -> Result<(usize, usize), Error> {
+        let span = over.span();
+        let ids = match over.into_inner() {
+            OverDoc::One(id) => vec![(id, span.clone())],
+            OverDoc::All(ids) => ids.into_iter().map(|id| (id.get_ref().clone(), id.span())).collect(),
+        };
+        let mut ends: Option<(usize, usize)> = None;
+        for (id, at) in ids {
+            let i = *places.get(id.as_str()).ok_or_else(|| self.err(at, format!("a note is over {id:?}: no node has that id")))?;
+            ends = Some(ends.map_or((i, i), |(lo, hi)| (lo.min(i), hi.max(i))));
+        }
+        ends.ok_or_else(|| self.err(span, "`over` is an empty list: name at least one node"))
     }
 
     /// The steps of a frame or of one of its branches; `key` is where `when` is written.
@@ -1058,6 +1120,21 @@ mod tests {
     }
 
     #[test]
+    fn a_note_is_over_one_participant_or_from_the_first_to_the_last_of_several() {
+        let over = |ids: &str| {
+            let src = format!(
+                "kind = \"sequence\"\ntitle = \"t\"\nedges = [{{ note = \"x\", tone = \"warn\", over = {ids} }}]\n[nodes]\na = \"A\"\nb = \"B\"\nc = \"C\"\n"
+            );
+            match &parse(&src).unwrap().into_sequence().steps[..] {
+                [Step::Remark(r)] => (r.from, r.to, r.tone),
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(over("\"b\""), (1, 1, Tone::Warn));
+        assert_eq!(over("[\"c\", \"a\"]"), (0, 2, Tone::Warn));
+    }
+
+    #[test]
     fn a_wrong_sequence_says_what_is_wrong_and_where() {
         let cases = [
             ("a -> b: hi", "a -> zz: hi", (4, 9), "no node has the id \"zz\""),
@@ -1066,13 +1143,21 @@ mod tests {
             ("when = \"no\"", "whn = \"no\"", (9, 9), "unknown field `whn`"),
             ("when = \"no\"", "when = \" \"", (9, 16), "`when` is empty"),
             ("loop = \"often\"", "loop = \"\"", (5, 12), "`loop` is empty"),
-            ("loop = \"often\"", "loop = \"often\", opt = \"x\"", (5, 3), "a frame is one of `loop`, `opt` and `alt`"),
-            ("{ loop = \"often\", edges", "{ edges", (5, 3), "a frame is one of `loop`, `opt` and `alt`"),
+            ("loop = \"often\"", "loop = \"often\", opt = \"x\"", (5, 3), "is one of `loop`, `opt`, `alt` and `note`"),
+            ("{ loop = \"often\", edges", "{ edges", (5, 3), "is one of `loop`, `opt`, `alt` and `note`"),
             ("[\"b ..> a\"]", "[]", (9, 30), "nothing happens in \"no\""),
             ("      { when = \"no\", edges = [\"b ..> a\"] },\n", "", (7, 13), "needs at least two branches, found 1"),
             ("{ alt = [", "{ tone = \"bad\", alt = [", (7, 14), "an `alt` takes no `tone` of its own"),
             ("\"b -> b\"", "{ opt = \"x\" }", (6, 5), "`opt` has no `edges`"),
             ("\"b -> b\"", "3", (6, 5), "expected a message such as"),
+            ("\"b -> b\"", "{ note = \"x\", over = \"zz\" }", (6, 26), "a note is over \"zz\": no node has that id"),
+            ("\"b -> b\"", "{ note = \"x\", over = [\"a\", \"zz\"] }", (6, 32), "a note is over \"zz\": no node has that id"),
+            ("\"b -> b\"", "{ note = \"x\", over = [] }", (6, 26), "`over` is an empty list"),
+            ("\"b -> b\"", "{ note = \"x\" }", (6, 5), "a `note` has no `over`"),
+            ("\"b -> b\"", "{ note = \" \", over = \"a\" }", (6, 14), "`note` is empty"),
+            ("\"b -> b\"", "{ note = \"x\", over = \"a\", edges = [] }", (6, 39), "a `note` takes no `edges`"),
+            ("\"b -> b\"", "{ note = \"x\", over = 3 }", (6, 26), "a node's id, or a list of them"),
+            ("loop = \"often\"", "loop = \"often\", over = \"a\"", (5, 28), "`over` is for a `note`"),
             ("a = \"A\"", "a = { group = \"g\" }", (14, 7), "`group` is only for `flow` and `compare`"),
             ("edges = [\n", "loop = \"x\"\nedges = [\n", (3, 1), "is a frame around some of the `edges`"),
         ];
