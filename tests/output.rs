@@ -155,6 +155,17 @@ fn the_inherit_theme_follows_the_page_and_auto_has_its_own_dark_colours() {
     assert!(auto.contains("prefers-color-scheme:dark") && !auto.contains("currentColor"));
     let inherit = diagrams::render(&base.replace("title", "theme = \"inherit\"\ntitle")).unwrap();
     assert!(inherit.contains("--ink:currentColor") && !inherit.contains("prefers-color-scheme"));
+    // `Canvas` may be white on a page its own CSS makes dark, with light text: only
+    // a patch that hides a line is filled with it.
+    let unfilled = ".ko.ground{fill:none}";
+    assert!(inherit.contains(unfilled) && !auto.contains(unfilled));
+    for svg in [&inherit, &auto] {
+        let doc = roxmltree::Document::parse(svg).unwrap();
+        for node in doc.descendants().filter(|n| n.attribute("class").is_some_and(|c| c.starts_with("box"))) {
+            let under = node.prev_sibling_element().and_then(|n| n.attribute("class"));
+            assert_eq!(under, Some("ko ground"), "a node stands on a ground that `inherit` leaves out");
+        }
+    }
     let bg = diagrams::render(&base.replace("title", "background = true\ntitle")).unwrap();
     assert!(bg.contains(r#"<rect class="bg""#) && !auto.contains(r#"<rect class="bg""#));
 }
@@ -164,23 +175,25 @@ fn the_inherit_theme_follows_the_page_and_auto_has_its_own_dark_colours() {
 fn stands_on_ground(doc: &roxmltree::Document, text: roxmltree::Node) -> bool {
     let num = |n: roxmltree::Node, k: &str| n.attribute(k).unwrap().parse::<f64>().unwrap();
     let (x, y) = (num(text, "x"), num(text, "y"));
-    doc.descendants().filter(|n| n.attribute("class") == Some("ko") && n.range().start < text.range().start).any(|n| {
-        if n.has_tag_name("rect") {
-            let (left, top) = (num(n, "x"), num(n, "y"));
-            return left <= x && x <= left + num(n, "width") && top <= y && y <= top + num(n, "height");
-        }
-        // A shape: the box around its corners, each the end of an M, an L, an A or a V.
-        let (mut xs, mut ys) = (vec![], vec![]);
-        for step in n.attribute("d").unwrap().split(['M', 'L', 'A', 'V', 'Z']) {
-            let v: Vec<f64> = step.split_whitespace().map(|t| t.parse().unwrap()).collect();
-            if let [.., px, _] = v[..] {
-                xs.push(px);
+    doc.descendants().filter(|n| n.attribute("class").is_some_and(|c| c.starts_with("ko")) && n.range().start < text.range().start).any(
+        |n| {
+            if n.has_tag_name("rect") {
+                let (left, top) = (num(n, "x"), num(n, "y"));
+                return left <= x && x <= left + num(n, "width") && top <= y && y <= top + num(n, "height");
             }
-            ys.extend(v.last());
-        }
-        let within = |v: f64, of: &[f64]| of.iter().any(|a| *a <= v) && of.iter().any(|a| *a >= v);
-        within(x, &xs) && within(y, &ys)
-    })
+            // A shape: the box around its corners, each the end of an M, an L, an A or a V.
+            let (mut xs, mut ys) = (vec![], vec![]);
+            for step in n.attribute("d").unwrap().split(['M', 'L', 'A', 'V', 'Z']) {
+                let v: Vec<f64> = step.split_whitespace().map(|t| t.parse().unwrap()).collect();
+                if let [.., px, _] = v[..] {
+                    xs.push(px);
+                }
+                ys.extend(v.last());
+            }
+            let within = |v: f64, of: &[f64]| of.iter().any(|a| *a <= v) && of.iter().any(|a| *a >= v);
+            within(x, &xs) && within(y, &ys)
+        },
+    )
 }
 
 /// The page behind a picture may be any colour, and a tint is see-through: what is

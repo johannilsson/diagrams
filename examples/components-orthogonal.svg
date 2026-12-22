@@ -35,51 +35,51 @@ text{fill:var(--ink)}.note,.foot{fill-opacity:.72}.tag{fill-opacity:.6;font-weig
 <path class="edge t-plain" d="M632.9 377 C632.9 377 641.7 377 641.7 377 C641.7 377 673.7 377 673.7 377 C673.7 377 793.7 377 793.7 377 C793.7 377 825.7 377 825.7 377 C825.7 377 828.2 377 828.2 377" marker-end="url(#a-plain)"/>
 <path class="edge t-plain" d="M943.1 354.3 C943.1 354.3 947.6 354.3 947.6 354.3 C947.6 354.3 983.7 354.3 983.7 354.3 C983.7 354.3 1080 354.3 1080 354.3 C1080 354.3 1088.1 354.3 1088.1 354.3 C1091.4 354.3 1094.1 351.6 1094.1 348.3 C1094.1 348.3 1094.1 230 1094.1 230 C1094.1 226.7 1096.8 224 1100.1 224 C1100.1 224 1116.1 224 1116.1 224 C1116.1 224 1137 224 1137 224" marker-end="url(#a-plain)"/>
 <path class="edge t-plain" d="M1238.3 212 C1238.3 212 1261.2 212 1261.2 212 C1261.2 212 1293.2 212 1293.2 212 C1293.2 212 1389.3 212 1389.3 212 C1389.3 212 1419.3 212 1419.3 212" marker-end="url(#a-plain)"/>
-<rect class="ko" x="16" y="113" width="120.9" height="81" rx="6"/>
+<rect class="ko ground" x="16" y="113" width="120.9" height="81" rx="6"/>
 <rect class="box t-muted" x="16" y="113" width="120.9" height="81" rx="6"/>
 <text class="label" x="76.4" y="133.4" font-size="13" text-anchor="middle">Customer</text>
 <text class="tag" x="76.4" y="148" font-size="10" text-anchor="middle">PERSON</text>
 <text class="note" x="76.4" y="165.6" font-size="12" text-anchor="middle">browses, orders</text>
 <text class="note" x="76.4" y="181.6" font-size="12" text-anchor="middle">and pays</text>
-<rect class="ko" x="258.1" y="113" width="117.3" height="81" rx="6"/>
+<rect class="ko ground" x="258.1" y="113" width="117.3" height="81" rx="6"/>
 <rect class="box t-plain" x="258.1" y="113" width="117.3" height="81" rx="6"/>
 <text class="label" x="316.7" y="133.4" font-size="13" text-anchor="middle">Storefront</text>
 <text class="tag" x="316.7" y="148" font-size="10" text-anchor="middle">WEB APP</text>
 <text class="note" x="316.7" y="165.6" font-size="12" text-anchor="middle">catalogue, cart,</text>
 <text class="note" x="316.7" y="181.6" font-size="12" text-anchor="middle">account</text>
-<rect class="ko" x="524.6" y="121" width="117" height="65" rx="6"/>
+<rect class="ko ground" x="524.6" y="121" width="117" height="65" rx="6"/>
 <rect class="box t-plain" x="524.6" y="121" width="117" height="65" rx="6"/>
 <text class="label" x="583.2" y="141.4" font-size="13" text-anchor="middle">Order service</text>
 <text class="tag" x="583.2" y="156" font-size="10" text-anchor="middle">SERVICE</text>
 <text class="note" x="583.2" y="173.6" font-size="12" text-anchor="middle">one per region</text>
-<rect class="ko" x="825.7" y="113" width="121.8" height="81" rx="6"/>
+<rect class="ko ground" x="825.7" y="113" width="121.8" height="81" rx="6"/>
 <rect class="box t-good" x="825.7" y="113" width="121.8" height="81" rx="6"/>
 <text class="label" x="886.7" y="133.4" font-size="13" text-anchor="middle">API gateway</text>
 <text class="tag" x="886.7" y="148" font-size="10" text-anchor="middle">GATEWAY</text>
 <text class="note" x="886.7" y="165.6" font-size="12" text-anchor="middle">rate limits; adds</text>
 <text class="note" x="886.7" y="181.6" font-size="12" text-anchor="middle">the partner keys</text>
-<rect class="ko" x="1139" y="171.5" width="99.3" height="81" rx="6"/>
+<rect class="ko ground" x="1139" y="171.5" width="99.3" height="81" rx="6"/>
 <rect class="box t-plain" x="1139" y="171.5" width="99.3" height="81" rx="6"/>
 <text class="label" x="1188.6" y="191.9" font-size="13" text-anchor="middle">Fulfilment</text>
 <text class="tag" x="1188.6" y="206.5" font-size="10" text-anchor="middle">SERVICE</text>
 <text class="note" x="1188.6" y="224.1" font-size="12" text-anchor="middle">picks, packs</text>
 <text class="note" x="1188.6" y="240.1" font-size="12" text-anchor="middle">and ships</text>
-<rect class="ko" x="533.4" y="344.5" width="99.5" height="81" rx="6"/>
+<rect class="ko ground" x="533.4" y="344.5" width="99.5" height="81" rx="6"/>
 <rect class="box t-plain" x="533.4" y="344.5" width="99.5" height="81" rx="6"/>
 <text class="label" x="583.2" y="364.9" font-size="13" text-anchor="middle">Cart</text>
 <text class="tag" x="583.2" y="379.5" font-size="10" text-anchor="middle">SERVICE</text>
 <text class="note" x="583.2" y="397.1" font-size="12" text-anchor="middle">items, taxes</text>
 <text class="note" x="583.2" y="413.1" font-size="12" text-anchor="middle">and totals</text>
-<rect class="ko" x="830.2" y="344.5" width="112.9" height="65" rx="6"/>
+<rect class="ko ground" x="830.2" y="344.5" width="112.9" height="65" rx="6"/>
 <rect class="box t-plain" x="830.2" y="344.5" width="112.9" height="65" rx="6"/>
 <text class="label" x="886.7" y="364.9" font-size="13" text-anchor="middle">Order events</text>
 <text class="tag" x="886.7" y="379.5" font-size="10" text-anchor="middle">PUBLISHER</text>
 <text class="note" x="886.7" y="397.1" font-size="12" text-anchor="middle">one per order</text>
-<rect class="ko" x="1116.1" y="16" width="145.1" height="47" rx="6"/>
+<rect class="ko ground" x="1116.1" y="16" width="145.1" height="47" rx="6"/>
 <rect class="box t-muted" x="1116.1" y="16" width="145.1" height="47" rx="6"/>
 <text class="label" x="1188.6" y="36.4" font-size="13" text-anchor="middle">Payment provider</text>
 <text class="tag" x="1188.6" y="51" font-size="10" text-anchor="middle">EXTERNAL</text>
-<rect class="ko" x="1421.3" y="188.5" width="110.3" height="47" rx="6"/>
+<rect class="ko ground" x="1421.3" y="188.5" width="110.3" height="47" rx="6"/>
 <rect class="box t-muted" x="1421.3" y="188.5" width="110.3" height="47" rx="6"/>
 <text class="label" x="1476.4" y="208.9" font-size="13" text-anchor="middle">Carrier APIs</text>
 <text class="tag" x="1476.4" y="223.5" font-size="10" text-anchor="middle">EXTERNAL</text>

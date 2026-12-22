@@ -552,7 +552,9 @@ fn bands<'g>(v: &Verts<'g>, rank: &[f64]) -> Vec<Band<'g>> {
         };
     }
     for b in &mut blocks {
-        b.key = b.members.iter().map(|u| rank[*u]).sum::<f64>() / b.members.len() as f64;
+        // A note is left out: its node would count twice, and could pull its group past another.
+        let ranks: Vec<f64> = b.members.iter().filter(|&&u| !matches!(v.what[u], Use::NoteOn(_))).map(|&u| rank[u]).collect();
+        b.key = ranks.iter().sum::<f64>() / ranks.len() as f64;
     }
     // A node in no group goes beside the bands it is joined to: its key is the
     // mean of its neighbours' keys (twice, for chains of such nodes).
@@ -2386,6 +2388,12 @@ mod tests {
         let src = "[groups]\none = \"One\"\ntwo = \"Two\"\nthree = \"Three\"\n[nodes]\na = { group = \"one\" }\nb = { group = \"two\" }\nc = { group = \"three\" }\n";
         let l = laid(&format!("edges = [{{ note = \"x\", on = \"c\" }}]\n{src}"));
         assert!(at(&l, "a").y < at(&l, "b").y && at(&l, "b").y < at(&l, "c").y);
+        // Groups of several nodes, tied but for a note on one of them.
+        let src = "[groups]\none = \"One\"\ntwo = \"Two\"\n[nodes]\na = { group = \"one\" }\nb = { group = \"two\" }\nc = { group = \"two\" }\nd = { group = \"one\" }\n";
+        for on in ["a", "b", "c", "d"] {
+            let l = laid(&format!("edges = [{{ note = \"x\", on = \"{on}\" }}]\n{src}"));
+            assert!(at(&l, "d").y < at(&l, "b").y, "a note on {on} moved group one below group two");
+        }
     }
 
     #[test]

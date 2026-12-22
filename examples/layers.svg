@@ -19,19 +19,19 @@ text{fill:var(--ink)}.note,.foot{fill-opacity:.72}.tag{fill-opacity:.6;font-weig
 .box.t-bad,.grp.t-bad{stroke:#e6261f;stroke-opacity:1;fill:#e6261f;fill-opacity:.13}.edge.t-bad,.stop.t-bad,.track.t-bad{stroke:#e6261f;stroke-opacity:1}.head.t-bad{fill:#e6261f}.tint.t-bad{fill:#e6261f;fill-opacity:.13}.lbl.t-bad,.foot.t-bad{fill:#e6261f;fill-opacity:1;font-weight:600}
 .box.t-warn,.grp.t-warn{stroke:#e09b00;stroke-opacity:1;fill:#e09b00;fill-opacity:.13}.edge.t-warn,.stop.t-warn,.track.t-warn{stroke:#e09b00;stroke-opacity:1}.head.t-warn{fill:#e09b00}.tint.t-warn{fill:#e09b00;fill-opacity:.13}.lbl.t-warn,.foot.t-warn{fill:#e09b00;fill-opacity:1;font-weight:600}
 </style>
-<rect class="ko" x="16" y="16" width="360" height="55" rx="6"/>
+<rect class="ko ground" x="16" y="16" width="360" height="55" rx="6"/>
 <rect class="box t-plain" x="16" y="16" width="360" height="55" rx="6"/>
 <text class="label" x="32" y="38.4" font-size="13" text-anchor="start">Edge</text>
 <text class="note" x="32" y="56.6" font-size="12" text-anchor="start">TLS, caching and rate limits, in front of everything</text>
-<rect class="ko" x="16" y="79" width="360" height="55" rx="6"/>
+<rect class="ko ground" x="16" y="79" width="360" height="55" rx="6"/>
 <rect class="box t-accent" x="16" y="79" width="360" height="55" rx="6"/>
 <text class="label" x="32" y="101.4" font-size="13" text-anchor="start">App</text>
 <text class="note" x="32" y="119.6" font-size="12" text-anchor="start">routes, sessions and templates</text>
-<rect class="ko" x="16" y="142" width="360" height="55" rx="6"/>
+<rect class="ko ground" x="16" y="142" width="360" height="55" rx="6"/>
 <rect class="box t-good" x="16" y="142" width="360" height="55" rx="6"/>
 <text class="label" x="32" y="164.4" font-size="13" text-anchor="start">Domain</text>
 <text class="note" x="32" y="182.6" font-size="12" text-anchor="start">orders, payments and the rules between them</text>
-<rect class="ko" x="16" y="205" width="360" height="55" rx="6"/>
+<rect class="ko ground" x="16" y="205" width="360" height="55" rx="6"/>
 <rect class="box t-warn" x="16" y="205" width="360" height="55" rx="6"/>
 <text class="label" x="32" y="227.4" font-size="13" text-anchor="start">Data</text>
 <text class="note" x="32" y="245.6" font-size="12" text-anchor="start">the database, the object store and the queue</text>

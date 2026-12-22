@@ -45,6 +45,8 @@ const PATCH_X: f64 = 4.0;
 const PATCH_Y: f64 = 2.0;
 /// Its corners' radius.
 const PATCH_R: f64 = 3.0;
+/// The class of a ground under text. A `ko` alone also hides a line, in every theme.
+const GROUND: &str = "ko ground";
 
 /// The box `Svg::knockout_text` draws behind `text`: (width, height).
 pub fn knockout_size(text: &str) -> (f64, f64) {
@@ -145,10 +147,11 @@ impl Svg {
             writeln!(self.body, r#"<rect class="{class}" x="{}" y="{}" width="{}" height="{}" rx="{}"/>"#, n(x), n(y), n(w), n(h), n(rx));
     }
 
-    /// An opaque ground in the background colour, under what must read on a page of
-    /// any colour.
+    /// A ground in the background colour, under what must read on a page of any colour.
+    /// The `inherit` theme leaves it out: its text has the page's own colour, and
+    /// `Canvas` need not be the colour of the page behind.
     pub fn ground(&mut self, at: [f64; 4], rx: f64) {
-        self.rect("ko", at, rx);
+        self.rect(GROUND, at, rx);
     }
 
     /// The ground behind a text that takes the box `[x, y, w, h]`.
@@ -156,7 +159,7 @@ impl Svg {
         self.ground(patch_of(at), PATCH_R);
     }
 
-    /// A box, opaque: tinted fill and coloured stroke for a tone, a quiet outline
+    /// A box on its own ground: tinted fill and coloured stroke for a tone, a quiet outline
     /// for plain.
     pub fn filled_box(&mut self, at: [f64; 4], rx: f64, tone: Tone) {
         self.ground(at, rx);
@@ -188,9 +191,9 @@ impl Svg {
         );
     }
 
-    /// A box of another shape, its outline the closed path `d`, as opaque as `filled_box`.
+    /// A box of another shape, its outline the closed path `d`, on its own ground like `filled_box`.
     pub fn filled_shape(&mut self, d: &str, tone: Tone) {
-        let _ = writeln!(self.body, r#"<path class="ko" d="{d}"/>"#);
+        let _ = writeln!(self.body, r#"<path class="{GROUND}" d="{d}"/>"#);
         let _ = writeln!(self.body, r#"<path class="box t-{}" d="{d}"/>"#, tone_class(tone));
     }
 
@@ -217,7 +220,7 @@ impl Svg {
     /// A label on a line: an opaque box in the background colour behind it.
     pub fn knockout_text(&mut self, cx: f64, cy: f64, s: &str, tone: Tone) {
         let (w, h) = knockout_size(s);
-        self.ground([cx - w / 2.0, cy - h / 2.0, w, h], PATCH_R);
+        self.rect("ko", [cx - w / 2.0, cy - h / 2.0, w, h], PATCH_R);
         self.text(cx, cy - h / 2.0 + PATCH_Y, s, NOTE, "middle", &format!("lbl t-{}", tone_class(tone)));
     }
 
@@ -225,7 +228,7 @@ impl Svg {
     /// background with the group's own tint on it, then the text.
     pub fn group_title(&mut self, x: f64, y: f64, s: &str, tone: Tone) {
         let at = [x, y, block_width(s, LABEL, true), block_height(s, LABEL)];
-        self.patch(at);
+        self.rect("ko", patch_of(at), PATCH_R);
         self.rect(&format!("tint t-{}", tone_class(tone)), patch_of(at), PATCH_R);
         self.text(x, y, s, LABEL, "start", "title");
     }
@@ -250,7 +253,7 @@ impl Svg {
         s.push_str("<style>\n");
         s.push_str(match theme {
             Theme::Auto => "svg{--ink:#16191d;--bg:#ffffff}\n@media (prefers-color-scheme:dark){svg{--ink:#e6e9ee;--bg:#0d1117}}\n",
-            Theme::Inherit => "svg{--ink:currentColor;--bg:Canvas}\n",
+            Theme::Inherit => "svg{--ink:currentColor;--bg:Canvas}\n.ko.ground{fill:none}\n",
         });
         s.push_str(".bg{fill:var(--bg)}\n");
         s.push_str("text{fill:var(--ink)}.note,.foot{fill-opacity:.72}.tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.title{font-weight:700}.label{font-weight:600}\n");
