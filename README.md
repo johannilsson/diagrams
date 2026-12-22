@@ -11,7 +11,7 @@ Four kinds of diagram, each with a layout of its own rather than one general eng
 
 | Kind | Draws | Example |
 |---|---|---|
-| `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [request](examples/request.toml), [components](examples/components.toml), [orthogonal](examples/components-orthogonal.toml), [decision](examples/decision.toml), [terminal](examples/terminal.toml) |
+| `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [request](examples/request.toml), [components](examples/components.toml), [orthogonal](examples/components-orthogonal.toml), [decision](examples/decision.toml), [terminal](examples/terminal.toml), [classes](examples/classes.toml) |
 | `compare` | two or more flows side by side, each under a title, a line under each | [before-after](examples/before-after.toml) |
 | `line` | stops on one track in order, notes under them, arcs between them | [deploy](examples/deploy.toml) |
 | `stack` | layers from top to bottom | [layers](examples/layers.toml) |
@@ -31,6 +31,12 @@ Nodes take a `shape`, so a flowchart reads as one: a pill to start and end, a di
 for a decision, a cylinder for a store.
 
 ![A flowchart: request, cache check, database](examples/decision.svg)
+
+Edges take a marker at each end, so a class diagram reads as one: a triangle for what
+is extended or implemented, a filled diamond for the owner, written with the arrows
+Mermaid uses (`<|--`, `*--`, `..|>`, `-->`).
+
+![A class diagram: an editor window controller, its subclasses and its parts](examples/classes.svg)
 
 ## Use
 
@@ -75,6 +81,8 @@ to = "cache"
 label = "GET"
 tone = "plain"
 style = "solid"            # or "dashed"
+head = "arrow"             # flow and compare: what is drawn at `to`; see Markers
+tail = "none"              # and at `from`
 
 [[group]]                  # flow and compare
 id = "core"
@@ -106,7 +114,8 @@ db = { label = "Database", tag = "postgres", group = "core" }
 ```
 
 An edge string is `from -> to` or `from ..> to`, then an optional `[tone]`, then an
-optional `: label`; the label is everything after the first colon. Put `edges` above
+optional `: label`; the label is everything after the first colon. The arrow can also
+be a class diagram's, as a word of its own (see Markers). Put `edges` above
 the first `[table]` line: in TOML, every key after one belongs to that table. The two
 forms mix, short entries first. In `compare`, each `[[panel]]` takes `edges = [...]`
 and `[panel.nodes]`, `[panel.groups]`. `examples/components.toml` is written this way.
@@ -162,7 +171,34 @@ and drawn back. Within a layer, nodes are ordered to keep edges short.
   so no line meets an outline nearly along it.
 
 These hold for every graph, not only the examples: a test lays out hundreds of random
-graphs, each with both routings, with and without shapes, and checks each of them.
+graphs, each with both routings, with and without shapes and markers, and checks each of them.
+
+### Markers
+
+`head` is drawn where an edge meets `to`, `tail` where it leaves `from`: `arrow` (the
+default head), `none` (the default tail), `triangle` (hollow), `diamond` (hollow) or
+`filled-diamond`. The edge is still laid out from `from` to `to`, whatever its ends
+show, so write the base class or the whole first and it comes first.
+
+In an edge string the arrow says both: a marker for the tail, the line, a marker for
+the head. `--` (or `-`) is solid and `..` dashed; at the head `>` is an arrow, `|>` a
+triangle, `o` a diamond and `*` a filled one, and at the tail their mirror images,
+`<`, `<|`, `o` and `*`.
+
+| Arrow | Tail, line, head | In a class diagram |
+|---|---|---|
+| `a -> b`, `a --> b` | none, solid, arrow | a uses b |
+| `a ..> b` | none, dashed, arrow | a depends on b |
+| `a <\|-- b` | triangle, solid, none | b extends a |
+| `a ..\|> b` | none, dashed, triangle | a implements b |
+| `a *-- b` | filled diamond, solid, none | a owns b (composition) |
+| `a o-- b` | diamond, solid, none | a holds b (aggregation) |
+| `a -- b`, `a .. b` | none, solid or dashed, none | a is associated with b |
+
+Edges into one node share an arrowhead only when their markers are the same too; ends
+with no marker never do. An end with no marker meets the outline. A marked tail has as
+long a straight run after it as an arrowhead has before it, so a diamond sits square on
+its box.
 
 ### `compare`
 

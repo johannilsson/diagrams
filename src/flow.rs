@@ -24,7 +24,7 @@
 //!    Two edges that trade lines in one gap first have one line moved a lane over.
 //!    Arrowheads alone on a side are centred on it, spread evenly.
 
-use crate::model::{Direction, Graph, LineStyle, Node, Routing, Shape, Tone};
+use crate::model::{Direction, Graph, LineStyle, Marker, Node, Routing, Shape, Tone};
 use crate::svg::{self, Svg, LABEL, NOTE, TAG, LINE_GAP};
 use std::collections::BTreeMap;
 
@@ -91,8 +91,11 @@ struct LaidEdge {
     label: Option<(f64, f64, String)>,
     tone: Tone,
     style: LineStyle,
-    /// Draws the arrowhead; false when it meets another edge's, which does.
+    /// Draws its own end at its target; false when it meets another edge's
+    /// arrowhead, which does.
     head: bool,
+    /// What it draws at each end: at its target (when `head`), and at its source.
+    marks: (Marker, Marker),
 }
 
 fn node_size(n: &Node) -> (f64, f64) {
@@ -620,8 +623,9 @@ fn layout_with(g: &Graph, extra: &[f64]) -> Result<(Laid, Vec<f64>), String> {
         side_slots.entry((a, true)).or_default().push((centre(&rects[next(i)]), i));
         side_slots.entry((b, false)).or_default().push((centre(&rects[prev(i)]), i));
     }
-    // Edges that arrive at one node on one side, in one tone and style, meet just
-    // before it and share one arrowhead: they are one slot. The first of them
+    // Edges that arrive at one node on one side, in one tone, style and marker,
+    // meet just before it and share one arrowhead: they are one slot. Ends with
+    // no marker do not. The first of them
     // draws the shared run and the head; the others end where they meet it.
     let orth = g.routing == Some(Routing::Orthogonal);
     let arrives = |i: usize, (v, leaving): (usize, bool)| if forward[i] { !leaving && lay[i].1 == v } else { leaving && lay[i].0 == v };
@@ -638,7 +642,8 @@ fn layout_with(g: &Graph, extra: &[f64]) -> Result<(Laid, Vec<f64>), String> {
         for (c, e) in list {
             let joins = |s: &(f64, Vec<usize>)| {
                 let f = s.1[0];
-                arrives(e, (v, leaving)) && arrives(f, (v, leaving)) && g.edges[e].tone == g.edges[f].tone && g.edges[e].style == g.edges[f].style
+                let (a, b) = (&g.edges[e], &g.edges[f]);
+                arrives(e, (v, leaving)) && arrives(f, (v, leaving)) && a.tone == b.tone && a.style == b.style && a.head == b.head && a.head != Marker::None
             };
             match slots.iter_mut().find(|s| joins(s)) {
                 Some(s) => { s.0 += c; s.1.push(e); }
@@ -956,9 +961,11 @@ fn layout_with(g: &Graph, extra: &[f64]) -> Result<(Laid, Vec<f64>), String> {
             }
             let list = ordered;
             // Room for an arrowhead after the last lane where one arrives, and
-            // before the first where one leaves (an edge drawn back).
-            let into = list.iter().any(|&(_, i, j)| head[i] && forward[i] && j == join(i));
-            let out_of = list.iter().any(|&(_, i, j)| head[i] && !forward[i] && j == join(i));
+            // before the first where one leaves (an edge drawn back); and as much
+            // for a marked tail, next to the layer it leaves.
+            let tailed = |i: usize| g.edges[i].tail != Marker::None;
+            let into = list.iter().any(|&(_, i, j)| (head[i] && forward[i] && j == join(i)) || (tailed(i) && !forward[i] && layer[lay[i].1] == l + 1));
+            let out_of = list.iter().any(|&(_, i, j)| (head[i] && !forward[i] && j == join(i)) || (tailed(i) && forward[i] && layer[lay[i].0] == l));
             let lo = layer_tail(l) + if out_of { LANE_HEAD } else { LANE_END };
             let hi = layer_lead(l + 1) - if into { LANE_HEAD } else { LANE_END };
             // Turns that can never touch share a lane: one whose stretch across
@@ -1232,7 +1239,13 @@ fn layout_with(g: &Graph, extra: &[f64]) -> Result<(Laid, Vec<f64>), String> {
         if head[i] {
             let n = curves.len() - 1;
             let p = curves[n][3];
-            let q = to_outline(to, p);
+            let mut q = to_outline(to, p);
+            // An end with no marker goes on to the outline, 2 further.
+            if e.head == Marker::None {
+                let r = &rects[to];
+                let d = if main_of(q) < main_of((r.x + r.w / 2.0, r.y + r.h / 2.0)) { 2.0 } else { -2.0 };
+                if down { q.1 += d } else { q.0 += d }
+            }
             if far(p, q) {
                 curves.push([p, p, q, q]);
             } else {
@@ -1241,7 +1254,7 @@ fn layout_with(g: &Graph, extra: &[f64]) -> Result<(Laid, Vec<f64>), String> {
                 c[3] = q;
             }
         }
-        edges.push(LaidEdge { curves, label: e.label.clone().map(|l| (mid.0, mid.1, l)), tone: e.tone, style: e.style, head: head[i] });
+        edges.push(LaidEdge { curves, label: e.label.clone().map(|l| (mid.0, mid.1, l)), tone: e.tone, style: e.style, head: head[i], marks: (e.head, e.tail) });
     }
 
     // The extent, edges and labels included.
@@ -1275,7 +1288,7 @@ pub fn draw(l: &Laid, s: &mut Svg, dx: f64, dy: f64) {
         for c in &e.curves {
             d.push_str(&format!(" C{} {} {}", p(c[1]), p(c[2]), p(c[3])));
         }
-        s.arrow(&d, e.tone, e.style, e.head);
+        s.arrow(&d, e.tone, e.style, if e.head { e.marks.0 } else { Marker::None }, e.marks.1);
     }
     for (r, n) in &l.nodes {
         let (x, y, w, h) = (r.x + dx, r.y + dy, r.w, r.h);
@@ -1689,6 +1702,26 @@ mod tests {
         out
     }
 
+    /// The same graph with markers on its edges: mostly arrowheads at the head
+    /// and nothing at the tail, sometimes a class diagram's triangle or diamond,
+    /// sometimes nothing at either end.
+    fn marked(seed: u64, src: &str) -> String {
+        let heads = ["arrow", "arrow", "none", "triangle", "filled-diamond"];
+        let tails = ["none", "none", "triangle", "diamond", "filled-diamond", "arrow"];
+        let mut out = String::new();
+        let mut k = 0u64;
+        for line in src.lines() {
+            out += line;
+            out.push('\n');
+            if line.starts_with("to = ") {
+                let h = (seed * 131 + k).wrapping_mul(0x9E3779B97F4A7C15);
+                out += &format!("head = \"{}\"\ntail = \"{}\"\n", heads[(h >> 59) as usize % 5], tails[(h >> 40) as usize % 6]);
+                k += 1;
+            }
+        }
+        out
+    }
+
     /// How far `p` is outside a node's outline (negative inside), worked out
     /// from the shape, not from the layout's own `inset`.
     fn off_outline(shape: Shape, r: &Rect, (x, y): (f64, f64)) -> f64 {
@@ -1759,14 +1792,17 @@ mod tests {
     fn random_graphs_keep_every_invariant() {
         let mut broken = vec![];
         let (mut steps, mut shaped_steps) = (0, 0);
-        let cases = (0..400).flat_map(|s| [(s, "curved", false), (s, "orthogonal", false), (s, "curved", true), (s, "orthogonal", true)]);
-        for (seed, routing, with_shapes) in cases {
+        let cases = (0..400).flat_map(|s| [false, true].map(|m| [(s, "curved", false, m), (s, "orthogonal", false, m), (s, "curved", true, m), (s, "orthogonal", true, m)])).flatten();
+        let mut uncounted = 0;
+        for (seed, routing, with_shapes, with_markers) in cases {
             let graph = if with_shapes { shaped(seed, &random_graph(seed)) } else { random_graph(seed) };
+            let graph = if with_markers { marked(seed, &graph) } else { graph };
             let src = format!("kind = \"flow\"\ntitle = \"t\"\nrouting = \"{routing}\"\n{graph}");
             let g = parse(&src).unwrap();
             let l = layout(&g.graph).unwrap();
-            let steps = if with_shapes { &mut shaped_steps } else { &mut steps };
-            let shapes = if with_shapes { " shaped" } else { "" };
+            // The ratchet below counts graphs without markers.
+            let steps = if with_markers { &mut uncounted } else if with_shapes { &mut shaped_steps } else { &mut steps };
+            let shapes = format!("{}{}", if with_shapes { " shaped" } else { "" }, if with_markers { " marked" } else { "" });
             let mut fail = |what: String| broken.push(format!("seed {seed} {routing}{shapes}: {what}"));
             for (i, (r, n)) in l.nodes.iter().enumerate() {
                 for (o, m) in &l.nodes[i + 1..] {
@@ -1812,7 +1848,10 @@ mod tests {
                 if !straight(&first) || (e.head && !straight(&last)) || cross(last[2]) != cross(last[3]) {
                     fail(format!("{}->{} meets a box or an edge at an angle", ge.from, ge.to));
                 }
-                let same = |o: &(&LaidEdge, &crate::model::Edge)| o.1.to == ge.to && o.1.tone == ge.tone && o.1.style == ge.style;
+                let same = |o: &(&LaidEdge, &crate::model::Edge)| o.1.to == ge.to && o.1.tone == ge.tone && o.1.style == ge.style && o.1.head == ge.head;
+                if !e.head && ge.head == Marker::None {
+                    fail(format!("{}->{} has no marker at its head and joins another edge", ge.from, ge.to));
+                }
                 if !e.head {
                     // It ends on the run of a head edge into the same node, in its tone and style.
                     let on_run = pairs.iter().any(|o| o.0.head && same(o) && o.0.curves.iter().any(|c| c[0] == last[3] || (routing == "orthogonal" && near_curves(o.0, last[3]))));
@@ -1822,7 +1861,7 @@ mod tests {
                 }
                 for o in &pairs[i + 1..] {
                     let end = |x: &LaidEdge| x.curves[x.curves.len() - 1][3];
-                    if e.head && o.0.head && same(o) && main(end(e)) == main(end(o.0)) {
+                    if e.head && o.0.head && same(o) && ge.head != Marker::None && main(end(e)) == main(end(o.0)) {
                         fail(format!("{}->{} and {}->{} have two arrowheads on one side of {}", ge.from, ge.to, o.1.from, o.1.to, ge.to));
                     }
                 }
@@ -1893,6 +1932,17 @@ mod tests {
                             fail(format!("{}->{} has {run} of straight line before its arrowhead", ge.from, ge.to));
                         }
                     }
+                    // And a marked tail as much after it.
+                    if ge.tail != Marker::None {
+                        let mut run = 0.0;
+                        for c in &e.curves {
+                            if !(c[1] == c[0] && c[2] == c[3]) || (cross(c[0]) - cross(first[0])).abs() > 0.01 { break; }
+                            run += (main(c[3]) - main(c[0])).abs();
+                        }
+                        if run < LANE_HEAD - CORNER - 0.01 {
+                            fail(format!("{}->{} has {run} of straight line after its tail's marker", ge.from, ge.to));
+                        }
+                    }
                     // No two edges share a stretch of one line: each turn has its own lane.
                     // Edges that share an arrowhead join onto one line on purpose.
                     for o in &pairs[i + 1..] {
@@ -1916,7 +1966,7 @@ mod tests {
                     }
                 }
                 // Every edge starts on its own node's outline, and an arrowhead
-                // ends 2 short of it, along the arrows.
+                // ends 2 short of it, along the arrows; an end with no marker on it.
                 let node = |id: &str| l.nodes.iter().find(|(_, n)| n.id == id).unwrap();
                 let (from, fnode) = node(&ge.from);
                 let off = off_outline(fnode.shape, from, first[0]);
@@ -1925,7 +1975,7 @@ mod tests {
                 }
                 let (x, y) = last[3];
                 let inward = |r: &Rect, m: f64| if m < main((r.x + r.w / 2.0, r.y + r.h / 2.0)) { 2.0 } else { -2.0 };
-                let tip = if down { (x, y + inward(to, y)) } else { (x + inward(to, x), y) };
+                let tip = if ge.head == Marker::None { (x, y) } else if down { (x, y + inward(to, y)) } else { (x + inward(to, x), y) };
                 let gap = off_outline(node(&ge.to).1.shape, to, tip);
                 if e.head && !(-0.01..=0.01).contains(&gap) {
                     fail(format!("{}->{} ends {} from its node", ge.from, ge.to, gap + 2.0));

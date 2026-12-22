@@ -2,7 +2,7 @@
 //! metro line. Labels above the stops, notes below; each edge an arc above the
 //! labels, so it never crosses a note.
 
-use crate::model::Diagram;
+use crate::model::{Diagram, Marker};
 use crate::svg::{self, Svg, LABEL, NOTE};
 
 const R: f64 = 13.0;
@@ -63,7 +63,7 @@ pub fn draw(d: &Diagram, s: &mut Svg, ox: f64, oy: f64) -> (f64, f64) {
         // A cubic's apex is three quarters of the way to its control points.
         let top = foot - level * ARC_STEP / 0.75;
         let path = format!("M{} {} C{} {} {} {} {} {}", svg::n(xa), svg::n(foot), svg::n(xa), svg::n(top), svg::n(xb), svg::n(top), svg::n(xb), svg::n(foot));
-        s.arrow(&path, e.tone, e.style, true);
+        s.arrow(&path, e.tone, e.style, Marker::Arrow, Marker::None);
         if let Some(l) = &e.label {
             // Just above the curve's highest point, clear of the arc itself.
             let apex = foot - level * ARC_STEP;

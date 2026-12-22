@@ -1,0 +1,40 @@
+# A class diagram, with a class diagram's arrows: <|-- extends, *-- owns,
+# --> uses, ..|> implements. The arrow says what is drawn at each end; the
+# boxes are still laid out from the first id to the second.
+kind = "flow"
+title = "The editor window controller owns the workspace, the scroll view and the annotations; two subclasses open one file or a set, and both editor views implement the annotation surface."
+
+edges = [
+  "editor <|-- folio: one file",
+  "editor <|-- set: a set",
+  "editor *-- workspace",
+  "editor *-- scroll",
+  "editor *-- annotations",
+  "editor *-- store: one per file",
+  "workspace *-- document: 1..*",
+  "foliodoc --> document: files",
+  "store --> document",
+  "scroll *-- preview",
+  "scroll *-- source",
+  "annotations --> surface: the mode on screen",
+  "preview ..|> surface",
+  "source ..|> surface",
+  "set *-- sidebar",
+  "set *-- openpane",
+]
+
+[nodes]
+editor = { label = "EditorWindowController", note = "mode: preview or source\ncommentsOn", tone = "accent" }
+folio = "FolioWindowController"
+set = "SetWindowController"
+workspace = "Workspace"
+scroll = "EditorScrollView"
+annotations = "AnnotationController"
+store = "AnnotationStore"
+document = { label = "Document", note = "file, sidecar\npolls both" }
+foliodoc = "FolioDocument"
+preview = "PreviewView"
+source = "SourceEditorView"
+surface = { label = "AnnotationSurface", tag = "protocol" }
+sidebar = "SidebarViewController"
+openpane = "OpenPaneView"

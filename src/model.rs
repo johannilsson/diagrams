@@ -61,6 +61,30 @@ pub enum LineStyle {
     Dashed,
 }
 
+/// What an edge draws at one of its ends, in `flow` and `compare`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Marker {
+    /// The line meets the box and stops.
+    None,
+    /// A filled arrowhead: where the edge goes.
+    Arrow,
+    /// A hollow triangle: in a class diagram, the class extended or the interface implemented.
+    Triangle,
+    /// A hollow diamond: the whole that holds the part (aggregation).
+    Diamond,
+    /// A filled diamond: the whole that owns the part (composition).
+    FilledDiamond,
+}
+
+fn arrow() -> Marker {
+    Marker::Arrow
+}
+
+fn no_marker() -> Marker {
+    Marker::None
+}
+
 /// How `flow` draws its edges.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -117,6 +141,12 @@ pub struct Edge {
     pub tone: Tone,
     #[serde(default)]
     pub style: LineStyle,
+    /// What is drawn where the edge meets `to`. `flow` and `compare` only.
+    #[serde(default = "arrow")]
+    pub head: Marker,
+    /// What is drawn where the edge leaves `from`. `flow` and `compare` only.
+    #[serde(default = "no_marker")]
+    pub tail: Marker,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -168,35 +198,58 @@ fn short_entry<T: serde::de::DeserializeOwned>(what: &str, id: &str, v: &toml::V
     toml::Value::Table(t).try_into().map_err(|e: toml::de::Error| format!("{what} {id:?}: {}", e.message()))
 }
 
-/// `"from -> to"` or `"from ..> to"` (dashed), then an optional `[tone]`, then
-/// an optional `: label`.
+/// An arrow in an edge string: an optional marker for the tail, the line, an
+/// optional marker for the head. `--` (or `-`) is solid, `..` dashed; `>` is an
+/// arrowhead, `|>` a triangle, `o` a diamond and `*` a filled one, on the right,
+/// and their mirror images on the left: `->`, `..>`, `<|--`, `*--`, `..|>`, `--`.
+fn arrow_of(a: &str) -> Option<(Marker, LineStyle, Marker)> {
+    let ends = [("|>", "<|", Marker::Triangle), (">", "<", Marker::Arrow), ("*", "*", Marker::FilledDiamond), ("o", "o", Marker::Diamond)];
+    let (mut tail, mut rest) = (Marker::None, a);
+    if let Some((r, m)) = ends.iter().find_map(|(_, l, m)| rest.strip_prefix(l).map(|r| (r, *m))) {
+        (tail, rest) = (m, r);
+    }
+    let (mut head, mut line) = (Marker::None, rest);
+    if let Some((r, m)) = ends.iter().find_map(|(r, _, m)| rest.strip_suffix(r).map(|l| (l, *m))) {
+        (head, line) = (m, r);
+    }
+    let style = match line {
+        "-" | "--" => LineStyle::Solid,
+        ".." => LineStyle::Dashed,
+        _ => return None,
+    };
+    Some((tail, style, head))
+}
+
+/// `"from -> to"`, `"from ..> to"` (dashed) or any other arrow `arrow_of`
+/// reads, then an optional `[tone]`, then an optional `: label`.
 fn short_edge(s: &str) -> Result<Edge, String> {
-    let bad = || format!("edge {s:?}: write it as \"from -> to\" or \"from ..> to\" (dashed), with an optional [tone] after it and \": label\" at the end");
+    let bad = || format!("edge {s:?}: write it as \"from -> to\" or \"from ..> to\" (dashed), or with a class diagram's arrow such as \"base <|-- sub\", with an optional [tone] after it and \": label\" at the end");
     let (head, label) = match s.split_once(':') {
         Some((h, l)) => (h, Some(l.trim()).filter(|l| !l.is_empty()).map(str::to_string)),
         None => (s, None),
     };
-    let (from, rest, style) = if let Some((f, r)) = head.split_once("..>") {
-        (f, r, LineStyle::Dashed)
-    } else if let Some((f, r)) = head.split_once("->") {
-        (f, r, LineStyle::Solid)
-    } else {
-        return Err(bad());
-    };
-    let (to, tone) = match rest.split_once('[') {
-        Some((to, t)) => {
+    let (ends, tone) = match head.split_once('[') {
+        Some((ends, t)) => {
             let t = t.trim().strip_suffix(']').ok_or_else(bad)?.trim();
             let tone: Tone = toml::Value::String(t.into()).try_into().map_err(|_| format!("edge {s:?}: {t:?} is not a tone (plain, muted, accent, good, bad, warn)"))?;
-            (to, tone)
+            (ends, tone)
         }
-        None => (rest, Tone::Plain),
+        None => (head, Tone::Plain),
     };
-    let (from, to) = (from.trim(), to.trim());
+    // The arrow is a word of its own; `->` and `..>` may also go without spaces.
+    let words: Vec<&str> = ends.split_whitespace().collect();
+    let (from, (tail, style, marker), to) = match words[..] {
+        [from, a, to] => (from, arrow_of(a).ok_or_else(bad)?, to),
+        _ => {
+            let (f, t, a) = if let Some((f, t)) = ends.split_once("..>") { (f, t, "..>") } else { let (f, t) = ends.split_once("->").ok_or_else(bad)?; (f, t, "->") };
+            (f.trim(), arrow_of(a).expect("a known arrow"), t.trim())
+        }
+    };
     let id = |x: &str| !x.is_empty() && !x.contains(char::is_whitespace);
     if !id(from) || !id(to) {
         return Err(bad());
     }
-    Ok(Edge { from: from.into(), to: to.into(), label, tone, style })
+    Ok(Edge { from: from.into(), to: to.into(), label, tone, style, head: marker, tail })
 }
 
 impl Graph {
@@ -300,6 +353,9 @@ fn check(d: &Diagram) -> Result<(), String> {
             if let (false, Some(n)) = (d.kind == Kind::Flow, d.graph.nodes.iter().find(|n| n.shape != Shape::Box)) {
                 return Err(format!("node {:?}: `shape` is only for `flow` and `compare`", n.id));
             }
+            if let (false, Some(e)) = (d.kind == Kind::Flow, d.graph.edges.iter().find(|e| e.head != Marker::Arrow || e.tail != Marker::None)) {
+                return Err(format!("edge {:?} -> {:?}: `head` and `tail` are only for `flow` and `compare`", e.from, e.to));
+            }
             if d.kind == Kind::Stack && !d.graph.edges.is_empty() {
                 return Err("`stack` draws no edges: its layers are in order".into());
             }
@@ -399,6 +455,37 @@ mod tests {
         assert!(err(&OK.replace("id = \"b\"", "id = \"b\"\nshape = \"circle\"")).contains("circle"));
         assert_eq!(parse(&OK.replace("id = \"b\"", "id = \"b\"\nshape = \"diamond\"")).unwrap().graph.nodes[1].shape, Shape::Diamond);
         assert!(err(&OK.replace("title = \"t\"", "title = \" \"")).contains("`title` is empty"));
+        assert!(err(&OK.replace("flow", "line").replace("to = \"b\"", "to = \"b\"\ntail = \"diamond\"")).contains("`head` and `tail` are only for"));
+        assert!(err(&OK.replace("to = \"b\"", "to = \"b\"\nhead = \"circle\"")).contains("circle"));
+    }
+
+    #[test]
+    fn edge_strings_take_a_class_diagrams_arrows() {
+        use Marker::*;
+        let ends = |a: &str| {
+            let e = short_edge(&format!("a {a} b")).unwrap_or_else(|e| panic!("{e}"));
+            (e.tail, e.style, e.head)
+        };
+        let (solid, dashed) = (LineStyle::Solid, LineStyle::Dashed);
+        assert_eq!(ends("->"), (None, solid, Arrow));
+        assert_eq!(ends("-->"), (None, solid, Arrow));
+        assert_eq!(ends("..>"), (None, dashed, Arrow));
+        assert_eq!(ends("--"), (None, solid, None));
+        assert_eq!(ends(".."), (None, dashed, None));
+        assert_eq!(ends("<|--"), (Triangle, solid, None));
+        assert_eq!(ends("..|>"), (None, dashed, Triangle));
+        assert_eq!(ends("*--"), (FilledDiamond, solid, None));
+        assert_eq!(ends("o--"), (Diamond, solid, None));
+        assert_eq!(ends("--*"), (None, solid, FilledDiamond));
+        assert_eq!(ends("<-->"), (Arrow, solid, Arrow));
+        // The arrow decides only what is drawn: `from` is still the first id.
+        let e = short_edge("base <|-- sub [accent]: one file").unwrap();
+        assert_eq!((e.from.as_str(), e.to.as_str(), e.tone, e.label.as_deref()), ("base", "sub", Tone::Accent, Some("one file")));
+        let e = short_edge("a->b").unwrap();
+        assert_eq!((e.from.as_str(), e.to.as_str(), e.head), ("a", "b", Arrow));
+        for bad in ["a <| b", "a |> b", "a ==> b", "a --- b", "a <|--| b", "a o b"] {
+            assert!(short_edge(bad).unwrap_err().contains("write it as"), "{bad}");
+        }
     }
 
     const SHORT: &str = "kind = \"flow\"\ntitle = \"t\"\nedges = [\"a -> b: GET: /x\", \"b ..> c [warn]\", \"c -> a [bad]: retry\"]\n[groups]\ng = \"G\"\nh = { label = \"H\", tone = \"accent\" }\n[nodes]\na = \"A\"\nb = { label = \"B\", tag = \"service\", group = \"g\" }\nc = { group = \"h\" }\n";
