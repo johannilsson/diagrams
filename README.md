@@ -273,13 +273,25 @@ Use one or two per picture. With every box in a colour, none of them stands out.
 ## Development
 
 ```sh
-cargo test                     # unit tests, the examples, the CLI
-cargo clippy --all-targets     # keep it at zero warnings
+cargo test --workspace         # unit tests, the examples, the CLI
+cargo clippy --workspace --all-targets   # keep it at zero warnings
 cargo run -- build examples/*.toml   # after a change to how anything is drawn
 ```
 
 `site/index.html` is the project page: plain HTML that shows the committed example SVGs, opened
 as a file or served as it is. `tests/site.rs` fails if a source on it differs from its example.
+
+`site/editor.html` is the editor: it draws a source as it is typed, with this same renderer
+compiled to WebAssembly (`web/`), and keeps the source in the address, so a copied link opens
+the diagram. It has to be built and served over HTTP. `site/build.sh` puts the whole site in
+`_site/`, which any static host can serve:
+
+```sh
+rustup target add wasm32-unknown-unknown   # once
+site/build.sh
+node web/check.mjs _site                   # the WebAssembly draws the examples as committed
+python3 -m http.server -d _site            # then open http://localhost:8000/editor.html
+```
 
 `tests/output.rs` fails if a committed example SVG is not what its source renders now, so a
 layout change shows up as a diff in `examples/*.svg`. Look at it before committing.
