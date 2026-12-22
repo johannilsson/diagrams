@@ -93,6 +93,14 @@ impl Default for Marks {
     }
 }
 
+/// The texts beside an edge's two ends, each about the node there: in a class
+/// diagram, how many of it there are.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EndLabels {
+    pub head: Option<String>,
+    pub tail: Option<String>,
+}
+
 /// How `flow` draws its edges.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -145,6 +153,8 @@ pub struct Edge {
     pub style: LineStyle,
     /// Other than the default in `flow` and `compare` only.
     pub marks: Marks,
+    /// `flow` and `compare` only.
+    pub end_labels: EndLabels,
 }
 
 #[derive(Debug, Clone)]

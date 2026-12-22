@@ -95,6 +95,8 @@ tone = "plain"
 style = "solid"            # or "dashed"
 head = "arrow"             # flow and compare: what is drawn at `to`; see Markers
 tail = "none"              # and at `from`
+head_label = "1..*"        # flow and compare: text beside the end at `to`; see Markers
+tail_label = "1"           # and at `from`
 
 [[group]]                  # flow and compare
 id = "core"
@@ -211,8 +213,21 @@ triangle, `o` a diamond and `*` a filled one, and at the tail their mirror image
 | `a o-- b` | diamond, solid, none | a holds b (aggregation) |
 | `a -- b`, `a .. b` | none, solid or dashed, none | a is associated with b |
 
+`head_label` and `tail_label` are short texts beside the two ends, each by the node it is
+about: in a class diagram, how many of it there are. In an edge string they are in single
+(or double) quotes, on their side of the arrow, and what is after the `:` stays in the
+middle, for the relationship's name:
+
+```toml
+edges = ["order '1' *-- '1..*' line: contains"]
+```
+
+Such a text sits just past the marker, above a line that runs right and to the right of
+one that runs down, clear of every box, line and other text. The ends on that side of
+the box spread out for it, and the box grows where they need more than it has.
+
 Edges into one node share an arrowhead only when their markers are the same too; ends
-with no marker never do. An end with no marker meets the outline. A marked tail has as
+with no marker, or with a text, never do. An end with no marker meets the outline. A marked tail has as
 long a straight run after it as an arrowhead has before it, so a diamond sits square on
 its box.
 

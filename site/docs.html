@@ -92,20 +92,24 @@ db = "Database"</pre>
   <tr><td><code>style</code></td><td><code>solid</code> (default) or <code>dashed</code></td><td>the long form's <code>-&gt;</code> and <code>..&gt;</code></td></tr>
   <tr><td><code>head</code></td><td>a marker, <code>arrow</code> by default</td><td><code>flow</code>, <code>compare</code>: the long form's end at <code>to</code></td></tr>
   <tr><td><code>tail</code></td><td>a marker, <code>none</code> by default</td><td><code>flow</code>, <code>compare</code>: the long form's end at <code>from</code></td></tr>
+  <tr><td><code>head_label</code></td><td>text</td><td><code>flow</code>, <code>compare</code>: beside the end at <code>to</code>, such as <code>1..*</code></td></tr>
+  <tr><td><code>tail_label</code></td><td>text</td><td><code>flow</code>, <code>compare</code>: beside the end at <code>from</code></td></tr>
 </table>
-<p>Edges into one node in the same tone, style and marker share one arrowhead. An edge that closes a
+<p>Edges into one node in the same tone, style and marker share one arrowhead, unless there is
+text at that end. An edge that closes a
 cycle is drawn back. An edge from a node to itself is an error.</p>
 <p>A marker is <code>arrow</code>, <code>none</code>, <code>triangle</code>, <code>diamond</code> (both hollow) or
 <code>filled-diamond</code>. In an edge string the arrow says both ends, as in a class diagram, with a space on
-each side of it. The first id is still laid out first, so write the base class or the whole there:</p>
+each side of it. The first id is still laid out first, so write the base class or the whole there. How many
+there are at an end goes in single quotes on that side of the arrow, and is drawn beside the box it counts:</p>
 <pre data-parse>kind = "flow"
 title = "An order owns its lines, refers to a customer, and is a document that can be printed."
 edges = [
-  "Document &lt;|-- Order",         # Order extends Document
-  "Order *-- Line: 1..*",        # owns: a filled diamond
-  "Order o-- Customer",          # holds: a hollow diamond
-  "Order ..|&gt; Printable",        # implements
-  "Line -- Product",             # joined, no markers
+  "Document &lt;|-- Order",            # Order extends Document
+  "Order '1' *-- '1..*' Line",      # owns: a filled diamond
+  "Order '0..*' o-- '1' Customer",  # holds: a hollow diamond
+  "Order ..|&gt; Printable",           # implements
+  "Line -- Product",                # joined, no markers
 ]
 
 [nodes]

@@ -26,6 +26,7 @@ impl Rect {
 pub enum Anchor {
     Start,
     Middle,
+    End,
 }
 
 impl Anchor {
@@ -33,6 +34,7 @@ impl Anchor {
         match self {
             Anchor::Start => "start",
             Anchor::Middle => "middle",
+            Anchor::End => "end",
         }
     }
 }
@@ -57,6 +59,8 @@ pub enum Role {
     Note,
     /// A compare panel's footer, in its tone.
     Foot(Tone),
+    /// The text beside one end of a flow's edge, in the edge's tone.
+    EdgeEnd(Tone),
 }
 
 impl Role {
@@ -64,14 +68,14 @@ impl Role {
         match self {
             Role::Heading => svg::TITLE,
             Role::Stop | Role::Layer => svg::LABEL,
-            Role::Note | Role::Foot(_) => svg::NOTE,
+            Role::Note | Role::Foot(_) | Role::EdgeEnd(_) => svg::NOTE,
         }
     }
 
     /// Whether its class sets a weight of 600 or more, which `svg::text_width`
     /// measures wider.
     pub fn bold(self) -> bool {
-        self != Role::Note
+        !matches!(self, Role::Note | Role::EdgeEnd(Tone::Plain | Tone::Muted))
     }
 
     fn class(self) -> String {
@@ -80,6 +84,7 @@ impl Role {
             Role::Layer => "label".to_string(),
             Role::Note => "note".to_string(),
             Role::Foot(tone) => format!("foot t-{}", svg::tone_class(tone)),
+            Role::EdgeEnd(tone) => format!("lbl t-{}", svg::tone_class(tone)),
         }
     }
 }
@@ -101,6 +106,7 @@ impl Text {
         let x = match self.anchor {
             Anchor::Start => self.x,
             Anchor::Middle => self.x - w / 2.0,
+            Anchor::End => self.x - w,
         };
         Rect { x, y: self.y, w, h: svg::block_height(&self.content, size) }
     }

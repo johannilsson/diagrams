@@ -1,6 +1,7 @@
 # A class diagram, with a class diagram's arrows: <|-- extends, *-- owns,
-# --> uses, ..|> implements. The arrow says what is drawn at each end; the
-# boxes are still laid out from the first id to the second.
+# --> uses, ..|> implements. The arrow says what is drawn at each end, and text
+# in quotes stands beside the box on its side: a workspace has one document or
+# more. The boxes are still laid out from the first id to the second.
 kind = "flow"
 title = "The editor window controller owns the workspace, the scroll view and the annotations; two subclasses open one file or a set, and both editor views implement the annotation surface."
 
@@ -11,7 +12,7 @@ edges = [
   "editor *-- scroll",
   "editor *-- annotations",
   "editor *-- store: one per file",
-  "workspace *-- document: 1..*",
+  "workspace *-- '1..*' document",
   "foliodoc --> document: files",
   "store --> document",
   "scroll *-- preview",

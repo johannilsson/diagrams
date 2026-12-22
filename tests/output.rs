@@ -113,15 +113,18 @@ fn text_from_the_source_is_never_markup() {
         assert_eq!(doc.root_element().attribute("aria-label"), Some(evil), "{kind}: the title survives as text");
         assert!(doc.descendants().filter(|n| n.has_tag_name("text")).any(|n| n.text() == Some(evil)), "{kind}: the label survives as text");
     }
-    // A node's tag and a group's title, which only flow and compare draw.
+    // A node's tag, a group's title and the texts at an edge's ends, which only
+    // flow and compare draw.
     let src = format!(
-        "kind = \"flow\"\ntitle = \"t\"\n[[group]]\nid = \"g\"\nlabel = \"{toml_str}\"\n[[node]]\nid = \"a\"\ngroup = \"g\"\ntag = \"{toml_str}\"\n"
+        "kind = \"flow\"\ntitle = \"t\"\n[[group]]\nid = \"g\"\nlabel = \"{toml_str}\"\n[[node]]\nid = \"a\"\ngroup = \"g\"\ntag = \"{toml_str}\"\n\
+         [[node]]\nid = \"b\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\nhead_label = \"{toml_str}\"\ntail_label = \"{toml_str}\"\n"
     );
     let svg = diagrams::render(&src).unwrap();
     let doc = roxmltree::Document::parse(&svg).unwrap_or_else(|e| panic!("{e}\n{svg}"));
     assert!(!doc.descendants().any(|n| n.has_tag_name("script")), "a <script> element appeared");
     let texts: Vec<&str> = doc.descendants().filter(|n| n.has_tag_name("text")).filter_map(|n| n.text()).collect();
-    assert!(texts.contains(&evil) && texts.contains(&evil.to_uppercase().as_str()), "{texts:?}");
+    let times = |s: &str| texts.iter().filter(|t| **t == s).count();
+    assert_eq!((times(evil), times(&evil.to_uppercase())), (3, 1), "the title, both ends and the tag: {texts:?}");
 }
 
 #[test]

@@ -267,6 +267,18 @@ impl Svg {
     }
 }
 
+/// How long a marker is along its line, in px, and how wide across it. Ends on a
+/// full side are some 10 apart and a tail's straight run is 14: diamonds of 18
+/// by 11 ran together into one bar and covered the corner after them.
+pub fn marker_size(m: Marker) -> (f64, f64) {
+    match m {
+        // 7 times its line's width, which is 2.
+        Marker::Arrow => (14.0, 14.0),
+        Marker::Triangle => (13.0, 13.0),
+        Marker::Diamond | Marker::FilledDiamond => (15.0, 9.0),
+    }
+}
+
 /// Whether a marker is an outline, filled with the background.
 fn hollow(m: Marker) -> bool {
     matches!(m, Marker::Triangle | Marker::Diamond)
@@ -292,20 +304,15 @@ impl MarkerUse {
     /// so it points into the box there too.
     fn def(self) -> String {
         let (id, k) = (self.id(), tone_class(self.tone));
-        // In px, the tip at (len, wide / 2). Ends on a full side are some 10 apart
-        // and a tail's straight run is 14: diamonds of 18 by 11 ran together into
-        // one bar and covered the corner after them.
-        let (len, wide) = match self.marker {
-            Marker::Arrow => {
-                // In tenths of its own size, which grows with the line's width.
-                let ref_x = if self.at == PathEnd::Start { 10 } else { 9 };
-                return format!(
-                    r#"<marker id="{id}" viewBox="0 0 10 10" refX="{ref_x}" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-{k}" d="M0 0L10 5L0 10z"/></marker>"#
-                );
-            }
-            Marker::Triangle => (13.0, 13.0),
-            Marker::Diamond | Marker::FilledDiamond => (15.0, 9.0),
-        };
+        if self.marker == Marker::Arrow {
+            // In tenths of its own size, which grows with the line's width.
+            let ref_x = if self.at == PathEnd::Start { 10 } else { 9 };
+            return format!(
+                r#"<marker id="{id}" viewBox="0 0 10 10" refX="{ref_x}" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-{k}" d="M0 0L10 5L0 10z"/></marker>"#
+            );
+        }
+        // The tip at (len, wide / 2).
+        let (len, wide) = marker_size(self.marker);
         let h = n(wide / 2.0);
         let d = if self.marker == Marker::Triangle {
             format!("M0 0L{len} {h}L0 {wide}z")
