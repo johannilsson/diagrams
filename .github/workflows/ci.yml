@@ -18,7 +18,7 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo test --locked --workspace
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
-      - run: cargo run --locked -- check examples/*.toml
+      - run: cargo run --locked -- check examples/*.diagram
   # The renderer as the editor runs it: WebAssembly gives the same SVGs.
   site:
     runs-on: ubuntu-24.04

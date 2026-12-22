@@ -1,11 +1,38 @@
-// Colours the TOML blocks (and the comments in shell blocks) in place. The
-// text stays exactly as it was, so the page shows the example files as they are. The editor
-// colours its source with the same `highlightToml`.
-const highlightToml = (() => {
+// Colours the source blocks, text and TOML (and the comments in shell blocks), in place.
+// The text stays exactly as it was, so the page shows the example files as they are. The
+// editor colours its source with the same `highlight`.
+const isToml = text => {
+  // As `form` in src/source.rs tells them apart.
+  const first = text.replace(/^\uFEFF/, "").split("\n").map(l => l.trim()).find(l => l && !l.startsWith("#")) ?? "";
+  return /^(\[|[^:=]*=)/.test(first);
+};
+const highlight = (() => {
   const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const span = (k, s) => `<span class="tk-${k}">${esc(s)}</span>`;
-  // In a string, an edge's arrow in the ink colour, so the short form shows its shape.
-  const str = s => `<span class="tk-str">${esc(s).replace(/-&gt;|\.\.&gt;/g, a => `<span class="tk-op">${a}</span>`)}</span>`;
+  const span = (k, s) => s && `<span class="tk-${k}">${esc(s)}</span>`;
+  const arrows = s => esc(s).replace(/-&gt;|\.\.&gt;/g, a => `<span class="tk-op">${a}</span>`);
+
+  // ---- Text. ----
+  const words = /^(?:title|theme|background|direction|routing|tone|end|footer|label|tag|panel|group|note(?: +(?:on|over))?|loop|opt|alt|else)(?![\w.-])/;
+  // What holds lines of its own. Under anything else, a line goes on with its text.
+  const holds = what => /^(?:group|panel|loop|opt|alt|else)\b/.test(what) || !(words.test(what) || /->|\.\.>/.test(what));
+  const text = source => {
+    let kind = false, within = Infinity;
+    return source.split("\n").map(line => {
+      const indent = line.search(/\S/);
+      if (indent < 0) return esc(line);
+      if (line[indent] === "#") return span("com", line);
+      if (!kind) { kind = true; return span("head", line); }
+      if (indent > within) return span("str", line);
+      const [, space, what, marks = "", colon = "", rest] = line.match(/^(\s*)([^:[]*)(\[[^\]]*\]?\s*)?(:)?(.*)$/);
+      within = holds(what.trim()) ? Infinity : indent;
+      const word = what.match(words)?.[0] ?? "";
+      return space + span("key", word) + arrows(what.slice(word.length)) + span("lit", marks) + colon + span("str", rest);
+    }).join("\n");
+  };
+
+  // ---- TOML. ----
+  // In a string, an edge's arrow in the ink colour, so an edge shows its shape.
+  const str = s => `<span class="tk-str">${arrows(s)}</span>`;
   const rules = [
     ["com", /#.*/y],
     ["str", /"(?:\\.|[^"\\])*"/y],
@@ -22,10 +49,12 @@ const highlightToml = (() => {
     }
     return out;
   };
+
   const shell = line => { const k = line.indexOf("#"); return k < 0 ? esc(line) : esc(line.slice(0, k)) + span("com", line.slice(k)); };
-  const lines = each => text => text.split("\n").map(each).join("\n");
+  const lines = each => source => source.split("\n").map(each).join("\n");
+  const source = s => (isToml(s) ? lines(toml) : text)(s);
   for (const pre of document.querySelectorAll("pre[data-source], pre[data-parse], pre.sh")) {
-    pre.innerHTML = lines(pre.classList.contains("sh") ? shell : toml)(pre.textContent);
+    pre.innerHTML = (pre.classList.contains("sh") ? lines(shell) : source)(pre.textContent);
   }
-  return lines(toml);
+  return source;
 })();

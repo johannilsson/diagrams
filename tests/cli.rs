@@ -16,6 +16,9 @@ fn scratch(name: &str) -> PathBuf {
 
 const SRC: &str = "kind = \"stack\"\ntitle = \"two layers\"\n[[node]]\nid = \"top\"\n[[node]]\nid = \"bottom\"\n";
 
+/// The same diagram as `SRC`, as text.
+const TEXT: &str = "stack\ntitle: two layers\ntop\nbottom\n";
+
 fn write(dir: &Path, name: &str, text: &str) -> PathBuf {
     let p = dir.join(name);
     std::fs::write(&p, text).unwrap();
@@ -80,7 +83,32 @@ fn a_source_with_no_one_wrong_place_names_the_file() {
     let out = bin().arg("render").arg(&src).output().unwrap();
     assert_eq!(out.status.code(), Some(1));
     let err = String::from_utf8(out.stderr).unwrap();
-    assert!(err.starts_with(&format!("{}: no [[node]]s", src.display())), "{err}");
+    assert!(err.starts_with(&format!("{}: no nodes", src.display())), "{err}");
+}
+
+#[test]
+fn text_sources_build_as_toml_ones_do() {
+    let d = scratch("text");
+    let src = write(&d, "a.diagram", TEXT);
+    assert!(bin().arg("build").arg(&src).status().unwrap().success());
+    assert_eq!(std::fs::read_to_string(d.join("a.svg")).unwrap(), diagrams::render(SRC).unwrap());
+    let wrong = write(&d, "b.diagram", "flow\ntitle: t\na\na -> zz\n");
+    let out = bin().arg("build").arg(&wrong).output().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("b.diagram:4:6: edge \"a\" -> \"zz\": no node has the id \"zz\""), "{err}");
+    assert!(err.contains("4 | a -> zz\n  |      ^^"), "{err}");
+}
+
+#[test]
+fn two_sources_of_one_svg_are_refused() {
+    let d = scratch("both");
+    let (text, toml) = (write(&d, "a.diagram", TEXT), write(&d, "a.toml", SRC));
+    let out = bin().arg("build").args([&text, &toml]).output().unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("would both be"));
+    assert!(!d.join("a.svg").exists());
+    assert!(bin().arg("build").args([&text, &text]).status().unwrap().success(), "one file named twice is only one source");
 }
 
 #[test]

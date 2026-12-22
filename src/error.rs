@@ -48,9 +48,9 @@ impl Error {
         Error { message: message.into(), at: Some(At { location, text: text.to_string(), width }) }
     }
 
-    /// The same error, said of a part of the diagram: `panel "Before": ...`.
-    pub(crate) fn within(mut self, what: &str) -> Error {
-        self.message = format!("{what}: {}", self.message);
+    /// The same error, said of a panel: `panel "Before": ...`.
+    pub(crate) fn within_panel(mut self, title: &str) -> Error {
+        self.message = format!("panel {title:?}: {}", self.message);
         self
     }
 
@@ -143,7 +143,7 @@ mod tests {
 
     #[test]
     fn an_error_about_no_place_is_its_message() {
-        assert_eq!(Error::new("m").within("panel \"p\"").to_string(), "panel \"p\": m");
+        assert_eq!(Error::new("m").within_panel("p").to_string(), "panel \"p\": m");
     }
 
     #[test]

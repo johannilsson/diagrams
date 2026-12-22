@@ -1,20 +1,20 @@
 # diagrams — notes for Claude (and humans)
 
-TOML in, one self-contained SVG out. `README.md` is the format reference; keep it in step
-with `src/source.rs`.
+Text in (or TOML), one self-contained SVG out. `README.md` is the format reference; keep it in
+step with `src/read_text.rs` and `src/read_toml.rs`.
 
 ## Layout
-`src/source.rs` the TOML of each kind, its own type taking only the keys that kind draws, and every check, with where each id is · `src/model.rs` the checked diagram the layouts read, plain data; only `source::parse` makes one · `src/render.rs` `Diagram::render`, which hands each kind to its layout · `src/error.rs` `Error`, with the line and column, and `in_file` for the CLI's `file:line:col` · `src/svg.rs` escaping, number
+`src/source.rs` `parse`: which of the two forms a source is in · `src/read_text.rs` the text form: lines, what belongs to what, and what each line is · `src/read_toml.rs` the TOML of each kind, its own type taking only the keys that kind draws · `src/check.rs` the parts both readers give, with where each id is, and every check that does not depend on the form · `src/model.rs` the checked diagram the layouts read, plain data; only `source::parse` makes one · `src/render.rs` `Diagram::render`, which hands each kind to its layout · `src/error.rs` `Error`, with the line and column, and `in_file` for the CLI's `file:line:col` · `src/svg.rs` escaping, number
 formatting, text width, the theme and tones · `src/geom.rs` `Rect`, placed `Text` with the
 `Role` that sets its size, weight and class, and the `Picture` trait every layout implements · `src/flow.rs` the layered layout (`flow`, and each `compare` panel) ·
-`src/compare.rs` · `src/line.rs` · `src/stack.rs` · `src/sequence.rs` · `src/node.rs` a node's box, sized and drawn, and `src/sheet.rs` a note's sheet, for `flow` and `sequence` · `src/lib.rs` the public API · `src/main.rs` the CLI · `examples/` one source per kind, with its committed SVG. · `site/` the project page (`index.html`) and the docs (`docs.html`), sharing `style.css` and `highlight.js`, no build step; `tests/site.rs` holds their sources to the examples, renders every docs snippet and checks the docs name every key. `editor.html` + `editor.mjs` is the live editor, which runs `web/` (the unpublished crate that exports `render` as WebAssembly) through `renderer.mjs`; `site/build.sh` puts the whole site in `_site/`. A new example goes into the editor's list. A new key goes into `site/docs.html` too.
+`src/compare.rs` · `src/line.rs` · `src/stack.rs` · `src/sequence.rs` · `src/node.rs` a node's box, sized and drawn, and `src/sheet.rs` a note's sheet, for `flow` and `sequence` · `src/lib.rs` the public API · `src/main.rs` the CLI · `examples/` the sources, each with its committed SVG · `tests/toml/` the same diagrams in TOML. · `site/` the project page (`index.html`) and the docs (`docs.html`), sharing `style.css` and `highlight.js`, no build step; `tests/site.rs` holds their sources to the examples, renders every docs snippet and checks the docs name every key. `editor.html` + `editor.mjs` is the live editor, which runs `web/` (the unpublished crate that exports `render` as WebAssembly) through `renderer.mjs`; `site/build.sh` puts the whole site in `_site/`. A new example goes into the editor's list. A new word or key goes into both readers, `Scope::reserves`, `highlight.js` and `site/docs.html` too.
 
 ## Commands
 - `cargo test --workspace` — everything. `cargo clippy --workspace --all-targets` — zero
   warnings. `cargo fmt --all` before committing; CI runs it with `--check`.
 - `site/build.sh && node web/check.mjs _site` — after a change to `web/` or the editor; then
   `python3 -m http.server -d _site` and try it in a browser: no test drives the page.
-- `cargo run -- build examples/*.toml` — after any change to how something is drawn, then
+- `cargo run -- build examples/*.diagram` — after any change to how something is drawn, then
   look at the diff in `examples/*.svg` (and at the pictures) before committing.
 
 ## Rules
@@ -23,6 +23,9 @@ formatting, text width, the theme and tones · `src/geom.rs` `Rect`, placed `Tex
   order, no floats formatted without `svg::n`.
 - An input the layout cannot draw well is an error with the ids in it, not a wrong picture.
   An error about one place in the source is `Error::at` its span, never a bare message.
+- Both forms can say the same things and draw the same picture: a new example goes into
+  `tests/toml/` too.
+- In text, a word of the format in the wrong place is an error, not a node with that id.
 - Nothing public panics: what `parse` returns always draws.
 - Every kind is `layout` from (0, 0), then `draw` moved by an offset: geometry is decided
   in `layout`, and `draw` only writes it.

@@ -7,7 +7,7 @@ use std::path::PathBuf;
 fn examples() -> Vec<PathBuf> {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples");
     let mut v: Vec<PathBuf> =
-        std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "toml")).collect();
+        std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "diagram")).collect();
     v.sort();
     v
 }
@@ -30,8 +30,19 @@ fn each_committed_example_svg_is_what_its_source_renders() {
         let want = diagrams::render(&std::fs::read_to_string(&src).unwrap()).unwrap();
         let svg = src.with_extension("svg");
         let have =
-            std::fs::read_to_string(&svg).unwrap_or_else(|_| panic!("{} is missing: cargo run -- build examples/*.toml", svg.display()));
-        assert!(have == want, "{} is out of date: cargo run -- build examples/*.toml", svg.display());
+            std::fs::read_to_string(&svg).unwrap_or_else(|_| panic!("{} is missing: cargo run -- build examples/*.diagram", svg.display()));
+        assert!(have == want, "{} is out of date: cargo run -- build examples/*.diagram", svg.display());
+    }
+}
+
+/// `tests/toml` holds each example written in TOML.
+#[test]
+fn each_example_draws_the_same_from_toml() {
+    for src in examples() {
+        let name = src.file_stem().unwrap().to_str().unwrap();
+        let toml = std::fs::read_to_string(format!("{}/tests/toml/{name}.toml", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        let text = std::fs::read_to_string(&src).unwrap();
+        assert!(diagrams::render(&toml).unwrap() == diagrams::render(&text).unwrap(), "{name} differs from its TOML");
     }
 }
 
@@ -123,6 +134,13 @@ fn text_from_the_source_is_never_markup() {
     let texts: Vec<&str> = doc.descendants().filter(|n| n.has_tag_name("text")).filter_map(|n| n.text()).collect();
     assert_eq!(texts.iter().filter(|t| **t == evil).count(), 2, "the group's title and the note survive as text");
     assert!(texts.contains(&evil) && texts.contains(&evil.to_uppercase().as_str()), "{texts:?}");
+    // Text has no escapes, so this is every text of a flow, as it is.
+    let src = format!("flow\ntitle: {evil}\ngroup g: {evil}\n  a: {evil}\n    note: {evil}\nb\na -> b: {evil}\nnote on a: {evil}\n");
+    let svg = diagrams::render(&src).unwrap();
+    let doc = roxmltree::Document::parse(&svg).unwrap_or_else(|e| panic!("{e}\n{svg}"));
+    assert!(!doc.descendants().any(|n| n.has_tag_name("script")), "a <script> element appeared");
+    let survive = doc.descendants().filter(|n| n.has_tag_name("text") && n.text() == Some(evil)).count();
+    assert_eq!(survive, 5, "the group, the label, both notes and the edge's label survive as text");
     // When a sequence's frame's steps happen, and a note.
     let src = format!(
         "kind = \"sequence\"\ntitle = \"t\"\nedges = [{{ loop = \"{toml_str}\", edges = [\"a -> a\"] }}, {{ note = \"{toml_str}\", over = \"a\" }}]\n[nodes]\na = \"A\"\n"
@@ -138,9 +156,9 @@ fn text_from_the_source_is_never_markup() {
 fn a_group_title_is_drawn_over_the_edges_that_pass_it() {
     // In the components example, edges pass the checkout box's title: the
     // title must come after every edge.
-    let src = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/examples/components.toml")).unwrap();
+    let src = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/examples/components.diagram")).unwrap();
     for dir in ["right", "down"] {
-        let svg = diagrams::render(&src.replacen("kind = \"flow\"", &format!("kind = \"flow\"\ndirection = \"{dir}\""), 1)).unwrap();
+        let svg = diagrams::render(&src.replacen("\nflow\n", &format!("\nflow\ndirection: {dir}\n"), 1)).unwrap();
         let last_edge = svg.rfind("class=\"edge").expect("edges");
         let title = svg.find(">Checkout<").expect("the title");
         assert!(title > last_edge, "{dir}: the group title is drawn under an edge");

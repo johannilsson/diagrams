@@ -1,0 +1,47 @@
+# A refactor, before and after: who calls the payment provider's SDK.
+compare
+title: Before: five modules call the payment provider's SDK. After: only the payments module does, and amounts come from a shared money module.
+routing: orthogonal
+
+panel: Before
+  footer [bad]: 5 modules import the payment SDK
+
+  group app: app (the web app)
+    checkout [bad]
+      note: cart, totals
+    refunds [bad]
+      note: partial refunds
+    invoices [bad]
+      note: PDF, tax
+    renewals [bad]
+      note: subscriptions
+    admin [bad]
+      note: manual charges
+    rest [muted]: search, catalogue, auth
+  sdk: payments-sdk
+    note: the provider's client
+      cards, webhooks
+
+  checkout -> sdk [bad]
+  refunds -> sdk [bad]
+  invoices -> sdk [bad]
+  renewals -> sdk [bad]
+  admin -> sdk [bad]
+
+panel: After
+  footer [good]: 1 module imports it, and a test keeps it so
+
+  group app: app (the web app)
+    core: checkout, refunds, invoices
+      note: orders, totals
+    payments [good]
+      note: charges, refunds, webhooks
+    rest [muted]: search, catalogue, auth
+  money [accent]
+    note: amounts, currencies
+  sdk: payments-sdk
+    note: the provider's client
+      cards, webhooks
+
+  payments -> sdk [good]: the only door
+  core -> money [accent]

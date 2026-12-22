@@ -1,0 +1,12 @@
+# A web service's layers, from the request down to the data.
+stack
+title: Four layers of a web service: the edge, the app, the domain, and the data underneath.
+
+edge: Edge
+  note: TLS, caching and rate limits, in front of everything
+app [accent]: App
+  note: routes, sessions and templates
+domain [good]: Domain
+  note: orders, payments and the rules between them
+data [warn]: Data
+  note: the database, the object store and the queue

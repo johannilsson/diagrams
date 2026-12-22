@@ -1,0 +1,17 @@
+# A deploy's steps, in the order they run.
+line
+title: A deploy runs in order: build, migrate, switch traffic. A failed step undoes the ones already done.
+tone: accent
+end: live
+
+build: 1 · Build
+  note: tests and the image
+    10 minute budget
+migrate: 2 · Migrate
+  note: schema changes,
+    backward compatible
+switch: 3 · Switch traffic
+  note: blue to green
+    health checks gate it
+
+migrate ..> build [bad]: failed step: undo what ran
