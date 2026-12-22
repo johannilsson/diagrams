@@ -101,7 +101,8 @@ except in a <a href="#sequence"><code>sequence</code></a>.</p>
 <p>A marker is <code>arrow</code>, <code>none</code>, <code>triangle</code>, <code>diamond</code> (both hollow) or
 <code>filled-diamond</code>. In an edge string the arrow says both ends, as in a class diagram, with a space on
 each side of it. The first id is still laid out first, so write the base class or the whole there. How many
-there are at an end goes in single quotes on that side of the arrow, and is drawn beside the box it counts:</p>
+there are at an end goes in single quotes on that side of the arrow, and is drawn beside the box it counts.
+Edges out of one node share a triangle or a diamond as edges into one share an arrowhead:</p>
 <pre data-parse>kind = "flow"
 title = "An order owns its lines, refers to a customer, and is a document that can be printed."
 edges = [

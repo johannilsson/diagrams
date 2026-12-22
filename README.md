@@ -252,10 +252,12 @@ Such a text sits just past the marker, above a line that runs right and to the r
 one that runs down, clear of every box, line and other text. The ends on that side of
 the box spread out for it, and the box grows where they need more than it has.
 
-Edges into one node share an arrowhead only when their markers are the same too; ends
-with no marker, or with a text, never do. An end with no marker meets the outline. A marked tail has as
-long a straight run after it as an arrowhead has before it, so a diamond sits square on
-its box.
+Edges that show the same marker at the same end, on one side of a node, share it when
+their tone and style are the same too: a base class has one triangle for all that extend
+it. Ends with no marker, or with a text, never share. Where the markers differ, the box
+grows until none of them touch. An end with no marker meets the outline. A marked tail
+has as long a straight run after it as an arrowhead has before it, so a diamond sits
+square on its box.
 
 ### `compare`
 
