@@ -92,7 +92,8 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 20px;
 .code { display: grid; grid-template: minmax(max-content, 1fr) / minmax(0, 1fr); background: var(--code); }
 .code:focus-within { outline: 2px solid var(--accent); outline-offset: -1px; }
 .code pre, .code textarea { grid-area: 1 / 1; margin: 0; border: 0; padding: 16px 18px 16px var(--gutter); background: none; font: 13.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: normal; tab-size: 4; white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; }
-.code textarea { width: 100%; height: 100%; resize: none; outline: none; color: transparent; caret-color: var(--ink); }
+/* Positioned, or the copy's lines, which are, would lie over it and take every click and tap. */
+.code textarea { position: relative; width: 100%; height: 100%; resize: none; outline: none; color: transparent; caret-color: var(--ink); }
 /* Each line's number, in the gutter both leave; a wrapped line has one, at its start. */
 .code pre, .code textarea { --gutter: calc(var(--digits, 2) * 1ch + 32px); }
 .code .line { display: block; position: relative; counter-increment: line; }
@@ -100,6 +101,11 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 20px;
 /* The shadows carry the band across the padding on either side. */
 .code .line.wrong { --band: color-mix(in srgb, var(--bad) 12%, transparent); background: var(--band); box-shadow: calc(-1 * var(--gutter)) 0 var(--band), 18px 0 var(--band); }
 .code .line.wrong::before { color: var(--bad); font-weight: 700; }
+/* Safari on a phone or tablet, the only one with this property, pads the text inside a text
+   area by 3px more on either side, which would wrap it apart from the copy. */
+@supports (-webkit-touch-callout: none) {
+  .code textarea { padding-left: calc(var(--gutter) - 3px); padding-right: 15px; }
+}
 #picture { padding: 24px; }
 #picture.stale { opacity: .4; }
 #problem { white-space: pre-wrap; overflow-wrap: anywhere; }
