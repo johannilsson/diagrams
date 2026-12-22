@@ -59,8 +59,28 @@ fn a_wrong_source_names_the_file_and_the_problem() {
     let out = bin().args(["build", src.to_str().unwrap()]).output().unwrap();
     assert_eq!(out.status.code(), Some(1));
     let err = String::from_utf8_lossy(&out.stderr);
-    assert!(err.contains("bad.toml") && err.contains("no node has the id \"zz\""), "{err}");
+    assert!(err.contains("bad.toml:7:6: edge \"a\" -> \"zz\": no node has the id \"zz\""), "file:line:column, as editors read it: {err}");
+    assert!(err.contains("7 | to = \"zz\"\n  |      ^^^^"), "the line, with the id marked: {err}");
     assert!(!d.join("bad.svg").exists(), "nothing is written for a wrong source");
+}
+
+#[test]
+fn build_writes_nothing_when_an_argument_is_wrong() {
+    let d = scratch("args");
+    let src = write(&d, "a.toml", SRC);
+    let out = bin().arg("build").arg(&src).arg(d.join("notes.txt")).output().unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(!d.join("a.svg").exists(), "a.svg was written before the usage error");
+}
+
+#[test]
+fn a_source_with_no_one_wrong_place_names_the_file() {
+    let d = scratch("noplace");
+    let src = write(&d, "empty.toml", "kind = \"flow\"\ntitle = \"t\"\n");
+    let out = bin().arg("render").arg(&src).output().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let err = String::from_utf8(out.stderr).unwrap();
+    assert!(err.starts_with(&format!("{}: no [[node]]s", src.display())), "{err}");
 }
 
 #[test]

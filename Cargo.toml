@@ -19,3 +19,29 @@ toml = { version = "1.2.3", features = ["preserve_order"] }
 
 [dev-dependencies]
 roxmltree = "0.21.3"
+
+# CI runs clippy with `-D warnings`, so each of these stays fixed once it is.
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+# The whole pedantic group, so a lint is on unless it is allowed here, with why.
+pedantic = { level = "warn", priority = -1 }
+# Geometry turns counts and indices into coordinates: these casts are the point.
+cast_precision_loss = "allow"
+cast_possible_truncation = "allow"
+cast_sign_loss = "allow"
+# Geometry reads best in its own short names: x0/x1, lo/hi, dx/dy.
+many_single_char_names = "allow"
+similar_names = "allow"
+# Comparing floats exactly is how the layout tells a placed value from a default.
+float_cmp = "allow"
+# Arms that do the same for different reasons read better kept apart.
+match_same_arms = "allow"
+# A layout stage is one long function on purpose: its steps share many values.
+too_many_lines = "allow"
+# The test generators build sources with `src += &format!(..)`, which reads better
+# than `writeln!(..).unwrap()`; the allocation does not matter there.
+format_push_string = "allow"

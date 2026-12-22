@@ -1,16 +1,17 @@
 # diagrams — notes for Claude (and humans)
 
 TOML in, one self-contained SVG out. `README.md` is the format reference; keep it in step
-with `src/model.rs`.
+with `src/source.rs`.
 
 ## Layout
-`src/model.rs` the input types and every check on them · `src/svg.rs` escaping, number
-formatting, text width, the theme and tones · `src/flow.rs` the layered layout (`flow`, and
-each `compare` panel) · `src/line.rs` · `src/stack.rs` · `src/lib.rs` `render` and
-`compare` · `src/main.rs` the CLI · `examples/` one source per kind, with its committed SVG. · `site/index.html` the project page, no build step; `tests/site.rs` holds its sources and pictures to the examples.
+`src/source.rs` the TOML of each kind, its own type taking only the keys that kind draws, and every check, with where each id is · `src/model.rs` the checked diagram the layouts read, plain data; only `source::parse` makes one · `src/render.rs` `Diagram::render`, which hands each kind to its layout · `src/error.rs` `Error`, with the line and column, and `in_file` for the CLI's `file:line:col` · `src/svg.rs` escaping, number
+formatting, text width, the theme and tones · `src/geom.rs` `Rect`, placed `Text` with the
+`Role` that sets its size, weight and class, and the `Picture` trait every layout implements · `src/flow.rs` the layered layout (`flow`, and each `compare` panel) ·
+`src/compare.rs` · `src/line.rs` · `src/stack.rs` · `src/lib.rs` the public API · `src/main.rs` the CLI · `examples/` one source per kind, with its committed SVG. · `site/` the project page (`index.html`) and the docs (`docs.html`), sharing `style.css` and `highlight.js`, no build step; `tests/site.rs` holds their sources to the examples, renders every docs snippet and checks the docs name every key. A new key goes into `site/docs.html` too.
 
 ## Commands
-- `cargo test` — everything. `cargo clippy --all-targets` — zero warnings.
+- `cargo test` — everything. `cargo clippy --all-targets` — zero warnings. `cargo fmt` before
+  committing; CI runs `cargo fmt --check`.
 - `cargo run -- build examples/*.toml` — after any change to how something is drawn, then
   look at the diff in `examples/*.svg` (and at the pictures) before committing.
 
@@ -19,10 +20,37 @@ each `compare` panel) · `src/line.rs` · `src/stack.rs` · `src/lib.rs` `render
 - Output must stay deterministic (`diagrams check` depends on it): no hash-map iteration
   order, no floats formatted without `svg::n`.
 - An input the layout cannot draw well is an error with the ids in it, not a wrong picture.
-- `flow`'s geometry promises (no edge through a node, labels clear, groups hold only their
-  own nodes, square arrowheads, no overshoot) are checked on random graphs in
-  `random_graphs_keep_every_invariant`. A layout change keeps that test passing; a new
-  promise goes into it.
+  An error about one place in the source is `Error::at` its span, never a bare message.
+- Nothing public panics: what `parse` returns always draws.
+- Every kind is `layout` from (0, 0), then `draw` moved by an offset: geometry is decided
+  in `layout`, and `draw` only writes it.
+- Each kind's geometry promises are checked on random input: `flow` in
+  `random_graphs_keep_every_invariant` (no edge through a node, labels clear, groups hold
+  only their own nodes, square arrowheads, no overshoot), and `random_lines_…`,
+  `random_stacks_…`, `random_compares_keep_every_invariant`. A layout change keeps them
+  passing; a new promise goes into them.
 - A passing new test proves nothing until the code it guards has been broken and the test
   failed. Break it in place, run `cargo test`, restore.
 - Never write "verified" for something that was not run.
+
+## Rust style
+`[lints]` in `Cargo.toml` checks the mechanical rules. These are the ones it cannot check:
+- Types hold only what can be true. When some fields apply to only some kinds, use an enum
+  with a variant per kind, not fields that other kinds leave empty or fill with a default.
+- A flag with two meanings is a two-variant enum (`End::Leaving`), not a `bool` argument.
+  A state is an enum, not `0`/`1`/`2`.
+- Name what a struct field or type alias holds: use a small struct, not a positional tuple
+  such as `(f64, f64, String)` or `((usize, bool), usize)`. A plain point `(x, y)` or
+  size `(w, h)` is fine.
+- Write each measurement or rule once. Arithmetic that appears twice, such as a box's
+  padding or how text is sized, becomes a function both places call, tests included. Text
+  takes its size, weight and class from one place, so what is measured is what is drawn.
+- Unwrap something `parse` or the layout guarantees with `expect("why it holds")`. Never
+  use `unwrap_or_default()` or another fallback, which would draw a wrong picture in silence.
+- No pointer arithmetic to find offsets: keep track of them while splitting.
+- A closure passed to `map` computes a value and does not change outer variables; use a loop
+  or a fold for that.
+- Identical impls that differ only in their type come from a `macro_rules!` or default
+  methods, not copies.
+- To silence a lint on one item, use `#[expect(clippy::…, reason = "…")]`, not `#[allow]`.
+  A lint allowed for the whole crate goes in `[lints]`, with a comment saying why.
