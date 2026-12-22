@@ -100,7 +100,7 @@ const _: () = {
 };
 
 /// The fixed hue of a tone, or None for the ink colour.
-fn hue(t: Tone) -> Option<&'static str> {
+pub fn hue(t: Tone) -> Option<&'static str> {
     match t {
         Tone::Plain | Tone::Muted => None,
         Tone::Accent => Some("#0a5cff"),
@@ -143,11 +143,37 @@ impl Svg {
         );
     }
 
+    /// A tone's tint with no outline, its top and its bottom corners of their own radius.
+    pub fn band(&mut self, [x, y, w, h]: [f64; 4], [top, bottom]: [f64; 2], tone: Tone) {
+        let corner = |r: f64, x: f64, y: f64| format!("A{r} {r} 0 0 1 {} {}", n(x), n(y));
+        let _ = writeln!(
+            self.body,
+            r#"<path class="tint t-{}" d="M{} {}H{}{}V{}{}H{}{}V{}{}Z"/>"#,
+            tone_class(tone),
+            n(x + top),
+            n(y),
+            n(x + w - top),
+            corner(top, x + w, y + top),
+            n(y + h - bottom),
+            corner(bottom, x + w - bottom, y + h),
+            n(x + bottom),
+            corner(bottom, x, y + h - bottom),
+            n(y + top),
+            corner(top, x + top, y)
+        );
+    }
+
     /// A node's outline as a path, styled like a box; `filled` false for a line
     /// drawn over one, such as a cylinder's rim.
     pub fn outline(&mut self, d: &str, tone: Tone, filled: bool) {
         let fill = if filled { "" } else { r#" style="fill:none""# };
         let _ = writeln!(self.body, r#"<path class="box t-{}" d="{d}"{fill}/>"#, tone_class(tone));
+    }
+
+    /// An opaque ground in the background colour, for what must read on any page
+    /// and in a tinted frame.
+    pub fn ground(&mut self, d: &str) {
+        let _ = writeln!(self.body, r#"<path class="ko" d="{d}"/>"#);
     }
 
     /// Text, one <text> per line, top of the first line at `y`.

@@ -17,6 +17,8 @@ pub enum Kind {
     Line,
     /// Layers from top to bottom.
     Stack,
+    /// Messages between participants, in the order they are sent.
+    Sequence,
 }
 
 /// What a mark means. Each has one fixed hue that reads on light and dark grounds.
@@ -32,7 +34,7 @@ pub enum Tone {
     Warn,
 }
 
-/// The outline of a node in `flow` and `compare`.
+/// The outline of a node in `flow`, `compare` and `sequence`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Shape {
@@ -83,27 +85,26 @@ pub enum Theme {
     Inherit,
 }
 
+/// What a node's box shows, in `flow`, `compare` and `sequence`.
 #[derive(Debug, Clone)]
-pub struct Node {
-    pub id: String,
-    /// Defaults to the id. A `\n` starts a new line.
-    pub label: Option<String>,
+pub struct Face {
+    /// Its own `label`, or its id. A `\n` starts a new line.
+    pub label: String,
     /// What the node is, in small capitals between the label and the note.
-    /// `flow` and `compare` only.
     pub tag: Option<String>,
     /// Smaller, muted text under the label.
     pub note: Option<String>,
     pub tone: Tone,
-    /// `flow` and `compare` only.
     pub shape: Shape,
-    /// The id of a group this node is drawn inside.
-    pub group: Option<String>,
 }
 
-impl Node {
-    pub fn label(&self) -> &str {
-        self.label.as_deref().unwrap_or(&self.id)
-    }
+/// A node of a `flow`.
+#[derive(Debug, Clone)]
+pub struct Node {
+    pub id: String,
+    pub face: Face,
+    /// The id of a group this node is drawn inside.
+    pub group: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -181,6 +182,83 @@ pub struct Stack {
     pub layers: Vec<Stop>,
 }
 
+/// A message of a `sequence`.
+#[derive(Debug, Clone)]
+pub struct Message {
+    /// Indices into the sequence's participants; the same one for a message to itself.
+    pub from: usize,
+    pub to: usize,
+    pub label: Option<String>,
+    pub tone: Tone,
+    pub style: LineStyle,
+}
+
+/// Some of a `sequence`'s steps, and when they happen: what a `loop` or an `opt`
+/// holds, or one of the ways an `alt` can go.
+#[derive(Debug, Clone)]
+pub struct Branch {
+    pub when: String,
+    pub tone: Tone,
+    /// One or more.
+    pub steps: Vec<Step>,
+}
+
+/// A box around some of a `sequence`'s steps.
+#[derive(Debug, Clone)]
+pub enum Frame {
+    /// Steps that repeat.
+    Loop(Branch),
+    /// Steps that may not happen.
+    Opt(Branch),
+    /// Two or more, of which one happens.
+    Alt(Vec<Branch>),
+}
+
+impl Frame {
+    /// The word at its top left.
+    pub fn keyword(&self) -> &'static str {
+        match self {
+            Frame::Loop(_) => "loop",
+            Frame::Opt(_) => "opt",
+            Frame::Alt(_) => "alt",
+        }
+    }
+
+    pub fn branches(&self) -> &[Branch] {
+        match self {
+            Frame::Loop(b) | Frame::Opt(b) => std::slice::from_ref(b),
+            Frame::Alt(b) => b,
+        }
+    }
+}
+
+/// A remark over one or more of a `sequence`'s lifelines.
+#[derive(Debug, Clone)]
+pub struct Remark {
+    pub text: String,
+    /// The leftmost and the rightmost participant it is over, by index; the same
+    /// one for a remark about one.
+    pub from: usize,
+    pub to: usize,
+    pub tone: Tone,
+}
+
+#[derive(Debug, Clone)]
+pub enum Step {
+    Message(Message),
+    Frame(Frame),
+    Remark(Remark),
+}
+
+/// `sequence`: participants side by side, and what they say to each other, downward.
+#[derive(Debug, Clone)]
+pub struct Sequence {
+    /// From left to right.
+    pub participants: Vec<Face>,
+    /// In the order they happen, one or more.
+    pub steps: Vec<Step>,
+}
+
 /// What a diagram draws: each kind holds only what it has.
 #[derive(Debug, Clone)]
 pub enum Body {
@@ -189,6 +267,7 @@ pub enum Body {
     Compare(Vec<Panel>),
     Line(Line),
     Stack(Stack),
+    Sequence(Sequence),
 }
 
 /// A checked diagram, ready to draw. Only [`parse`](crate::parse) makes one.
@@ -211,6 +290,7 @@ impl Diagram {
             Body::Compare(_) => Kind::Compare,
             Body::Line(_) => Kind::Line,
             Body::Stack(_) => Kind::Stack,
+            Body::Sequence(_) => Kind::Sequence,
         }
     }
 
@@ -250,6 +330,14 @@ impl Diagram {
         match self.body {
             Body::Stack(s) => s,
             _ => panic!("not a stack"),
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn into_sequence(self) -> Sequence {
+        match self.body {
+            Body::Sequence(s) => s,
+            _ => panic!("not a sequence"),
         }
     }
 

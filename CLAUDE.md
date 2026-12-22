@@ -7,7 +7,7 @@ with `src/source.rs`.
 `src/source.rs` the TOML of each kind, its own type taking only the keys that kind draws, and every check, with where each id is · `src/model.rs` the checked diagram the layouts read, plain data; only `source::parse` makes one · `src/render.rs` `Diagram::render`, which hands each kind to its layout · `src/error.rs` `Error`, with the line and column, and `in_file` for the CLI's `file:line:col` · `src/svg.rs` escaping, number
 formatting, text width, the theme and tones · `src/geom.rs` `Rect`, placed `Text` with the
 `Role` that sets its size, weight and class, and the `Picture` trait every layout implements · `src/flow.rs` the layered layout (`flow`, and each `compare` panel) ·
-`src/compare.rs` · `src/line.rs` · `src/stack.rs` · `src/lib.rs` the public API · `src/main.rs` the CLI · `examples/` one source per kind, with its committed SVG. · `site/` the project page (`index.html`) and the docs (`docs.html`), sharing `style.css` and `highlight.js`, no build step; `tests/site.rs` holds their sources to the examples, renders every docs snippet and checks the docs name every key. `editor.html` + `editor.mjs` is the live editor, which runs `web/` (the unpublished crate that exports `render` as WebAssembly) through `renderer.mjs`; `site/build.sh` puts the whole site in `_site/`. A new example goes into the editor's list. A new key goes into `site/docs.html` too.
+`src/compare.rs` · `src/line.rs` · `src/stack.rs` · `src/sequence.rs` · `src/node.rs` a node's box, sized and drawn, for `flow` and `sequence` · `src/lib.rs` the public API · `src/main.rs` the CLI · `examples/` one source per kind, with its committed SVG. · `site/` the project page (`index.html`) and the docs (`docs.html`), sharing `style.css` and `highlight.js`, no build step; `tests/site.rs` holds their sources to the examples, renders every docs snippet and checks the docs name every key. `editor.html` + `editor.mjs` is the live editor, which runs `web/` (the unpublished crate that exports `render` as WebAssembly) through `renderer.mjs`; `site/build.sh` puts the whole site in `_site/`. A new example goes into the editor's list. A new key goes into `site/docs.html` too.
 
 ## Commands
 - `cargo test --workspace` — everything. `cargo clippy --workspace --all-targets` — zero
@@ -29,8 +29,8 @@ formatting, text width, the theme and tones · `src/geom.rs` `Rect`, placed `Tex
 - Each kind's geometry promises are checked on random input: `flow` in
   `random_graphs_keep_every_invariant` (no edge through a node, labels clear, groups hold
   only their own nodes, square arrowheads, no overshoot), and `random_lines_…`,
-  `random_stacks_…`, `random_compares_keep_every_invariant`. A layout change keeps them
-  passing; a new promise goes into them.
+  `random_stacks_…`, `random_sequences_…`, `random_compares_keep_every_invariant`. A layout
+  change keeps them passing; a new promise goes into them.
 - A passing new test proves nothing until the code it guards has been broken and the test
   failed. Break it in place, run `cargo test`, restore.
 - Never write "verified" for something that was not run.

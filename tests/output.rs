@@ -19,7 +19,7 @@ fn every_kind_has_an_example() {
         .map(|p| diagrams::parse(&std::fs::read_to_string(p).unwrap()).unwrap())
         .map(|d| format!("{:?}", d.kind()))
         .collect();
-    for k in ["Flow", "Compare", "Line", "Stack"] {
+    for k in ["Flow", "Compare", "Line", "Stack", "Sequence"] {
         assert!(kinds.iter().any(|x| x == k), "no example of {k}: {kinds:?}");
     }
 }
@@ -102,7 +102,7 @@ fn everything_drawn_is_inside_the_picture() {
 fn text_from_the_source_is_never_markup() {
     let evil = r#"</text><script>alert(1)</script><text x="0" y="0"> & "quotes" 'too'"#;
     let toml_str = evil.replace('\\', "\\\\").replace('"', "\\\"");
-    for kind in ["flow", "line", "stack"] {
+    for kind in ["flow", "line", "stack", "sequence"] {
         let edge = if kind == "stack" { String::new() } else { format!("[[edge]]\nfrom = \"a\"\nto = \"b\"\nlabel = \"{toml_str}\"\n") };
         let src = format!(
             "kind = \"{kind}\"\ntitle = \"{toml_str}\"\n[[node]]\nid = \"a\"\nlabel = \"{toml_str}\"\nnote = \"{toml_str}\"\n[[node]]\nid = \"b\"\n{edge}"
@@ -122,6 +122,15 @@ fn text_from_the_source_is_never_markup() {
     assert!(!doc.descendants().any(|n| n.has_tag_name("script")), "a <script> element appeared");
     let texts: Vec<&str> = doc.descendants().filter(|n| n.has_tag_name("text")).filter_map(|n| n.text()).collect();
     assert!(texts.contains(&evil) && texts.contains(&evil.to_uppercase().as_str()), "{texts:?}");
+    // When a sequence's frame's steps happen, and a note.
+    let src = format!(
+        "kind = \"sequence\"\ntitle = \"t\"\nedges = [{{ loop = \"{toml_str}\", edges = [\"a -> a\"] }}, {{ note = \"{toml_str}\", over = \"a\" }}]\n[nodes]\na = \"A\"\n"
+    );
+    let svg = diagrams::render(&src).unwrap();
+    let doc = roxmltree::Document::parse(&svg).unwrap_or_else(|e| panic!("{e}\n{svg}"));
+    assert!(!doc.descendants().any(|n| n.has_tag_name("script")), "a <script> element appeared");
+    let survive = doc.descendants().filter(|n| n.has_tag_name("text") && n.text() == Some(evil)).count();
+    assert_eq!(survive, 2, "the condition and the note survive as text");
 }
 
 #[test]
@@ -147,4 +156,27 @@ fn the_inherit_theme_follows_the_page_and_auto_has_its_own_dark_colours() {
     assert!(inherit.contains("--ink:currentColor") && !inherit.contains("prefers-color-scheme"));
     let bg = diagrams::render(&base.replace("title", "background = true\ntitle")).unwrap();
     assert!(bg.contains(r#"<rect class="bg""#) && !auto.contains(r#"<rect class="bg""#));
+}
+
+/// A tint is see-through, so without paper under it a note's text would stand on
+/// whatever page or frame is behind.
+fn assert_note_is_opaque(source: &str) {
+    let svg = diagrams::render(source).unwrap();
+    let paper = "<path class=\"ko\" d=\"";
+    let from = svg.find(paper).unwrap_or_else(|| panic!("no paper: {svg}"));
+    let d = svg[from + paper.len()..].split('"').next().unwrap();
+    let sheet = svg.find(&format!("<path class=\"box t-warn\" d=\"{d}\"")).expect("the sheet has the paper's shape");
+    assert!(from < sheet && sheet < svg.find(">hi<").unwrap(), "the paper lies under the sheet and its text: {svg}");
+}
+
+#[test]
+fn a_sequence_note_is_opaque_whatever_is_behind_it() {
+    assert_note_is_opaque(
+        r#"
+        kind = "sequence"
+        title = "t"
+        edges = [{ opt = "o", tone = "bad", edges = ["a -> b", { note = "hi", over = "a", tone = "warn" }] }]
+        nodes = { a = "A", b = "B" }
+        "#,
+    );
 }

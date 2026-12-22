@@ -51,7 +51,7 @@ blocks = "Unicode blocks"</pre>
   <div><h3>Checked in CI</h3><p>The same source always gives the same bytes, so <code>diagrams check</code> fails when a committed SVG is out of date.</p></div>
 </div>
 
-<h2>Four kinds</h2>
+<h2>Five kinds</h2>
 <p>Each kind has a layout of its own, rather than one general engine.</p>
 <div class="kinds">
   <section class="kind wide">
@@ -201,6 +201,63 @@ id = "data"
 label = "Data"
 note = "the database, the object store and the queue"
 tone = "warn"</pre></details>
+  </section>
+  <section class="kind">
+    <h3><code>sequence</code></h3>
+    <p>Participants side by side, and the messages between them in the order they are sent.</p>
+    <figure><img src="../examples/order.svg" width="453" height="423" alt="The app reads an order through the cache; a miss goes to the database and fills the cache."></figure>
+    <details class="src"><summary>Source</summary><pre data-source="examples/order.toml"># One request, from the top down: `-&gt;` is a call, `..&gt;` a reply.
+kind = "sequence"
+title = "The app reads an order through the cache; a miss goes to the database and fills the cache."
+edges = [
+  "app -&gt; api: GET /orders/42",
+  "api -&gt; api: check token",
+  "api -&gt; cache [accent]: get order:42",
+  "cache ..&gt; api [accent]: miss",
+  "api -&gt; db: SELECT",
+  "db ..&gt; api: row",
+  "api -&gt; cache: set, 30 s TTL",
+  "api ..&gt; app: 200 OK",
+]
+
+[nodes]
+app = "App"
+api = { label = "Orders API", tag = "service" }
+cache = { label = "Cache", tone = "accent" }
+db = { label = "Database", tag = "postgres", shape = "cylinder" }</pre></details>
+  </section>
+  <section class="kind">
+    <h3><code>sequence</code>, with frames and notes</h3>
+    <p>Boxes around the messages that repeat, may not happen, or can go more than one way, and remarks along the way.</p>
+    <figure><img src="../examples/payment.svg" width="435" height="615" alt="A payment is approved in the bank&#x27;s app; the shop polls until it is settled or declined."></figure>
+    <details class="src"><summary>Source</summary><pre data-source="examples/payment.toml"># Frames and a note: steps that repeat, and inside them two ways it can end.
+kind = "sequence"
+title = "A payment is approved in the bank's app; the shop polls until it is settled or declined."
+edges = [
+  "shop -&gt; pay: create payment",
+  "pay ..&gt; shop: pending, redirect URL",
+  "shop -&gt; bank: open the bank's app",
+  { note = "The customer approves\nor declines there", over = "bank" },
+  { loop = "every 2 s, for up to 5 min", edges = [
+    "shop -&gt; pay: status?",
+    "pay -&gt; bank: status?",
+    "bank ..&gt; pay: state",
+    { alt = [
+      { when = "approved", tone = "good", edges = [
+        "pay ..&gt; shop [good]: settled",
+        "shop -&gt; shop: ship the order",
+      ] },
+      { when = "declined", tone = "bad", edges = [
+        "pay ..&gt; shop [bad]: declined, with a reason",
+      ] },
+    ] },
+  ] },
+]
+
+[nodes]
+shop = "Shop"
+pay = { label = "Payments", tone = "accent" }
+bank = { label = "Bank", tag = "external", tone = "muted" }</pre></details>
   </section>
 </div>
 

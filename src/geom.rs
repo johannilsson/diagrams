@@ -57,6 +57,10 @@ pub enum Role {
     Note,
     /// A compare panel's footer, in its tone.
     Foot(Tone),
+    /// A sequence's frame's keyword: `loop`, `opt`, `alt`.
+    Keyword,
+    /// A sequence's message's label, or when a frame's steps happen, in its tone.
+    Label(Tone),
 }
 
 impl Role {
@@ -64,22 +68,27 @@ impl Role {
         match self {
             Role::Heading => svg::TITLE,
             Role::Stop | Role::Layer => svg::LABEL,
-            Role::Note | Role::Foot(_) => svg::NOTE,
+            Role::Note | Role::Foot(_) | Role::Keyword | Role::Label(_) => svg::NOTE,
         }
     }
 
     /// Whether its class sets a weight of 600 or more, which `svg::text_width`
     /// measures wider.
     pub fn bold(self) -> bool {
-        self != Role::Note
+        match self {
+            Role::Heading | Role::Stop | Role::Layer | Role::Foot(_) | Role::Keyword => true,
+            Role::Note => false,
+            Role::Label(tone) => svg::hue(tone).is_some(),
+        }
     }
 
     fn class(self) -> String {
         match self {
-            Role::Heading | Role::Stop => "title".to_string(),
+            Role::Heading | Role::Stop | Role::Keyword => "title".to_string(),
             Role::Layer => "label".to_string(),
             Role::Note => "note".to_string(),
             Role::Foot(tone) => format!("foot t-{}", svg::tone_class(tone)),
+            Role::Label(tone) => format!("lbl t-{}", svg::tone_class(tone)),
         }
     }
 }
