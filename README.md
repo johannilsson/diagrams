@@ -11,7 +11,7 @@ Five kinds of diagram, each with a layout of its own rather than one general eng
 
 | Kind | Draws | Example |
 |---|---|---|
-| `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [request](examples/request.toml), [components](examples/components.toml), [orthogonal](examples/components-orthogonal.toml), [decision](examples/decision.toml), [terminal](examples/terminal.toml) |
+| `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [request](examples/request.toml), [components](examples/components.toml), [orthogonal](examples/components-orthogonal.toml), [decision](examples/decision.toml), [terminal](examples/terminal.toml), [notes](examples/notes.toml) |
 | `compare` | two or more flows side by side, each under a title, a line under each | [before-after](examples/before-after.toml) |
 | `line` | stops on one track in order, notes under them, arcs between them | [deploy](examples/deploy.toml) |
 | `stack` | layers from top to bottom | [layers](examples/layers.toml) |
@@ -32,6 +32,10 @@ Nodes take a `shape`, so a flowchart reads as one: a pill to start and end, a di
 for a decision, a cylinder for a store.
 
 ![A flowchart: request, cache check, database](examples/decision.svg)
+
+A note is a remark on a sheet of its own, beside the node it is on.
+
+![An upload service, with a note on its limits and one on its timing](examples/notes.svg)
 
 A `sequence` shows who says what to whom, in order, frames around what repeats or can
 go more than one way, and notes.
@@ -129,6 +133,19 @@ the first `[table]` line: in TOML, every key after one belongs to that table. Th
 forms mix, short entries first. In `compare`, each `[[panel]]` takes `edges = [...]`
 and `[panel.nodes]`, `[panel.groups]`. `examples/components.toml` is written this way.
 
+In `flow` and `compare`, a table among the `edges` is a note on a node:
+
+```toml
+edges = [
+  "client -> cache: GET",
+  { note = "Misses are about 2 %\nof all requests", on = "cache", tone = "accent" },
+]
+```
+
+`tone` is optional. A node takes one note; a second is an error, since both fit on one sheet.
+(A node's own `note` is different: smaller text inside its box.) In a `sequence` a note is
+`over` a lifeline instead; see there.
+
 Unknown keys and values are errors, not ignored, so a typo shows up at once. So are an edge
 to a node that does not exist, an edge from a node to itself, two nodes with one id, a group
 with no nodes, and a key the kind does not draw: `tag` or `direction` on a `stack`, `tone`
@@ -149,6 +166,9 @@ and drawn back. Within a layer, nodes are ordered to keep edges short.
   between them.
 - Groups then close up: each slides whole toward what it is joined to, as far as the
   nodes, labels and boxes that share its layers allow.
+- A note sits right beside its node, below it or, with `direction = "down"`, to its right,
+  tied to it by a dotted line. It goes where its node goes, inside the same group's box, and
+  edges go around it as they go around nodes.
 - Boxes drawn together, in one layer and one group (or both in none), are one size
   along the arrows: a column of them is one width, a row one height. A diamond keeps
   its proportions.
@@ -181,7 +201,7 @@ and drawn back. Within a layer, nodes are ordered to keep edges short.
   so no line meets an outline nearly along it.
 
 These hold for every graph, not only the examples: a test lays out hundreds of random
-graphs, each with both routings, with and without shapes, and checks each of them.
+graphs, each with both routings, with and without shapes and notes, and checks each of them.
 
 ### `compare`
 
@@ -277,8 +297,7 @@ in `edges`; frames and notes cannot.
 - A frame holds its own messages and no others, and reaches from the first participant in
   it to the last. The frames in it are inset from its border.
 - A note has a row of its own, between the messages it is written between, and covers the
-  lifelines it is over and no others. It is filled with the theme's background, so it reads
-  in a tinted frame and on a page of another colour.
+  lifelines it is over and no others.
 - A label or a condition sits on no arrow, border or other text. A lifeline stops above a
   text or a note in its way, and goes on below it.
 
@@ -305,8 +324,15 @@ Use one or two per picture. With every box in a colour, none of them stands out.
 
 - `auto` (default): the SVG has its own light and dark colours and switches with the
   viewer's `prefers-color-scheme`. Use it for SVG files shown as images, as GitHub does.
-- `inherit`: text and lines take the surrounding text colour (`currentColor`), and label
-  backgrounds the page's (`Canvas`). Use it for SVG pasted into an HTML page.
+- `inherit`: text and lines take the surrounding text colour (`currentColor`), and the
+  patches where a label crosses a line are the browser's `Canvas`. Nodes are see-through. Use
+  it for SVG pasted into an HTML page, and give a dark page `color-scheme: dark`, which is
+  what makes `Canvas` dark.
+
+In `auto`, nodes, notes, a sequence's frames and the labels on edges are filled with the
+theme's background, so their text reads on a page of any colour. Lines, a `compare`'s titles
+and the names along a `line` stand on the page itself: where it may not match the viewer's
+scheme, set `background = true`.
 
 ## How it works, and its limits
 

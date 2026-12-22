@@ -123,6 +123,15 @@ pub struct Group {
     pub tone: Tone,
 }
 
+/// A note beside a node of a `flow`, on a sheet of its own.
+#[derive(Debug, Clone)]
+pub struct Aside {
+    pub text: String,
+    /// The node it is on, by index: no other note is on that one.
+    pub on: usize,
+    pub tone: Tone,
+}
+
 /// One flow: what `flow` draws, and what each panel of `compare` holds. `line`
 /// and `stack` keep their stops and edges here too, with no groups.
 #[derive(Debug, Clone, Default)]
@@ -130,6 +139,7 @@ pub struct Graph {
     pub nodes: Vec<Node>,
     pub edges: Vec<Edge>,
     pub groups: Vec<Group>,
+    pub notes: Vec<Aside>,
     pub direction: Direction,
     /// `curved` when not given; a `compare` panel's is already its own or the top's.
     pub routing: Option<Routing>,

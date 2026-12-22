@@ -23,6 +23,14 @@ text{fill:var(--ink)}.note,.foot{fill-opacity:.72}.tag{fill-opacity:.6;font-weig
 <marker id="a-plain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-plain" d="M0 0L10 5L0 10z"/></marker>
 <marker id="a-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-accent" d="M0 0L10 5L0 10z"/></marker>
 </defs>
+<rect class="ko ground" x="58" y="100.8" width="96.1" height="16" rx="3"/>
+<rect class="ko ground" x="196.1" y="142.8" width="76.9" height="16" rx="3"/>
+<rect class="ko ground" x="182.5" y="177.8" width="82" height="16" rx="3"/>
+<rect class="ko ground" x="204.6" y="215.8" width="37.8" height="16" rx="3"/>
+<rect class="ko ground" x="248.9" y="253.8" width="57" height="16" rx="3"/>
+<rect class="ko ground" x="262.2" y="291.8" width="30.3" height="16" rx="3"/>
+<rect class="ko ground" x="180.6" y="329.8" width="85.8" height="16" rx="3"/>
+<rect class="ko ground" x="81.6" y="367.8" width="48.8" height="16" rx="3"/>
 <path class="rule" d="M48 84.8V406.8"/>
 <path class="rule" d="M164.1 84.8V406.8"/>
 <path class="rule" d="M283 84.8V250.8M283 272.8V288.8M283 310.8V406.8"/>
@@ -35,13 +43,17 @@ text{fill:var(--ink)}.note,.foot{fill-opacity:.72}.tag{fill-opacity:.6;font-weig
 <path class="edge t-plain" d="M390.7 312.8H164.1" stroke-dasharray="6 5" marker-end="url(#a-plain)"/>
 <path class="edge t-plain" d="M164.1 350.8H283" marker-end="url(#a-plain)"/>
 <path class="edge t-plain" d="M164.1 388.8H48" stroke-dasharray="6 5" marker-end="url(#a-plain)"/>
+<rect class="ko ground" x="16" y="16" width="64" height="68.8" rx="6"/>
 <rect class="box t-plain" x="16" y="16" width="64" height="68.8" rx="6"/>
 <text class="label" x="48" y="54.3" font-size="13" text-anchor="middle">App</text>
+<rect class="ko ground" x="113.8" y="16" width="100.6" height="68.8" rx="6"/>
 <rect class="box t-plain" x="113.8" y="16" width="100.6" height="68.8" rx="6"/>
 <text class="label" x="164.1" y="47.3" font-size="13" text-anchor="middle">Orders API</text>
 <text class="tag" x="164.1" y="61.9" font-size="10" text-anchor="middle">SERVICE</text>
+<rect class="ko ground" x="248.7" y="16" width="68.6" height="68.8" rx="6"/>
 <rect class="box t-accent" x="248.7" y="16" width="68.6" height="68.8" rx="6"/>
 <text class="label" x="283" y="54.3" font-size="13" text-anchor="middle">Cache</text>
+<path class="ko ground" d="M345.3 23.3A45.4 7.3 0 0 1 436.1 23.3V77.5A45.4 7.3 0 0 1 345.3 77.5Z"/>
 <path class="box t-plain" d="M345.3 23.3A45.4 7.3 0 0 1 436.1 23.3V77.5A45.4 7.3 0 0 1 345.3 77.5Z"/>
 <path class="box t-plain" d="M345.3 23.3A45.4 7.3 0 0 0 436.1 23.3" style="fill:none"/>
 <text class="label" x="390.7" y="50.9" font-size="13" text-anchor="middle">Database</text>

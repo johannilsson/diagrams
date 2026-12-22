@@ -14,7 +14,8 @@
 //!    toward its neighbours, blocked only by the groups that span its layer,
 //!    nodes jammed against each other slide as one block, each to the median of
 //!    what pulls it, so a fan sits over its middle branch, and each group slides
-//!    whole toward what it is joined to;
+//!    whole toward what it is joined to; a note comes right after its node in
+//!    the node's layer, and goes where it goes;
 //! 5. edges: one smooth path through the waypoints, with monotone slopes,
 //!    straight out of and into the boxes. With `routing = "orthogonal"`, runs
 //!    along the axes instead: waypoints move level with their neighbours where
@@ -27,6 +28,7 @@
 use crate::geom::{Picture, Rect};
 use crate::model::{Direction, Graph, LineStyle, Node, Routing, Shape, Tone};
 use crate::node::{self, cap};
+use crate::sheet::{self, Sheet};
 use crate::svg::{self, LABEL, NOTE, Svg};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
@@ -65,6 +67,13 @@ pub struct Laid {
     nodes: Vec<LaidNode>,
     groups: Vec<LaidGroup>,
     edges: Vec<LaidEdge>,
+    notes: Vec<LaidNote>,
+}
+
+/// A note, and the line that ties it to its node: from the node's side to the sheet's.
+struct LaidNote {
+    sheet: Sheet,
+    tie: [(f64, f64); 2],
 }
 
 /// A node and the box it is drawn in.
@@ -189,14 +198,25 @@ impl Axes {
     }
 }
 
+/// What a vertex is for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Use {
+    Node,
+    /// A waypoint that holds an edge's label.
+    Label,
+    /// A waypoint where an edge passes.
+    Pass,
+    /// The note on this node.
+    NoteOn(usize),
+}
+
 /// What the layout orders and places: the nodes, in input order, then the
-/// waypoints of the edges. Sizes are (main, cross).
+/// waypoints of the edges, then the notes. Sizes are (main, cross).
 struct Verts<'g> {
     size: Vec<(f64, f64)>,
     group: Vec<Option<&'g str>>,
     layer: Vec<usize>,
-    /// Waypoints that hold an edge's label.
-    is_label: Vec<bool>,
+    what: Vec<Use>,
     /// The one-layer steps that order and place everything, earlier end first.
     segs: Vec<(usize, usize)>,
     /// Each vertex's neighbours along `segs`: in the layer before, in the layer
@@ -213,6 +233,14 @@ struct Verts<'g> {
 impl Verts<'_> {
     fn len(&self) -> usize {
         self.size.len()
+    }
+
+    /// The notes: each one's vertex, and its node's.
+    fn notes(&self) -> impl Iterator<Item = (usize, usize)> {
+        self.what.iter().enumerate().filter_map(|(u, what)| match what {
+            Use::NoteOn(node) => Some((u, *node)),
+            Use::Node | Use::Label | Use::Pass => None,
+        })
     }
 }
 
@@ -340,7 +368,7 @@ fn vertices(g: &Graph, axes: Axes) -> (Verts<'_>, Vec<Lay>) {
         })
         .collect();
     let mut group: Vec<Option<&str>> = g.nodes.iter().map(|n| n.group.as_deref()).collect();
-    let mut is_label = vec![false; real];
+    let mut what = vec![Use::Node; real];
 
     // Every edge is laid out from its earlier end to its later one. It gets a
     // waypoint in each layer it crosses, ordered and placed like a node, so it
@@ -367,7 +395,7 @@ fn vertices(g: &Graph, axes: Axes) -> (Verts<'_>, Vec<Lay>) {
             if lab.is_some() {
                 label = Some(v);
             }
-            is_label.push(lab.is_some());
+            what.push(if lab.is_some() { Use::Label } else { Use::Pass });
             group.push(if group[a] == group[b] { group[a] } else { None });
             layer.push(layer[a] + k);
             chain.push(v);
@@ -377,6 +405,13 @@ fn vertices(g: &Graph, axes: Axes) -> (Verts<'_>, Vec<Lay>) {
         segs.push((prev, b));
         lays.push(Lay { a, b, forward, chain, label });
     }
+    for n in &g.notes {
+        let (w, h) = sheet::size(&n.text);
+        size.push(if axes.down() { (h, w) } else { (w, h) });
+        what.push(Use::NoteOn(n.on));
+        group.push(group[n.on]);
+        layer.push(layer[n.on]);
+    }
     let all = size.len();
     let (mut ins, mut outs, mut nbrs) = (vec![vec![]; all], vec![vec![]; all], vec![vec![]; all]);
     for &(a, b) in &segs {
@@ -385,14 +420,15 @@ fn vertices(g: &Graph, axes: Axes) -> (Verts<'_>, Vec<Lay>) {
         nbrs[a].push(b);
         nbrs[b].push(a);
     }
-    (Verts { size, group, layer, is_label, segs, ins, outs, nbrs, real, count }, lays)
+    (Verts { size, group, layer, what, segs, ins, outs, nbrs, real, count }, lays)
 }
 
 /// Step 3, the order within each layer: sweeps of barycentres. The layers' rows, in
-/// order, and each vertex's rank, where it sits in its row (0 to 1).
+/// order, and each vertex's rank, where it sits in its row (0 to 1). A note takes
+/// no part: it goes in right after its node, with its node's rank.
 fn order(v: &Verts) -> (Vec<Vec<usize>>, Vec<f64>) {
     let mut rows: Vec<Vec<usize>> = vec![vec![]; v.count];
-    for u in 0..v.len() {
+    for u in (0..v.len()).filter(|&u| !matches!(v.what[u], Use::NoteOn(_))) {
         rows[v.layer[u]].push(u);
     }
     let mut rank = vec![0.0f64; v.len()];
@@ -419,6 +455,12 @@ fn order(v: &Verts) -> (Vec<Vec<usize>>, Vec<f64>) {
             rows[l] = keyed.into_iter().map(|(_, u)| u).collect();
             set_rank(&rows[l], &mut rank);
         }
+    }
+    for (u, node) in v.notes() {
+        let row = &mut rows[v.layer[node]];
+        let i = row.iter().position(|&o| o == node).expect("a node is in its layer's row");
+        row.insert(i + 1, u);
+        rank[u] = rank[node];
     }
     (rows, rank)
 }
@@ -450,8 +492,8 @@ fn main_positions(g: &Graph, v: &mut Verts, extra: &[f64], axes: Axes) -> Depths
         v.size[u].0 = together[&(v.layer[u], v.group[u])];
     }
     // An edge passing a layer runs straight along all of it, clear of its nodes.
-    for u in v.real..v.len() {
-        if !v.is_label[u] {
+    for u in 0..v.len() {
+        if v.what[u] == Use::Pass {
             v.size[u].0 = extent[v.layer[u]];
         }
     }
@@ -487,7 +529,7 @@ struct Band<'g> {
 /// its box can only hold its own nodes; the nodes in no group fill the bands
 /// between. Bands are ordered by the mean rank of their nodes.
 fn bands<'g>(v: &Verts<'g>, rank: &[f64]) -> Vec<Band<'g>> {
-    /// A group, or one node in no group, and where it goes.
+    /// A group, or one node in no group with its note, and where it goes.
     struct Block<'g> {
         key: f64,
         group: Option<&'g str>,
@@ -496,7 +538,12 @@ fn bands<'g>(v: &Verts<'g>, rank: &[f64]) -> Vec<Band<'g>> {
     let mut blocks: Vec<Block> = vec![];
     let mut block_of = vec![0usize; v.len()];
     for (u, gr) in v.group.iter().enumerate() {
-        block_of[u] = if let Some(k) = gr.and_then(|gr| blocks.iter().position(|b| b.group == Some(gr))) {
+        let own = match (gr, v.what[u]) {
+            (Some(gr), _) => blocks.iter().position(|b| b.group == Some(gr)),
+            (None, Use::NoteOn(node)) => Some(block_of[node]),
+            (None, Use::Node | Use::Label | Use::Pass) => None,
+        };
+        block_of[u] = if let Some(k) = own {
             blocks[k].members.push(u);
             k
         } else {
@@ -505,7 +552,9 @@ fn bands<'g>(v: &Verts<'g>, rank: &[f64]) -> Vec<Band<'g>> {
         };
     }
     for b in &mut blocks {
-        b.key = b.members.iter().map(|u| rank[*u]).sum::<f64>() / b.members.len() as f64;
+        // A note is left out: its node would count twice, and could pull its group past another.
+        let ranks: Vec<f64> = b.members.iter().filter(|&&u| !matches!(v.what[u], Use::NoteOn(_))).map(|&u| rank[u]).collect();
+        b.key = ranks.iter().sum::<f64>() / ranks.len() as f64;
     }
     // A node in no group goes beside the bands it is joined to: its key is the
     // mean of its neighbours' keys (twice, for chains of such nodes).
@@ -661,8 +710,13 @@ fn slide(v: &Verts, rows: &[Vec<usize>], bands: &[Band], title_room: f64, cross:
                 if v.group[u].is_some() {
                     continue;
                 }
-                let Some(c) = toward(v, cross, u) else { continue };
-                let want = c - size[u].1 / 2.0;
+                // A note keeps to its node, which is before it in the row.
+                let want = if let Use::NoteOn(node) = v.what[u] {
+                    cross[node] + size[node].1 + GAP_CROSS
+                } else {
+                    let Some(c) = toward(v, cross, u) else { continue };
+                    c - size[u].1 / 2.0
+                };
                 let mut lower = if j > 0 { cross[row[j - 1]] + size[row[j - 1]].1 + GAP_CROSS } else { f64::NEG_INFINITY };
                 let mut upper = if j + 1 < row.len() { cross[row[j + 1]] - GAP_CROSS - size[u].1 } else { f64::INFINITY };
                 for s in spans.iter().filter(|s| s.holds(l)) {
@@ -1665,10 +1719,10 @@ fn laid_edges(
         .collect()
 }
 
-/// The extent, edges and labels included.
-fn extent(nodes: &[Rect], groups: &[LaidGroup], edges: &[LaidEdge]) -> (f64, f64) {
-    let mut w = nodes.iter().map(|r| r.x + r.w).chain(groups.iter().map(|g| g.rect.x + g.rect.w)).fold(0.0, f64::max);
-    let mut h = nodes.iter().map(|r| r.y + r.h).chain(groups.iter().map(|g| g.rect.y + g.rect.h)).fold(0.0, f64::max);
+/// The extent of the boxes, which are the nodes and the notes, and of all the rest.
+fn extent<'a>(boxes: impl Iterator<Item = &'a Rect> + Clone, groups: &[LaidGroup], edges: &[LaidEdge]) -> (f64, f64) {
+    let mut w = boxes.clone().map(|r| r.x + r.w).chain(groups.iter().map(|g| g.rect.x + g.rect.w)).fold(0.0, f64::max);
+    let mut h = boxes.map(|r| r.y + r.h).chain(groups.iter().map(|g| g.rect.y + g.rect.h)).fold(0.0, f64::max);
     for e in edges {
         for c in &e.curves {
             for p in c {
@@ -1731,10 +1785,19 @@ fn layout_with(g: &Graph, extra: &[f64]) -> (Laid, Vec<f64>) {
     };
     let edges = laid_edges(g, &lays, &ends, &rects, &paths, polys.as_deref(), axes);
 
+    let notes: Vec<LaidNote> = v
+        .notes()
+        .zip(&g.notes)
+        .map(|((u, node), n)| {
+            let (from, to) = (axes.across(&rects[node]).1, axes.across(&rects[u]).0);
+            let mid = axes.mid(&rects[u]);
+            LaidNote { sheet: Sheet::new(&n.text, n.tone, rects[u]), tie: [axes.pt(mid, from), axes.pt(mid, to)] }
+        })
+        .collect();
     rects.truncate(v.real);
-    let (w, h) = extent(&rects, &groups, &edges);
+    let (w, h) = extent(rects.iter().chain(notes.iter().map(|n| &n.sheet.rect)), &groups, &edges);
     let nodes = g.nodes.iter().cloned().zip(rects).map(|(node, rect)| LaidNode { rect, node }).collect();
-    (Laid { w, h, nodes, groups, edges }, short)
+    (Laid { w, h, nodes, groups, edges, notes }, short)
 }
 
 impl Picture for Laid {
@@ -1745,7 +1808,7 @@ impl Picture for Laid {
     fn draw(&self, s: &mut Svg, dx: f64, dy: f64) {
         let l = self;
         for LaidGroup { rect: r, tone, .. } in &l.groups {
-            s.rect([r.x + dx, r.y + dy, r.w, r.h], 10.0, *tone, "grp");
+            s.border([r.x + dx, r.y + dy, r.w, r.h], 10.0, *tone);
         }
         for e in &l.edges {
             let p = |(x, y): (f64, f64)| format!("{} {}", svg::n(x + dx), svg::n(y + dy));
@@ -1758,6 +1821,11 @@ impl Picture for Laid {
         }
         for LaidNode { rect: r, node: n } in &l.nodes {
             node::draw(&n.face, r, s, dx, dy);
+        }
+        for n in &l.notes {
+            let [from, to] = n.tie.map(|(x, y)| format!("{} {}", svg::n(x + dx), svg::n(y + dy)));
+            s.raw(&format!(r#"<path class="box t-{}" d="M{from}L{to}" stroke-dasharray="2 3"/>"#, svg::tone_class(n.sheet.tone)));
+            n.sheet.draw(s, dx, dy);
         }
         for LaidGroup { rect: r, title, tone } in &l.groups {
             s.group_title(r.x + dx + GROUP_PAD, r.y + dy + 8.0, title, *tone);
@@ -2243,18 +2311,115 @@ mod tests {
         }
     }
 
+    /// A graph with a note on about every third node of `random_graph`'s.
+    fn noted(seed: u64, src: &str) -> String {
+        let words = ["slow", "a note that runs on for longer than its node", "two\\nlines", "three\\nshort\\nlines"];
+        let mut r = Rng::new(seed);
+        let mut notes = String::new();
+        for id in src.lines().filter_map(|l| l.strip_prefix("id = ")).filter(|id| id.starts_with("\"n")) {
+            if r.below(3) == 0 {
+                notes += &format!("{{ note = \"{}\", on = {id} }},", r.pick(&words));
+            }
+        }
+        format!("edges = [{notes}]\n{src}")
+    }
+
+    /// What a random graph is given besides its nodes, edges and groups.
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum With {
+        Nothing,
+        Shapes,
+        ShapesAndNotes,
+    }
+
+    /// Each note is beside its node, tied to it, in its group's box and no other,
+    /// and touches nothing else.
+    fn wrong_notes(l: &Laid, g: &Graph, labels: &[Rect]) -> Vec<String> {
+        let axes = Axes(g.direction);
+        let picture = Rect { x: -0.01, y: -0.01, w: l.w + 0.02, h: l.h + 0.02 };
+        let mut wrong = vec![];
+        if l.notes.len() != g.notes.len() {
+            wrong.push("a note is missing".to_string());
+        }
+        for (i, (n, aside)) in l.notes.iter().zip(&g.notes).enumerate() {
+            let LaidNode { rect: host, node } = &l.nodes[aside.on];
+            let (r, id) = (n.sheet.rect, &node.id);
+            if (axes.across(&r).0 - axes.across(host).1 - GAP_CROSS).abs() > 0.02 || (axes.mid(&r) - axes.mid(host)).abs() > 0.01 {
+                wrong.push(format!("the note on {id} is at {r:?}, not right beside {host:?}"));
+            }
+            let [from, to] = n.tie;
+            if off_outline(node.face.shape, host, from).abs() > 0.01 || off_outline(Shape::Box, &r, to).abs() > 0.01 {
+                wrong.push(format!("the note on {id} is tied from {from:?} to {to:?}"));
+            }
+            // Across the gap between them, not over the node.
+            if axes.main_of(from) != axes.main_of(to) || (axes.cross_of(to) - axes.cross_of(from) - GAP_CROSS).abs() > 0.02 {
+                wrong.push(format!("the tie of the note on {id} is not the gap between them: {from:?} to {to:?}"));
+            }
+            if (r.w, r.h) != sheet::size(&aside.text) {
+                wrong.push(format!("the note on {id} is not the size of its text: {r:?}"));
+            }
+            if !r.contains(&n.sheet.text.rect()) || !picture.contains(&r) {
+                wrong.push(format!("the note on {id} does not hold its text, or is outside the picture"));
+            }
+            let others = l.nodes.iter().map(|n| &n.rect).chain(labels).chain(l.notes[..i].iter().map(|n| &n.sheet.rect));
+            if others.into_iter().any(|o| r.intersects(o)) {
+                wrong.push(format!("the note on {id} is on a node, a label or another note"));
+            }
+            for (gr, laid) in g.groups.iter().zip(&l.groups) {
+                let member = node.group.as_ref() == Some(&gr.id);
+                if member != laid.rect.contains(&r) || (!member && laid.rect.intersects(&r)) {
+                    wrong.push(format!("the note on {id} and group {}", gr.id));
+                }
+            }
+            // The note and its tie: no edge passes between it and its node.
+            let (a, b) = (axes.main_of(from) - 1.0, axes.cross_of(from) + 1.0);
+            let tie = axes.rect(a, b, (2.0, axes.cross_of(to) - b));
+            for (e, ge) in l.edges.iter().zip(&g.edges) {
+                if e.curves.iter().any(|c| (0..=20).any(|k| [&r, &tie].iter().any(|r| inside(r, on_curve(c, f64::from(k) / 20.0))))) {
+                    wrong.push(format!("{}->{} runs through the note on {id}", ge.from, ge.to));
+                }
+            }
+        }
+        wrong
+    }
+
+    #[test]
+    fn a_note_does_not_move_its_group_past_another() {
+        let src = "[groups]\none = \"One\"\ntwo = \"Two\"\nthree = \"Three\"\n[nodes]\na = { group = \"one\" }\nb = { group = \"two\" }\nc = { group = \"three\" }\n";
+        let l = laid(&format!("edges = [{{ note = \"x\", on = \"c\" }}]\n{src}"));
+        assert!(at(&l, "a").y < at(&l, "b").y && at(&l, "b").y < at(&l, "c").y);
+        // Groups of several nodes, tied but for a note on one of them.
+        let src = "[groups]\none = \"One\"\ntwo = \"Two\"\n[nodes]\na = { group = \"one\" }\nb = { group = \"two\" }\nc = { group = \"two\" }\nd = { group = \"one\" }\n";
+        for on in ["a", "b", "c", "d"] {
+            let l = laid(&format!("edges = [{{ note = \"x\", on = \"{on}\" }}]\n{src}"));
+            assert!(at(&l, "d").y < at(&l, "b").y, "a note on {on} moved group one below group two");
+        }
+    }
+
     #[test]
     fn random_graphs_keep_every_invariant() {
         let mut broken = vec![];
-        let (mut steps, mut shaped_steps) = (0, 0);
-        let cases = (0..400).flat_map(|s| [(s, "curved", false), (s, "orthogonal", false), (s, "curved", true), (s, "orthogonal", true)]);
-        for (seed, routing, with_shapes) in cases {
-            let graph = if with_shapes { shaped(seed, &random_graph(seed)) } else { random_graph(seed) };
+        let (mut steps, mut shaped_steps, mut noted_steps) = (0, 0, 0);
+        let cases = (0..400).flat_map(|seed| {
+            [With::Nothing, With::Shapes, With::ShapesAndNotes]
+                .into_iter()
+                .flat_map(move |with| [(seed, "curved", with), (seed, "orthogonal", with)])
+        });
+        for (seed, routing, with) in cases {
+            let graph = random_graph(seed);
+            let graph = match with {
+                With::Nothing => graph,
+                With::Shapes => shaped(seed, &graph),
+                With::ShapesAndNotes => noted(seed, &shaped(seed, &graph)),
+            };
             let src = format!("kind = \"flow\"\ntitle = \"t\"\nrouting = \"{routing}\"\n{graph}");
             let g = parse(&src).unwrap().into_graph();
             let l = layout(&g);
-            let steps = if with_shapes { &mut shaped_steps } else { &mut steps };
-            let shapes = if with_shapes { " shaped" } else { "" };
+            let (steps, shapes) = match with {
+                With::Nothing => (&mut steps, ""),
+                With::Shapes => (&mut shaped_steps, " shaped"),
+                With::ShapesAndNotes => (&mut noted_steps, " noted"),
+            };
             let mut fail = |what: String| broken.push(format!("seed {seed} {routing}{shapes}: {what}"));
             for (i, LaidNode { rect: r, node: n }) in l.nodes.iter().enumerate() {
                 for LaidNode { rect: o, node: m } in &l.nodes[i + 1..] {
@@ -2285,6 +2450,9 @@ mod tests {
                 }
             }
             let labels: Vec<Rect> = l.edges.iter().filter_map(|e| e.label.as_ref().map(|(x, y, t)| label_rect(*x, *y, t))).collect();
+            for what in wrong_notes(&l, &g, &labels) {
+                fail(what);
+            }
             for (i, lr) in labels.iter().enumerate() {
                 for LaidNode { rect: r, node: n } in &l.nodes {
                     if lr.intersects(r) {
@@ -2505,6 +2673,8 @@ mod tests {
         assert!(steps <= 40, "{steps} small steps across");
         // The same graphs with shapes: 39.
         assert!(shaped_steps <= 39, "{shaped_steps} small steps across, with shapes");
+        // And with notes on them: 34.
+        assert!(noted_steps <= 34, "{noted_steps} small steps across, with notes");
     }
 
     #[test]
