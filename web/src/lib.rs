@@ -3,11 +3,12 @@
 //! UTF-8, calls [`render`], and reads the answer at [`answer`]. `site/renderer.mjs`
 //! is the other side of this.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 thread_local! {
     static SOURCE: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static ANSWER: RefCell<String> = const { RefCell::new(String::new()) };
+    static ERROR_LINE: Cell<Option<usize>> = const { Cell::new(None) };
 }
 
 /// What [`answer`] holds after a [`render`].
@@ -33,15 +34,13 @@ pub extern "C" fn source_buffer(len: usize) -> *mut u8 {
 /// Renders the source in the buffer.
 #[unsafe(no_mangle)]
 pub extern "C" fn render() -> Outcome {
-    let drawn = SOURCE.with_borrow(|source| {
-        let source = std::str::from_utf8(source).map_err(|e| e.to_string())?;
-        diagrams::render(source).map_err(|e| e.to_string())
+    let (outcome, text, line) = SOURCE.with_borrow(|source| match std::str::from_utf8(source).map(diagrams::render) {
+        Ok(Ok(svg)) => (Outcome::Svg, svg, None),
+        Ok(Err(e)) => (Outcome::Error, e.to_string(), e.location().map(|at| at.line)),
+        Err(e) => (Outcome::Error, e.to_string(), None),
     });
-    let (outcome, text) = match drawn {
-        Ok(svg) => (Outcome::Svg, svg),
-        Err(message) => (Outcome::Error, message),
-    };
     ANSWER.set(text);
+    ERROR_LINE.set(line);
     outcome
 }
 
@@ -55,4 +54,11 @@ pub extern "C" fn answer() -> *const u8 {
 #[unsafe(no_mangle)]
 pub extern "C" fn answer_len() -> usize {
     ANSWER.with_borrow(String::len)
+}
+
+/// The line the last [`render`]'s error is on, counted from 1; 0 when there is no error,
+/// or it is about no one place.
+#[unsafe(no_mangle)]
+pub extern "C" fn error_line() -> usize {
+    ERROR_LINE.get().unwrap_or(0)
 }

@@ -18,8 +18,11 @@ for (const name of sources) {
   if (answer.error !== undefined) wrong.push(`${name}: ${answer.error}`);
   else if (answer.svg !== committed) wrong.push(`${name}: differs from its committed SVG`);
 }
-const { error } = render('kind = "flow"\ntitle = "é"\nedges = ["a -> zz"]\n[nodes]\na = "A"\n');
+const { error, line } = render('kind = "flow"\ntitle = "é"\nedges = ["a -> zz"]\n[nodes]\na = "A"\n');
 if (!error?.startsWith("3:16: ")) wrong.push(`an edge to no node gave: ${error}`);
+if (line !== 3) wrong.push(`an edge to no node on line 3 gave line ${line}`);
+const placeless = render('kind = "stack"\ntitle = "t"\n');
+if (placeless.error === undefined || placeless.line !== null) wrong.push(`a stack of nothing gave: ${JSON.stringify(placeless)}`);
 if (sources.length === 0) wrong.push("no examples found");
 if (wrong.length > 0) {
   console.error(wrong.join("\n"));

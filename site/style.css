@@ -1,11 +1,11 @@
 :root {
   --ink: #16191d; --muted: #5b6370; --line: #e3e6ea; --code: #f5f6f8; --bg: #ffffff; --accent: #0a5cff;
-  --tok-key: #0a4fd6; --tok-str: #00733f; --tok-lit: #9a5b00; --tok-com: #6b7380;
+  --tok-key: #0a4fd6; --tok-str: #00733f; --tok-lit: #9a5b00; --tok-com: #6b7380; --bad: #c2211b;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root { --ink: #e6e9ee; --muted: #9aa3ae; --line: #262c34; --code: #161b22; --bg: #0d1117; --accent: #5c93ff;
-    --tok-key: #7aa7ff; --tok-str: #5ccb93; --tok-lit: #e3a948; --tok-com: #8b949e; }
+    --tok-key: #7aa7ff; --tok-str: #5ccb93; --tok-lit: #e3a948; --tok-com: #8b949e; --bad: #ff7b72; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
@@ -91,8 +91,15 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 20px;
    the height of both, so they wrap alike and scroll as one. */
 .code { display: grid; grid-template: minmax(max-content, 1fr) / minmax(0, 1fr); background: var(--code); }
 .code:focus-within { outline: 2px solid var(--accent); outline-offset: -1px; }
-.code pre, .code textarea { grid-area: 1 / 1; margin: 0; border: 0; padding: 16px 18px; background: none; font: 13.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: normal; tab-size: 4; white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; }
+.code pre, .code textarea { grid-area: 1 / 1; margin: 0; border: 0; padding: 16px 18px 16px var(--gutter); background: none; font: 13.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: normal; tab-size: 4; white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; }
 .code textarea { width: 100%; height: 100%; resize: none; outline: none; color: transparent; caret-color: var(--ink); }
+/* Each line's number, in the gutter both leave; a wrapped line has one, at its start. */
+.code pre, .code textarea { --gutter: calc(var(--digits, 2) * 1ch + 32px); }
+.code .line { display: block; position: relative; counter-increment: line; }
+.code .line::before { content: counter(line); position: absolute; right: calc(100% + 16px); white-space: pre; color: var(--tok-com); }
+/* The shadows carry the band across the padding on either side. */
+.code .line.wrong { --band: color-mix(in srgb, var(--bad) 12%, transparent); background: var(--band); box-shadow: calc(-1 * var(--gutter)) 0 var(--band), 18px 0 var(--band); }
+.code .line.wrong::before { color: var(--bad); font-weight: 700; }
 #picture { padding: 24px; }
 #picture.stale { opacity: .4; }
 #problem { white-space: pre-wrap; overflow-wrap: anywhere; }

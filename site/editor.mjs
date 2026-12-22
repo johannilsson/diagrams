@@ -37,9 +37,16 @@ let render = await load(wasm);
 // The SVG of the source as it is now, or null while the source is wrong.
 let svg = null;
 
+// The coloured copy under the text area: a block for each line, which numbers it, with the
+// line an error is on marked.
+function colour(text, wrong) {
+  const lines = highlightToml(text).split("\n");
+  // The newline gives an empty line its height.
+  paint.innerHTML = lines.map((line, i) => `<span class="line${i + 1 === wrong ? " wrong" : ""}">${line}\n</span>`).join("");
+  paint.parentElement.style.setProperty("--digits", Math.max(2, String(lines.length).length));
+}
+
 function show(text) {
-  // The last line needs something after its newline to take up its height.
-  paint.innerHTML = highlightToml(text) + "\n";
   let answer;
   try {
     answer = render(text);
@@ -48,6 +55,7 @@ function show(text) {
     answer = { error: `The renderer crashed on this source, which is a bug: ${e.message}` };
     load(wasm).then(fresh => { render = fresh; });
   }
+  colour(text, answer.line);
   svg = answer.svg ?? null;
   problem.textContent = answer.error ?? "";
   // While the source is wrong the last picture stays, faded.
