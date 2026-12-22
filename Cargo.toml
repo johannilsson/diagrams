@@ -13,12 +13,25 @@ categories = ["command-line-utilities", "visualization"]
 # pinned toolchain (which would make `cargo install` fetch it), notes for Claude.
 exclude = ["/.github", "/site", "/tests/site.rs", "/rust-toolchain.toml", "/CLAUDE.md"]
 
+# The renderer as WebAssembly, for the editor on the project page. Not published.
+[workspace]
+members = ["web"]
+
 [dependencies]
 serde = { version = "1.0.230", features = ["derive"] }
 toml = { version = "1.2.3", features = ["preserve_order"] }
 
 [dev-dependencies]
 roxmltree = "0.21.3"
+
+# The editor downloads what this builds, so it is built small.
+[profile.web]
+inherits = "release"
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
 
 # CI runs clippy with `-D warnings`, so each of these stays fixed once it is.
 [lints.rust]

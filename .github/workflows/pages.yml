@@ -1,12 +1,11 @@
-# The project page and the docs on GitHub Pages: site/*.html at the root, with
-# their stylesheet and script, and the committed example SVGs beside them. The
-# pages link those as ../examples/, so they also work opened from the
-# repository; that prefix is rewritten here.
+# The project page, the docs and the editor on GitHub Pages, as site/build.sh puts them
+# together.
 name: pages
 on:
   push:
     branches: [main]
-    paths: ["site/**", "examples/*.svg", "examples/*.toml", ".github/workflows/pages.yml"]
+    # The editor runs the renderer, so a change to that is a change to the site.
+    paths: ["site/**", "web/**", "src/**", "Cargo.*", "rust-toolchain.toml", "examples/*.svg", "examples/*.toml", ".github/workflows/pages.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,16 +19,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Assemble the site
-        run: |
-          mkdir -p _site/examples
-          cp examples/*.svg _site/examples/
-          cp site/*.css site/*.js _site/
-          for page in site/*.html; do
-            sed 's|\.\./examples/|examples/|g' "$page" > "_site/$(basename "$page")"
-          done
-          # Any relative link still leaving the site would be broken there.
-          if grep -n '"\.\./' _site/*.html; then echo "a link still leaves the site"; exit 1; fi
+      - run: rustup target add wasm32-unknown-unknown
+      - run: site/build.sh
+      - run: node web/check.mjs _site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

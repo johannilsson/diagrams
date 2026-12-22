@@ -1,0 +1,22 @@
+[package]
+name = "diagrams-web"
+version = "0.0.0"
+edition = "2024"
+description = "diagrams as WebAssembly, for the editor on the project page."
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+diagrams = { path = ".." }
+
+# As in the root, less `unsafe_code`: exporting a function by its name is an unsafe
+# attribute, which is why this is a crate of its own. It holds no `unsafe` block.
+[lints.rust]
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
