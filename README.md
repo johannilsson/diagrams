@@ -145,6 +145,9 @@ and drawn back. Within a layer, nodes are ordered to keep edges short.
 - Nodes packed against each other in a layer move as one block, so a fan of edges
   balances about the node it leaves: the middle branch of three runs straight across,
   and the node sits over it, whatever the widths of the boxes and labels beside it.
+- The placement always comes to rest. Where boxes and labels packed together would push
+  each other along for good, it goes back to the shortest placement it passed and slides
+  things only where that shortens the edges, so the picture is not stretched.
 - Arrows leave and meet boxes square, and curves never overshoot the points they pass.
   Routed curved, a gap is widened until no curve across it runs steeper than about 50°,
   so edges that meet at one arrowhead, or fan out of one box, spread out gently.

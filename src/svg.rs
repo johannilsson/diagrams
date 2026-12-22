@@ -255,7 +255,9 @@ fn marker_def(m: Marker, start: bool, t: Tone) -> String {
         // The arrowhead, its tip on the start.
         return format!(r#"<marker id="{id}" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-{k}" d="M0 0L10 5L0 10z"/></marker>"#);
     }
-    // In px, tip at (len, wide / 2): the shape, and whether it is filled.
+    // In px, tip at (len, wide / 2): the shape, and whether it is filled. Ends
+    // on a full side are some 10 apart and a tail's straight run is 14: diamonds
+    // of 18 by 11 ran together into one bar and covered the corner after them.
     let (len, wide, class) = match m {
         Marker::Triangle => (13.0, 13.0, "hollow"),
         Marker::Diamond => (15.0, 9.0, "hollow"),

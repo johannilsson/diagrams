@@ -14,7 +14,8 @@
 //!    toward its neighbours, blocked only by the groups that span its layer,
 //!    nodes jammed against each other slide as one block, each to the median of
 //!    what pulls it, so a fan sits over its middle branch, and each group slides
-//!    whole toward what it is joined to;
+//!    whole toward what it is joined to. Where that finds no rest, it goes on from
+//!    the shortest placement it passed, by slides that shorten the edges only;
 //! 5. edges: one smooth path through the waypoints, with monotone slopes,
 //!    straight out of and into the boxes. With `routing = "orthogonal"`, runs
 //!    along the axes instead: waypoints move level with their neighbours where
@@ -58,6 +59,12 @@ const JOG: f64 = 4.0;
 /// Routed orthogonally: the least distance from an end to its box's corner, when
 /// it moves to stay level with what it heads for.
 const CORNER_ROOM: f64 = 10.0;
+/// The rounds in which nodes and groups slide freely toward what they are joined
+/// to: enough for every placement that comes to rest that way.
+const FREE_ROUNDS: usize = 200;
+/// All rounds, those of slides that must shorten the edges included. Over the
+/// random graphs of seeds 0..5000, the last to come to rest took 411.
+const MAX_ROUNDS: usize = 1000;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Rect {
@@ -83,6 +90,9 @@ pub struct Laid {
     nodes: Vec<(Rect, Node)>,
     groups: Vec<(Rect, String, Tone)>,
     edges: Vec<LaidEdge>,
+    /// Whether the cross positions came to rest before the rounds ran out.
+    #[cfg(test)]
+    settled: bool,
 }
 
 struct LaidEdge {
@@ -203,11 +213,41 @@ fn toward(segs: &[(usize, usize)], cross: &[f64], size: &[(f64, f64)], v: usize)
 /// The shift that balances a block's pulls: the middle one; of an even count,
 /// the least shift between the two in the middle, every one of which balances
 /// them as well. Their mean instead would move a block that is already balanced,
-/// whatever pulls it next would follow, and the layout would drift for good.
+/// and whatever pulls it would follow, for no better a place.
 fn balance(mut v: Vec<f64>) -> f64 {
     v.sort_by(f64::total_cmp);
     let n = v.len();
     if n % 2 == 1 { v[n / 2] } else { 0.0f64.clamp(v[n / 2 - 1], v[n / 2]) }
+}
+
+/// How long some edges are, across the arrows.
+#[derive(Clone, Copy)]
+struct Length {
+    sum: f64,
+    /// The sum of the squares: of two placements with the same sum, the one with
+    /// less spreads the length evenly.
+    squares: f64,
+}
+
+impl Length {
+    fn shorter_than(self, o: Length) -> bool {
+        self.sum < o.sum - 1e-6 || (self.sum <= o.sum + 1e-6 && self.squares < o.squares - 1e-6)
+    }
+}
+
+/// The length of the edges between `moved` and everything else, once `moved` has
+/// slid by `shift`. A slide leaves every other edge as long as it was.
+fn length_after(segs: &[(usize, usize)], cross: &[f64], size: &[(f64, f64)], moved: &[usize], shift: f64) -> Length {
+    let mut length = Length { sum: 0.0, squares: 0.0 };
+    for &(a, b) in segs {
+        let centre = |v: usize| cross[v] + size[v].1 / 2.0 + if moved.contains(&v) { shift } else { 0.0 };
+        if moved.contains(&a) != moved.contains(&b) {
+            let d = (centre(a) - centre(b)).abs();
+            length.sum += d;
+            length.squares += d * d;
+        }
+    }
+    length
 }
 
 fn label_size(s: &str) -> (f64, f64) {
@@ -474,8 +514,29 @@ fn layout_with(g: &Graph, extra: &[f64]) -> Result<(Laid, Vec<f64>), String> {
         let l1 = m.iter().map(|v| layer[*v]).max().expect("not empty");
         (lo, hi, l0, l1)
     };
-    // Each pass halves the slack roughly; stop when nothing moves any more.
-    for round in 0..200 {
+    // Each pass halves the slack roughly; stop when nothing moves any more. Some
+    // graphs have no such place: a node follows the middle of what it is joined
+    // to, which need not follow it back, so nodes jammed in a row can push what
+    // leads them on, at the same speed for good, and stretch the picture. Those go
+    // back to the shortest placement they passed (the first, of nearly equal ones)
+    // and on from there by slides that shorten the edges, which cannot go on for good.
+    let total = |cross: &[f64]| segs.iter().map(|&(a, b)| (cross[a] + size[a].1 / 2.0 - cross[b] - size[b].1 / 2.0).abs()).sum::<f64>();
+    let shortens = |cross: &[f64], moved: &[usize], shift: f64| {
+        length_after(&segs, cross, &size, moved, shift).shorter_than(length_after(&segs, cross, &size, moved, 0.0))
+    };
+    let mut shortest = (total(&cross), cross.clone());
+    #[cfg(test)]
+    let mut settled = false;
+    for round in 0..MAX_ROUNDS {
+        let free = round < FREE_ROUNDS;
+        if free {
+            let t = total(&cross);
+            if t < shortest.0 - 0.5 {
+                shortest = (t, cross.clone());
+            }
+        } else if round == FREE_ROUNDS {
+            cross.clone_from(&shortest.1);
+        }
         let spans: Vec<(f64, f64, usize, usize)> = members.iter().map(|m| span_of(&cross, m)).collect();
         let mut moved = 0.0f64;
         let order: Vec<usize> = if round % 2 == 0 { (0..count).collect() } else { (0..count).rev().collect() };
@@ -502,6 +563,9 @@ fn layout_with(g: &Graph, extra: &[f64]) -> Result<(Laid, Vec<f64>), String> {
                 }
                 if lower <= upper {
                     let to = want.clamp(lower, upper);
+                    if !free && !shortens(&cross, &[v], to - cross[v]) {
+                        continue;
+                    }
                     moved = moved.max((to - cross[v]).abs());
                     cross[v] = to;
                 }
@@ -539,7 +603,7 @@ fn layout_with(g: &Graph, extra: &[f64]) -> Result<(Laid, Vec<f64>), String> {
                         }
                         if least <= most {
                             let shift = want.clamp(least, most);
-                            if shift.abs() > 0.01 {
+                            if shift.abs() > 0.01 && (free || shortens(&cross, block, shift)) {
                                 moved = moved.max(shift.abs());
                                 for &v in block {
                                     cross[v] += shift;
@@ -576,7 +640,7 @@ fn layout_with(g: &Graph, extra: &[f64]) -> Result<(Laid, Vec<f64>), String> {
             }
             if least <= most {
                 let shift = want.clamp(least, most);
-                if shift.abs() > 0.01 {
+                if shift.abs() > 0.01 && (free || shortens(&cross, m, shift)) {
                     moved = moved.max(shift.abs());
                     for &v in m.iter() {
                         cross[v] += shift;
@@ -585,6 +649,10 @@ fn layout_with(g: &Graph, extra: &[f64]) -> Result<(Laid, Vec<f64>), String> {
             }
         }
         if moved < 0.001 {
+            #[cfg(test)]
+            {
+                settled = true;
+            }
             break;
         }
     }
@@ -1278,7 +1346,16 @@ fn layout_with(g: &Graph, extra: &[f64]) -> Result<(Laid, Vec<f64>), String> {
         }
     }
     let nodes = g.nodes.iter().cloned().zip(rects).map(|(n, r)| (r, n)).collect();
-    Ok((Laid { w, h, nodes, groups, edges }, short))
+    let laid = Laid {
+        w,
+        h,
+        nodes,
+        groups,
+        edges,
+        #[cfg(test)]
+        settled,
+    };
+    Ok((laid, short))
 }
 
 pub fn draw(l: &Laid, s: &mut Svg, dx: f64, dy: f64) {
@@ -1792,6 +1869,19 @@ mod tests {
     }
 
     #[test]
+    fn a_placement_with_no_rest_does_not_stretch_the_picture() {
+        // The labels beside each other push the boxes they join on, round after
+        // round, away from the box joined to nothing: 1140 tall, if the finish
+        // starts from where that leaves them.
+        let l = laid(
+            "edges = [\"b -> c: db\", \"a -> c: a rather long service name\", \"a -> c: cache\"]\n\
+             [nodes]\na = { label = \"db\", tag = \"service\" }\nb = \"db\"\nc = \"db\"\nd = \"cache\"\n",
+        );
+        assert!(l.settled);
+        assert!(l.h < 200.0, "{} tall", l.h);
+    }
+
+    #[test]
     fn random_graphs_keep_every_invariant() {
         let mut broken = vec![];
         let (mut steps, mut shaped_steps) = (0, 0);
@@ -1807,6 +1897,9 @@ mod tests {
             let steps = if with_markers { &mut uncounted } else if with_shapes { &mut shaped_steps } else { &mut steps };
             let shapes = format!("{}{}", if with_shapes { " shaped" } else { "" }, if with_markers { " marked" } else { "" });
             let mut fail = |what: String| broken.push(format!("seed {seed} {routing}{shapes}: {what}"));
+            if !l.settled {
+                fail("the placement does not settle".into());
+            }
             for (i, (r, n)) in l.nodes.iter().enumerate() {
                 for (o, m) in &l.nodes[i + 1..] {
                     if r.intersects(o) { fail(format!("{} overlaps {}", n.id, m.id)); }
@@ -2045,11 +2138,11 @@ mod tests {
         // 42 without moving single ends, 57 without levelling the ends. Placing
         // by medians (a fan sits over its middle branch) took it from 31 to 40
         // here, but over seeds 0..5000 it is level: 433 and 470 with shapes,
-        // against 452 and 454 before. A ratchet: lower it when a change brings
-        // the count down.
-        assert!(steps <= 40, "{steps} small steps across");
-        // The same graphs with shapes: 39.
-        assert!(shaped_steps <= 39, "{shaped_steps} small steps across, with shapes");
+        // against 452 and 454 before. Placements that always come to rest: 39 here,
+        // 475 and 425 there. A ratchet: lower it when a change brings the count down.
+        assert!(steps <= 39, "{steps} small steps across");
+        // The same graphs with shapes: 31.
+        assert!(shaped_steps <= 31, "{shaped_steps} small steps across, with shapes");
     }
 
     #[test]
