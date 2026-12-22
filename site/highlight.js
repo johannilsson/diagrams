@@ -1,6 +1,7 @@
 // Colours the TOML blocks (and the comments in shell blocks) in place. The
-// text stays exactly as it was, so the page shows the example files as they are.
-(() => {
+// text stays exactly as it was, so the page shows the example files as they are. The editor
+// colours its source with the same `highlightToml`.
+const highlightToml = (() => {
   const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const span = (k, s) => `<span class="tk-${k}">${esc(s)}</span>`;
   // In a string, an edge's arrow in the ink colour, so the short form shows its shape.
@@ -22,8 +23,9 @@
     return out;
   };
   const shell = line => { const k = line.indexOf("#"); return k < 0 ? esc(line) : esc(line.slice(0, k)) + span("com", line.slice(k)); };
+  const lines = each => text => text.split("\n").map(each).join("\n");
   for (const pre of document.querySelectorAll("pre[data-source], pre[data-parse], pre.sh")) {
-    const each = pre.classList.contains("sh") ? shell : toml;
-    pre.innerHTML = pre.textContent.split("\n").map(each).join("\n");
+    pre.innerHTML = lines(pre.classList.contains("sh") ? shell : toml)(pre.textContent);
   }
+  return lines(toml);
 })();

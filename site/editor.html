@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- A shared link brings someone else's source: nothing drawn from it may run or load anything. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>diagrams editor</title>
+<meta name="description" content="Write a diagram's TOML and see its SVG as you type. It runs in the browser; the source stays there.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="editor">
+
+<nav class="top"><a href="./">diagrams</a><a href="editor.html" aria-current="page">Editor</a><a href="docs.html">Docs</a><a href="https://crates.io/crates/diagrams">crates.io</a><a href="https://github.com/johannilsson/diagrams">GitHub</a></nav>
+
+<h1>Editor</h1>
+
+<div class="panes">
+  <section aria-label="Source">
+    <div class="bar">
+      <select id="examples" aria-label="Load an example">
+        <option value="" selected>Examples…</option>
+        <option value="../examples/terminal.toml">Flow: terminal</option>
+        <option value="../examples/request.toml">Flow: request</option>
+        <option value="../examples/decision.toml">Flow: decision</option>
+        <option value="../examples/components.toml">Flow: components</option>
+        <option value="../examples/components-orthogonal.toml">Flow: components, orthogonal</option>
+        <option value="../examples/before-after.toml">Compare: before and after</option>
+        <option value="../examples/deploy.toml">Line: deploy</option>
+        <option value="../examples/layers.toml">Stack: layers</option>
+        <option value="../examples/order.toml">Sequence: order</option>
+        <option value="../examples/payment.toml">Sequence: payment, with frames</option>
+      </select>
+      <button type="button" id="copy-link">Copy link</button>
+      <button type="button" id="copy-toml">Copy TOML</button>
+      <button type="button" id="save-toml">Download TOML</button>
+    </div>
+    <div class="code">
+      <pre id="paint" aria-hidden="true"></pre>
+      <textarea id="source" aria-label="TOML source" aria-describedby="problem" rows="1" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+    </div>
+  </section>
+  <section aria-label="Picture">
+    <div class="bar">
+      <button type="button" id="copy-svg" disabled>Copy SVG</button>
+      <button type="button" id="save-svg" disabled>Download SVG</button>
+    </div>
+    <div id="picture" tabindex="0" role="group" aria-label="The diagram"></div>
+    <!-- Until the script runs, this says what is missing if it never does. -->
+    <pre id="problem" role="status">Loading the renderer. If this stays, the page needs JavaScript, and to be served
+over HTTP: see Development in the README.</pre>
+  </section>
+</div>
+
+<footer>Everything runs in this page: the source is not sent anywhere. A copied link holds all of it, after the #.</footer>
+</main>
+<script src="highlight.js"></script>
+<script type="module" src="editor.mjs"></script>
+</body>
+</html>
