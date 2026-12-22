@@ -5,7 +5,7 @@
 use crate::geom::Picture;
 use crate::model::{Body, Diagram};
 use crate::svg::Svg;
-use crate::{compare, flow, line, stack};
+use crate::{compare, flow, line, sequence, stack};
 
 /// Space around the whole picture.
 const MARGIN: f64 = 16.0;
@@ -14,15 +14,16 @@ impl Diagram {
     /// The diagram as one self-contained SVG document.
     #[must_use]
     pub fn render(&self) -> String {
-        let mut s = Svg::new();
+        let mut s = Svg::new(self.theme);
         // Each kind lays itself out from (0, 0), then draws inside the margin.
         let (w, h) = match &self.body {
             Body::Flow(g) => put(&flow::layout(g), &mut s),
             Body::Compare(panels) => put(&compare::layout(panels), &mut s),
             Body::Line(line) => put(&line::layout(line), &mut s),
             Body::Stack(stack) => put(&stack::layout(stack), &mut s),
+            Body::Sequence(sequence) => put(&sequence::layout(sequence), &mut s),
         };
-        s.finish(w + 2.0 * MARGIN, h + 2.0 * MARGIN, &self.title, self.theme, self.background)
+        s.finish(w + 2.0 * MARGIN, h + 2.0 * MARGIN, &self.title, self.background)
     }
 }
 

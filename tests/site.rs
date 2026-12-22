@@ -89,10 +89,14 @@ fn the_docs_name_every_key_the_format_takes() {
     keys.extend(keys_of(&format!("{base}[[group]]\nid = \"g\"\nzzz = 1\n[[node]]\nid = \"a\"\ngroup = \"g\"\n")));
     keys.extend(keys_of("kind = \"compare\"\ntitle = \"t\"\nzzz = 1\n"));
     keys.extend(keys_of("kind = \"compare\"\ntitle = \"t\"\n[[panel]]\ntitle = \"p\"\nzzz = 1\n"));
-    for kind in ["line", "stack"] {
+    for kind in ["line", "stack", "sequence"] {
         keys.extend(keys_of(&format!("kind = \"{kind}\"\ntitle = \"t\"\nzzz = 1\n")));
         keys.extend(keys_of(&format!("kind = \"{kind}\"\ntitle = \"t\"\n[[node]]\nid = \"a\"\nzzz = 1\n")));
     }
+    for step in ["{ zzz = 1 }", "{ alt = [{ zzz = 1 }] }"] {
+        keys.extend(keys_of(&format!("kind = \"sequence\"\ntitle = \"t\"\nedges = [{step}]\n")));
+    }
+    keys.extend(keys_of(&format!("{base}edges = [{{ zzz = 1 }}]\n")));
     keys.sort();
     keys.dedup();
     // `id` is the key before `=` in the short form; the docs say so in words.

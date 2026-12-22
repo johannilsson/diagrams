@@ -60,7 +60,7 @@ impl Picture for Laid {
     fn draw(&self, s: &mut Svg, dx: f64, dy: f64) {
         for layer in &self.layers {
             let r = layer.rect;
-            s.rect([r.x + dx, r.y + dy, r.w, r.h], 6.0, layer.tone, "box");
+            s.filled_box([r.x + dx, r.y + dy, r.w, r.h], 6.0, layer.tone);
             layer.label.draw(s, dx, dy);
             if let Some(note) = &layer.note {
                 note.draw(s, dx, dy);

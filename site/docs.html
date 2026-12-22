@@ -19,8 +19,8 @@
   Every example on this page renders as it is.</p>
   <ul class="toc">
     <li><a href="#basics">Basics</a></li><li><a href="#nodes">Nodes</a></li><li><a href="#edges">Edges</a></li>
-    <li><a href="#groups">Groups</a></li><li><a href="#tones">Tones and shapes</a></li><li><a href="#compare">compare</a></li>
-    <li><a href="#line">line</a></li><li><a href="#stack">stack</a></li><li><a href="#commands">Commands</a></li>
+    <li><a href="#notes">Notes</a></li><li><a href="#groups">Groups</a></li><li><a href="#tones">Tones and shapes</a></li><li><a href="#compare">compare</a></li>
+    <li><a href="#line">line</a></li><li><a href="#stack">stack</a></li><li><a href="#sequence">sequence</a></li><li><a href="#commands">Commands</a></li>
   </ul>
 </header>
 
@@ -37,7 +37,7 @@ cache = "Cache"
 db = "Database"</pre>
 <table>
   <tr><th>Key</th><th>Value</th><th>For</th></tr>
-  <tr><td><code>kind</code></td><td><code>flow</code>, <code>compare</code>, <code>line</code> or <code>stack</code></td><td>what is drawn, and how it is laid out</td></tr>
+  <tr><td><code>kind</code></td><td><code>flow</code>, <code>compare</code>, <code>line</code>, <code>stack</code> or <code>sequence</code></td><td>what is drawn, and how it is laid out</td></tr>
   <tr><td><code>title</code></td><td>a sentence</td><td>the SVG's title and its <code>aria-label</code></td></tr>
   <tr><td><code>direction</code></td><td><code>right</code> (default) or <code>down</code></td><td><code>flow</code> and <code>compare</code>: which way the arrows run</td></tr>
   <tr><td><code>routing</code></td><td><code>curved</code> (default) or <code>orthogonal</code></td><td><code>flow</code> and <code>compare</code>: smooth curves, or straight runs with rounded corners</td></tr>
@@ -48,8 +48,8 @@ db = "Database"</pre>
 
 <h2 id="nodes">Nodes</h2>
 <p>Under <code>[nodes]</code>, each node is <code>id = "Label"</code>, or <code>id = { ... }</code> for more.
-Edges and groups refer to nodes by id. In a <code>line</code> or a <code>stack</code>, nodes keep the order
-they are written in.</p>
+Edges and groups refer to nodes by id. In a <code>line</code>, a <code>stack</code> or a
+<code>sequence</code>, nodes keep the order they are written in.</p>
 <pre data-parse>kind = "flow"
 title = "A service reads its settings from a store."
 edges = ["api -> config: reads"]
@@ -60,10 +60,10 @@ config = { label = "Settings\nstore", shape = "cylinder" }</pre>
 <table>
   <tr><th>Key</th><th>Value</th><th>For</th></tr>
   <tr><td><code>label</code></td><td>text; <code>\n</code> starts a new line</td><td>the name in the box; defaults to the id</td></tr>
-  <tr><td><code>tag</code></td><td>text</td><td><code>flow</code>, <code>compare</code>: what it is, in small capitals under the label</td></tr>
+  <tr><td><code>tag</code></td><td>text</td><td><code>flow</code>, <code>compare</code>, <code>sequence</code>: what it is, in small capitals under the label</td></tr>
   <tr><td><code>note</code></td><td>text</td><td>smaller, muted text under that</td></tr>
   <tr><td><code>tone</code></td><td>a <a href="#tones">tone</a></td><td>what the box means</td></tr>
-  <tr><td><code>shape</code></td><td>a <a href="#tones">shape</a></td><td><code>flow</code>, <code>compare</code>: the outline</td></tr>
+  <tr><td><code>shape</code></td><td>a <a href="#tones">shape</a></td><td><code>flow</code>, <code>compare</code>, <code>sequence</code>: the outline</td></tr>
   <tr><td><code>group</code></td><td>a group's id</td><td><code>flow</code>, <code>compare</code>: the boundary it is drawn inside</td></tr>
 </table>
 <p>The long form, <code>[[node]]</code> with an <code>id</code> key, takes the same keys, and the two mix.</p>
@@ -96,8 +96,8 @@ db = "Database"</pre>
   <tr><td><code>tail_label</code></td><td>text</td><td><code>flow</code>, <code>compare</code>: beside the end at <code>from</code></td></tr>
 </table>
 <p>Edges into one node in the same tone, style and marker share one arrowhead, unless there is
-text at that end. An edge that closes a
-cycle is drawn back. An edge from a node to itself is an error.</p>
+text at that end. An edge that closes a cycle is drawn back. An edge from a node to itself is an error,
+except in a <a href="#sequence"><code>sequence</code></a>.</p>
 <p>A marker is <code>arrow</code>, <code>none</code>, <code>triangle</code>, <code>diamond</code> (both hollow) or
 <code>filled-diamond</code>. In an edge string the arrow says both ends, as in a class diagram, with a space on
 each side of it. The first id is still laid out first, so write the base class or the whole there. How many
@@ -119,6 +119,29 @@ Line = "Line"
 Customer = "Customer"
 Printable = "Printable"
 Product = "Product"</pre>
+
+<h2 id="notes">Notes</h2>
+<p>In a <code>flow</code> or a <code>compare</code>, a table among the <code>edges</code> is a note: a remark
+on a sheet of its own, beside the node it is on. A node takes one. In a
+<a href="#sequence"><code>sequence</code></a>, a note is <code>over</code> a lifeline instead.</p>
+<pre data-parse>kind = "flow"
+title = "A cache in front of a database, with a note on how often it misses."
+edges = [
+  "client -> cache: GET",
+  "cache -> db: miss",
+  { note = "Misses are about 2 %\nof all requests", on = "cache", tone = "accent" },
+]
+
+[nodes]
+client = "Client"
+cache = "Cache"
+db = "Database"</pre>
+<table>
+  <tr><th>Key</th><th>Value</th><th>For</th></tr>
+  <tr><td><code>note</code></td><td>text; <code>\n</code> starts a new line</td><td>what it says</td></tr>
+  <tr><td><code>on</code></td><td>a node's id</td><td>the node it is beside</td></tr>
+  <tr><td><code>tone</code></td><td>a <a href="#tones">tone</a></td><td>the sheet's colour</td></tr>
+</table>
 
 <h2 id="groups">Groups</h2>
 <p>A group is a boundary around nodes: a system, a host, a container. <code>flow</code> and
@@ -225,6 +248,42 @@ edge = { label = "Edge", note = "TLS and caching" }
 app = { label = "App", note = "routes and templates", tone = "accent" }
 data = { label = "Data", note = "the database and the queue" }</pre>
 <p><code>tone</code> at the top is the default for layers that set none.</p>
+
+<h2 id="sequence">sequence</h2>
+<p>Participants from left to right, and the messages between them from top to bottom, both in the order
+written: <code>-&gt;</code> for a call, <code>..&gt;</code> for a reply. A message may go from a node to
+itself. In <code>edges</code>, a table is a note, or a frame around
+messages of its own; frames hold frames and notes too.</p>
+<pre data-parse>kind = "sequence"
+title = "The app polls until the job is done or has failed."
+edges = [
+  "app -&gt; api: start the job",
+  { loop = "every 2 s", edges = [
+    "app -&gt; api: status?",
+    { note = "the token lasts an hour", over = "api" },
+    "api -&gt; api: check the token",
+    { alt = [
+      { when = "done", tone = "good", edges = ["api ..&gt; app [good]: the result"] },
+      { when = "failed", tone = "bad", edges = ["api ..&gt; app [bad]: the reason"] },
+    ] },
+  ] },
+  { opt = "the user asked for it", edges = ["app -&gt; api: delete the job"] },
+]
+
+[nodes]
+app = "App"
+api = { label = "API", tag = "service" }</pre>
+<table>
+  <tr><th>Key</th><th>Value</th><th>For</th></tr>
+  <tr><td><code>loop</code></td><td>text</td><td>steps that repeat: how often, or until when</td></tr>
+  <tr><td><code>opt</code></td><td>text</td><td>steps that may not happen: when they do</td></tr>
+  <tr><td><code>alt</code></td><td>a list of branches</td><td>two or more, of which one happens</td></tr>
+  <tr><td><code>when</code></td><td>text</td><td>on a branch of an <code>alt</code>: when it is the one</td></tr>
+  <tr><td><code>note</code></td><td>text</td><td>a remark at this point, on a sheet of its own</td></tr>
+  <tr><td><code>over</code></td><td>a node's id, or a list</td><td>on a <code>note</code>: whose lifeline it is over; a list reaches from the leftmost to the rightmost</td></tr>
+  <tr><td><code>edges</code></td><td>messages, frames and notes</td><td>on a <code>loop</code>, an <code>opt</code> or a branch: its steps, one or more</td></tr>
+  <tr><td><code>tone</code></td><td>a <a href="#tones">tone</a></td><td>on a <code>loop</code>, an <code>opt</code>, a branch or a <code>note</code>: its colour</td></tr>
+</table>
 
 <h2 id="commands">Commands</h2>
 <pre class="sh">cargo install diagrams

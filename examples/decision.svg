@@ -1,47 +1,53 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 218 641" width="218" height="641" role="img" aria-label="A request is checked against the cache; a miss reads the database and fills the cache." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 218 641" width="218" height="641" role="img" aria-label="A request is checked against the cache; a miss reads the database and fills the cache." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
 <title>A request is checked against the cache; a miss reads the database and fills the cache.</title>
 <style>
-svg{--ink:#16191d;--bg:#ffffff}
-@media (prefers-color-scheme:dark){svg{--ink:#e6e9ee;--bg:#0d1117}}
-.bg{fill:var(--bg)}
-text{fill:var(--ink)}.note,.foot{fill-opacity:.72}.tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.title{font-weight:700}.label{font-weight:600}
-.box{fill:none;stroke:var(--ink);stroke-opacity:.38;stroke-width:1.5}
-.grp{fill:none;stroke:var(--ink);stroke-opacity:.3;stroke-width:2}
-.edge{fill:none;stroke:var(--ink);stroke-opacity:.6;stroke-width:2}
-.ko{fill:var(--bg)}.lbl{fill-opacity:.85}
-.rule{stroke:var(--ink);stroke-opacity:.2;stroke-width:2}
-.stop{fill:var(--bg);stroke-width:7}.track{fill:none;stroke-width:10;stroke-linecap:round}
-.stop.t-plain,.track.t-plain{stroke:var(--ink)}.stop.t-muted,.track.t-muted{stroke:var(--ink);stroke-opacity:.45}
-.head.t-plain,.head.t-muted{fill:var(--ink)}
-.box.t-muted,.grp.t-muted{stroke-dasharray:5 4}.tint{fill:none}
-.box.t-accent,.grp.t-accent{stroke:#0a5cff;stroke-opacity:1;fill:#0a5cff;fill-opacity:.13}.edge.t-accent,.stop.t-accent,.track.t-accent{stroke:#0a5cff;stroke-opacity:1}.head.t-accent{fill:#0a5cff}.tint.t-accent{fill:#0a5cff;fill-opacity:.13}.lbl.t-accent,.foot.t-accent{fill:#0a5cff;fill-opacity:1;font-weight:600}
-.box.t-good,.grp.t-good{stroke:#00a05a;stroke-opacity:1;fill:#00a05a;fill-opacity:.13}.edge.t-good,.stop.t-good,.track.t-good{stroke:#00a05a;stroke-opacity:1}.head.t-good{fill:#00a05a}.tint.t-good{fill:#00a05a;fill-opacity:.13}.lbl.t-good,.foot.t-good{fill:#00a05a;fill-opacity:1;font-weight:600}
-.box.t-bad,.grp.t-bad{stroke:#e6261f;stroke-opacity:1;fill:#e6261f;fill-opacity:.13}.edge.t-bad,.stop.t-bad,.track.t-bad{stroke:#e6261f;stroke-opacity:1}.head.t-bad{fill:#e6261f}.tint.t-bad{fill:#e6261f;fill-opacity:.13}.lbl.t-bad,.foot.t-bad{fill:#e6261f;fill-opacity:1;font-weight:600}
-.box.t-warn,.grp.t-warn{stroke:#e09b00;stroke-opacity:1;fill:#e09b00;fill-opacity:.13}.edge.t-warn,.stop.t-warn,.track.t-warn{stroke:#e09b00;stroke-opacity:1}.head.t-warn{fill:#e09b00}.tint.t-warn{fill:#e09b00;fill-opacity:.13}.lbl.t-warn,.foot.t-warn{fill:#e09b00;fill-opacity:1;font-weight:600}
+.diagrams-auto{--ink:#16191d;--bg:#ffffff}
+@media (prefers-color-scheme:dark){.diagrams-auto{--ink:#e6e9ee;--bg:#0d1117}}
+.diagrams-auto .bg{fill:var(--bg)}
+.diagrams-auto text{fill:var(--ink)}.diagrams-auto .note,.diagrams-auto .foot{fill-opacity:.72}.diagrams-auto .tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.diagrams-auto .title{font-weight:700}.diagrams-auto .label{font-weight:600}
+.diagrams-auto .box{fill:none;stroke:var(--ink);stroke-opacity:.38;stroke-width:1.5}
+.diagrams-auto .grp{fill:none;stroke:var(--ink);stroke-opacity:.3;stroke-width:2}
+.diagrams-auto .edge{fill:none;stroke:var(--ink);stroke-opacity:.6;stroke-width:2}
+.diagrams-auto .ko{fill:var(--bg)}.diagrams-auto .lbl{fill-opacity:.85}
+.diagrams-auto .rule{stroke:var(--ink);stroke-opacity:.2;stroke-width:2}
+.diagrams-auto .stop{fill:var(--bg);stroke-width:7}.diagrams-auto .track{fill:none;stroke-width:10;stroke-linecap:round}
+.diagrams-auto .stop.t-plain,.diagrams-auto .track.t-plain{stroke:var(--ink)}.diagrams-auto .stop.t-muted,.diagrams-auto .track.t-muted{stroke:var(--ink);stroke-opacity:.45}
+.diagrams-auto .head.t-plain,.diagrams-auto .head.t-muted{fill:var(--ink)}
+.diagrams-auto .box.t-muted,.diagrams-auto .grp.t-muted{stroke-dasharray:5 4}.diagrams-auto .tint{fill:none}
+.diagrams-auto .box.t-accent,.diagrams-auto .grp.t-accent{stroke:#0a5cff;stroke-opacity:1;fill:#0a5cff;fill-opacity:.13}.diagrams-auto .edge.t-accent,.diagrams-auto .stop.t-accent,.diagrams-auto .track.t-accent{stroke:#0a5cff;stroke-opacity:1}.diagrams-auto .head.t-accent{fill:#0a5cff}.diagrams-auto .tint.t-accent{fill:#0a5cff;fill-opacity:.13}.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:#0a5cff;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-good,.diagrams-auto .grp.t-good{stroke:#00a05a;stroke-opacity:1;fill:#00a05a;fill-opacity:.13}.diagrams-auto .edge.t-good,.diagrams-auto .stop.t-good,.diagrams-auto .track.t-good{stroke:#00a05a;stroke-opacity:1}.diagrams-auto .head.t-good{fill:#00a05a}.diagrams-auto .tint.t-good{fill:#00a05a;fill-opacity:.13}.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:#00a05a;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-bad,.diagrams-auto .grp.t-bad{stroke:#e6261f;stroke-opacity:1;fill:#e6261f;fill-opacity:.13}.diagrams-auto .edge.t-bad,.diagrams-auto .stop.t-bad,.diagrams-auto .track.t-bad{stroke:#e6261f;stroke-opacity:1}.diagrams-auto .head.t-bad{fill:#e6261f}.diagrams-auto .tint.t-bad{fill:#e6261f;fill-opacity:.13}.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:#e6261f;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-warn,.diagrams-auto .grp.t-warn{stroke:#e09b00;stroke-opacity:1;fill:#e09b00;fill-opacity:.13}.diagrams-auto .edge.t-warn,.diagrams-auto .stop.t-warn,.diagrams-auto .track.t-warn{stroke:#e09b00;stroke-opacity:1}.diagrams-auto .head.t-warn{fill:#e09b00}.diagrams-auto .tint.t-warn{fill:#e09b00;fill-opacity:.13}.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:#e09b00;fill-opacity:1;font-weight:600}
 </style>
 <defs>
-<marker id="a-plain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-plain" d="M0 0L10 5L0 10z"/></marker>
-<marker id="a-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-accent" d="M0 0L10 5L0 10z"/></marker>
-<marker id="a-good" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-good" d="M0 0L10 5L0 10z"/></marker>
+<marker id="diagrams-auto-plain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-plain" d="M0 0L10 5L0 10z"/></marker>
+<marker id="diagrams-auto-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-accent" d="M0 0L10 5L0 10z"/></marker>
+<marker id="diagrams-auto-good" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-good" d="M0 0L10 5L0 10z"/></marker>
 </defs>
-<path class="edge t-plain" d="M97.3 49 C97.3 49 97.3 81 97.3 81 C97.3 81 97.3 111 97.3 111" marker-end="url(#a-plain)"/>
-<path class="edge t-good" d="M65.6 158.1 C65.6 158.1 65.6 169 65.6 169 C65.6 169 65.6 201 65.6 201 C65.6 201 65.6 217 65.6 217 C65.6 217 65.6 249 65.6 249 C65.6 249 65.6 317.8 65.6 317.8 C65.6 317.8 65.6 349.8 65.6 349.8 C65.6 349.8 65.6 365.8 65.6 365.8 C65.6 365.8 65.6 397.8 65.6 397.8 C65.6 397.8 65.6 430.8 65.6 430.8 C65.6 430.8 65.6 440.8 65.6 440.8 C65.6 444.1 68.2 446.8 71.6 446.8 C71.6 446.8 86.2 446.8 86.2 446.8 C89.5 446.8 92.2 449.5 92.2 452.8 C92.2 452.8 92.2 462.8 92.2 462.8 C92.2 462.8 92.2 492.8 92.2 492.8" marker-end="url(#a-good)"/>
-<path class="edge t-accent" d="M129 158.1 C129 158.1 129 169 129 169 C129 169 129 201 129 201 C129 201 129 217 129 217 C129 217 129 247 129 247" marker-end="url(#a-accent)"/>
-<path class="edge t-plain" d="M142.8 317.5 C142.8 317.5 142.8 349.8 142.8 349.8 C142.8 349.8 142.8 365.8 142.8 365.8 C142.8 365.8 142.8 395.8 142.8 395.8" marker-end="url(#a-plain)"/>
-<path class="edge t-plain" d="M116.2 430.8 C116.2 430.8 116.2 462.8 116.2 462.8 C116.2 462.8 116.2 492.8 116.2 492.8" marker-end="url(#a-plain)"/>
-<path class="edge t-plain" d="M104.2 527.8 C104.2 527.8 104.2 559.8 104.2 559.8 C104.2 559.8 104.2 589.8 104.2 589.8" marker-end="url(#a-plain)"/>
+<path class="edge t-plain" d="M97.3 49 C97.3 49 97.3 81 97.3 81 C97.3 81 97.3 111 97.3 111" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-good" d="M65.6 158.1 C65.6 158.1 65.6 169 65.6 169 C65.6 169 65.6 201 65.6 201 C65.6 201 65.6 217 65.6 217 C65.6 217 65.6 249 65.6 249 C65.6 249 65.6 317.8 65.6 317.8 C65.6 317.8 65.6 349.8 65.6 349.8 C65.6 349.8 65.6 365.8 65.6 365.8 C65.6 365.8 65.6 397.8 65.6 397.8 C65.6 397.8 65.6 430.8 65.6 430.8 C65.6 430.8 65.6 440.8 65.6 440.8 C65.6 444.1 68.2 446.8 71.6 446.8 C71.6 446.8 86.2 446.8 86.2 446.8 C89.5 446.8 92.2 449.5 92.2 452.8 C92.2 452.8 92.2 462.8 92.2 462.8 C92.2 462.8 92.2 492.8 92.2 492.8" marker-end="url(#diagrams-auto-good)"/>
+<path class="edge t-accent" d="M129 158.1 C129 158.1 129 169 129 169 C129 169 129 201 129 201 C129 201 129 217 129 217 C129 217 129 247 129 247" marker-end="url(#diagrams-auto-accent)"/>
+<path class="edge t-plain" d="M142.8 317.5 C142.8 317.5 142.8 349.8 142.8 349.8 C142.8 349.8 142.8 365.8 142.8 365.8 C142.8 365.8 142.8 395.8 142.8 395.8" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M116.2 430.8 C116.2 430.8 116.2 462.8 116.2 462.8 C116.2 462.8 116.2 492.8 116.2 492.8" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M104.2 527.8 C104.2 527.8 104.2 559.8 104.2 559.8 C104.2 559.8 104.2 589.8 104.2 589.8" marker-end="url(#diagrams-auto-plain)"/>
+<rect class="ko ground" x="53.8" y="16" width="87" height="33" rx="16.5"/>
 <rect class="box t-plain" x="53.8" y="16" width="87" height="33" rx="16.5"/>
 <text class="label" x="97.3" y="36.4" font-size="13" text-anchor="middle">Request</text>
+<path class="ko ground" d="M97.3 113L178.5 141L97.3 169L16 141Z"/>
 <path class="box t-plain" d="M97.3 113L178.5 141L97.3 169L16 141Z"/>
 <text class="label" x="97.3" y="144.9" font-size="13" text-anchor="middle">In the cache?</text>
+<path class="ko ground" d="M83.6 256.3A45.4 7.3 0 0 1 174.4 256.3V310.5A45.4 7.3 0 0 1 83.6 310.5Z"/>
 <path class="box t-plain" d="M83.6 256.3A45.4 7.3 0 0 1 174.4 256.3V310.5A45.4 7.3 0 0 1 83.6 310.5Z"/>
 <path class="box t-plain" d="M83.6 256.3A45.4 7.3 0 0 0 174.4 256.3" style="fill:none"/>
 <text class="label" x="129" y="283.9" font-size="13" text-anchor="middle">Database</text>
 <text class="tag" x="129" y="298.5" font-size="10" text-anchor="middle">POSTGRES</text>
+<rect class="ko ground" x="83.6" y="397.8" width="118.4" height="33" rx="6"/>
 <rect class="box t-plain" x="83.6" y="397.8" width="118.4" height="33" rx="6"/>
 <text class="label" x="142.8" y="418.2" font-size="13" text-anchor="middle">Fill the cache</text>
+<rect class="ko ground" x="64.7" y="494.8" width="78.9" height="33" rx="6"/>
 <rect class="box t-plain" x="64.7" y="494.8" width="78.9" height="33" rx="6"/>
 <text class="label" x="104.2" y="515.2" font-size="13" text-anchor="middle">Answer</text>
+<rect class="ko ground" x="71.2" y="591.8" width="65.8" height="33" rx="16.5"/>
 <rect class="box t-muted" x="71.2" y="591.8" width="65.8" height="33" rx="16.5"/>
 <text class="label" x="104.2" y="612.2" font-size="13" text-anchor="middle">Done</text>
 <rect class="ko" x="51.5" y="349.8" width="28.2" height="16" rx="3"/>

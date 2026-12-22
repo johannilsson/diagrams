@@ -7,14 +7,15 @@ a docs site or a page shows it as an image.
 
 ![Before and after: who calls the payment SDK](examples/before-after.svg)
 
-Four kinds of diagram, each with a layout of its own rather than one general engine:
+Five kinds of diagram, each with a layout of its own rather than one general engine:
 
 | Kind | Draws | Example |
 |---|---|---|
-| `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [request](examples/request.toml), [components](examples/components.toml), [orthogonal](examples/components-orthogonal.toml), [decision](examples/decision.toml), [terminal](examples/terminal.toml), [classes](examples/classes.toml) |
+| `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [request](examples/request.toml), [components](examples/components.toml), [orthogonal](examples/components-orthogonal.toml), [decision](examples/decision.toml), [terminal](examples/terminal.toml), [notes](examples/notes.toml), [classes](examples/classes.toml) |
 | `compare` | two or more flows side by side, each under a title, a line under each | [before-after](examples/before-after.toml) |
 | `line` | stops on one track in order, notes under them, arcs between them | [deploy](examples/deploy.toml) |
 | `stack` | layers from top to bottom | [layers](examples/layers.toml) |
+| `sequence` | participants side by side, and the messages between them in order, with loops and alternatives | [order](examples/order.toml), [payment](examples/payment.toml) |
 
 `flow` with groups and tags makes a component diagram in the spirit of C4: boundaries,
 what each part is, what it does, and what the parts say to each other, without C4's
@@ -37,6 +38,15 @@ is extended or implemented, a filled diamond for the owner, written with the arr
 Mermaid uses (`<|--`, `*--`, `..|>`, `-->`).
 
 ![A class diagram: an editor window controller, its subclasses and its parts](examples/classes.svg)
+
+A note is a remark on a sheet of its own, beside the node it is on.
+
+![An upload service, with a note on its limits and one on its timing](examples/notes.svg)
+
+A `sequence` shows who says what to whom, in order, frames around what repeats or can
+go more than one way, and notes.
+
+![A payment: the shop polls until it is settled or declined](examples/payment.svg)
 
 ## Use
 
@@ -134,10 +144,23 @@ the first `[table]` line: in TOML, every key after one belongs to that table. Th
 forms mix, short entries first. In `compare`, each `[[panel]]` takes `edges = [...]`
 and `[panel.nodes]`, `[panel.groups]`. `examples/components.toml` is written this way.
 
+In `flow` and `compare`, a table among the `edges` is a note on a node:
+
+```toml
+edges = [
+  "client -> cache: GET",
+  { note = "Misses are about 2 %\nof all requests", on = "cache", tone = "accent" },
+]
+```
+
+`tone` is optional. A node takes one note; a second is an error, since both fit on one sheet.
+(A node's own `note` is different: smaller text inside its box.) In a `sequence` a note is
+`over` a lifeline instead; see there.
+
 Unknown keys and values are errors, not ignored, so a typo shows up at once. So are an edge
 to a node that does not exist, an edge from a node to itself, two nodes with one id, a group
 with no nodes, and a key the kind does not draw: `tag` or `direction` on a `stack`, `tone`
-at the top of a `flow`, `end` anywhere but a `line`. The error says which kinds take it.
+at the top of a `flow`, `end` anywhere but a `line`. (A `sequence` does take an edge from a node to itself.) The error says which kinds take it.
 
 ### `flow`
 
@@ -154,6 +177,9 @@ and drawn back. Within a layer, nodes are ordered to keep edges short.
   between them.
 - Groups then close up: each slides whole toward what it is joined to, as far as the
   nodes, labels and boxes that share its layers allow.
+- A note sits right beside its node, below it or, with `direction = "down"`, to its right,
+  tied to it by a dotted line. It goes where its node goes, inside the same group's box, and
+  edges go around it as they go around nodes.
 - Boxes drawn together, in one layer and one group (or both in none), are one size
   along the arrows: a column of them is one width, a row one height. A diamond keeps
   its proportions.
@@ -189,7 +215,7 @@ and drawn back. Within a layer, nodes are ordered to keep edges short.
   so no line meets an outline nearly along it.
 
 These hold for every graph, not only the examples: a test lays out hundreds of random
-graphs, each with both routings, with and without shapes and markers, and checks each of them.
+graphs, each with both routings, with and without shapes, notes and markers, and checks each of them.
 
 ### Markers
 
@@ -276,6 +302,61 @@ end = "ready"              # a label at the end of the track
 The nodes are layers, the first on top, all one width. No edges. `tone` at the top is the
 default for layers that set none.
 
+### `sequence`
+
+The nodes are the participants, from left to right in the order they are listed; they take
+`label`, `tag`, `note`, `tone` and `shape`, as in a `flow`. The edges are the messages, from
+top to bottom in the order they are listed: `->` for a call, `..>` for a reply. A message
+from a node to itself is drawn as a turn beside its lifeline.
+
+```toml
+kind = "sequence"
+title = "The app polls until the job is done or has failed."
+edges = [
+  "app -> api: start the job",
+  { loop = "every 2 s", edges = [
+    "app -> api: status?",
+    { note = "the token lasts an hour", over = "api" },
+    "api -> api: check the token",
+    { alt = [
+      { when = "done", tone = "good", edges = ["api ..> app [good]: the result"] },
+      { when = "failed", tone = "bad", edges = ["api ..> app [bad]: the reason"] },
+    ] },
+  ] },
+  { opt = "the user asked for it", edges = ["app -> api: delete the job"] },
+]
+
+[nodes]
+app = "App"
+api = { label = "API", tag = "service" }
+```
+
+Among the messages in `edges`, a table is a note, or a frame around messages of its own.
+Frames hold frames and notes too:
+
+| Table | For |
+|---|---|
+| `{ loop = "...", edges = [...] }` | steps that repeat; the text says how often or until when |
+| `{ opt = "...", edges = [...] }` | steps that may not happen; the text says when they do |
+| `{ alt = [{ when = "...", edges = [...] }, ...] }` | two or more branches, of which one happens |
+| `{ note = "...", over = "id" }` | a remark on a participant; `over = ["a", "b"]` reaches from the leftmost to the rightmost of several |
+
+A `loop`, an `opt`, each branch of an `alt` and a `note` take a `tone`. This note is a sheet
+of its own at one point in time; the `note` of a node is text in its box. A frame or a branch with no
+messages is an error. Messages can also be written as `[[edge]]`s, which come after everything
+in `edges`; frames and notes cannot.
+
+- Each message has a row of its own. Its label sits above its arrow, between the two
+  lifelines, which move apart until it fits.
+- A frame holds its own messages and no others, and reaches from the first participant in
+  it to the last. The frames in it are inset from its border.
+- A note has a row of its own, between the messages it is written between, and covers the
+  lifelines it is over and no others.
+- A label or a condition sits on no arrow, border or other text. A lifeline stops above a
+  text or a note in its way, and goes on below it.
+
+A test lays out hundreds of random sequences and checks each of these.
+
 ## Tones
 
 A tone says what a mark means. Each has one fixed hue that reads on light and dark
@@ -297,8 +378,17 @@ Use one or two per picture. With every box in a colour, none of them stands out.
 
 - `auto` (default): the SVG has its own light and dark colours and switches with the
   viewer's `prefers-color-scheme`. Use it for SVG files shown as images, as GitHub does.
-- `inherit`: text and lines take the surrounding text colour (`currentColor`), and label
-  backgrounds the page's (`Canvas`). Use it for SVG pasted into an HTML page.
+- `inherit`: text and lines take the surrounding text colour (`currentColor`), and the
+  patches where a label crosses a line are the browser's `Canvas`. Nodes are see-through. Use
+  it for SVG pasted into an HTML page, and give a dark page `color-scheme: dark`, which is
+  what makes `Canvas` dark.
+
+An SVG's styles apply to that SVG alone, so several can be pasted into one page.
+
+In `auto`, nodes, notes, a sequence's frames and the labels on edges are filled with the
+theme's background, so their text reads on a page of any colour. Lines, a `compare`'s titles
+and the names along a `line` stand on the page itself: where it may not match the viewer's
+scheme, set `background = true`.
 
 ## How it works, and its limits
 
@@ -321,7 +411,8 @@ Use one or two per picture. With every box in a colour, none of them stands out.
   every label against every other arc.
 - What it does not do: minimise edge crossings exactly (it uses the usual barycentre
   heuristic, so a dense graph can have crossings a person would avoid), nest groups, or
-  put a node in two groups. Graphviz's `dot` does the same kind of layered layout, far
+  put a node in two groups; in a `sequence`, activation bars, parallel frames, or
+  participants that come and go. Graphviz's `dot` does the same kind of layered layout, far
   more refined; this trades that for a small, readable format and one look.
 
 ## Development

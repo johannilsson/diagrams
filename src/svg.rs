@@ -41,9 +41,22 @@ pub fn block_width(text: &str, size: f64, bold: bool) -> f64 {
     lines(text).iter().map(|l| text_width(l, size, bold)).fold(0.0, f64::max)
 }
 
+/// How far the patch of background behind a text reaches beyond it.
+const PATCH_X: f64 = 4.0;
+const PATCH_Y: f64 = 2.0;
+/// Its corners' radius.
+const PATCH_R: f64 = 3.0;
+/// The class of a ground under text. A `ko` alone also hides a line, in every theme.
+const GROUND: &str = "ko ground";
+
 /// The box `Svg::knockout_text` draws behind `text`: (width, height).
 pub fn knockout_size(text: &str) -> (f64, f64) {
-    (block_width(text, NOTE, false) + 8.0, block_height(text, NOTE) + 4.0)
+    (block_width(text, NOTE, false) + 2.0 * PATCH_X, block_height(text, NOTE) + 2.0 * PATCH_Y)
+}
+
+/// The patch behind a text that takes the box `[x, y, w, h]`.
+fn patch_of([x, y, w, h]: [f64; 4]) -> [f64; 4] {
+    [x - PATCH_X, y - PATCH_Y, w + 2.0 * PATCH_X, h + 2.0 * PATCH_Y]
 }
 
 pub fn block_height(text: &str, size: f64) -> f64 {
@@ -92,7 +105,7 @@ pub fn tone_class(t: Tone) -> &'static str {
 const TONES: [Tone; 6] = [Tone::Plain, Tone::Muted, Tone::Accent, Tone::Good, Tone::Bad, Tone::Warn];
 
 /// The fixed hue of a tone, or None for the ink colour.
-fn hue(t: Tone) -> Option<&'static str> {
+pub fn hue(t: Tone) -> Option<&'static str> {
     match t {
         Tone::Plain | Tone::Muted => None,
         Tone::Accent => Some("#0a5cff"),
@@ -100,6 +113,42 @@ fn hue(t: Tone) -> Option<&'static str> {
         Tone::Bad => Some("#e6261f"),
         Tone::Warn => Some("#e09b00"),
     }
+}
+
+/// The styles that are the same in every theme and no tone's own.
+const STYLES: [&str; 11] = [
+    ".bg{fill:var(--bg)}",
+    "text{fill:var(--ink)}.note,.foot{fill-opacity:.72}.tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.title{font-weight:700}.label{font-weight:600}",
+    ".box{fill:none;stroke:var(--ink);stroke-opacity:.38;stroke-width:1.5}",
+    ".grp{fill:none;stroke:var(--ink);stroke-opacity:.3;stroke-width:2}",
+    ".edge{fill:none;stroke:var(--ink);stroke-opacity:.6;stroke-width:2}",
+    ".ko{fill:var(--bg)}.lbl{fill-opacity:.85}",
+    ".rule{stroke:var(--ink);stroke-opacity:.2;stroke-width:2}",
+    ".stop{fill:var(--bg);stroke-width:7}.track{fill:none;stroke-width:10;stroke-linecap:round}",
+    ".stop.t-plain,.track.t-plain{stroke:var(--ink)}.stop.t-muted,.track.t-muted{stroke:var(--ink);stroke-opacity:.45}",
+    ".head.t-plain,.head.t-muted{fill:var(--ink)}",
+    ".box.t-muted,.grp.t-muted{stroke-dasharray:5 4}.tint{fill:none}",
+];
+
+/// The class on the root of an SVG, which every style and marker name in it starts
+/// with: SVGs pasted into one page share their styles and ids with it and each other.
+/// It names the theme, since that is all the styles of two of them can differ in.
+fn scope(theme: Theme) -> &'static str {
+    match theme {
+        Theme::Auto => "diagrams-auto",
+        Theme::Inherit => "diagrams-inherit",
+    }
+}
+
+/// Style rules, one after another with nothing nested, each held to what is inside
+/// an element of the class `scope`.
+fn scoped(rules: &str, scope: &str) -> String {
+    rules.split_inclusive('}').fold(String::new(), |mut out, rule| {
+        let (selectors, body) = rule.split_once('{').expect("a rule is selectors, then a block");
+        let selectors: Vec<String> = selectors.split(',').map(|one| format!(".{scope} {one}")).collect();
+        let _ = write!(out, "{}{{{body}", selectors.join(","));
+        out
+    })
 }
 
 /// Which end of a path a marker is at.
@@ -118,13 +167,14 @@ struct MarkerUse {
 }
 
 pub struct Svg {
+    theme: Theme,
     body: String,
     used: BTreeSet<MarkerUse>,
 }
 
 impl Svg {
-    pub fn new() -> Svg {
-        Svg { body: String::new(), used: BTreeSet::new() }
+    pub fn new(theme: Theme) -> Svg {
+        Svg { theme, body: String::new(), used: BTreeSet::new() }
     }
 
     pub fn raw(&mut self, s: &str) {
@@ -132,25 +182,64 @@ impl Svg {
         self.body.push('\n');
     }
 
-    /// A box: tinted fill and coloured stroke for a tone, a quiet outline for plain.
-    pub fn rect(&mut self, [x, y, w, h]: [f64; 4], rx: f64, tone: Tone, class: &str) {
+    fn rect(&mut self, class: &str, [x, y, w, h]: [f64; 4], rx: f64) {
+        let _ =
+            writeln!(self.body, r#"<rect class="{class}" x="{}" y="{}" width="{}" height="{}" rx="{}"/>"#, n(x), n(y), n(w), n(h), n(rx));
+    }
+
+    /// A ground in the background colour, under what must read on a page of any colour.
+    /// The `inherit` theme leaves it out: its text has the page's own colour, and
+    /// `Canvas` need not be the colour of the page behind.
+    pub fn ground(&mut self, at: [f64; 4], rx: f64) {
+        self.rect(GROUND, at, rx);
+    }
+
+    /// The ground behind a text that takes the box `[x, y, w, h]`.
+    pub fn patch(&mut self, at: [f64; 4]) {
+        self.ground(patch_of(at), PATCH_R);
+    }
+
+    /// A box on its own ground: tinted fill and coloured stroke for a tone, a quiet outline
+    /// for plain.
+    pub fn filled_box(&mut self, at: [f64; 4], rx: f64, tone: Tone) {
+        self.ground(at, rx);
+        self.rect(&format!("box t-{}", tone_class(tone)), at, rx);
+    }
+
+    /// The border around a group or a frame, with its tone's tint, over what is behind.
+    pub fn border(&mut self, at: [f64; 4], rx: f64, tone: Tone) {
+        self.rect(&format!("grp t-{}", tone_class(tone)), at, rx);
+    }
+
+    /// A tone's tint with no outline, its top and its bottom corners of their own radius.
+    pub fn band(&mut self, [x, y, w, h]: [f64; 4], [top, bottom]: [f64; 2], tone: Tone) {
+        let corner = |r: f64, x: f64, y: f64| format!("A{r} {r} 0 0 1 {} {}", n(x), n(y));
         let _ = writeln!(
             self.body,
-            r#"<rect class="{class} t-{}" x="{}" y="{}" width="{}" height="{}" rx="{}"/>"#,
+            r#"<path class="tint t-{}" d="M{} {}H{}{}V{}{}H{}{}V{}{}Z"/>"#,
             tone_class(tone),
-            n(x),
+            n(x + top),
             n(y),
-            n(w),
-            n(h),
-            n(rx)
+            n(x + w - top),
+            corner(top, x + w, y + top),
+            n(y + h - bottom),
+            corner(bottom, x + w - bottom, y + h),
+            n(x + bottom),
+            corner(bottom, x, y + h - bottom),
+            n(y + top),
+            corner(top, x + top, y)
         );
     }
 
-    /// A node's outline as a path, styled like a box; `filled` false for a line
-    /// drawn over one, such as a cylinder's rim.
-    pub fn outline(&mut self, d: &str, tone: Tone, filled: bool) {
-        let fill = if filled { "" } else { r#" style="fill:none""# };
-        let _ = writeln!(self.body, r#"<path class="box t-{}" d="{d}"{fill}/>"#, tone_class(tone));
+    /// A box of another shape, its outline the closed path `d`, on its own ground like `filled_box`.
+    pub fn filled_shape(&mut self, d: &str, tone: Tone) {
+        let _ = writeln!(self.body, r#"<path class="{GROUND}" d="{d}"/>"#);
+        let _ = writeln!(self.body, r#"<path class="box t-{}" d="{d}"/>"#, tone_class(tone));
+    }
+
+    /// A line drawn over a box in the style of its outline, such as a cylinder's rim.
+    pub fn crease(&mut self, d: &str, tone: Tone) {
+        let _ = writeln!(self.body, r#"<path class="box t-{}" d="{d}" style="fill:none"/>"#, tone_class(tone));
     }
 
     /// Text, one <text> per line, top of the first line at `y`.
@@ -171,24 +260,16 @@ impl Svg {
     /// A label on a line: an opaque box in the background colour behind it.
     pub fn knockout_text(&mut self, cx: f64, cy: f64, s: &str, tone: Tone) {
         let (w, h) = knockout_size(s);
-        let _ = writeln!(
-            self.body,
-            r#"<rect class="ko" x="{}" y="{}" width="{}" height="{}" rx="3"/>"#,
-            n(cx - w / 2.0),
-            n(cy - h / 2.0),
-            n(w),
-            n(h)
-        );
-        self.text(cx, cy - h / 2.0 + 2.0, s, NOTE, "middle", &format!("lbl t-{}", tone_class(tone)));
+        self.rect("ko", [cx - w / 2.0, cy - h / 2.0, w, h], PATCH_R);
+        self.text(cx, cy - h / 2.0 + PATCH_Y, s, NOTE, "middle", &format!("lbl t-{}", tone_class(tone)));
     }
 
     /// A group's title, over the edges that pass under it: a patch of the
     /// background with the group's own tint on it, then the text.
     pub fn group_title(&mut self, x: f64, y: f64, s: &str, tone: Tone) {
-        let w = block_width(s, LABEL, true) + 8.0;
-        let h = block_height(s, LABEL) + 4.0;
-        let r = format!(r#"x="{}" y="{}" width="{}" height="{}" rx="3""#, n(x - 4.0), n(y - 2.0), n(w), n(h));
-        let _ = writeln!(self.body, r#"<rect class="ko" {r}/><rect class="tint t-{}" {r}/>"#, tone_class(tone));
+        let at = [x, y, block_width(s, LABEL, true), block_height(s, LABEL)];
+        self.rect("ko", patch_of(at), PATCH_R);
+        self.rect(&format!("tint t-{}", tone_class(tone)), patch_of(at), PATCH_R);
         self.text(x, y, s, LABEL, "start", "title");
     }
 
@@ -200,61 +281,57 @@ impl Svg {
         for (marker, at, attribute) in [(marks.tail, PathEnd::Start, "marker-start"), (marks.head, PathEnd::End, "marker-end")] {
             if let Some(marker) = marker {
                 let used = MarkerUse { marker, at, tone };
-                let _ = write!(ends, r#" {attribute}="url(#{})""#, used.id());
+                let _ = write!(ends, r#" {attribute}="url(#{})""#, used.id(scope(self.theme)));
                 self.used.insert(used);
             }
         }
         let _ = writeln!(self.body, r#"<path class="edge t-{}" d="{d}"{dash}{ends}/>"#, tone_class(tone));
     }
 
-    pub fn finish(self, w: f64, h: f64, title: &str, theme: Theme, background: bool) -> String {
+    pub fn finish(self, w: f64, h: f64, title: &str, background: bool) -> String {
         let mut s = String::new();
         let (w, h) = (w.ceil(), h.ceil());
+        let scope = scope(self.theme);
         let _ = writeln!(
             s,
-            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="{}" font-family="{FONT}">"#,
+            r#"<svg xmlns="http://www.w3.org/2000/svg" class="{scope}" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="{}" font-family="{FONT}">"#,
             esc(title)
         );
         let _ = writeln!(s, "<title>{}</title>", esc(title));
         s.push_str("<style>\n");
-        s.push_str(match theme {
-            Theme::Auto => "svg{--ink:#16191d;--bg:#ffffff}\n@media (prefers-color-scheme:dark){svg{--ink:#e6e9ee;--bg:#0d1117}}\n",
-            Theme::Inherit => "svg{--ink:currentColor;--bg:Canvas}\n",
-        });
-        s.push_str(".bg{fill:var(--bg)}\n");
-        s.push_str("text{fill:var(--ink)}.note,.foot{fill-opacity:.72}.tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.title{font-weight:700}.label{font-weight:600}\n");
-        s.push_str(".box{fill:none;stroke:var(--ink);stroke-opacity:.38;stroke-width:1.5}\n");
-        s.push_str(".grp{fill:none;stroke:var(--ink);stroke-opacity:.3;stroke-width:2}\n");
-        s.push_str(".edge{fill:none;stroke:var(--ink);stroke-opacity:.6;stroke-width:2}\n");
-        s.push_str(".ko{fill:var(--bg)}.lbl{fill-opacity:.85}\n");
-        s.push_str(".rule{stroke:var(--ink);stroke-opacity:.2;stroke-width:2}\n");
-        s.push_str(".stop{fill:var(--bg);stroke-width:7}.track{fill:none;stroke-width:10;stroke-linecap:round}\n");
-        s.push_str(".stop.t-plain,.track.t-plain{stroke:var(--ink)}.stop.t-muted,.track.t-muted{stroke:var(--ink);stroke-opacity:.45}\n");
-        s.push_str(".head.t-plain,.head.t-muted{fill:var(--ink)}\n");
-        s.push_str(".box.t-muted,.grp.t-muted{stroke-dasharray:5 4}.tint{fill:none}\n");
+        let _ = match self.theme {
+            Theme::Auto => writeln!(
+                s,
+                ".{scope}{{--ink:#16191d;--bg:#ffffff}}\n@media (prefers-color-scheme:dark){{.{scope}{{--ink:#e6e9ee;--bg:#0d1117}}}}"
+            ),
+            Theme::Inherit => writeln!(s, ".{scope}{{--ink:currentColor;--bg:Canvas}}\n{}", scoped(".ko.ground{fill:none}", scope)),
+        };
+        for rules in STYLES {
+            let _ = writeln!(s, "{}", scoped(rules, scope));
+        }
         for t in TONES {
             if let Some(c) = hue(t) {
                 let k = tone_class(t);
-                let _ = writeln!(
-                    s,
+                let rules = format!(
                     ".box.t-{k},.grp.t-{k}{{stroke:{c};stroke-opacity:1;fill:{c};fill-opacity:.13}}.edge.t-{k},.stop.t-{k},.track.t-{k}{{stroke:{c};stroke-opacity:1}}.head.t-{k}{{fill:{c}}}.tint.t-{k}{{fill:{c};fill-opacity:.13}}.lbl.t-{k},.foot.t-{k}{{fill:{c};fill-opacity:1;font-weight:600}}"
                 );
+                let _ = writeln!(s, "{}", scoped(&rules, scope));
             }
         }
         if self.used.iter().any(|u| hollow(u.marker)) {
-            s.push_str(".hollow{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}");
+            let mut rules = String::from(".hollow{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}");
             for t in TONES {
                 if let Some(c) = hue(t) {
-                    let _ = write!(s, ".hollow.t-{}{{stroke:{c}}}", tone_class(t));
+                    let _ = write!(rules, ".hollow.t-{}{{stroke:{c}}}", tone_class(t));
                 }
             }
-            s.push('\n');
+            let _ = writeln!(s, "{}", scoped(&rules, scope));
         }
         s.push_str("</style>\n");
         if !self.used.is_empty() {
             s.push_str("<defs>\n");
             for u in &self.used {
-                let _ = writeln!(s, "{}", u.def());
+                let _ = writeln!(s, "{}", u.def(scope));
             }
             s.push_str("</defs>\n");
         }
@@ -285,25 +362,26 @@ fn hollow(m: Marker) -> bool {
 }
 
 impl MarkerUse {
-    fn id(self) -> String {
+    /// Its name, in an SVG of the class `scope`.
+    fn id(self, scope: &str) -> String {
         let k = match self.marker {
-            Marker::Arrow => "a",
-            Marker::Triangle => "tri",
-            Marker::Diamond => "dia",
-            Marker::FilledDiamond => "fdia",
+            Marker::Arrow => "",
+            Marker::Triangle => "-tri",
+            Marker::Diamond => "-dia",
+            Marker::FilledDiamond => "-fdia",
         };
         let at = match self.at {
             PathEnd::End => "",
             PathEnd::Start => "-s",
         };
-        format!("{k}{at}-{}", tone_class(self.tone))
+        format!("{scope}{k}{at}-{}", tone_class(self.tone))
     }
 
     /// Its definition. A marker's tip meets the box's outline: a path's end stops
     /// 2 short of it, its start is on it. Drawn the other way round at the start,
     /// so it points into the box there too.
-    fn def(self) -> String {
-        let (id, k) = (self.id(), tone_class(self.tone));
+    fn def(self, scope: &str) -> String {
+        let (id, k) = (self.id(scope), tone_class(self.tone));
         if self.marker == Marker::Arrow {
             // In tenths of its own size, which grows with the line's width.
             let ref_x = if self.at == PathEnd::Start { 10 } else { 9 };
@@ -339,7 +417,7 @@ mod tests {
     fn every_marker_is_a_closed_path_of_points() {
         for marker in [Marker::Arrow, Marker::Triangle, Marker::Diamond, Marker::FilledDiamond] {
             for at in [PathEnd::Start, PathEnd::End] {
-                let def = MarkerUse { marker, at, tone: Tone::Plain }.def();
+                let def = MarkerUse { marker, at, tone: Tone::Plain }.def("s");
                 let d = def.split(" d=\"").nth(1).and_then(|r| r.split('"').next()).expect("a path");
                 // Each command is one point: two numbers, a space between them.
                 let points: Vec<&str> = d.trim_end_matches('z').split(['M', 'L']).filter(|p| !p.is_empty()).collect();
