@@ -1,40 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1592 454" width="1592" height="454" role="img" aria-label="An online shop&apos;s components: the storefront hands checkout to a service of its own; every call to a partner goes through the API gateway, and fulfilment ships the goods." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 1592 454" width="1592" height="454" role="img" aria-label="An online shop&apos;s components: the storefront hands checkout to a service of its own; every call to a partner goes through the API gateway, and fulfilment ships the goods." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
 <title>An online shop&apos;s components: the storefront hands checkout to a service of its own; every call to a partner goes through the API gateway, and fulfilment ships the goods.</title>
 <style>
-svg{--ink:#16191d;--bg:#ffffff}
-@media (prefers-color-scheme:dark){svg{--ink:#e6e9ee;--bg:#0d1117}}
-.bg{fill:var(--bg)}
-text{fill:var(--ink)}.note,.foot{fill-opacity:.72}.tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.title{font-weight:700}.label{font-weight:600}
-.box{fill:none;stroke:var(--ink);stroke-opacity:.38;stroke-width:1.5}
-.grp{fill:none;stroke:var(--ink);stroke-opacity:.3;stroke-width:2}
-.edge{fill:none;stroke:var(--ink);stroke-opacity:.6;stroke-width:2}
-.ko{fill:var(--bg)}.lbl{fill-opacity:.85}
-.rule{stroke:var(--ink);stroke-opacity:.2;stroke-width:2}
-.stop{fill:var(--bg);stroke-width:7}.track{fill:none;stroke-width:10;stroke-linecap:round}
-.stop.t-plain,.track.t-plain{stroke:var(--ink)}.stop.t-muted,.track.t-muted{stroke:var(--ink);stroke-opacity:.45}
-.head.t-plain,.head.t-muted{fill:var(--ink)}
-.box.t-muted,.grp.t-muted{stroke-dasharray:5 4}.tint{fill:none}
-.box.t-accent,.grp.t-accent{stroke:#0a5cff;stroke-opacity:1;fill:#0a5cff;fill-opacity:.13}.edge.t-accent,.stop.t-accent,.track.t-accent{stroke:#0a5cff;stroke-opacity:1}.head.t-accent{fill:#0a5cff}.tint.t-accent{fill:#0a5cff;fill-opacity:.13}.lbl.t-accent,.foot.t-accent{fill:#0a5cff;fill-opacity:1;font-weight:600}
-.box.t-good,.grp.t-good{stroke:#00a05a;stroke-opacity:1;fill:#00a05a;fill-opacity:.13}.edge.t-good,.stop.t-good,.track.t-good{stroke:#00a05a;stroke-opacity:1}.head.t-good{fill:#00a05a}.tint.t-good{fill:#00a05a;fill-opacity:.13}.lbl.t-good,.foot.t-good{fill:#00a05a;fill-opacity:1;font-weight:600}
-.box.t-bad,.grp.t-bad{stroke:#e6261f;stroke-opacity:1;fill:#e6261f;fill-opacity:.13}.edge.t-bad,.stop.t-bad,.track.t-bad{stroke:#e6261f;stroke-opacity:1}.head.t-bad{fill:#e6261f}.tint.t-bad{fill:#e6261f;fill-opacity:.13}.lbl.t-bad,.foot.t-bad{fill:#e6261f;fill-opacity:1;font-weight:600}
-.box.t-warn,.grp.t-warn{stroke:#e09b00;stroke-opacity:1;fill:#e09b00;fill-opacity:.13}.edge.t-warn,.stop.t-warn,.track.t-warn{stroke:#e09b00;stroke-opacity:1}.head.t-warn{fill:#e09b00}.tint.t-warn{fill:#e09b00;fill-opacity:.13}.lbl.t-warn,.foot.t-warn{fill:#e09b00;fill-opacity:1;font-weight:600}
+.diagrams-auto{--ink:#16191d;--bg:#ffffff}
+@media (prefers-color-scheme:dark){.diagrams-auto{--ink:#e6e9ee;--bg:#0d1117}}
+.diagrams-auto .bg{fill:var(--bg)}
+.diagrams-auto text{fill:var(--ink)}.diagrams-auto .note,.diagrams-auto .foot{fill-opacity:.72}.diagrams-auto .tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.diagrams-auto .title{font-weight:700}.diagrams-auto .label{font-weight:600}
+.diagrams-auto .box{fill:none;stroke:var(--ink);stroke-opacity:.38;stroke-width:1.5}
+.diagrams-auto .grp{fill:none;stroke:var(--ink);stroke-opacity:.3;stroke-width:2}
+.diagrams-auto .edge{fill:none;stroke:var(--ink);stroke-opacity:.6;stroke-width:2}
+.diagrams-auto .ko{fill:var(--bg)}.diagrams-auto .lbl{fill-opacity:.85}
+.diagrams-auto .rule{stroke:var(--ink);stroke-opacity:.2;stroke-width:2}
+.diagrams-auto .stop{fill:var(--bg);stroke-width:7}.diagrams-auto .track{fill:none;stroke-width:10;stroke-linecap:round}
+.diagrams-auto .stop.t-plain,.diagrams-auto .track.t-plain{stroke:var(--ink)}.diagrams-auto .stop.t-muted,.diagrams-auto .track.t-muted{stroke:var(--ink);stroke-opacity:.45}
+.diagrams-auto .head.t-plain,.diagrams-auto .head.t-muted{fill:var(--ink)}
+.diagrams-auto .box.t-muted,.diagrams-auto .grp.t-muted{stroke-dasharray:5 4}.diagrams-auto .tint{fill:none}
+.diagrams-auto .box.t-accent,.diagrams-auto .grp.t-accent{stroke:#0a5cff;stroke-opacity:1;fill:#0a5cff;fill-opacity:.13}.diagrams-auto .edge.t-accent,.diagrams-auto .stop.t-accent,.diagrams-auto .track.t-accent{stroke:#0a5cff;stroke-opacity:1}.diagrams-auto .head.t-accent{fill:#0a5cff}.diagrams-auto .tint.t-accent{fill:#0a5cff;fill-opacity:.13}.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:#0a5cff;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-good,.diagrams-auto .grp.t-good{stroke:#00a05a;stroke-opacity:1;fill:#00a05a;fill-opacity:.13}.diagrams-auto .edge.t-good,.diagrams-auto .stop.t-good,.diagrams-auto .track.t-good{stroke:#00a05a;stroke-opacity:1}.diagrams-auto .head.t-good{fill:#00a05a}.diagrams-auto .tint.t-good{fill:#00a05a;fill-opacity:.13}.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:#00a05a;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-bad,.diagrams-auto .grp.t-bad{stroke:#e6261f;stroke-opacity:1;fill:#e6261f;fill-opacity:.13}.diagrams-auto .edge.t-bad,.diagrams-auto .stop.t-bad,.diagrams-auto .track.t-bad{stroke:#e6261f;stroke-opacity:1}.diagrams-auto .head.t-bad{fill:#e6261f}.diagrams-auto .tint.t-bad{fill:#e6261f;fill-opacity:.13}.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:#e6261f;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-warn,.diagrams-auto .grp.t-warn{stroke:#e09b00;stroke-opacity:1;fill:#e09b00;fill-opacity:.13}.diagrams-auto .edge.t-warn,.diagrams-auto .stop.t-warn,.diagrams-auto .track.t-warn{stroke:#e09b00;stroke-opacity:1}.diagrams-auto .head.t-warn{fill:#e09b00}.diagrams-auto .tint.t-warn{fill:#e09b00;fill-opacity:.13}.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:#e09b00;fill-opacity:1;font-weight:600}
 </style>
 <defs>
-<marker id="a-plain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-plain" d="M0 0L10 5L0 10z"/></marker>
-<marker id="a-good" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-good" d="M0 0L10 5L0 10z"/></marker>
+<marker id="diagrams-auto-plain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-plain" d="M0 0L10 5L0 10z"/></marker>
+<marker id="diagrams-auto-good" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-good" d="M0 0L10 5L0 10z"/></marker>
 </defs>
 <rect class="grp t-plain" x="246.1" y="77" width="1048.4" height="187.5" rx="10"/>
 <rect class="grp t-accent" x="552.6" y="308.5" width="438.8" height="129" rx="10"/>
-<path class="edge t-plain" d="M136.9 153.5 C140.2 153.5 143.5 153.5 146.9 153.5 C163.7 153.5 180.6 153.5 197.5 153.5 C213.7 153.5 229.9 153.5 246.1 153.5 C249.4 153.5 252.7 153.5 256.1 153.5" marker-end="url(#a-plain)"/>
-<path class="edge t-plain" d="M375.4 122.7 C378.7 122.7 382 122.7 385.4 122.7 C413.8 122.7 442.1 153.5 470.5 153.5 C495 153.5 519.4 153.5 543.9 153.5 C547.2 153.5 550.5 153.5 553.9 153.5" marker-end="url(#a-plain)"/>
-<path class="edge t-plain" d="M375.4 184.3 C378.7 184.3 382 184.3 385.4 184.3 C413.8 184.3 442.1 252.4 470.5 286.5 C497.9 319.3 525.3 385 552.6 385 C556 385 559.3 385 562.6 385" marker-end="url(#a-plain)"/>
-<path class="edge t-plain" d="M672.9 128.8 C676.2 128.8 679.6 128.8 682.9 128.8 C710.2 128.8 737.6 153.5 764.9 153.5 C793.3 153.5 821.7 122.7 850.1 122.7 C853.5 122.7 856.8 122.7 860.1 122.7" marker-end="url(#a-plain)"/>
-<path class="edge t-plain" d="M672.9 178.2 C676.2 178.2 679.6 178.2 682.9 178.2 C710.2 178.2 737.6 178.7 764.9 179.5 C797.3 180.5 829.7 212 862.1 212 C902.7 212 943.3 212 984 212 C1014.7 212 1045.4 212 1076 212 C1104.1 212 1132.2 181.2 1160.3 181.2 C1167.3 181.2 1174.2 181.2 1181.2 181.2" stroke-dasharray="6 5" marker-end="url(#a-plain)"/>
-<path class="edge t-good" d="M664.1 354.2 C667.5 354.2 670.8 354.2 674.1 354.2 C704.4 354.2 734.7 314.3 764.9 286.5 C793.3 260.4 821.7 184.3 850.1 184.3 C853.5 184.3 856.8 184.3 860.1 184.3" marker-end="url(#a-good)"/>
-<path class="edge t-good" d="M984 153.5 C987.3 153.5 990.6 153.5 994 153.5 C1021.3 153.5 1048.7 65 1076 55 C1100.1 46.2 1124.2 39.5 1148.3 39.5 C1151.6 39.5 1155 39.5 1158.3 39.5" marker-end="url(#a-good)"/>
-<path class="edge t-plain" d="M664.1 415.8 C667.5 415.8 670.8 415.8 674.1 415.8 C704.4 415.8 734.7 389.3 764.9 385 C794.8 380.8 824.7 377 854.6 377 C857.9 377 861.3 377 864.6 377" marker-end="url(#a-plain)"/>
-<path class="edge t-plain" d="M979.5 377 C982.8 377 986.1 377 989.5 377 C1018.3 377 1047.2 316.1 1076 294.5 C1104.1 273.5 1132.2 242.8 1160.3 242.8 C1167.3 242.8 1174.2 242.8 1181.2 242.8" marker-end="url(#a-plain)"/>
-<path class="edge t-plain" d="M1282.5 212 C1290.1 212 1297.8 212 1305.4 212 C1332.1 212 1358.8 212 1385.4 212 C1408.1 212 1430.8 212 1453.5 212 C1456.8 212 1460.2 212 1463.5 212" marker-end="url(#a-plain)"/>
+<path class="edge t-plain" d="M136.9 153.5 C140.2 153.5 143.5 153.5 146.9 153.5 C163.7 153.5 180.6 153.5 197.5 153.5 C213.7 153.5 229.9 153.5 246.1 153.5 C249.4 153.5 252.7 153.5 256.1 153.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M375.4 122.7 C378.7 122.7 382 122.7 385.4 122.7 C413.8 122.7 442.1 153.5 470.5 153.5 C495 153.5 519.4 153.5 543.9 153.5 C547.2 153.5 550.5 153.5 553.9 153.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M375.4 184.3 C378.7 184.3 382 184.3 385.4 184.3 C413.8 184.3 442.1 252.4 470.5 286.5 C497.9 319.3 525.3 385 552.6 385 C556 385 559.3 385 562.6 385" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M672.9 128.8 C676.2 128.8 679.6 128.8 682.9 128.8 C710.2 128.8 737.6 153.5 764.9 153.5 C793.3 153.5 821.7 122.7 850.1 122.7 C853.5 122.7 856.8 122.7 860.1 122.7" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M672.9 178.2 C676.2 178.2 679.6 178.2 682.9 178.2 C710.2 178.2 737.6 178.7 764.9 179.5 C797.3 180.5 829.7 212 862.1 212 C902.7 212 943.3 212 984 212 C1014.7 212 1045.4 212 1076 212 C1104.1 212 1132.2 181.2 1160.3 181.2 C1167.3 181.2 1174.2 181.2 1181.2 181.2" stroke-dasharray="6 5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-good" d="M664.1 354.2 C667.5 354.2 670.8 354.2 674.1 354.2 C704.4 354.2 734.7 314.3 764.9 286.5 C793.3 260.4 821.7 184.3 850.1 184.3 C853.5 184.3 856.8 184.3 860.1 184.3" marker-end="url(#diagrams-auto-good)"/>
+<path class="edge t-good" d="M984 153.5 C987.3 153.5 990.6 153.5 994 153.5 C1021.3 153.5 1048.7 65 1076 55 C1100.1 46.2 1124.2 39.5 1148.3 39.5 C1151.6 39.5 1155 39.5 1158.3 39.5" marker-end="url(#diagrams-auto-good)"/>
+<path class="edge t-plain" d="M664.1 415.8 C667.5 415.8 670.8 415.8 674.1 415.8 C704.4 415.8 734.7 389.3 764.9 385 C794.8 380.8 824.7 377 854.6 377 C857.9 377 861.3 377 864.6 377" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M979.5 377 C982.8 377 986.1 377 989.5 377 C1018.3 377 1047.2 316.1 1076 294.5 C1104.1 273.5 1132.2 242.8 1160.3 242.8 C1167.3 242.8 1174.2 242.8 1181.2 242.8" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M1282.5 212 C1290.1 212 1297.8 212 1305.4 212 C1332.1 212 1358.8 212 1385.4 212 C1408.1 212 1430.8 212 1453.5 212 C1456.8 212 1460.2 212 1463.5 212" marker-end="url(#diagrams-auto-plain)"/>
 <rect class="ko ground" x="16" y="113" width="120.9" height="81" rx="6"/>
 <rect class="box t-muted" x="16" y="113" width="120.9" height="81" rx="6"/>
 <text class="label" x="76.4" y="133.4" font-size="13" text-anchor="middle">Customer</text>

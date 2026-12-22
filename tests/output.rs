@@ -170,6 +170,35 @@ fn the_inherit_theme_follows_the_page_and_auto_has_its_own_dark_colours() {
     assert!(bg.contains(r#"<rect class="bg""#) && !auto.contains(r#"<rect class="bg""#));
 }
 
+/// Pasted into one page, SVGs share their styles and ids with it and with each other.
+#[test]
+fn nothing_an_svg_brings_reaches_the_page_around_it() {
+    for (theme, other) in [("auto", "inherit"), ("inherit", "auto")] {
+        let source = format!(
+            "kind = \"flow\"\ntitle = \"t\"\ntheme = \"{theme}\"\nbackground = true\nedges = [\"a -> b [good]\", \"a -> c\"]\n[nodes]\na = \"A\"\nb = \"B\"\nc = \"C\"\n"
+        );
+        let svg = diagrams::render(&source).unwrap();
+        let doc = roxmltree::Document::parse(&svg).unwrap();
+        let scope = doc.root_element().attribute("class").expect("the root has a class to hold the styles to");
+        assert!(scope.starts_with("diagrams-") && !diagrams::render(&source.replace(theme, other)).unwrap().contains(scope));
+        let css = doc.descendants().find(|n| n.has_tag_name("style")).and_then(|n| n.text()).unwrap();
+        let css = css.replace("@media (prefers-color-scheme:dark){", "");
+        let selectors: Vec<&str> = css
+            .split('}')
+            .filter_map(|rule| rule.split('{').next())
+            .flat_map(|s| s.split(','))
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .collect();
+        assert!(selectors.len() > 40, "{selectors:?}");
+        for s in selectors {
+            assert_eq!(s.split(' ').next(), Some(&*format!(".{scope}")), "{s:?} styles the page around the SVG");
+        }
+        let ids: Vec<&str> = doc.descendants().filter_map(|n| n.attribute("id")).collect();
+        assert_eq!(ids, [format!("{scope}-plain"), format!("{scope}-good")]);
+    }
+}
+
 /// Whether something opaque in the background colour, drawn before the text, takes
 /// the point its anchor and baseline name.
 fn stands_on_ground(doc: &roxmltree::Document, text: roxmltree::Node) -> bool {

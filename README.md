@@ -329,6 +329,8 @@ Use one or two per picture. With every box in a colour, none of them stands out.
   it for SVG pasted into an HTML page, and give a dark page `color-scheme: dark`, which is
   what makes `Canvas` dark.
 
+An SVG's styles apply to that SVG alone, so several can be pasted into one page.
+
 In `auto`, nodes, notes, a sequence's frames and the labels on edges are filled with the
 theme's background, so their text reads on a page of any colour. Lines, a `compare`'s titles
 and the names along a `line` stand on the page itself: where it may not match the viewer's
