@@ -123,14 +123,56 @@ pub fn hue(t: Tone) -> Option<&'static str> {
     }
 }
 
+/// The styles that are the same in every theme and no tone's own.
+const STYLES: [&str; 11] = [
+    ".bg{fill:var(--bg)}",
+    "text{fill:var(--ink)}.note,.foot{fill-opacity:.72}.tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.title{font-weight:700}.label{font-weight:600}",
+    ".box{fill:none;stroke:var(--ink);stroke-opacity:.38;stroke-width:1.5}",
+    ".grp{fill:none;stroke:var(--ink);stroke-opacity:.3;stroke-width:2}",
+    ".edge{fill:none;stroke:var(--ink);stroke-opacity:.6;stroke-width:2}",
+    ".ko{fill:var(--bg)}.lbl{fill-opacity:.85}",
+    ".rule{stroke:var(--ink);stroke-opacity:.2;stroke-width:2}",
+    ".stop{fill:var(--bg);stroke-width:7}.track{fill:none;stroke-width:10;stroke-linecap:round}",
+    ".stop.t-plain,.track.t-plain{stroke:var(--ink)}.stop.t-muted,.track.t-muted{stroke:var(--ink);stroke-opacity:.45}",
+    ".head.t-plain,.head.t-muted{fill:var(--ink)}",
+    ".box.t-muted,.grp.t-muted{stroke-dasharray:5 4}.tint{fill:none}",
+];
+
+/// The class on the root of an SVG, which every style and marker name in it starts
+/// with: SVGs pasted into one page share their styles and ids with it and each other.
+/// It names the theme, since that is all the styles of two of them can differ in.
+fn scope(theme: Theme) -> &'static str {
+    match theme {
+        Theme::Auto => "diagrams-auto",
+        Theme::Inherit => "diagrams-inherit",
+    }
+}
+
+/// Style rules, one after another with nothing nested, each held to what is inside
+/// an element of the class `scope`.
+fn scoped(rules: &str, scope: &str) -> String {
+    rules.split_inclusive('}').fold(String::new(), |mut out, rule| {
+        let (selectors, body) = rule.split_once('{').expect("a rule is selectors, then a block");
+        let selectors: Vec<String> = selectors.split(',').map(|one| format!(".{scope} {one}")).collect();
+        let _ = write!(out, "{}{{{body}", selectors.join(","));
+        out
+    })
+}
+
 pub struct Svg {
+    theme: Theme,
     body: String,
     used: [bool; 6],
 }
 
 impl Svg {
-    pub fn new() -> Svg {
-        Svg { body: String::new(), used: [false; 6] }
+    pub fn new(theme: Theme) -> Svg {
+        Svg { theme, body: String::new(), used: [false; 6] }
+    }
+
+    /// The name of the arrowhead of a tone.
+    fn marker(&self, t: Tone) -> String {
+        format!("{}-{}", scope(self.theme), tone_class(t))
     }
 
     fn mark(&mut self, t: Tone) {
@@ -237,42 +279,38 @@ impl Svg {
     pub fn arrow(&mut self, d: &str, tone: Tone, style: LineStyle, head: bool) {
         self.mark(tone);
         let dash = if style == LineStyle::Dashed { r#" stroke-dasharray="6 5""# } else { "" };
-        let end = if head { format!(r#" marker-end="url(#a-{})""#, tone_class(tone)) } else { String::new() };
+        let end = if head { format!(r#" marker-end="url(#{})""#, self.marker(tone)) } else { String::new() };
         let _ = writeln!(self.body, r#"<path class="edge t-{}" d="{d}"{dash}{end}/>"#, tone_class(tone));
     }
 
-    pub fn finish(self, w: f64, h: f64, title: &str, theme: Theme, background: bool) -> String {
+    pub fn finish(self, w: f64, h: f64, title: &str, background: bool) -> String {
         let mut s = String::new();
         let (w, h) = (w.ceil(), h.ceil());
+        let scope = scope(self.theme);
         let _ = writeln!(
             s,
-            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="{}" font-family="{FONT}">"#,
+            r#"<svg xmlns="http://www.w3.org/2000/svg" class="{scope}" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="{}" font-family="{FONT}">"#,
             esc(title)
         );
         let _ = writeln!(s, "<title>{}</title>", esc(title));
         s.push_str("<style>\n");
-        s.push_str(match theme {
-            Theme::Auto => "svg{--ink:#16191d;--bg:#ffffff}\n@media (prefers-color-scheme:dark){svg{--ink:#e6e9ee;--bg:#0d1117}}\n",
-            Theme::Inherit => "svg{--ink:currentColor;--bg:Canvas}\n.ko.ground{fill:none}\n",
-        });
-        s.push_str(".bg{fill:var(--bg)}\n");
-        s.push_str("text{fill:var(--ink)}.note,.foot{fill-opacity:.72}.tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.title{font-weight:700}.label{font-weight:600}\n");
-        s.push_str(".box{fill:none;stroke:var(--ink);stroke-opacity:.38;stroke-width:1.5}\n");
-        s.push_str(".grp{fill:none;stroke:var(--ink);stroke-opacity:.3;stroke-width:2}\n");
-        s.push_str(".edge{fill:none;stroke:var(--ink);stroke-opacity:.6;stroke-width:2}\n");
-        s.push_str(".ko{fill:var(--bg)}.lbl{fill-opacity:.85}\n");
-        s.push_str(".rule{stroke:var(--ink);stroke-opacity:.2;stroke-width:2}\n");
-        s.push_str(".stop{fill:var(--bg);stroke-width:7}.track{fill:none;stroke-width:10;stroke-linecap:round}\n");
-        s.push_str(".stop.t-plain,.track.t-plain{stroke:var(--ink)}.stop.t-muted,.track.t-muted{stroke:var(--ink);stroke-opacity:.45}\n");
-        s.push_str(".head.t-plain,.head.t-muted{fill:var(--ink)}\n");
-        s.push_str(".box.t-muted,.grp.t-muted{stroke-dasharray:5 4}.tint{fill:none}\n");
+        let _ = match self.theme {
+            Theme::Auto => writeln!(
+                s,
+                ".{scope}{{--ink:#16191d;--bg:#ffffff}}\n@media (prefers-color-scheme:dark){{.{scope}{{--ink:#e6e9ee;--bg:#0d1117}}}}"
+            ),
+            Theme::Inherit => writeln!(s, ".{scope}{{--ink:currentColor;--bg:Canvas}}\n{}", scoped(".ko.ground{fill:none}", scope)),
+        };
+        for rules in STYLES {
+            let _ = writeln!(s, "{}", scoped(rules, scope));
+        }
         for t in TONES {
             if let Some(c) = hue(t) {
                 let k = tone_class(t);
-                let _ = writeln!(
-                    s,
+                let rules = format!(
                     ".box.t-{k},.grp.t-{k}{{stroke:{c};stroke-opacity:1;fill:{c};fill-opacity:.13}}.edge.t-{k},.stop.t-{k},.track.t-{k}{{stroke:{c};stroke-opacity:1}}.head.t-{k}{{fill:{c}}}.tint.t-{k}{{fill:{c};fill-opacity:.13}}.lbl.t-{k},.foot.t-{k}{{fill:{c};fill-opacity:1;font-weight:600}}"
                 );
+                let _ = writeln!(s, "{}", scoped(&rules, scope));
             }
         }
         s.push_str("</style>\n");
@@ -282,7 +320,8 @@ impl Svg {
                 if self.used[i] {
                     let _ = writeln!(
                         s,
-                        r#"<marker id="a-{k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-{k}" d="M0 0L10 5L0 10z"/></marker>"#,
+                        r#"<marker id="{id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-{k}" d="M0 0L10 5L0 10z"/></marker>"#,
+                        id = self.marker(*t),
                         k = tone_class(*t)
                     );
                 }

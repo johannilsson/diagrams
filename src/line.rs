@@ -282,9 +282,9 @@ mod tests {
     #[test]
     fn labels_are_drawn_over_every_arc() {
         let src = "kind = \"line\"\ntitle = \"t\"\nedges = [\"a -> c: over\", \"b -> d: across\"]\n[nodes]\na = \"A\"\nb = \"B\"\nc = \"C\"\nd = \"D\"\n";
-        let mut s = Svg::new();
+        let mut s = Svg::new(crate::model::Theme::Auto);
         layout(&parse(src).unwrap().into_line()).draw(&mut s, 0.0, 0.0);
-        let svg = s.finish(1.0, 1.0, "t", crate::model::Theme::Auto, false);
+        let svg = s.finish(1.0, 1.0, "t", false);
         let (last_arc, first_label) = (svg.rfind("class=\"edge").unwrap(), svg.find("class=\"ko\"").unwrap());
         assert!(first_label > last_arc, "a label is drawn under an arc");
     }
