@@ -200,11 +200,14 @@ fn toward(segs: &[(usize, usize)], cross: &[f64], size: &[(f64, f64)], v: usize)
     (n > 0).then(|| sum / n as f64)
 }
 
-/// The middle value; of an even count, the mean of the two in the middle.
-fn median(mut v: Vec<f64>) -> f64 {
+/// The shift that balances a block's pulls: the middle one; of an even count,
+/// the least shift between the two in the middle, every one of which balances
+/// them as well. Their mean instead would move a block that is already balanced,
+/// whatever pulls it next would follow, and the layout would drift for good.
+fn balance(mut v: Vec<f64>) -> f64 {
     v.sort_by(f64::total_cmp);
     let n = v.len();
-    if n % 2 == 1 { v[n / 2] } else { (v[n / 2 - 1] + v[n / 2]) / 2.0 }
+    if n % 2 == 1 { v[n / 2] } else { 0.0f64.clamp(v[n / 2 - 1], v[n / 2]) }
 }
 
 fn label_size(s: &str) -> (f64, f64) {
@@ -520,7 +523,7 @@ fn layout_with(g: &Graph, extra: &[f64]) -> Result<(Laid, Vec<f64>), String> {
                     let block = &row[j..=k];
                     let pulls: Vec<f64> = block.iter().filter_map(|&v| toward(&segs, &cross, &size, v).map(|c| c - size[v].1 / 2.0 - cross[v])).collect();
                     if !pulls.is_empty() {
-                        let want = median(pulls);
+                        let want = balance(pulls);
                         let mut least = if j > 0 { cross[row[j - 1]] + size[row[j - 1]].1 + GAP_CROSS - cross[row[j]] } else { f64::NEG_INFINITY };
                         let mut most = if k + 1 < row.len() { cross[row[k + 1]] - GAP_CROSS - size[row[k]].1 - cross[row[k]] } else { f64::INFINITY };
                         for &(lo, hi, l0, l1) in &spans {
