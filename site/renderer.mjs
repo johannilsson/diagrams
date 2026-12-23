@@ -1,6 +1,6 @@
 // The renderer, compiled to WebAssembly from web/src/lib.rs: the same code as the CLI.
 
-// From the bytes of diagrams.wasm to a function that takes a TOML source and gives
+// From the bytes of diagrams.wasm to a function that takes a source and gives
 // { svg } or, when the source is wrong, { error, line }: the line is counted from 1, and null
 // when the error is about no one place.
 export async function load(bytes) {

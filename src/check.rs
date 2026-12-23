@@ -1,11 +1,11 @@
-//! A diagram as its source has it, whatever form that is written in, and every check
+//! A diagram as its source has it, and every check
 //! that makes it a `model::Diagram`. Every id keeps where it is in the source, so an
 //! error points at the place that is wrong.
 
 use crate::error::Error;
 use crate::model::{
-    Aside, Body, Branch, Diagram, Direction, Edge, Face, Frame, Graph, Group, Line, LineStyle, Link, Message, Node, Panel, Remark, Routing,
-    Sequence, Stack, Step, Stop, Theme, Tone,
+    Aside, Body, Branch, Diagram, Direction, Edge, Face, Frame, Graph, Group, Line, Link, Message, Node, Panel, Remark, Routing, Sequence,
+    Stack, Step, Stop, Theme, Tone,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
@@ -23,8 +23,8 @@ pub struct NodeAt<T> {
     pub node: T,
     pub id: String,
     pub span: Span,
-    /// The group it names, and where.
-    pub group: Option<Placed<String>>,
+    /// The group it is in.
+    pub group: Option<String>,
 }
 
 pub struct EdgeAt {
@@ -109,26 +109,6 @@ pub struct Written {
     pub parts: Parts,
 }
 
-/// `s` without the white space around it, and where what is left is, when `s`
-/// starts at `at`.
-pub fn trimmed(s: &str, at: usize) -> (&str, Span) {
-    let start = at + (s.len() - s.trim_start().len());
-    let t = s.trim();
-    (t, start..start + t.len())
-}
-
-/// The arrow in an edge.
-pub struct Arrow {
-    pub at: Span,
-    pub style: LineStyle,
-}
-
-/// Where the arrow of the edge `s` is, if `s` is one.
-pub fn arrow(s: &str) -> Option<Arrow> {
-    let found = |arrow: &str, style| s.find(arrow).map(|i| Arrow { at: i..i + arrow.len(), style });
-    found("..>", LineStyle::Dashed).or_else(|| found("->", LineStyle::Solid))
-}
-
 /// The diagram `written` in `src` is, or what is wrong with it.
 pub fn diagram(src: &str, written: Written) -> Result<Diagram, Error> {
     let Written { title, theme, background, parts } = written;
@@ -191,15 +171,8 @@ impl Checker<'_> {
                 return Err(self.err(g.id.clone(), format!("two groups have the id {:?}", g.group.id)));
             }
         }
-        for n in nodes {
-            if let Some(g) = &n.group
-                && !declared.contains(g.value.as_str())
-            {
-                return Err(self.err(g.span.clone(), format!("node {:?} is in group {:?}, which no [[group]] declares", n.id, g.value)));
-            }
-        }
         for g in groups {
-            if !nodes.iter().any(|n| n.group.as_ref().is_some_and(|ng| ng.value == g.group.id)) {
+            if !nodes.iter().any(|n| n.group.as_ref() == Some(&g.group.id)) {
                 return Err(self.err(g.id.clone(), format!("group {:?} has no nodes", g.group.id)));
             }
         }
@@ -320,7 +293,7 @@ impl Checker<'_> {
                     place.ok_or_else(|| self.err(id.span, format!("a note is over {:?}: no node has that id", id.value)))
                 });
                 let over = over.collect::<Result<BTreeSet<usize>, _>>()?;
-                let (from, to) = over.first().zip(over.last()).expect("both readers give a note at least one participant");
+                let (from, to) = over.first().zip(over.last()).expect("the reader gives a note at least one participant");
                 Step::Remark(Remark { text: self.note(text)?, from: *from, to: *to, tone })
             }
         })

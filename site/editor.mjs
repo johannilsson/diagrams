@@ -166,8 +166,7 @@ function onSave(id, name, type, text) {
 onCopy("copy-link", async () => { await save(); return location.href; });
 onCopy("copy-source", () => source.value);
 onCopy("copy-svg", () => svg);
-// An older link can hold TOML, which draws here too.
-onSave("save-source", () => isToml(source.value) ? "untitled.toml" : "untitled.diagram", "text/plain", () => source.value);
+onSave("save-source", () => "untitled.diagram", "text/plain", () => source.value);
 onSave("save-svg", () => "diagram.svg", "image/svg+xml", () => svg);
 
 await restore();

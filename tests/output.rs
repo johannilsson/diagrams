@@ -35,17 +35,6 @@ fn each_committed_example_svg_is_what_its_source_renders() {
     }
 }
 
-/// `tests/toml` holds each example written in TOML.
-#[test]
-fn each_example_draws_the_same_from_toml() {
-    for src in examples() {
-        let name = src.file_stem().unwrap().to_str().unwrap();
-        let toml = std::fs::read_to_string(format!("{}/tests/toml/{name}.toml", env!("CARGO_MANIFEST_DIR"))).unwrap();
-        let text = std::fs::read_to_string(&src).unwrap();
-        assert!(diagrams::render(&toml).unwrap() == diagrams::render(&text).unwrap(), "{name} differs from its TOML");
-    }
-}
-
 #[test]
 fn rendering_is_deterministic() {
     for src in examples() {
@@ -112,12 +101,9 @@ fn everything_drawn_is_inside_the_picture() {
 #[test]
 fn text_from_the_source_is_never_markup() {
     let evil = r#"</text><script>alert(1)</script><text x="0" y="0"> & "quotes" 'too'"#;
-    let toml_str = evil.replace('\\', "\\\\").replace('"', "\\\"");
     for kind in ["flow", "line", "stack", "sequence"] {
-        let edge = if kind == "stack" { String::new() } else { format!("[[edge]]\nfrom = \"a\"\nto = \"b\"\nlabel = \"{toml_str}\"\n") };
-        let src = format!(
-            "kind = \"{kind}\"\ntitle = \"{toml_str}\"\n[[node]]\nid = \"a\"\nlabel = \"{toml_str}\"\nnote = \"{toml_str}\"\n[[node]]\nid = \"b\"\n{edge}"
-        );
+        let edge = if kind == "stack" { String::new() } else { format!("a -> b: {evil}\n") };
+        let src = format!("{kind}\ntitle: {evil}\na: {evil}\n  note: {evil}\nb\n{edge}");
         let svg = diagrams::render(&src).unwrap();
         let doc = roxmltree::Document::parse(&svg).unwrap_or_else(|e| panic!("{kind}: {e}\n{svg}"));
         assert!(!doc.descendants().any(|n| n.has_tag_name("script")), "{kind}: a <script> element appeared");
@@ -125,16 +111,14 @@ fn text_from_the_source_is_never_markup() {
         assert!(doc.descendants().filter(|n| n.has_tag_name("text")).any(|n| n.text() == Some(evil)), "{kind}: the label survives as text");
     }
     // A node's tag, a group's title and a note, as flow and compare draw them.
-    let src = format!(
-        "kind = \"flow\"\ntitle = \"t\"\nedges = [{{ note = \"{toml_str}\", on = \"a\" }}]\n[[group]]\nid = \"g\"\nlabel = \"{toml_str}\"\n[[node]]\nid = \"a\"\ngroup = \"g\"\ntag = \"{toml_str}\"\n"
-    );
+    let src = format!("flow\ntitle: t\ngroup g: {evil}\n  a\n    tag: {evil}\nnote on a: {evil}\n");
     let svg = diagrams::render(&src).unwrap();
     let doc = roxmltree::Document::parse(&svg).unwrap_or_else(|e| panic!("{e}\n{svg}"));
     assert!(!doc.descendants().any(|n| n.has_tag_name("script")), "a <script> element appeared");
     let texts: Vec<&str> = doc.descendants().filter(|n| n.has_tag_name("text")).filter_map(|n| n.text()).collect();
     assert_eq!(texts.iter().filter(|t| **t == evil).count(), 2, "the group's title and the note survive as text");
     assert!(texts.contains(&evil) && texts.contains(&evil.to_uppercase().as_str()), "{texts:?}");
-    // Text has no escapes, so this is every text of a flow, as it is.
+    // Every text of a flow at once.
     let src = format!("flow\ntitle: {evil}\ngroup g: {evil}\n  a: {evil}\n    note: {evil}\nb\na -> b: {evil}\nnote on a: {evil}\n");
     let svg = diagrams::render(&src).unwrap();
     let doc = roxmltree::Document::parse(&svg).unwrap_or_else(|e| panic!("{e}\n{svg}"));
@@ -142,9 +126,7 @@ fn text_from_the_source_is_never_markup() {
     let survive = doc.descendants().filter(|n| n.has_tag_name("text") && n.text() == Some(evil)).count();
     assert_eq!(survive, 5, "the group, the label, both notes and the edge's label survive as text");
     // When a sequence's frame's steps happen, and a note.
-    let src = format!(
-        "kind = \"sequence\"\ntitle = \"t\"\nedges = [{{ loop = \"{toml_str}\", edges = [\"a -> a\"] }}, {{ note = \"{toml_str}\", over = \"a\" }}]\n[nodes]\na = \"A\"\n"
-    );
+    let src = format!("sequence\ntitle: t\na: A\nloop: {evil}\n  a -> a\nnote over a: {evil}\n");
     let svg = diagrams::render(&src).unwrap();
     let doc = roxmltree::Document::parse(&svg).unwrap_or_else(|e| panic!("{e}\n{svg}"));
     assert!(!doc.descendants().any(|n| n.has_tag_name("script")), "a <script> element appeared");
@@ -168,10 +150,10 @@ fn a_group_title_is_drawn_over_the_edges_that_pass_it() {
 
 #[test]
 fn the_inherit_theme_follows_the_page_and_auto_has_its_own_dark_colours() {
-    let base = "kind = \"stack\"\ntitle = \"t\"\n[[node]]\nid = \"a\"\n";
+    let base = "stack\ntitle: t\na\n";
     let auto = diagrams::render(base).unwrap();
     assert!(auto.contains("prefers-color-scheme:dark") && !auto.contains("currentColor"));
-    let inherit = diagrams::render(&base.replace("title", "theme = \"inherit\"\ntitle")).unwrap();
+    let inherit = diagrams::render(&base.replace("title", "theme: inherit\ntitle")).unwrap();
     assert!(inherit.contains("--ink:currentColor") && !inherit.contains("prefers-color-scheme"));
     // `Canvas` may be white on a page its own CSS makes dark, with light text: only
     // a patch that hides a line is filled with it.
@@ -184,7 +166,7 @@ fn the_inherit_theme_follows_the_page_and_auto_has_its_own_dark_colours() {
             assert_eq!(under, Some("ko ground"), "a node stands on a ground that `inherit` leaves out");
         }
     }
-    let bg = diagrams::render(&base.replace("title", "background = true\ntitle")).unwrap();
+    let bg = diagrams::render(&base.replace("title", "background: true\ntitle")).unwrap();
     assert!(bg.contains(r#"<rect class="bg""#) && !auto.contains(r#"<rect class="bg""#));
 }
 
@@ -192,9 +174,7 @@ fn the_inherit_theme_follows_the_page_and_auto_has_its_own_dark_colours() {
 #[test]
 fn nothing_an_svg_brings_reaches_the_page_around_it() {
     for (theme, other) in [("auto", "inherit"), ("inherit", "auto")] {
-        let source = format!(
-            "kind = \"flow\"\ntitle = \"t\"\ntheme = \"{theme}\"\nbackground = true\nedges = [\"a -> b [good]\", \"a -> c\"]\n[nodes]\na = \"A\"\nb = \"B\"\nc = \"C\"\n"
-        );
+        let source = format!("flow\ntitle: t\ntheme: {theme}\nbackground: true\na: A\nb: B\nc: C\na -> b [good]\na -> c\n");
         let svg = diagrams::render(&source).unwrap();
         let doc = roxmltree::Document::parse(&svg).unwrap();
         let scope = doc.root_element().attribute("class").expect("the root has a class to hold the styles to");
@@ -247,23 +227,21 @@ fn stands_on_ground(doc: &roxmltree::Document, text: roxmltree::Node) -> bool {
 /// written in a box, on a note or beside a message brings its own ground.
 #[test]
 fn text_stands_on_an_opaque_ground() {
-    let faces = "nodes = { a = { label = \"Aa\", tag = \"tg\", note = \"nn\" }, b = { label = \"Bb\", tone = \"good\" }";
-    let shapes = "c = { label = \"Cc\", shape = \"round\" }, d = { label = \"Dd\", shape = \"diamond\" }, e = { label = \"Ee\", shape = \"cylinder\" } }";
+    let nodes = "a: Aa\n  tag: tg\n  note: nn\nb [good]: Bb\nc [round]: Cc\nd [diamond]: Dd\ne [cylinder]: Ee\n";
     for (kind, edges) in [
-        ("flow", r#""a -> b: ab", "b -> c", "c -> d", "d -> e", { note = "sheet", on = "a", tone = "warn" }"#),
+        ("flow", "a -> b: ab\nb -> c\nc -> d\nd -> e\nnote on a [warn]: sheet\n"),
         (
             "sequence",
-            r#""a -> b: ab", { note = "sheet", over = "a", tone = "warn" }, { opt = "when", tone = "bad", edges = [
-                "a -> c: ac", { loop = "deep", edges = ["c -> c: cc"] }, { note = "inner", over = "c" }] }"#,
+            "a -> b: ab\nnote over a [warn]: sheet\nopt [bad]: when\n  a -> c: ac\n  loop: deep\n    c -> c: cc\n  note over c: inner\n",
         ),
     ] {
-        let svg = diagrams::render(&format!("kind = \"{kind}\"\ntitle = \"t\"\nedges = [{edges}]\n{faces}, {shapes}\n")).unwrap();
+        let svg = diagrams::render(&format!("{kind}\ntitle: t\n{nodes}{edges}")).unwrap();
         let doc = roxmltree::Document::parse(&svg).unwrap();
         for text in doc.descendants().filter(|n| n.has_tag_name("text")) {
             assert!(stands_on_ground(&doc, text), "{kind}: {:?} stands on the page: {svg}", text.text());
         }
     }
-    let svg = diagrams::render("kind = \"stack\"\ntitle = \"t\"\nnodes = { a = { label = \"Aa\", note = \"nn\" }, b = \"Bb\" }").unwrap();
+    let svg = diagrams::render("stack\ntitle: t\na: Aa\n  note: nn\nb: Bb\n").unwrap();
     let doc = roxmltree::Document::parse(&svg).unwrap();
     for text in doc.descendants().filter(|n| n.has_tag_name("text")) {
         assert!(stands_on_ground(&doc, text), "stack: {:?} stands on the page: {svg}", text.text());

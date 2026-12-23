@@ -130,6 +130,12 @@ pub trait Picture {
 /// For the layouts' random tests.
 #[cfg(test)]
 pub mod testing {
+    /// A line of a source, `what` indented by `indent`; its further lines go on under it.
+    pub fn line(indent: usize, what: &str) -> String {
+        let pad = " ".repeat(indent);
+        format!("{pad}{}\n", what.replace('\n', &format!("\n{pad}  ")))
+    }
+
     /// A small deterministic generator: Knuth's MMIX linear congruential one.
     pub struct Rng(u64);
 

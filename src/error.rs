@@ -127,18 +127,18 @@ mod tests {
 
     #[test]
     fn an_error_shows_its_line_and_marks_the_wrong_part() {
-        let src = "a = 1\nto = \"zz\"\n";
-        let e = Error::at(src, 11..15, "no node has the id \"zz\"");
+        let src = "a: A\na -> zz\n";
+        let e = Error::at(src, 10..12, "no node has the id \"zz\"");
         assert_eq!(e.location(), Some(Location { line: 2, column: 6 }));
-        assert_eq!(e.to_string(), "2:6: no node has the id \"zz\"\n  |\n2 | to = \"zz\"\n  |      ^^^^");
+        assert_eq!(e.to_string(), "2:6: no node has the id \"zz\"\n  |\n2 | a -> zz\n  |      ^^");
     }
 
     #[test]
     fn columns_count_characters_and_a_span_past_its_line_is_cut_there() {
-        let src = "név = \"x\"\nb";
-        let e = Error::at(src, 7..100, "m");
-        assert_eq!(e.location(), Some(Location { line: 1, column: 7 }));
-        assert!(e.to_string().ends_with("|       ^^^"), "{e}");
+        let src = "név -> x\nb";
+        let e = Error::at(src, 8..100, "m");
+        assert_eq!(e.location(), Some(Location { line: 1, column: 8 }));
+        assert!(e.to_string().ends_with("|        ^"), "{e}");
     }
 
     #[test]
@@ -148,10 +148,10 @@ mod tests {
 
     #[test]
     fn in_a_file_the_place_follows_the_file_name() {
-        let file = Path::new("d/a.toml");
-        assert_eq!(Error::new("m").in_file(file).to_string(), "d/a.toml: m");
-        let e = Error::at("a = 1\n", 0..1, "m");
-        assert_eq!(e.in_file(file).to_string(), format!("d/a.toml:{e}"));
-        assert!(e.in_file(file).to_string().starts_with("d/a.toml:1:1: m\n"), "{}", e.in_file(file));
+        let file = Path::new("d/a.diagram");
+        assert_eq!(Error::new("m").in_file(file).to_string(), "d/a.diagram: m");
+        let e = Error::at("a: A\n", 0..1, "m");
+        assert_eq!(e.in_file(file).to_string(), format!("d/a.diagram:{e}"));
+        assert!(e.in_file(file).to_string().starts_with("d/a.diagram:1:1: m\n"), "{}", e.in_file(file));
     }
 }

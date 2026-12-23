@@ -21,7 +21,7 @@
     <li><a href="#basics">Basics</a></li><li><a href="#nodes">Nodes</a></li><li><a href="#edges">Edges</a></li>
     <li><a href="#notes">Notes</a></li><li><a href="#groups">Groups</a></li><li><a href="#tones">Tones and shapes</a></li><li><a href="#compare">compare</a></li>
     <li><a href="#line">line</a></li><li><a href="#stack">stack</a></li><li><a href="#sequence">sequence</a></li><li><a href="#ids">Ids</a></li>
-    <li><a href="#toml">TOML</a></li><li><a href="#commands">Commands</a></li>
+    <li><a href="#commands">Commands</a></li>
   </ul>
 </header>
 
@@ -244,42 +244,6 @@ something of their own, in every kind, so no node can have one as its id:
 <code>tag</code>, <code>note</code>, <code>loop</code>, <code>opt</code>, <code>alt</code>,
 <code>else</code>, and in a <code>line</code> or a <code>sequence</code> also <code>end</code>. A label can be any
 of them.</p>
-
-<h2 id="toml">TOML</h2>
-<p>A diagram can also be TOML, for a program that writes one. It draws the same picture; a file is one or the
-other, told apart by its first line.</p>
-<pre data-parse>kind = "sequence"
-title = "The app polls until the job is done or has failed."
-edges = [
-  "app -&gt; api: start the job",
-  { loop = "every 2 s", edges = [
-    "app -&gt; api: status?",
-    { note = "the token lasts\nan hour", over = "api" },
-    { alt = [
-      { when = "done", tone = "good", edges = ["api ..&gt; app [good]: the result"] },
-      { when = "failed", tone = "bad", edges = ["api ..&gt; app [bad]: the reason"] },
-    ] },
-  ] },
-]
-
-[nodes]
-app = "App"
-api = { label = "API", tag = "service" }</pre>
-<p>Put <code>edges</code> above the first <code>[table]</code> line: in TOML, every key after one belongs to that
-table. In double quotes, <code>\n</code> starts a new line.</p>
-<table>
-  <tr><th>Key</th><th>For</th></tr>
-  <tr><td><code>kind</code></td><td>the kind; <code>title</code>, <code>theme</code>, <code>background</code>, <code>direction</code>, <code>routing</code>, <code>tone</code> and <code>end</code> are beside it</td></tr>
-  <tr><td><code>nodes</code>, <code>groups</code></td><td>tables of <code>id = "Label"</code> or <code>id = { ... }</code></td></tr>
-  <tr><td><code>label</code>, <code>tag</code>, <code>note</code>, <code>tone</code>, <code>shape</code>, <code>group</code></td><td>in a node; <code>group</code> is the id of the one it is in</td></tr>
-  <tr><td><code>edges</code></td><td>edges as strings, and among them the tables below</td></tr>
-  <tr><td><code>note</code>, <code>on</code>, <code>over</code>, <code>tone</code></td><td>a note: <code>on</code> an id in a <code>flow</code>, <code>over</code> an id or a list of them in a <code>sequence</code></td></tr>
-  <tr><td><code>loop</code>, <code>opt</code></td><td>a frame, with its own <code>edges</code> and <code>tone</code></td></tr>
-  <tr><td><code>alt</code></td><td>a list of branches, each with <code>when</code>, <code>edges</code> and <code>tone</code></td></tr>
-  <tr><td><code>[[panel]]</code></td><td>in a <code>compare</code>: <code>title</code>, <code>footer</code>, <code>footer_tone</code>, <code>direction</code>, <code>routing</code>, <code>edges</code>, <code>[panel.nodes]</code>, <code>[panel.groups]</code></td></tr>
-  <tr><td><code>[[node]]</code>, <code>[[group]]</code></td><td>the long forms of an entry, with an <code>id</code> key</td></tr>
-  <tr><td><code>[[edge]]</code></td><td>the long form of an edge: <code>from</code>, <code>to</code>, <code>label</code>, <code>tone</code>, and <code>style</code>, <code>solid</code> or <code>dashed</code></td></tr>
-</table>
 
 <h2 id="commands">Commands</h2>
 <pre class="sh">cargo install diagrams
