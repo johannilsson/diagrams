@@ -187,6 +187,7 @@ and drawn back. Within a layer, nodes are ordered to keep edges short.
 - A group's box is as wide as its title. Where its nodes take less, they sit in the middle
   under it, and what is outside moves out of the way. Where an arrow goes down through a
   title, there is room under it to see the arrow go on.
+  Routed orthogonally, it turns above the box, not behind the title.
 - Groups then close up: each slides whole toward what it is joined to, as far as the
   nodes, labels and boxes that share its layers allow.
 - A note sits right beside its node, below it or, with `direction: down`, to its right,

@@ -665,6 +665,9 @@ struct Depths {
     start: Vec<f64>,
     extent: Vec<f64>,
     mid: Vec<f64>,
+    /// Where the last turn before the layer has to be clear of: the layer itself, or
+    /// the top of a group's box there.
+    roof: Vec<f64>,
 }
 
 impl Depths {
@@ -686,6 +689,9 @@ struct Room<'g> {
     gaps: Vec<f64>,
     /// The groups with an edge through their title.
     passed: BTreeSet<&'g str>,
+    /// Routed orthogonally, the groups that edges turn before the box of, where they
+    /// would turn behind its title.
+    unturned: BTreeSet<&'g str>,
 }
 
 impl Room<'_> {
@@ -728,7 +734,12 @@ fn main_positions(g: &Graph, v: &mut Verts, room: &Room, axes: Axes) -> Depths {
             start[l] = start[l - 1] + deep[l - 1] + GAP_MAIN / 2.0 + wider + if title { title_room } else { 0.0 } + air;
         }
         let mid = (0..v.count).map(|l| start[l] + margin[l].before + beyond[l].before + extent[l] / 2.0).collect();
-        Depths { start, extent: deep, mid }
+        let roof = |l: usize| {
+            let boxes = first.iter().filter(|&(id, &f)| f == l && room.unturned.contains(id));
+            start[l] - boxes.map(|(id, _)| GROUP_PAD + title_height(&title_of(g, id)) + room.under(id)).fold(0.0, f64::max)
+        };
+        let roof = (0..v.count).map(roof).collect();
+        Depths { start, extent: deep, mid, roof }
     };
     let mut margin = vec![Beyond::default(); v.count];
     if !axes.down() {
@@ -738,8 +749,7 @@ fn main_positions(g: &Graph, v: &mut Verts, room: &Room, axes: Axes) -> Depths {
         let depths = place(&margin, &[]);
         for gr in &g.groups {
             let nodes = || (0..v.real).filter(|&u| v.group[u] == Some(gr.id.as_str()));
-            let lo = nodes().map(|u| depths.lead(v, u) - v.beyond[u].before).fold(f64::INFINITY, f64::min);
-            let hi = nodes().map(|u| depths.lead(v, u) + v.size[u].0 + v.beyond[u].after).fold(f64::NEG_INFINITY, f64::max);
+            let (lo, hi) = along(v, &depths, &gr.id);
             let (lo, hi) = widened(lo, hi, title_width(&title_of(g, &gr.id)));
             let l0 = nodes().map(|u| v.layer[u]).min().expect("parse checked that a group has nodes");
             let l1 = nodes().map(|u| v.layer[u]).max().expect("parse checked that a group has nodes");
@@ -755,6 +765,15 @@ fn main_positions(g: &Graph, v: &mut Verts, room: &Room, axes: Axes) -> Depths {
         }
     }
     depths
+}
+
+/// Where a group starts and ends along the arrows: its nodes, with the texts at their
+/// edges' ends, its notes, and the labels and points of the edges inside it.
+fn along(v: &Verts, depths: &Depths, id: &str) -> (f64, f64) {
+    let members = || (0..v.len()).filter(|&u| v.group[u] == Some(id));
+    let lo = members().map(|u| depths.lead(v, u) - v.beyond[u].before).fold(f64::INFINITY, f64::min);
+    let hi = members().map(|u| depths.lead(v, u) + v.size[u].0 + v.beyond[u].after).fold(f64::NEG_INFINITY, f64::max);
+    (lo, hi)
 }
 
 /// What a group's title takes at its top, with every line it has.
@@ -1160,24 +1179,17 @@ fn slide(v: &Verts, rows: &[Vec<usize>], bands: &[Band], title_room: f64, cross:
 /// the arrows.
 fn boxes(g: &Graph, v: &Verts, depths: &Depths, cross: &[f64], room: &Room, axes: Axes) -> (Vec<Rect>, Vec<LaidGroup>, f64) {
     let mut rects: Vec<Rect> = (0..v.len()).map(|u| axes.rect(depths.lead(v, u), cross[u], v.size[u])).collect();
-    // Groups: around their nodes, with the texts at those nodes' edges, and the
-    // labels and points of the edges inside them, with the title inside the top.
+    // Groups: around all that is in them, with the title inside the top.
     let mut groups = vec![];
     for gr in &g.groups {
-        let members: Vec<Rect> = (0..v.len())
-            .filter(|u| v.group[*u] == Some(gr.id.as_str()))
-            .map(|u| {
-                let Beyond { before, after } = v.beyond[u];
-                axes.rect(axes.lead(&rects[u]) - before, axes.across(&rects[u]).0, (v.size[u].0 + before + after, v.size[u].1))
-            })
-            .collect();
+        let members: Vec<usize> = (0..v.len()).filter(|&u| v.group[u] == Some(gr.id.as_str())).collect();
+        let ((m0, m1), (c0, c1)) = (along(v, depths, &gr.id), reach(v, cross, &members, 0.0));
+        let held = axes.rect(m0, c0, (m1 - m0, c1 - c0));
         let title = title_of(g, &gr.id);
-        let x0 = members.iter().map(|r| r.x).fold(f64::INFINITY, f64::min);
-        let y0 = members.iter().map(|r| r.y).fold(f64::INFINITY, f64::min) - GROUP_PAD - title_height(&title) - room.under(&gr.id);
-        let x1 = members.iter().map(|r| r.x + r.w).fold(f64::NEG_INFINITY, f64::max);
-        let (x0, x1) = widened(x0, x1, title_width(&title));
-        let y1 = members.iter().map(|r| r.y + r.h).fold(f64::NEG_INFINITY, f64::max) + GROUP_PAD;
-        groups.push(LaidGroup { rect: Rect { x: x0 - GROUP_PAD, y: y0, w: x1 - x0 + 2.0 * GROUP_PAD, h: y1 - y0 }, title, tone: gr.tone });
+        let (x0, x1) = widened(held.x, held.x + held.w, title_width(&title));
+        let top = GROUP_PAD + title_height(&title) + room.under(&gr.id);
+        let rect = Rect { x: x0 - GROUP_PAD, y: held.y - top, w: x1 - x0 + 2.0 * GROUP_PAD, h: held.h + top + GROUP_PAD };
+        groups.push(LaidGroup { rect, title, tone: gr.tone });
     }
     let min_x = rects.iter().map(|r| r.x).chain(groups.iter().map(|g| g.rect.x)).fold(f64::INFINITY, f64::min);
     let min_y = rects.iter().map(|r| r.y).chain(groups.iter().map(|g| g.rect.y)).fold(f64::INFINITY, f64::min);
@@ -1192,6 +1204,8 @@ fn boxes(g: &Graph, v: &Verts, depths: &Depths, cross: &[f64], room: &Room, axes
 struct Gaps {
     lead: Vec<f64>,
     tail: Vec<f64>,
+    /// As in `Depths`.
+    roof: Vec<f64>,
 }
 
 impl Gaps {
@@ -1199,6 +1213,7 @@ impl Gaps {
         Gaps {
             lead: d.start.iter().map(|s| s - shift).collect(),
             tail: d.start.iter().zip(&d.extent).map(|(s, e)| s + e - shift).collect(),
+            roof: d.roof.iter().map(|r| r - shift).collect(),
         }
     }
     /// The gap a main position is in: after the last layer that starts before it.
@@ -1752,7 +1767,7 @@ fn lanes(g: &Graph, lays: &[Lay], ends: &Ends, paths: &[Vec<Pt>], gaps: &Gaps) -
         let into = list.iter().any(|t| marked(t, End::Arriving));
         let out_of = list.iter().any(|t| marked(t, End::Leaving));
         let lo = gaps.tail[l] + if out_of { LANE_HEAD } else { LANE_END };
-        let hi = gaps.lead[l + 1] - if into { LANE_HEAD } else { LANE_END };
+        let hi = (gaps.lead[l + 1] - if into { LANE_HEAD } else { LANE_END }).min(gaps.roof[l + 1] - LANE_END);
         // Turns that can never touch share a lane: one whose stretch across
         // the arrows, the lines of the edges that join it included, keeps a
         // lane's width clear of another's, as far as two lanes are apart. Each takes the lane after the last of
@@ -2166,22 +2181,27 @@ fn extent<'a>(boxes: impl Iterator<Item = &'a Rect> + Clone, groups: &[LaidGroup
 }
 
 pub fn layout(g: &Graph) -> Laid {
-    // Where the arrows run down, one may be drawn through a group's title: that
-    // group gets room under it, and the layout runs again, until no more are.
+    // Where the arrows run down, one may be drawn through a group's title. Routed
+    // orthogonally, it first turns before the group's box, not behind the title; one
+    // that goes through all the same gets room under the title. The layout runs
+    // again until no more are.
     let mut room = Room::default();
     loop {
         let laid = widened_layout(g, &mut room);
-        let before = room.passed.len();
+        let mut found = false;
         if Axes(g.direction).down() {
-            room.passed.extend(g.groups.iter().zip(&laid.groups).filter(|(_, l)| laid.passes(l)).map(|(gr, _)| gr.id.as_str()));
+            for (gr, _) in g.groups.iter().zip(&laid.groups).filter(|(_, l)| laid.passes(l)) {
+                let turned = g.routing == Some(Routing::Orthogonal) && room.unturned.insert(&gr.id);
+                found |= turned || room.passed.insert(&gr.id);
+            }
         }
-        if room.passed.len() == before {
+        if !found {
             return laid;
         }
     }
 }
 
-/// The layout with room under the titles in `room`, and its gaps as wide as they need.
+/// The layout with the `room` found needed at the titles, and its gaps as wide as they need.
 fn widened_layout<'g>(g: &'g Graph, room: &mut Room<'g>) -> Laid {
     // Routed orthogonally, a gap between layers needs room for its lanes; cross
     // positions do not depend on how far apart the layers are, so a second pass
@@ -2200,14 +2220,18 @@ impl LaidGroup {
     fn title_at(&self) -> (f64, f64) {
         (self.rect.x + GROUP_PAD, self.rect.y + 8.0)
     }
+    /// The patch behind the title, which hides what is under it.
+    fn title_patch(&self) -> Rect {
+        let (x, y) = self.title_at();
+        let [x, y, w, h] = svg::patch_of([x, y, title_width(&self.title), svg::block_height(&self.title, LABEL)]);
+        Rect { x, y, w, h }
+    }
 }
 
 impl Laid {
     /// Whether an edge is drawn through a group's title, which hides it there.
     fn passes(&self, group: &LaidGroup) -> bool {
-        let (x, y) = group.title_at();
-        let [x, y, w, h] = svg::patch_of([x, y, title_width(&group.title), svg::block_height(&group.title, LABEL)]);
-        self.edges.iter().flat_map(|e| &e.curves).any(|c| meets(c, &Rect { x, y, w, h }))
+        self.edges.iter().flat_map(|e| &e.curves).any(|c| meets(c, &group.title_patch()))
     }
 }
 
@@ -2591,6 +2615,27 @@ mod tests {
         assert_eq!(under(&past), GROUP_PAD + title_height("Shop"));
         assert_eq!(under(&through), under(&past) + TITLE_AIR);
         assert_eq!(through.groups[0].rect.y, past.groups[0].rect.y, "the box grows down, not into the gap above it");
+    }
+
+    #[test]
+    fn a_wide_title_makes_room_past_a_wide_note() {
+        // The note reaches further back than a, so the title is centred further back too.
+        let title = "A title that is clearly wider than its nodes and its note are, ".repeat(2);
+        let l = laid(&format!(
+            "x\ngroup g: {title}\n  a\n  b\nnote on a: a rather long note on one line, wider than a by a good deal\nx -> a\na -> b\n"
+        ));
+        let (x, g) = (at(&l, "x"), &l.groups[0].rect);
+        assert!(x.x + x.w + GROUP_PAD <= g.x, "{x:?} is clear of {g:?}");
+    }
+
+    #[test]
+    fn edges_that_meet_do_it_above_a_title_not_behind_it() {
+        let l = laid(
+            "direction: down\nrouting: orthogonal\nweb\napp\ngroup g: The upload service for everyone\n  api\nweb -> api: upload\napp -> api: a rather long label\n",
+        );
+        let g = &l.groups[0];
+        let turns: Vec<_> = l.edges.iter().flat_map(|e| &e.curves).filter(|c| c[0].0 != c[3].0).collect();
+        assert!(!turns.is_empty() && turns.iter().all(|c| c[3].1 < g.rect.y), "{turns:?} above {:?}", g.rect);
     }
 
     #[test]
@@ -3013,6 +3058,7 @@ mod tests {
         TallTitles,
         /// Titles wider than what is under them.
         WideTitles,
+        WideTitlesAndNotes,
         Shapes,
         ShapesAndNotes,
     }
@@ -3097,7 +3143,7 @@ mod tests {
         let looks = [With::Nothing, With::Shapes, With::ShapesAndNotes].map(|with| [("curved", with), ("orthogonal", with)]);
         let shows = [Ends::Plain, Ends::Marked, Ends::Texted];
         let cases = (0..400).flat_map(|seed| shows.map(|show| looks.as_flattened().iter().map(move |look| (seed, show, *look)))).flatten();
-        let titles = [With::TallTitles, With::WideTitles].map(|with| [("curved", with), ("orthogonal", with)]);
+        let titles = [With::TallTitles, With::WideTitles, With::WideTitlesAndNotes].map(|with| [("curved", with), ("orthogonal", with)]);
         let titled =
             (0..100).flat_map(|seed| shows.map(|show| titles.as_flattened().iter().map(move |look| (seed, show, *look)))).flatten();
         for (seed, show, (routing, with)) in cases.chain(titled) {
@@ -3106,6 +3152,7 @@ mod tests {
                 With::Nothing => graph,
                 With::TallTitles => graph.titled(),
                 With::WideTitles => graph.wide(),
+                With::WideTitlesAndNotes => graph.wide().noted(seed),
                 With::Shapes => graph.shaped(seed),
                 With::ShapesAndNotes => graph.shaped(seed).noted(seed),
             };
@@ -3118,7 +3165,7 @@ mod tests {
             let l = layout(&g);
             // The ratchet below counts graphs without markers.
             let steps = match (show, with) {
-                (Ends::Marked | Ends::Texted, _) => &mut uncounted,
+                (Ends::Marked | Ends::Texted, _) | (_, With::WideTitlesAndNotes) => &mut uncounted,
                 (Ends::Plain, With::Nothing) => &mut steps,
                 (Ends::Plain, With::TallTitles) => &mut titled_steps,
                 (Ends::Plain, With::WideTitles) => &mut wide_steps,
@@ -3166,10 +3213,19 @@ mod tests {
                 if passed && room < 12.0 - 0.01 {
                     fail(format!("an edge goes through the title of group {j}, with {room} under it"));
                 }
-                // Room only where one would go through without it: a line that ran across
-                // the title may turn below it now.
+                // Room only where one would go through without it: a curve
+                // that grazed the title may miss it now.
                 if !passed && show == Ends::Plain && room > 0.01 && !without.passes(&without.groups[j]) {
                     fail(format!("no edge would go through the title of group {j}, with {room} under it"));
+                }
+            }
+            // Routed orthogonally, an edge goes straight through a title: no turn is behind it.
+            if g.direction == Direction::Down && routing == "orthogonal" {
+                for (j, gr) in l.groups.iter().enumerate() {
+                    let turned = l.edges.iter().flat_map(|e| &e.curves).any(|c| c[0].0 != c[3].0 && meets(c, &gr.title_patch()));
+                    if turned {
+                        fail(format!("an edge turns behind the title of group {j}"));
+                    }
                 }
             }
             // Boxes drawn together, in one layer (one centre along the arrows) and
