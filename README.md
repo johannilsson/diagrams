@@ -381,9 +381,8 @@ A test lays out hundreds of random sequences and checks each of these.
 
 ## Tones
 
-A tone says what a mark means. Each has one fixed hue that reads on light and dark
-grounds; boxes get a tinted fill and a stroke in it, edges and their labels the colour
-itself.
+A tone says what a mark means. Each has one hue that reads on light and dark grounds;
+boxes get a tinted fill and a stroke in it, edges and their labels the colour itself.
 
 | Tone | For |
 |---|---|
@@ -406,6 +405,21 @@ Use one or two per picture. With every box in a colour, none of them stands out.
   what makes `Canvas` dark.
 
 An SVG's styles apply to that SVG alone, so several can be pasted into one page.
+
+The colours are not part of a source. A page that has the SVG pasted into it can set its own,
+in either theme, for all its diagrams or for those inside one element:
+
+```css
+:root { --diagrams-accent: #7a3cff; --diagrams-good: #2f8f6b; }
+@media (prefers-color-scheme: dark) {
+  :root { --diagrams-accent: #a98bff; }
+}
+```
+
+They are `--diagrams-ink`, `--diagrams-bg`, `--diagrams-accent`, `--diagrams-good`,
+`--diagrams-bad` and `--diagrams-warn`; one that is not set keeps its default. A colour set
+once is for light and dark both, so set `ink` and `bg` for each. An SVG in an `<img>`, as on
+GitHub, does not see the page's colours.
 
 In `auto`, nodes, notes, a sequence's frames and the labels on edges are filled with the
 theme's background, so their text reads on a page of any colour. Lines, a `compare`'s titles

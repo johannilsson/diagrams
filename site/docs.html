@@ -169,6 +169,11 @@ web -&gt; db</pre>
   <tr><td><code>bad</code></td><td>what is removed, fails or is refused</td></tr>
   <tr><td><code>warn</code></td><td>what needs care</td></tr>
 </table>
+<p>The colours are not part of a source. A page that has the SVG pasted into it can set its own with CSS, such as
+<code>:root { --diagrams-accent: #7a3cff }</code>. The others are <code>--diagrams-good</code>,
+<code>--diagrams-bad</code>, <code>--diagrams-warn</code>, and <code>--diagrams-ink</code> and
+<code>--diagrams-bg</code> for the text and the background. A colour set once is for light and dark both. An SVG in
+an <code>&lt;img&gt;</code> does not see them.</p>
 <table>
   <tr><th>Shape</th><th>For</th></tr>
   <tr><td><code>box</code></td><td>the default</td></tr>

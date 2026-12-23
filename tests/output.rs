@@ -160,7 +160,7 @@ fn the_inherit_theme_follows_the_page_and_auto_has_its_own_dark_colours() {
     let auto = diagrams::render(base).unwrap();
     assert!(auto.contains("prefers-color-scheme:dark") && !auto.contains("currentColor"));
     let inherit = diagrams::render(&base.replace("title", "theme: inherit\ntitle")).unwrap();
-    assert!(inherit.contains("--ink:currentColor") && !inherit.contains("prefers-color-scheme"));
+    assert!(inherit.contains("--ink:var(--diagrams-ink,currentColor)") && !inherit.contains("prefers-color-scheme"));
     // `Canvas` may be white on a page its own CSS makes dark, with light text: only
     // a patch that hides a line is filled with it.
     let unfilled = ".ko.ground{fill:none}";
@@ -174,6 +174,37 @@ fn the_inherit_theme_follows_the_page_and_auto_has_its_own_dark_colours() {
     }
     let bg = diagrams::render(&base.replace("title", "background: true\ntitle")).unwrap();
     assert!(bg.contains(r#"<rect class="bg""#) && !auto.contains(r#"<rect class="bg""#));
+}
+
+/// A page sets `--diagrams-accent` and its like, and the SVGs in it follow: no style
+/// has a colour of its own, only the variables declared on the root.
+#[test]
+fn a_page_can_set_every_colour() {
+    for theme in ["auto", "inherit"] {
+        // Every tone, and a hollow marker in each.
+        let tones = ["accent", "good", "bad", "warn"];
+        let nodes = tones.map(|t| format!("{t}1 [{t}]: {t}")).join("\n");
+        let edges = tones.map(|t| format!("a <|-- {t}1 [{t}]")).join("\n");
+        let svg = diagrams::render(&format!("flow\ntitle: t\ntheme: {theme}\na: A\n{nodes}\n{edges}\n")).unwrap();
+        let doc = roxmltree::Document::parse(&svg).unwrap();
+        let css = doc.descendants().find(|n| n.has_tag_name("style")).and_then(|n| n.text()).unwrap();
+        let declarations: Vec<(&str, &str)> =
+            css.split(['{', '}', ';']).filter_map(|d| d.split_once(':')).filter(|(k, _)| !k.starts_with('@')).collect();
+        let mut declared = vec![];
+        for &(property, value) in &declarations {
+            if let Some(name) = property.strip_prefix("--") {
+                assert!(value.starts_with(&format!("var(--diagrams-{name},")), "{theme}: a page cannot set {property}: {value}");
+                declared.push(name);
+            }
+        }
+        for name in ["ink", "bg"].iter().chain(&tones) {
+            assert!(declared.contains(name), "{theme}: no colour {name}");
+        }
+        for &(property, value) in declarations.iter().filter(|(k, _)| ["fill", "stroke"].contains(k)) {
+            let name = value.strip_prefix("var(--").and_then(|v| v.strip_suffix(')'));
+            assert!(value == "none" || name.is_some_and(|n| declared.contains(&n)), "{theme}: {property} is {value}");
+        }
+    }
 }
 
 /// Pasted into one page, SVGs share their styles and ids with it and with each other.

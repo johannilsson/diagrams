@@ -109,7 +109,7 @@ pub fn tone_class(t: Tone) -> &'static str {
 
 const TONES: [Tone; 6] = [Tone::Plain, Tone::Muted, Tone::Accent, Tone::Good, Tone::Bad, Tone::Warn];
 
-/// The fixed hue of a tone, or None for the ink colour.
+/// The hue a tone has unless the page sets another, or None for the ink colour.
 pub fn hue(t: Tone) -> Option<&'static str> {
     match t {
         Tone::Plain | Tone::Muted => None,
@@ -118,6 +118,17 @@ pub fn hue(t: Tone) -> Option<&'static str> {
         Tone::Bad => Some("#e6261f"),
         Tone::Warn => Some("#e09b00"),
     }
+}
+
+/// Declares the colour `--name`, which every style of an SVG reads: the page's own
+/// `--diagrams-name` where the SVG is inside one that sets it, or else `default`.
+fn colour(name: &str, default: &str) -> String {
+    format!("--{name}:var(--diagrams-{name},{default})")
+}
+
+/// Declares the two colours of a theme.
+fn ink_and_bg(ink: &str, bg: &str) -> String {
+    format!("{};{}", colour("ink", ink), colour("bg", bg))
 }
 
 /// The styles that are the same in every theme and no tone's own.
@@ -304,21 +315,26 @@ impl Svg {
         );
         let _ = writeln!(s, "<title>{}</title>", esc(title));
         s.push_str("<style>\n");
+        let hues: String = TONES.iter().filter_map(|&t| Some(format!(";{}", colour(tone_class(t), hue(t)?)))).collect();
         let _ = match self.theme {
             Theme::Auto => writeln!(
                 s,
-                ".{scope}{{--ink:#16191d;--bg:#ffffff}}\n@media (prefers-color-scheme:dark){{.{scope}{{--ink:#e6e9ee;--bg:#0d1117}}}}"
+                ".{scope}{{{}{hues}}}\n@media (prefers-color-scheme:dark){{.{scope}{{{}}}}}",
+                ink_and_bg("#16191d", "#ffffff"),
+                ink_and_bg("#e6e9ee", "#0d1117")
             ),
-            Theme::Inherit => writeln!(s, ".{scope}{{--ink:currentColor;--bg:Canvas}}\n{}", scoped(".ko.ground{fill:none}", scope)),
+            Theme::Inherit => {
+                writeln!(s, ".{scope}{{{}{hues}}}\n{}", ink_and_bg("currentColor", "Canvas"), scoped(".ko.ground{fill:none}", scope))
+            }
         };
         for rules in STYLES {
             let _ = writeln!(s, "{}", scoped(rules, scope));
         }
         for t in TONES {
-            if let Some(c) = hue(t) {
+            if hue(t).is_some() {
                 let k = tone_class(t);
                 let rules = format!(
-                    ".box.t-{k},.grp.t-{k}{{stroke:{c};stroke-opacity:1;fill:{c};fill-opacity:.13}}.edge.t-{k},.stop.t-{k},.track.t-{k}{{stroke:{c};stroke-opacity:1}}.head.t-{k}{{fill:{c}}}.tint.t-{k}{{fill:{c};fill-opacity:.13}}.lbl.t-{k},.foot.t-{k}{{fill:{c};fill-opacity:1;font-weight:600}}"
+                    ".box.t-{k},.grp.t-{k}{{stroke:var(--{k});stroke-opacity:1;fill:var(--{k});fill-opacity:.13}}.edge.t-{k},.stop.t-{k},.track.t-{k}{{stroke:var(--{k});stroke-opacity:1}}.head.t-{k}{{fill:var(--{k})}}.tint.t-{k}{{fill:var(--{k});fill-opacity:.13}}.lbl.t-{k},.foot.t-{k}{{fill:var(--{k});fill-opacity:1;font-weight:600}}"
                 );
                 let _ = writeln!(s, "{}", scoped(&rules, scope));
             }
@@ -326,8 +342,9 @@ impl Svg {
         if self.used.iter().any(|u| hollow(u.marker)) {
             let mut rules = String::from(".hollow{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}");
             for t in TONES {
-                if let Some(c) = hue(t) {
-                    let _ = write!(rules, ".hollow.t-{}{{stroke:{c}}}", tone_class(t));
+                if hue(t).is_some() {
+                    let k = tone_class(t);
+                    let _ = write!(rules, ".hollow.t-{k}{{stroke:var(--{k})}}");
                 }
             }
             let _ = writeln!(s, "{}", scoped(&rules, scope));
