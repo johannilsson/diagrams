@@ -1,6 +1,7 @@
 // Renders every example with the WebAssembly the editor uses, through the editor's own
 // renderer.mjs, and fails unless each is the committed SVG: node web/check.mjs <site>
 import { readFile, readdir } from "node:fs/promises";
+import { runInNewContext } from "node:vm";
 import { load } from "../site/renderer.mjs";
 
 const site = process.argv[2];
@@ -25,6 +26,13 @@ const placeless = render("stack\ntitle: t\n");
 if (placeless.error === undefined || placeless.line !== null) wrong.push(`a stack of nothing gave: ${JSON.stringify(placeless)}`);
 const toml = render(await readFile(new URL("../tests/toml/layers.toml", import.meta.url), "utf8"));
 if (toml.svg !== await readFile(new URL("layers.svg", examples), "utf8")) wrong.push(`TOML gave: ${toml.error ?? "another picture"}`);
+// The editor's colours must leave any text as it is, also one with an odd line end pasted in.
+const highlighter = await readFile(new URL("../site/highlight.js", import.meta.url), "utf8");
+const highlight = runInNewContext(`${highlighter}; highlight`, { document: { querySelectorAll: () => [] } });
+for (const text of ["flow\ntitle: a\u2028b\u2029c\na: A\r\n  tag: x\r", "[nodes]\u2028\na = \"\u2029\"\r\n", "flow\n[", "flow\n\u2028a: b"]) {
+  const shown = highlight(text).replace(/<[^>]*>/g, "");
+  if (shown !== text) wrong.push(`the highlighter turned ${JSON.stringify(text)} into ${JSON.stringify(shown)}`);
+}
 if (sources.length === 0) wrong.push("no examples found");
 if (wrong.length > 0) {
   console.error(wrong.join("\n"));

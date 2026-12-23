@@ -28,7 +28,7 @@
 <h2 id="basics">Basics</h2>
 <p>The first line is the kind: <code>flow</code>, <code>compare</code>, <code>sequence</code>,
 <code>line</code> or <code>stack</code>. Every other line is <code>what [tone]: text</code>, where the
-brackets and the text are often optional. A line that starts with <code>#</code> is a comment.</p>
+brackets and the text are often optional. A line that starts with <code>#</code> and a space is a comment.</p>
 <pre data-parse># Who asks whom.
 flow
 title: A request goes through the cache to the database.
@@ -43,7 +43,8 @@ cache -&gt; db: on a miss</pre>
   <li>The text is everything after the first colon, as it is: no quotes and no escapes.</li>
   <li>Indentation, in spaces, means "belongs to": the details of a node, the nodes in a group, the steps in a
   loop. Lines that belong together line up.</li>
-  <li>A text goes on over several lines when the next line is indented under it.</li>
+  <li>A text goes on over several lines when the next line is indented under it. A node, a group, a panel or a
+  frame holds other lines, so for several lines of text there, put a <code>label: ...</code> under it.</li>
   <li>Blank lines mean nothing. An unknown word or value is an error, not ignored, so a typo shows up at once.</li>
 </ul>
 <p>These lines are about the whole diagram. Only the title is required: one sentence saying what the picture

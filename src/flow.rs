@@ -42,6 +42,7 @@ use std::fmt::Write;
 const GAP_CROSS: f64 = 14.0;
 const GAP_MAIN: f64 = 64.0;
 const GROUP_PAD: f64 = 12.0;
+/// What a group's title of one line takes at its top.
 const GROUP_TITLE: f64 = 24.0;
 /// The cross size of a waypoint without a label: the room an edge needs between nodes.
 const WAYPOINT: f64 = 8.0;
@@ -668,7 +669,7 @@ struct Depths {
 
 /// Main positions: each layer as deep as its deepest node or label. Also gives
 /// a passing edge the layer's depth.
-fn main_positions(v: &mut Verts, extra: &[f64], axes: Axes) -> Depths {
+fn main_positions(g: &Graph, v: &mut Verts, extra: &[f64], axes: Axes) -> Depths {
     let mut extent = vec![0.0f64; v.count];
     for u in 0..v.len() {
         extent[v.layer[u]] = extent[v.layer[u]].max(v.size[u].0);
@@ -696,13 +697,24 @@ fn main_positions(v: &mut Verts, extra: &[f64], axes: Axes) -> Depths {
             *f = (*f).min(v.layer[u]);
         }
     }
+    let title_room = title_room(g);
     let mut start = vec![0.0f64; v.count];
     for l in 1..v.count {
         let title = axes.down() && first.values().any(|&f| f == l);
         let wider = extra.get(l - 1).copied().unwrap_or(0.0).max(0.0);
-        start[l] = start[l - 1] + extent[l - 1] + GAP_MAIN / 2.0 + wider + if title { GROUP_TITLE } else { 0.0 };
+        start[l] = start[l - 1] + extent[l - 1] + GAP_MAIN / 2.0 + wider + if title { title_room } else { 0.0 };
     }
     Depths { start, extent, beyond }
+}
+
+/// What a group's title takes at its top, with every line it has.
+fn title_height(title: &str) -> f64 {
+    GROUP_TITLE + svg::block_height(title, LABEL) - svg::block_height("", LABEL)
+}
+
+/// The room kept for a title: enough for the tallest, so that it is one for all groups.
+fn title_room(g: &Graph) -> f64 {
+    g.groups.iter().map(|gr| title_height(&title_of(g, &gr.id))).fold(GROUP_TITLE, f64::max)
 }
 
 fn title_of(g: &Graph, id: &str) -> String {
@@ -785,7 +797,7 @@ fn first_fit(g: &Graph, v: &Verts, rows: &[Vec<usize>], bands: &[Band], title_ro
         let lo = cursor + if band.group.is_some() { GROUP_PAD + title_room } else { 0.0 };
         let mut hi = lo;
         if let (Some(id), true) = (band.group, axes.down()) {
-            hi = lo + svg::text_width(&title_of(g, id), LABEL, true);
+            hi = lo + svg::block_width(&title_of(g, id), LABEL, true);
         }
         for row in rows {
             let mut end = f64::NEG_INFINITY;
@@ -1100,10 +1112,10 @@ fn boxes(g: &Graph, v: &Verts, depths: &Depths, cross: &[f64], axes: Axes) -> (V
             .collect();
         let title = title_of(g, &gr.id);
         let x0 = members.iter().map(|r| r.x).fold(f64::INFINITY, f64::min) - GROUP_PAD;
-        let y0 = members.iter().map(|r| r.y).fold(f64::INFINITY, f64::min) - GROUP_PAD - GROUP_TITLE;
+        let y0 = members.iter().map(|r| r.y).fold(f64::INFINITY, f64::min) - GROUP_PAD - title_height(&title);
         let x1 = members.iter().map(|r| r.x + r.w).fold(f64::NEG_INFINITY, f64::max) + GROUP_PAD;
         let y1 = members.iter().map(|r| r.y + r.h).fold(f64::NEG_INFINITY, f64::max) + GROUP_PAD;
-        let w = (x1 - x0).max(svg::text_width(&title, LABEL, true) + 2.0 * GROUP_PAD);
+        let w = (x1 - x0).max(svg::block_width(&title, LABEL, true) + 2.0 * GROUP_PAD);
         groups.push(LaidGroup { rect: Rect { x: x0, y: y0, w, h: y1 - y0 }, title, tone: gr.tone });
     }
     let min_x = rects.iter().map(|r| r.x).chain(groups.iter().map(|g| g.rect.x)).fold(f64::INFINITY, f64::min);
@@ -2111,11 +2123,11 @@ fn layout_with(g: &Graph, extra: &[f64]) -> (Laid, Vec<f64>) {
     let orth = routing == Routing::Orthogonal;
     // A group's title sits before its nodes on the cross axis when the arrows run
     // right (above them); when they run down, the band must be as wide as it.
-    let title_room = if axes.down() { 0.0 } else { GROUP_TITLE };
+    let title_room = if axes.down() { 0.0 } else { title_room(g) };
 
     let (mut v, lays) = vertices(g, axes);
     let (rows, rank) = order(&v);
-    let depths = main_positions(&mut v, extra, axes);
+    let depths = main_positions(g, &mut v, extra, axes);
     let bands = bands(&v, &rank);
     let mut cross = first_fit(g, &v, &rows, &bands, title_room, axes);
     slide(&v, &rows, &bands, title_room, &mut cross);
@@ -2686,10 +2698,10 @@ mod tests {
     /// `layout_with` up to `slide`, which its other stages do not change.
     fn settles(g: &Graph) -> bool {
         let axes = Axes(g.direction);
-        let title_room = if axes.down() { 0.0 } else { GROUP_TITLE };
+        let title_room = if axes.down() { 0.0 } else { title_room(g) };
         let (mut v, _) = vertices(g, axes);
         let (rows, rank) = order(&v);
-        main_positions(&mut v, &[], axes);
+        main_positions(g, &mut v, &[], axes);
         let bands = bands(&v, &rank);
         let mut cross = first_fit(g, &v, &rows, &bands, title_room, axes);
         slide(&v, &rows, &bands, title_room, &mut cross)
@@ -2781,6 +2793,8 @@ mod tests {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     enum With {
         Nothing,
+        /// A group's title of three lines.
+        TallTitles,
         Shapes,
         ShapesAndNotes,
     }
@@ -2864,15 +2878,19 @@ mod tests {
     #[test]
     fn random_graphs_keep_every_invariant() {
         let mut broken = vec![];
-        let (mut steps, mut shaped_steps, mut noted_steps) = (0, 0, 0);
+        let (mut steps, mut titled_steps, mut shaped_steps, mut noted_steps) = (0, 0, 0, 0);
         let mut uncounted = 0;
         let looks = [With::Nothing, With::Shapes, With::ShapesAndNotes].map(|with| [("curved", with), ("orthogonal", with)]);
         let shows = [Ends::Plain, Ends::Marked, Ends::Texted];
         let cases = (0..400).flat_map(|seed| shows.map(|show| looks.as_flattened().iter().map(move |look| (seed, show, *look)))).flatten();
-        for (seed, show, (routing, with)) in cases {
+        let tall = [("curved", With::TallTitles), ("orthogonal", With::TallTitles)];
+        let titled = (0..100).flat_map(|seed| shows.map(|show| tall.map(|look| (seed, show, look)))).flatten();
+        for (seed, show, (routing, with)) in cases.chain(titled) {
             let graph = random_graph(seed);
             let graph = match with {
                 With::Nothing => graph,
+                // On the first group only, so that a tall title meets a low one.
+                With::TallTitles => graph.replace("id = \"g0\"\n", "id = \"g0\"\nlabel = \"g\\nof\\n3\"\n"),
                 With::Shapes => shaped(seed, &graph),
                 With::ShapesAndNotes => noted(seed, &shaped(seed, &graph)),
             };
@@ -2888,6 +2906,7 @@ mod tests {
             let steps = match (show, with) {
                 (Ends::Marked | Ends::Texted, _) => &mut uncounted,
                 (Ends::Plain, With::Nothing) => &mut steps,
+                (Ends::Plain, With::TallTitles) => &mut titled_steps,
                 (Ends::Plain, With::Shapes) => &mut shaped_steps,
                 (Ends::Plain, With::ShapesAndNotes) => &mut noted_steps,
             };
@@ -2901,7 +2920,10 @@ mod tests {
                         fail(format!("{} overlaps {}", n.id, m.id));
                     }
                 }
-                for (j, LaidGroup { rect: gr, .. }) in l.groups.iter().enumerate() {
+                for (j, LaidGroup { rect: gr, title, .. }) in l.groups.iter().enumerate() {
+                    if (Rect { h: title_height(title), ..*gr }).intersects(r) {
+                        fail(format!("the title of group {j} is on {}", n.id));
+                    }
                     let member = n.group.as_deref() == Some(g.groups[j].id.as_str());
                     // Half a gap of clear space around a box that is not the node's.
                     let m = GAP_CROSS / 2.0;
@@ -3290,6 +3312,8 @@ mod tests {
         // against 452 and 454 before. Placements that always come to rest took it
         // to 37. A ratchet: lower it when a change brings the count down.
         assert!(steps <= 37, "{steps} small steps across");
+        // The first 100 with a tall title: 10.
+        assert!(titled_steps <= 10, "{titled_steps} small steps across, with tall titles");
         // The same graphs with shapes: 37.
         assert!(shaped_steps <= 37, "{shaped_steps} small steps across, with shapes");
         // And with notes on them: 39.

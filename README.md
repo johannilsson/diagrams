@@ -137,10 +137,11 @@ note on cache [warn]: Misses are about 2 %
   nothing: `web -> env` is an edge, and `web` alone is a node.
 - **Indentation**, in spaces, means "belongs to": the details of a node, the nodes in a
   group, the steps in a loop. Lines that belong together line up. A text goes on over
-  several lines when the next one is indented under it; a node's label cannot, since its
-  details go there, so write such a label as a detail: `label: ...`.
-- **Blank lines** mean nothing. A line that starts with `#` is a comment, also in the middle
-  of a text.
+  several lines when the next one is indented under it. The exceptions are the lines that hold
+  other lines: a node, a `group`, a `panel`, and the frames of a `sequence`. For several lines
+  of text there, put a `label: ...` under it.
+- **Blank lines** mean nothing. A `#` with a space after it starts a comment, on a line of
+  its own, also in the middle of a text; `#1 slow` is text.
 - **Order**: nodes are drawn in the order they are written, where the edges leave a choice.
   Settings, nodes and edges can otherwise come in any order.
 

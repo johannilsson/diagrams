@@ -24,10 +24,10 @@ const highlight = (() => {
     return source.split("\n").map(line => {
       const indent = line.search(/\S/);
       if (indent < 0) return esc(line);
-      if (line[indent] === "#") return span("com", line);
+      if (/^\s*#(\s|$)/.test(line)) return span("com", line);
       if (!kind) { kind = true; return span("head", line); }
       if (indent > within) return span("str", line);
-      const [, space, what, marks = "", colon = "", rest] = line.match(/^(\s*)((?:(?<=\s)(?:'[^']*'|"[^"]*")(?=\s)|[^:[])*)(\[[^\]]*\]?\s*)?(:)?(.*)$/);
+      const [, space, what, marks = "", colon = "", rest] = line.match(/^(\s*)((?:(?<=\s)(?:'[^']*'|"[^"]*")(?=\s)|[^:[])*)(\[[^\]]*\]?\s*)?(:)?([^]*)$/);
       within = holds(what.trim()) ? Infinity : indent;
       const word = what.match(words)?.[0] ?? "";
       return space + span("key", word) + ends(what.slice(word.length)) + span("lit", marks) + colon + span("str", rest);
