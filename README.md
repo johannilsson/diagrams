@@ -144,7 +144,7 @@ note on cache [warn]: Misses are about 2 %
 - **Blank lines** mean nothing. A `#` with a space after it starts a comment, on a line of
   its own, also in the middle of a text; `#1 slow` is text.
 - **Order**: nodes are drawn in the order they are written, where the edges leave a choice.
-  Settings, nodes and edges can otherwise come in any order.
+  Settings come first, in the diagram and in a panel; then nodes and edges, in any order.
 
 | Line | For |
 |---|---|

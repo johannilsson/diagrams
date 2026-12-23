@@ -108,9 +108,11 @@ impl Scope {
 
 const SETTINGS: [&str; 9] = ["title", "theme", "colors", "background", "direction", "routing", "tone", "end", "footer"];
 
-/// The settings of the diagram, or of a panel: each once, where it is written.
+/// The settings of the diagram, or of a panel: each once, above what is drawn.
 #[derive(Default)]
 struct Settings {
+    /// Whether a line that is no setting has been read: no setting comes after it.
+    ended: bool,
     title: Option<Placed<String>>,
     theme: Option<Theme>,
     colors: Option<Vec<ColorAt>>,
@@ -371,9 +373,10 @@ impl<'a> Reader<'a> {
         if text.value.is_empty() { Err(self.err(&text.span, format!("`{}` is empty", h.what))) } else { Ok(text) }
     }
 
-    /// Whether the line is a setting; then it is in `set`.
+    /// Whether the line is a setting; then it is in `set`. After one that is not, none may come.
     fn setting(&self, scope: Scope, h: &Head<'a>, under: &[Item<'a>], set: &mut Settings) -> Result<bool, Error> {
         let Some(first) = h.what.split_whitespace().next().filter(|w| SETTINGS.contains(w) && scope.reserves(w)) else {
+            set.ended = true;
             return Ok(false);
         };
         // `title -> a` is an edge, to be told that no node has that id.
@@ -392,6 +395,10 @@ impl<'a> Reader<'a> {
         }
         if first != h.what {
             return Err(self.colon(h, first));
+        }
+        if set.ended {
+            let top = if scope == Scope::Panel { "at the top of its panel" } else { "at the top, under the kind" };
+            return Err(self.err(&h.span, format!("`{first}` is a setting, and they come first: put it {top}")));
         }
         if first == "footer" {
             set.footer_tone = self.tone(h)?;
@@ -582,7 +589,8 @@ impl<'a> Reader<'a> {
         let mut out = FlowParts::default();
         for item in items {
             let h = self.head(item)?;
-            if self.setting(scope, &h, &item.under, set)? || (scope == Scope::Panel && h.what == "label") {
+            // A panel's `label` is its title, which `panels` has read.
+            if (scope == Scope::Panel && h.what == "label") || self.setting(scope, &h, &item.under, set)? {
                 continue;
             }
             if let Some(edge) = self.edge(&h, &item.under)? {
@@ -893,6 +901,31 @@ note on b [warn]: slow
         refused("compare\ntitle: t\npanel: A\n  colors:\n    bad: #fff\n  a\npanel: B\n  b\n", (4, 3), "start it at the left edge");
         refused("flow\ntitle: t\n  colors:\n    bad: #fff\na\n", (3, 3), "this is more of the title");
         refused("stack\ntitle: t\nbad: #fff\n", (3, 1), "a colour is set under `colors:`");
+    }
+
+    #[test]
+    fn a_setting_comes_before_what_is_drawn() {
+        for (src, line) in [
+            ("flow\ntitle: t\na\ntheme: auto\n", 4),
+            ("flow\na\ntitle: t\n", 3),
+            ("flow\ntitle: t\na -> b\ncolors:\n  bad: #fff\na\nb\n", 4),
+            ("flow\ntitle: t\ngroup g\n  a\nrouting: curved\n", 5),
+            ("flow\ntitle: t\nnote on a: n\ndirection: down\na\n", 4),
+            ("compare\ntitle: t\npanel: A\n  a\nbackground: true\npanel: B\n  b\n", 5),
+            ("line\ntitle: t\na\nend: e\n", 4),
+            ("stack\ntitle: t\na\ntone: good\n", 4),
+            ("sequence\ntitle: t\na -> a: x\ntheme: auto\na\n", 4),
+        ] {
+            refused(src, (line, 1), "is a setting, and they come first: put it at the top, under the kind");
+        }
+        for setting in ["footer: f", "direction: down", "routing: curved"] {
+            let src = format!("compare\ntitle: t\npanel: A\n  a\n  {setting}\npanel: B\n  b\n");
+            refused(&src, (5, 3), "put it at the top of its panel");
+        }
+        // Each panel starts anew, and its title is no part of what is drawn.
+        parse("compare\ntitle: t\npanel:\n  label: A\n  footer: f\n  a\npanel: B\n  footer: g\n  b\n").expect("settings first");
+        // No blank line is needed, and one between the settings ends nothing.
+        parse("flow\n\ntitle: t\n\n# Why.\ndirection: down\na\n").expect("blank lines mean nothing");
     }
 
     #[test]

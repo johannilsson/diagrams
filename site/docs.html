@@ -47,7 +47,8 @@ cache -&gt; db: on a miss</pre>
   frame holds other lines, so for several lines of text there, put a <code>label: ...</code> under it.</li>
   <li>Blank lines mean nothing. An unknown word or value is an error, not ignored, so a typo shows up at once.</li>
 </ul>
-<p>These lines are about the whole diagram. Only the title is required: one sentence saying what the picture
+<p>These lines are settings, about the whole diagram. They come first, above everything that is drawn; a blank
+line after them reads well, but nothing needs it. Only the title is required: one sentence saying what the picture
 shows. It becomes the SVG's title, for screen readers and search.</p>
 <table>
   <tr><th>Line</th><th>Text</th><th>For</th></tr>
@@ -224,7 +225,7 @@ panel: After
   payments
   sdk: payments-sdk
   payments -&gt; sdk [good]</pre>
-<p><code>footer</code> is a line under the panel, such as its conclusion. <code>direction</code> and
+<p><code>footer</code> is a line under the panel, such as its conclusion. A panel's settings come first in it. <code>direction</code> and
 <code>routing</code> at the top are for every panel that does not set its own.</p>
 
 <h2 id="line">line</h2>
