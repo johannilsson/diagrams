@@ -242,7 +242,8 @@ triangle, `o` a diamond and `*` a filled one, and at the tail their mirror image
 `head_label` and `tail_label` are short texts beside the two ends, each by the node it is
 about: in a class diagram, how many of it there are. In an edge string they are in single
 (or double) quotes, on their side of the arrow, and what is after the `:` stays in the
-middle, for the relationship's name:
+middle, for the relationship's name. Only a word in quotes between the two ids is such a
+text, so an id may start with a quote itself:
 
 ```toml
 edges = ["order '1' *-- '1..*' line: contains"]

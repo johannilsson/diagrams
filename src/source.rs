@@ -555,58 +555,27 @@ struct Word<'a> {
     at: Span,
 }
 
-/// An edge string up to its `[tone]` or its `: label`.
-struct EdgeWords<'a> {
-    words: Vec<Token<'a>>,
-    /// Where what is after them starts.
+/// The next word of `s` from `at` on: up to white space or one of `stops`.
+fn next_word<'a>(s: &'a str, at: usize, stops: &[char]) -> Word<'a> {
+    let Word { text: rest, at: Span { start, .. } } = trimmed(&s[at..], at);
+    let len = rest.find(|c: char| c.is_whitespace() || stops.contains(&c)).unwrap_or(rest.len());
+    Word { text: &rest[..len], at: start..start + len }
+}
+
+/// Text in quotes, `'1..*'` or `"1..*"`, and where what is after it starts.
+struct Quoted<'a> {
+    text: &'a str,
     end: usize,
 }
 
-enum Token<'a> {
-    /// An id or an arrow.
-    Bare(Word<'a>),
-    /// Text in quotes, `'1..*'` or `"1..*"`: an end's label, without the quotes.
-    Quoted(&'a str),
-}
-
-/// None when a quote is not closed. A quote opens only where a word starts, and
-/// in quotes `:` and `[` are text.
-fn edge_words(s: &str) -> Option<EdgeWords<'_>> {
-    /// The word being read, by where its text starts.
-    enum In {
-        Space,
-        Bare(usize),
-        Quoted(char, usize),
-    }
-    let mut words = vec![];
-    let mut state = In::Space;
-    for (i, c) in s.char_indices() {
-        let ends = matches!(c, ':' | '[');
-        state = match state {
-            In::Quoted(quote, a) if c == quote => {
-                words.push(Token::Quoted(&s[a..i]));
-                In::Space
-            }
-            In::Quoted(..) => continue,
-            In::Bare(a) if ends || c.is_whitespace() => {
-                words.push(Token::Bare(Word { text: &s[a..i], at: a..i }));
-                In::Space
-            }
-            In::Bare(_) => continue,
-            In::Space if matches!(c, '\'' | '"') => In::Quoted(c, i + c.len_utf8()),
-            In::Space if ends || c.is_whitespace() => In::Space,
-            In::Space => In::Bare(i),
-        };
-        if ends && matches!(state, In::Space) {
-            return Some(EdgeWords { words, end: i });
-        }
-    }
-    match state {
-        In::Space => {}
-        In::Bare(a) => words.push(Token::Bare(Word { text: &s[a..], at: a..s.len() })),
-        In::Quoted(..) => return None,
-    }
-    Some(EdgeWords { words, end: s.len() })
+/// The text in quotes that is next in `s` from `at` on. Only a word of its own
+/// with another after it is one: an id may start with a quote too.
+fn next_quoted(s: &str, at: usize) -> Option<Quoted<'_>> {
+    let Word { text: rest, at: Span { start, .. } } = trimmed(&s[at..], at);
+    let quote = rest.chars().next().filter(|c| matches!(c, '\'' | '"'))?;
+    let (text, after) = rest[quote.len_utf8()..].split_once(quote)?;
+    let another = after.starts_with(char::is_whitespace) && !after.trim_start().starts_with([':', '[']);
+    another.then(|| Quoted { text, end: start + text.len() + 2 * quote.len_utf8() })
 }
 
 /// A label as it was given, or none where it holds nothing to draw.
@@ -649,46 +618,33 @@ struct EdgeEnds<'a> {
 }
 
 /// `from -> to`, or with an end's label in quotes on either side of the arrow:
-/// `from '1' *-- '1..*' to`. `s` holds only that, and `words` are its words.
-fn edge_ends<'a>(s: &'a str, words: Vec<Token<'a>>) -> Option<EdgeEnds<'a>> {
-    let mut bare = vec![];
-    let mut end_labels = EndLabels::default();
-    for word in words {
-        match word {
-            Token::Bare(w) => bare.push(w),
-            // After the first id, or after the arrow, and only once there.
-            Token::Quoted(q) => {
-                let label = match bare.len() {
-                    1 => &mut end_labels.tail,
-                    2 => &mut end_labels.head,
-                    _ => return None,
-                };
-                if label.replace(q.to_string()).is_some() {
-                    return None;
-                }
-            }
-        }
-    }
-    let labelled = end_labels != EndLabels::default();
-    let end_labels =
-        EndLabels { head: end_labels.head.as_deref().and_then(text_or_none), tail: end_labels.tail.as_deref().and_then(text_or_none) };
-    // The arrow is a word of its own; `->` and `..>` may also go without spaces.
-    match <[Word; 3]>::try_from(bare) {
-        Ok([from, arrow, to]) => Some(EdgeEnds { from, arrow: arrow_of(arrow.text)?, end_labels, to }),
-        Err(_) if labelled => None,
-        Err(_) => {
-            let (at, len, style) = match (s.find("..>"), s.find("->")) {
-                (Some(i), _) => (i, 3, LineStyle::Dashed),
-                (None, Some(i)) => (i, 2, LineStyle::Solid),
-                (None, None) => return None,
-            };
-            let arrow = Arrow { style, marks: Marks::default() };
-            Some(EdgeEnds { from: trimmed(&s[..at], 0), arrow, end_labels, to: trimmed(&s[at + len..], at + len) })
-        }
-    }
+/// `from '1' *-- '1..*' to`. A `[` starts the tone only after the second id.
+fn spaced_ends(s: &str) -> Option<EdgeEnds<'_>> {
+    let from = next_word(s, 0, &[':']);
+    let tail = next_quoted(s, from.at.end);
+    let arrow = next_word(s, tail.as_ref().map_or(from.at.end, |q| q.end), &[]);
+    let head = next_quoted(s, arrow.at.end);
+    let to = next_word(s, head.as_ref().map_or(arrow.at.end, |q| q.end), &[':', '[']);
+    let label = |q: Option<Quoted>| q.and_then(|q| text_or_none(q.text));
+    let arrow = arrow_of(arrow.text)?;
+    // `a-> --` is not spaced: its second id only looks like an arrow.
+    (!to.text.is_empty()).then(|| EdgeEnds { from, arrow, end_labels: EndLabels { head: label(head), tail: label(tail) }, to })
 }
 
-/// An edge string: what `edge_ends` reads, then an optional `[tone]`, then an
+/// `->` and `..>` may also go without spaces: `from->to`.
+fn unspaced_ends(s: &str) -> Option<EdgeEnds<'_>> {
+    let s = s.split_once(':').map_or(s, |(ends, _)| ends);
+    let (at, len, style) = match (s.find("..>"), s.find("->")) {
+        (Some(i), _) => (i, 3, LineStyle::Dashed),
+        (None, Some(i)) => (i, 2, LineStyle::Solid),
+        (None, None) => return None,
+    };
+    let to = next_word(s, at + len, &['[']);
+    let arrow = Arrow { style, marks: Marks::default() };
+    Some(EdgeEnds { from: trimmed(&s[..at], 0), arrow, end_labels: EndLabels::default(), to })
+}
+
+/// An edge string: its two ends, then an optional `[tone]`, then an
 /// optional `: label`. With the edge, where its two ids are in `s`.
 fn short_edge(s: &str) -> Result<(Edge, Span, Span), String> {
     let bad = || {
@@ -696,20 +652,20 @@ fn short_edge(s: &str) -> Result<(Edge, Span, Span), String> {
             "edge {s:?}: write it as \"from -> to\" or \"from ..> to\" (dashed), or with a class diagram's arrow such as \"base <|-- sub\", with text at an end in quotes, as in \"whole '1' *-- '1..*' part\", an optional [tone] after it and \": label\" at the end"
         )
     };
-    let EdgeWords { words, end } = edge_words(s).ok_or_else(bad)?;
-    let (ends, rest) = s.split_at(end);
+    let ends = spaced_ends(s).or_else(|| unspaced_ends(s)).ok_or_else(bad)?;
+    let EdgeEnds { from, arrow: Arrow { style, marks }, end_labels, to } = ends;
+    let rest = &s[to.at.end..];
     let (tone, label) = match rest.split_once(':') {
-        Some((t, l)) => (t, text_or_none(l)),
-        None => (rest, None),
+        Some((t, l)) => (t.trim(), text_or_none(l)),
+        None => (rest.trim(), None),
     };
     let tone = if tone.is_empty() {
         Tone::Plain
     } else {
-        let t = tone.trim().strip_prefix('[').and_then(|t| t.strip_suffix(']')).ok_or_else(bad)?.trim();
+        let t = tone.strip_prefix('[').and_then(|t| t.strip_suffix(']')).ok_or_else(bad)?.trim();
         Tone::deserialize(de::value::StrDeserializer::<de::value::Error>::new(t))
             .map_err(|_| format!("edge {s:?}: {t:?} is not a tone (plain, muted, accent, good, bad, warn)"))?
     };
-    let EdgeEnds { from, arrow: Arrow { style, marks }, end_labels, to } = edge_ends(ends, words).ok_or_else(bad)?;
     let id = |x: &str| !x.is_empty() && !x.contains(char::is_whitespace);
     if !id(from.text) || !id(to.text) {
         return Err(bad());
@@ -1307,7 +1263,7 @@ mod tests {
         assert_eq!((e.end_labels.tail.as_deref(), e.end_labels.head.as_deref()), (Some("1: it's [one]"), Some("n -> m")));
         assert_eq!((e.tone, e.label.as_deref(), e.to.as_str()), (Tone::Bad, Some("isn't 'it'"), "b"));
         assert_eq!(edge("it's -> b").from, "it's", "a quote inside a word is a letter");
-        for bad in ["'1' a -> b", "a -> b '1'", "a '1' '2' -> b", "a '1 -> b", "a '1'->b", "a '1' b", "a -> '1'"] {
+        for bad in ["'1' a -> b", "a -> b '1'", "a '1' '2' -> b", "a '1 -> b", "a '1'->b", "a '1' b", "a -> '1 b"] {
             assert!(short_edge(bad).err().is_some_and(|e| e.contains("write it as")), "{bad}");
         }
         // The long form says the same.
@@ -1318,6 +1274,35 @@ mod tests {
         assert!(err(counted).contains("text at an end"), "{}", err(counted));
         let keyed = OK.replace("flow", "line").replace("to = \"b\"", "to = \"b\"\nhead_label = \"1\"");
         assert_eq!(err(&keyed), "`head_label` is only for `flow` and `compare`");
+    }
+
+    #[test]
+    fn an_id_may_hold_a_bracket_or_start_with_a_quote() {
+        let read = |s: &str| {
+            let e = short_edge(s).unwrap_or_else(|e| panic!("{e}")).0;
+            (e.from, e.to, e.tone, e.label.unwrap_or_default())
+        };
+        let is = |from: &str, to: &str, tone, label: &str| (from.to_string(), to.to_string(), tone, label.to_string());
+        assert_eq!(read("a[0] -> b"), is("a[0]", "b", Tone::Plain, ""));
+        assert_eq!(read("a[0]->b[bad]: x[1]"), is("a[0]", "b", Tone::Bad, "x[1]"));
+        assert_eq!(read("[a] *-- b [bad]"), is("[a]", "b", Tone::Bad, ""));
+        assert_eq!(read("'a' -> b"), is("'a'", "b", Tone::Plain, ""));
+        assert_eq!(read("'a'->'b'"), is("'a'", "'b'", Tone::Plain, ""));
+        assert_eq!(read("a -> 'b' [bad]: it's"), is("a", "'b'", Tone::Bad, "it's"));
+        assert_eq!(read("a -> 'b: hi"), is("a", "'b", Tone::Plain, "hi"));
+        assert_eq!(read("a-> --"), is("a", "--", Tone::Plain, ""));
+        assert_eq!(read("a ..> 'b's"), is("a", "'b's", Tone::Plain, ""));
+        // Between two such ids a word in quotes is still a text.
+        let e = short_edge("a[0] '1' *-- '[n]: m' 'b'").unwrap().0;
+        assert_eq!((e.from.as_str(), e.to.as_str()), ("a[0]", "'b'"));
+        assert_eq!((e.end_labels.tail.as_deref(), e.end_labels.head.as_deref()), (Some("1"), Some("[n]: m")));
+        for kind in ["flow", "line", "sequence"] {
+            let src = |a: &str, b: &str, edge: &str| {
+                format!("kind = \"{kind}\"\ntitle = \"t\"\nedges = [\"{edge}\"]\n[nodes]\n\"{a}\" = \"A\"\n\"{b}\" = \"B\"\n")
+            };
+            parse(&src("a[0]", "b", "a[0] -> b")).unwrap_or_else(|e| panic!("{kind}: {e}"));
+            parse(&src("'a'", "'b'", "'a' -> 'b'")).unwrap_or_else(|e| panic!("{kind}: {e}"));
+        }
     }
 
     #[test]

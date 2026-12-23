@@ -1294,15 +1294,18 @@ fn attach(g: &Graph, lays: &[Lay], rects: &[Rect], axes: Axes, routing: Routing)
             let level: Vec<f64> = (0..k).map(|j| lo + len / 2.0 + (j as f64 - (k - 1) as f64 / 2.0) * step).collect();
             (level, k == 1 || step >= gap - 0.01)
         } else {
-            let mut level: Vec<f64> = slots.iter().map(|s| s.at.clamp(lo + margin, lo + len - margin)).collect();
+            // A side just as long as its margins leaves one place, but for rounding.
+            let first = lo + margin;
+            let last = (lo + len - margin).max(first);
+            let mut level: Vec<f64> = slots.iter().map(|s| s.at.clamp(first, last)).collect();
             for j in 1..k {
                 level[j] = level[j].max(level[j - 1] + gap);
             }
             for j in (0..k).rev() {
-                let cap = if j + 1 < k { level[j + 1] - gap } else { lo + len - margin };
+                let cap = if j + 1 < k { level[j + 1] - gap } else { last };
                 level[j] = level[j].min(cap);
             }
-            let fits = level.first().is_none_or(|f| *f >= lo + margin - 0.01);
+            let fits = level.first().is_none_or(|f| *f >= first - 0.01);
             (level, fits)
         };
         for (j, s) in slots.iter_mut().enumerate() {
@@ -2625,9 +2628,10 @@ mod tests {
     }
 
     /// The same graph with texts beside its edges' ends: mostly a multiplicity,
-    /// sometimes a word much wider than a box's share of its side, or nothing.
+    /// sometimes two lines or words much wider than a box's share of its side, or
+    /// nothing.
     fn texted(seed: u64, src: &str) -> String {
-        let texts = ["", "", "1", "1", "0..1", "1..*", "0..*", "at least one of them"];
+        let texts = ["", "", "1", "1", "0..1", "1..*", "two\\nlines", "at least one of them"];
         let mut out = String::new();
         let mut k = 0u64;
         for line in src.lines() {
@@ -3302,6 +3306,17 @@ mod tests {
         let end = |e: &LaidEdge| e.curves[e.curves.len() - 1][3];
         assert!(l.edges[0].curves.iter().any(|c| c[0] == end(&l.edges[1])), "b meets a's run");
         assert_ne!(end(&l.edges[0]), end(&l.edges[2]), "the dashed edge has its own place on t");
+    }
+
+    #[test]
+    fn a_box_grown_to_just_fit_a_text_draws() {
+        let src = "edges = [\"c -> d\", \"d -> b\"]\n[nodes]\na = \"A\"\n\
+            b = { label = \"B\", shape = \"diamond\" }\nc = \"C\"\nd = \"D\"\n\
+            [[edge]]\nfrom = \"b\"\nto = \"c\"\nhead_label = \"two\\nlines\"\n";
+        for routing in ["curved", "orthogonal"] {
+            let l = laid(&format!("routing = \"{routing}\"\n{src}"));
+            assert_eq!(l.edges.iter().map(|e| e.end_labels.len()).sum::<usize>(), 1, "{routing}");
+        }
     }
 
     #[test]
