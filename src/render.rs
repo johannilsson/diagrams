@@ -14,7 +14,7 @@ impl Diagram {
     /// The diagram as one self-contained SVG document.
     #[must_use]
     pub fn render(&self) -> String {
-        let mut s = Svg::new(self.theme);
+        let mut s = Svg::new(self.theme, &self.palette);
         // Each kind lays itself out from (0, 0), then draws inside the margin.
         let (w, h) = match &self.body {
             Body::Flow(g) => put(&flow::layout(g), &mut s),

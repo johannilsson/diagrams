@@ -2,10 +2,10 @@
 //! lines of `what [tone]: text`, where indentation means "belongs to". They become
 //! the parts `check` takes, each with where it is in the source.
 
-use crate::check::{BranchAt, EdgeAt, FlowParts, GroupAt, NodeAt, NoteAt, PanelParts, Parts, Placed, Span, StepAt, Written};
+use crate::check::{BranchAt, ColorAt, EdgeAt, FlowParts, GroupAt, NodeAt, NoteAt, PanelParts, Parts, Placed, Span, StepAt, Written};
 use crate::edge::{self, Arrow, Ends};
 use crate::error::Error;
-use crate::model::{Direction, Edge, Face, Group, Kind, Node, Routing, Shape, Stop, Theme, Tone, Word};
+use crate::model::{Direction, Edge, Face, Group, Kind, Node, Paint, Rgb, Routing, Shade, Shape, Stop, Theme, Tone, Word};
 use std::iter::Peekable;
 
 /// How deep lines may belong to lines: far past any picture that can be read, and
@@ -41,7 +41,8 @@ pub fn read(src: &str) -> Result<Written, Error> {
         Kind::Sequence => r.sequence(rest, &mut set)?,
     };
     let title = set.title.ok_or_else(|| r.err(&first.span, "no `title`: add a line `title: ...` that says what the picture shows"))?;
-    Ok(Written { title, theme: set.theme.unwrap_or_default(), background: set.background.unwrap_or_default(), parts })
+    let (theme, background) = (set.theme.unwrap_or_default(), set.background.unwrap_or_default());
+    Ok(Written { title, theme, colors: set.colors.unwrap_or_default(), background, parts })
 }
 
 const KINDS: &str = "the first line is the kind alone: `flow`, `compare`, `sequence`, `line` or `stack`";
@@ -84,7 +85,7 @@ impl Scope {
     /// Whether `word`, one of `SETTINGS`, is a setting here.
     fn takes(self, word: &str) -> bool {
         match word {
-            "title" | "theme" | "background" => self != Scope::Panel,
+            "title" | "theme" | "colors" | "background" => self != Scope::Panel,
             "direction" | "routing" => matches!(self, Scope::Flow | Scope::Compare | Scope::Panel),
             "tone" => matches!(self, Scope::Line | Scope::Stack),
             "end" => self == Scope::Line,
@@ -105,13 +106,14 @@ impl Scope {
     }
 }
 
-const SETTINGS: [&str; 8] = ["title", "theme", "background", "direction", "routing", "tone", "end", "footer"];
+const SETTINGS: [&str; 9] = ["title", "theme", "colors", "background", "direction", "routing", "tone", "end", "footer"];
 
 /// The settings of the diagram, or of a panel: each once, where it is written.
 #[derive(Default)]
 struct Settings {
     title: Option<Placed<String>>,
     theme: Option<Theme>,
+    colors: Option<Vec<ColorAt>>,
     background: Option<bool>,
     direction: Option<Direction>,
     routing: Option<Routing>,
@@ -132,6 +134,15 @@ enum Shows {
 /// space it can be the start of a line of text, such as `#1 slow`.
 fn is_comment(line: &str) -> bool {
     line.strip_prefix('#').is_some_and(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace))
+}
+
+/// The colour, or the two, that a line of `colors:` gives.
+fn shade(text: &str) -> Option<Shade> {
+    let (light, dark) = match text.split_once(',') {
+        None => (text, None),
+        Some((light, dark)) => (light, Some(Rgb::from_hex(dark.trim_start().strip_prefix("dark ")?.trim_start())?)),
+    };
+    Some(Shade { light: Rgb::from_hex(light.trim_end())?, dark })
 }
 
 const HASH: &str = "a comment has a space after its `#`: `# like this`";
@@ -398,6 +409,7 @@ impl<'a> Reader<'a> {
                 self.once(h, &mut set.title, self.text(h, under)?)
             }
             "theme" => self.once(h, &mut set.theme, self.choice(h, under)?),
+            "colors" => self.once(h, &mut set.colors, self.colors(h, under)?),
             "background" => {
                 let on = match said()?.value.as_str() {
                     "true" => true,
@@ -414,6 +426,38 @@ impl<'a> Reader<'a> {
             _ => unreachable!("`Scope::takes` takes only these"),
         }?;
         Ok(true)
+    }
+
+    /// The lines under `colors:`.
+    fn colors(&self, h: &Head<'a>, under: &[Item<'a>]) -> Result<Vec<ColorAt>, Error> {
+        match &h.text {
+            None => return Err(self.err(&h.span, "`colors` ends in a colon: `colors:`, and under it lines such as `accent: #7a3cff`")),
+            Some(text) if !text.value.is_empty() => {
+                return Err(self.err(&text.span, "each colour goes on a line of its own under `colors:`, such as `accent: #7a3cff`"));
+            }
+            Some(_) if under.is_empty() => {
+                return Err(self.err(&h.span, "`colors` is empty: indent its colours under it, such as `accent: #7a3cff`"));
+            }
+            Some(_) => {}
+        }
+        let mut out: Vec<ColorAt> = vec![];
+        for item in under {
+            let c = self.head(item)?;
+            let Some(paint) = Paint::from_word(c.what) else {
+                return Err(self.err(&c.span, format!("{:?} is not a colour to set ({})", c.what, Paint::WORDS.join(", "))));
+            };
+            self.unmarked(&c)?;
+            if out.iter().any(|o| o.paint == paint) {
+                return Err(self.err(&c.span, format!("a second `{}`", c.what)));
+            }
+            let text = self.text(&c, &item.under)?;
+            let Some(shade) = shade(&text.value) else {
+                let how = "a colour is `#7a3cff`, or `#7a3cff, dark #a98bff` with another for dark mode";
+                return Err(self.err(&text.span, format!("{:?}: {how}", text.value)));
+            };
+            out.push(ColorAt { paint, shade, span: text.span });
+        }
+        Ok(out)
     }
 
     /// A setting's value, one of a few words.
@@ -461,6 +505,19 @@ impl<'a> Reader<'a> {
     /// A line that is nothing else is a node, if what it starts with can be its id.
     fn node(&self, scope: Scope, h: &Head<'a>, under: &[Item<'a>], shows: Shows) -> Result<NodeAt<Face>, Error> {
         let first = h.what.split_whitespace().next().expect("`head` refuses a line about nothing");
+        // Drawn, these would be a box that says `#7a3cff`, and one with an odd line under it.
+        if Paint::from_word(h.what).is_some() && h.text.as_ref().is_some_and(|t| shade(t.value).is_some()) {
+            return Err(self.err(
+                &h.span,
+                format!(
+                    "a colour is set under `colors:`: indent this there (for a node, put its text in a `label: ...` under `{}`)",
+                    h.what
+                ),
+            ));
+        }
+        if ["color", "colour", "colours"].contains(&h.what) && !under.is_empty() {
+            return Err(self.err(&h.span, "colours are set under `colors:`, spelled so"));
+        }
         if scope.reserves(first) {
             let why = match first {
                 "note" => match scope {
@@ -780,6 +837,62 @@ note on b [warn]: slow
         let want = format!("{:?}", parse(FLOW).unwrap());
         assert_eq!(format!("{:?}", parse(&FLOW.replace('\n', "\r\n")).unwrap()), want);
         assert_eq!(format!("{:?}", parse(FLOW.trim_end()).unwrap()), want);
+    }
+
+    #[test]
+    fn colours_are_read_and_their_names_stay_ids() {
+        let src = "flow\ntitle: t\ncolors:\n  ink: #2b1d0e, dark #F3E9DC\n  accent: #73f\n  warn: #b36b00 ,dark  #ffb84d\naccent: Accent\nink\naccent -> ink\n";
+        let d = parse(src).unwrap_or_else(|e| panic!("{e}"));
+        let set: Vec<String> =
+            d.palette.iter().map(|(p, s)| format!("{p:?} {} {}", s.light, s.dark.map_or("-".into(), |d| d.to_string()))).collect();
+        assert_eq!(set, ["Ink #2b1d0e #f3e9dc", "Accent #7733ff -", "Warn #b36b00 #ffb84d"]);
+        let ids: Vec<&str> = d.graph().nodes.iter().map(|n| n.id.as_str()).collect();
+        assert_eq!(ids, ["accent", "ink"]);
+        for (kind, more) in [("line", ""), ("stack", ""), ("sequence", "bad -> bad: hi\n")] {
+            parse(&format!("{kind}\ntitle: t\ncolors:\n  bad: #123\nbad: Bad\n  note: n\n{more}"))
+                .unwrap_or_else(|e| panic!("{kind}: {e}"));
+        }
+        parse("flow\ntitle: t\ncolor\nbad\n  label: #123\n").expect("a node, and a node that says `#123`");
+    }
+
+    #[test]
+    fn wrong_colours_say_what_is_wrong_and_where() {
+        let cases = [
+            ("colors:\n  acent: #7a3cff", (4, 3), "\"acent\" is not a colour to set (ink, bg, accent, good, bad, warn)"),
+            ("colors:\n  muted: #7a3cff", (4, 3), "is not a colour to set"),
+            ("colors:\n  accent: 7a3cff", (4, 11), "a colour is `#7a3cff`"),
+            ("colors:\n  accent: #7a3cf", (4, 11), "a colour is `#7a3cff`"),
+            ("colors:\n  accent: #7a3cfé", (4, 11), "a colour is `#7a3cff`"),
+            ("colors:\n  accent: red;}", (4, 11), "a colour is `#7a3cff`"),
+            ("colors:\n  accent: dark #7a3cff", (4, 11), "a colour is `#7a3cff`"),
+            ("colors:\n  accent: #7a3cff, #a98bff", (4, 11), "a colour is `#7a3cff`"),
+            ("colors:\n  accent: #7a3cff, dark#a98bff", (4, 11), "a colour is `#7a3cff`"),
+            ("colors:\n  accent:", (4, 3), "a colour is `#7a3cff`"),
+            ("colors:\n  accent", (4, 3), "`accent` needs a text"),
+            ("colors:\n  accent [good]: #7a3cff", (4, 11), "`accent` takes no brackets"),
+            ("colors:\n  accent: #7a3cff\n  accent: #7a3cff", (5, 3), "a second `accent`"),
+            ("colors:\n  accent: #7a3cff\ncolors:\n  bad: #7a3cff", (5, 1), "a second `colors`"),
+            ("colors:", (3, 1), "`colors` is empty"),
+            ("colors: #7a3cff", (3, 9), "on a line of its own"),
+            ("colors", (3, 1), "`colors` ends in a colon"),
+            ("colors -> a", (3, 1), "no node has the id \"colors\""),
+            ("accent: #7a3cff", (3, 1), "a colour is set under `colors:`"),
+            ("ink: #fff, dark #000", (3, 1), "a colour is set under `colors:`"),
+            ("colours:\n  accent: #7a3cff", (3, 1), "under `colors:`, spelled so"),
+            ("color:\n  accent: #7a3cff", (3, 1), "under `colors:`, spelled so"),
+            ("group g\n  colors:\n    bad: #7a3cff", (4, 3), "`colors` is not for a group"),
+            ("colors:\n  ink: #2b1d0e", (4, 8), "`ink` needs a colour for dark mode too: `ink: #2b1d0e, dark #...`"),
+            ("colors:\n  accent: #7a3cff\n  bg: #fff", (5, 7), "`bg` needs a colour for dark mode too"),
+            ("theme: inherit\ncolors:\n  ink: #fff, dark #000", (5, 8), "`ink` is the page's own"),
+            ("theme: inherit\ncolors:\n  bg: #fff", (5, 7), "`bg` is the page's own"),
+            ("colors:\n  bad: #fff, dark #000\ntheme: inherit", (4, 8), "cannot tell whether the page is dark"),
+        ];
+        for (lines, place, what) in cases {
+            refused(&format!("flow\ntitle: t\n{lines}\na: A\n"), place, what);
+        }
+        refused("compare\ntitle: t\npanel: A\n  colors:\n    bad: #fff\n  a\npanel: B\n  b\n", (4, 3), "start it at the left edge");
+        refused("flow\ntitle: t\n  colors:\n    bad: #fff\na\n", (3, 3), "this is more of the title");
+        refused("stack\ntitle: t\nbad: #fff\n", (3, 1), "a colour is set under `colors:`");
     }
 
     #[test]

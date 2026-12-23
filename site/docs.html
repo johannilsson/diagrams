@@ -19,7 +19,7 @@
   Every example on this page renders as it is.</p>
   <ul class="toc">
     <li><a href="#basics">Basics</a></li><li><a href="#nodes">Nodes</a></li><li><a href="#edges">Edges</a></li>
-    <li><a href="#notes">Notes</a></li><li><a href="#groups">Groups</a></li><li><a href="#tones">Tones and shapes</a></li><li><a href="#compare">compare</a></li>
+    <li><a href="#notes">Notes</a></li><li><a href="#groups">Groups</a></li><li><a href="#tones">Tones and shapes</a></li><li><a href="#colours">Colours</a></li><li><a href="#compare">compare</a></li>
     <li><a href="#line">line</a></li><li><a href="#stack">stack</a></li><li><a href="#sequence">sequence</a></li><li><a href="#ids">Ids</a></li>
     <li><a href="#commands">Commands</a></li>
   </ul>
@@ -55,6 +55,7 @@ shows. It becomes the SVG's title, for screen readers and search.</p>
   <tr><td><code>direction</code></td><td><code>right</code> (default) or <code>down</code></td><td><code>flow</code> and <code>compare</code>: which way the arrows run</td></tr>
   <tr><td><code>routing</code></td><td><code>curved</code> (default) or <code>orthogonal</code></td><td><code>flow</code> and <code>compare</code>: smooth curves, or straight runs with rounded corners</td></tr>
   <tr><td><code>theme</code></td><td><code>auto</code> (default) or <code>inherit</code></td><td>its own light and dark colours, or the page's text colour, for SVG pasted into HTML</td></tr>
+  <tr><td><code>colors</code></td><td>nothing, and a colour on each line under it</td><td>the picture's own <a href="#colours">colours</a></td></tr>
   <tr><td><code>background</code></td><td><code>true</code> or <code>false</code> (default)</td><td>fill the picture with the theme's background</td></tr>
 </table>
 
@@ -169,11 +170,6 @@ web -&gt; db</pre>
   <tr><td><code>bad</code></td><td>what is removed, fails or is refused</td></tr>
   <tr><td><code>warn</code></td><td>what needs care</td></tr>
 </table>
-<p>The colours are not part of a source. A page that has the SVG pasted into it can set its own with CSS, such as
-<code>:root { --diagrams-accent: #7a3cff }</code>. The others are <code>--diagrams-good</code>,
-<code>--diagrams-bad</code>, <code>--diagrams-warn</code>, and <code>--diagrams-ink</code> and
-<code>--diagrams-bg</code> for the text and the background. A colour set once is for light and dark both. An SVG in
-an <code>&lt;img&gt;</code> does not see them.</p>
 <table>
   <tr><th>Shape</th><th>For</th></tr>
   <tr><td><code>box</code></td><td>the default</td></tr>
@@ -181,6 +177,33 @@ an <code>&lt;img&gt;</code> does not see them.</p>
   <tr><td><code>diamond</code></td><td>a decision</td></tr>
   <tr><td><code>cylinder</code></td><td>a store: a database, a bucket, a queue</td></tr>
 </table>
+
+<h2 id="colours">Colours</h2>
+<p><code>colors</code> sets the picture's own colours. One that is left out keeps its default.</p>
+<pre data-parse>flow
+title: The shop charges a payment.
+colors:
+  ink: #2b1d0e, dark #f3e9dc
+  bg: #fffaf0, dark #1a1410
+  accent: #7a3cff
+  warn: #b36b00, dark #ffb84d
+
+shop: Shop
+payments [accent]: Payments
+shop -&gt; payments: charge</pre>
+<table>
+  <tr><th>Colour</th><th>For</th></tr>
+  <tr><td><code>ink</code></td><td>text and lines, and the tones <code>plain</code> and <code>muted</code></td></tr>
+  <tr><td><code>bg</code></td><td>the background, under text and in boxes</td></tr>
+  <tr><td><code>accent</code>, <code>good</code>, <code>bad</code>, <code>warn</code></td><td>the tone of that name</td></tr>
+</table>
+<p>A colour is <code>#rrggbb</code> or <code>#rgb</code>, and <code>dark</code> gives another for dark mode.
+<code>ink</code> and <code>bg</code> need both. With <code>theme: inherit</code> only a tone can be set, to one
+colour. Outside <code>colors</code> these words are free: a node can have <code>accent</code> as its id.</p>
+<p>A page that has the SVG pasted into it can set the colours with CSS, and its own win:
+<code>:root { --diagrams-accent: #7a3cff }</code>, and so for each of the names above. An SVG in an
+<code>&lt;img&gt;</code> does not see them. What turns an SVG into an image, such as for a terminal, often draws
+only the light colours.</p>
 
 <h2 id="compare">compare</h2>
 <p>Two or more flows side by side, at one scale. Each is a <code>panel</code> with its title, and everything in
@@ -273,7 +296,7 @@ opt: the user asked for it
 <h2 id="ids">Ids</h2>
 <p>An id is one word of letters, digits, <code>-</code>, <code>_</code> and <code>.</code>, without <code>--</code> or <code>..</code>. These words mean
 something of their own, in every kind, so no node can have one as its id:
-<code>title</code>, <code>theme</code>, <code>background</code>, <code>direction</code>, <code>routing</code>,
+<code>title</code>, <code>theme</code>, <code>colors</code>, <code>background</code>, <code>direction</code>, <code>routing</code>,
 <code>tone</code>, <code>panel</code>, <code>footer</code>, <code>group</code>, <code>label</code>,
 <code>tag</code>, <code>note</code>, <code>loop</code>, <code>opt</code>, <code>alt</code>,
 <code>else</code>, and in a <code>line</code> or a <code>sequence</code> also <code>end</code>. A label can be any

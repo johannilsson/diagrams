@@ -2,6 +2,8 @@
 //! builds these, so every id an edge or a node names is one that exists, and
 //! nothing a kind does not draw is set.
 
+use std::collections::BTreeMap;
+
 /// What a diagram draws: the `kind` at the top of its source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -113,12 +115,61 @@ pub enum Theme {
     Inherit,
 }
 
+/// A colour a picture is drawn in, which `colors:` can set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Paint {
+    /// Text and lines.
+    Ink,
+    /// The ground under them.
+    Bg,
+    Accent,
+    Good,
+    Bad,
+    Warn,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Rgb([u8; 3]);
+
+impl Rgb {
+    /// The colour `#rrggbb` or `#rgb` is.
+    pub fn from_hex(s: &str) -> Option<Rgb> {
+        let digits: Vec<u8> = s.strip_prefix('#')?.chars().map(|c| Some(c.to_digit(16)? as u8)).collect::<Option<_>>()?;
+        match digits[..] {
+            [r, g, b] => Some(Rgb([r, g, b].map(|d| d * 17))),
+            [r, r2, g, g2, b, b2] => Some(Rgb([r * 16 + r2, g * 16 + g2, b * 16 + b2])),
+            _ => None,
+        }
+    }
+}
+
+impl std::fmt::Display for Rgb {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Rgb([r, g, b]) = self;
+        write!(f, "#{r:02x}{g:02x}{b:02x}")
+    }
+}
+
+/// What a source has a paint be.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Shade {
+    pub light: Rgb,
+    /// In dark mode, where it is another there.
+    pub dark: Option<Rgb>,
+}
+
+/// The paints a source sets; the others are as the theme has them. In the `auto` theme,
+/// `Ink` and `Bg` have their dark; in `inherit` they are not here, and no other has one.
+pub type Palette = BTreeMap<Paint, Shade>;
+
 /// What a source sets with one of a few words.
 pub trait Word: Sized + 'static {
     /// Every word, as an error lists them.
     const WORDS: &'static [&'static str];
     /// What `word` means, if it is one of them.
     fn from_word(word: &str) -> Option<Self>;
+    /// The word for it.
+    fn word(self) -> &'static str;
 }
 
 macro_rules! words {
@@ -127,12 +178,14 @@ macro_rules! words {
             const WORDS: &'static [&'static str] = &[$($word),+];
 
             fn from_word(word: &str) -> Option<$type> {
-                // So that a new variant cannot be left without its word.
-                const _: fn($type) = |v| match v { $($type::$variant => ()),+ };
                 match word {
                     $($word => Some($type::$variant),)+
                     _ => None,
                 }
+            }
+
+            fn word(self) -> &'static str {
+                match self { $($type::$variant => $word),+ }
             }
         }
     )+};
@@ -145,6 +198,7 @@ words! {
     Direction { "right" => Right, "down" => Down }
     Routing { "curved" => Curved, "orthogonal" => Orthogonal }
     Theme { "auto" => Auto, "inherit" => Inherit }
+    Paint { "ink" => Ink, "bg" => Bg, "accent" => Accent, "good" => Good, "bad" => Bad, "warn" => Warn }
 }
 
 /// What a node's box shows, in `flow`, `compare` and `sequence`.
@@ -352,6 +406,7 @@ pub struct Diagram {
     /// What the picture shows, in a sentence: the SVG's `<title>` and `aria-label`.
     pub(crate) title: String,
     pub(crate) theme: Theme,
+    pub(crate) palette: Palette,
     /// Fill the whole picture with the theme's background.
     pub(crate) background: bool,
     pub(crate) body: Body,

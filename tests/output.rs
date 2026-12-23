@@ -220,6 +220,45 @@ fn a_page_can_set_every_colour_and_no_colour_needs_a_variable() {
     }
 }
 
+/// A source's own colours take the place of the defaults, under a class of their own:
+/// SVGs with other colours can be in the same page.
+#[test]
+fn a_source_sets_its_colours() {
+    let source = |theme: &str, colors: &str| {
+        diagrams::render(&format!("flow\ntitle: t\ntheme: {theme}\n{colors}a [accent]: A\nb: B\na -> b [good]\n")).unwrap()
+    };
+    let class = |svg: &str| roxmltree::Document::parse(svg).unwrap().root_element().attribute("class").unwrap().to_string();
+    let auto = source("auto", "colors:\n  ink: #2b1d0e, dark #f3e9dc\n  accent: #7a3cff\n  good: #2f8f6b, dark #6fd3ad\n");
+    for want in [
+        "--ink:var(--diagrams-ink,#2b1d0e);--bg:var(--diagrams-bg,#ffffff);--accent:var(--diagrams-accent,#7a3cff);--good:var(--diagrams-good,#2f8f6b);",
+        "{--ink:var(--diagrams-ink,#f3e9dc);--bg:var(--diagrams-bg,#0d1117);--good:var(--diagrams-good,#6fd3ad);}",
+        ".head.t-good{fill:#2f8f6b}",
+        " text{fill:#2b1d0e}",
+    ] {
+        assert!(auto.contains(want), "no {want} in {auto}");
+    }
+    assert!(!auto.contains("#0a5cff") && !auto.contains("#16191d") && !auto.contains("#e6e9ee"), "a default is left");
+    let inherit = source("inherit", "colors:\n  accent: #7a3cff\n");
+    assert!(inherit.contains("--accent:var(--diagrams-accent,#7a3cff);") && !inherit.contains("prefers-color-scheme"));
+
+    let accent = |hex: &str| class(&source("auto", &format!("colors:\n  accent: {hex}\n")));
+    let classes = [
+        class(&source("auto", "")),
+        class(&auto),
+        class(&inherit),
+        accent("#7a3cff"),
+        accent("#7a3cfe"),
+        accent("#7a3cff, dark #7a3cff"),
+        class(&source("auto", "colors:\n  good: #7a3cff\n")),
+    ];
+    for (i, one) in classes.iter().enumerate() {
+        assert!(!classes[..i].contains(one), "{one} is the class of two palettes");
+    }
+    // `.diagrams-auto` styles what has that class, and not one that only starts so.
+    assert_eq!(classes[0], "diagrams-auto");
+    assert_eq!(accent("#73f"), accent("#7733FF"), "the same colour, written in two ways");
+}
+
 /// Pasted into one page, SVGs share their styles and ids with it and with each other.
 #[test]
 fn nothing_an_svg_brings_reaches_the_page_around_it() {

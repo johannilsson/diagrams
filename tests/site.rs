@@ -87,11 +87,11 @@ fn every_snippet_in_the_docs_renders() {
 fn the_docs_name_every_value() {
     let docs = read("site/docs.html");
     let mut words = vec![];
-    for line in ["direction: zzz", "routing: zzz", "theme: zzz", "background: zzz", "a [zzz]"] {
+    for line in ["direction: zzz", "routing: zzz", "theme: zzz", "background: zzz", "colors:\n  zzz: #fff", "a [zzz]"] {
         let err = diagrams::parse(&format!("flow\ntitle: t\n{line}\n")).unwrap_err();
         // A setting's are in backticks, a mark's in parentheses.
         let listed = err.message().split(['`', '(', ')', ',', ' ']).filter(|w| w.len() > 2 && w.chars().all(|c| c.is_ascii_lowercase()));
-        words.extend(listed.filter(|w| !["not", "tone", "shape"].contains(w)).map(str::to_string));
+        words.extend(listed.filter(|w| !["not", "tone", "shape", "colour", "set"].contains(w)).map(str::to_string));
     }
     assert!(words.len() >= 22, "too few words in the errors: {words:?}");
     for w in words {
@@ -112,6 +112,7 @@ fn the_docs_list_the_words_that_are_no_ids() {
     for word in [
         "title",
         "theme",
+        "colors",
         "background",
         "direction",
         "routing",

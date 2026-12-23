@@ -10,9 +10,9 @@ const highlight = (() => {
   // An edge's ends, with the texts in quotes there.
   const ends = s => s.split(/(?<=\s)('[^']*'|"[^"]*")(?=\s)/).map((part, i) => (i % 2 ? span("str", part) : arrows(part))).join("");
 
-  const words = /^(?:title|theme|background|direction|routing|tone|end|footer|label|tag|panel|group|note(?: +(?:on|over))?|loop|opt|alt|else)(?![\w.-])/;
+  const words = /^(?:title|theme|colors|background|direction|routing|tone|end|footer|label|tag|panel|group|note(?: +(?:on|over))?|loop|opt|alt|else)(?![\w.-])/;
   // What holds lines of its own. Under anything else, a line goes on with its text.
-  const holds = what => /^(?:group|panel|loop|opt|alt|else)\b/.test(what) || !(words.test(what) || arrow.test(what));
+  const holds = what => /^(?:colors|group|panel|loop|opt|alt|else)\b/.test(what) || !(words.test(what) || arrow.test(what));
   const source = text => {
     let kind = false, within = Infinity;
     return text.split("\n").map(line => {
