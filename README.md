@@ -421,6 +421,9 @@ They are `--diagrams-ink`, `--diagrams-bg`, `--diagrams-accent`, `--diagrams-goo
 once is for light and dark both, so set `ink` and `bg` for each. An SVG in an `<img>`, as on
 GitHub, does not see the page's colours.
 
+What turns an SVG into an image, for a terminal or a document, often knows neither CSS
+variables nor dark mode, as `librsvg` and `resvg` do not. It draws the light colours.
+
 In `auto`, nodes, notes, a sequence's frames and the labels on edges are filled with the
 theme's background, so their text reads on a page of any colour. Lines, a `compare`'s titles
 and the names along a `line` stand on the page itself: where it may not match the viewer's

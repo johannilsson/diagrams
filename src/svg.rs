@@ -120,15 +120,62 @@ pub fn hue(t: Tone) -> Option<&'static str> {
     }
 }
 
-/// Declares the colour `--name`, which every style of an SVG reads: the page's own
-/// `--diagrams-name` where the SVG is inside one that sets it, or else `default`.
-fn colour(name: &str, default: &str) -> String {
-    format!("--{name}:var(--diagrams-{name},{default})")
+/// A colour every style reads as `var(--name)`.
+struct Colour {
+    name: &'static str,
+    light: &'static str,
+    /// On a dark ground, where it is another there.
+    dark: Option<&'static str>,
 }
 
-/// Declares the two colours of a theme.
-fn ink_and_bg(ink: &str, bg: &str) -> String {
-    format!("{};{}", colour("ink", ink), colour("bg", bg))
+impl Colour {
+    /// Declares it as `value`, or as the page's own `--diagrams-name` where the SVG is
+    /// inside a page that sets that.
+    fn declared(&self, value: &str) -> String {
+        format!("--{0}:var(--diagrams-{0},{value});", self.name)
+    }
+}
+
+/// The colours of an SVG in `theme`.
+fn colours(theme: Theme) -> Vec<Colour> {
+    let ground = match theme {
+        Theme::Auto => [("ink", "#16191d", Some("#e6e9ee")), ("bg", "#ffffff", Some("#0d1117"))],
+        Theme::Inherit => [("ink", "currentColor", None), ("bg", "Canvas", None)],
+    };
+    let ground = ground.into_iter().map(|(name, light, dark)| Colour { name, light, dark });
+    let tones = TONES.into_iter().filter_map(|t| Some(Colour { name: tone_class(t), light: hue(t)?, dark: None }));
+    ground.chain(tones).collect()
+}
+
+/// The style sheet of `rules`, which name their colours as `var(--name)`. Browsers read
+/// variables. What turns an SVG into an image for a terminal or a document often does not,
+/// and would paint every box black: for that each rule is first written with the light
+/// colour itself, and the variables come after, where only what knows them looks.
+fn sheet(rules: &str, theme: Theme, scope: &str) -> String {
+    let colours = colours(theme);
+    let light: String = colours.iter().map(|c| c.declared(c.light)).collect();
+    let dark: String = colours.iter().filter_map(|c| Some(c.declared(c.dark?))).collect();
+    let mut out = format!(".{scope}{{{light}}}\n");
+    if !dark.is_empty() {
+        let _ = writeln!(out, "@media (prefers-color-scheme:dark){{.{scope}{{{dark}}}}}");
+    }
+    out += &colours.iter().fold(rules.to_string(), |rules, c| rules.replace(&format!("var(--{})", c.name), c.light));
+    let _ = writeln!(out, "@supports (fill:var(--ink)){{\n{}}}", only_variables(rules));
+    out
+}
+
+/// Of `rules`, what is set to a variable.
+fn only_variables(rules: &str) -> String {
+    rules.lines().fold(String::new(), |mut out, line| {
+        for rule in line.split_inclusive('}') {
+            let (selectors, body) = rule.split_once('{').expect("a rule is selectors, then a block");
+            let set: Vec<&str> = body.trim_end_matches('}').split(';').filter(|d| d.contains("var(")).collect();
+            if !set.is_empty() {
+                let _ = writeln!(out, "{selectors}{{{}}}", set.join(";"));
+            }
+        }
+        out
+    })
 }
 
 /// The styles that are the same in every theme and no tone's own.
@@ -315,40 +362,33 @@ impl Svg {
         );
         let _ = writeln!(s, "<title>{}</title>", esc(title));
         s.push_str("<style>\n");
-        let hues: String = TONES.iter().filter_map(|&t| Some(format!(";{}", colour(tone_class(t), hue(t)?)))).collect();
-        let _ = match self.theme {
-            Theme::Auto => writeln!(
-                s,
-                ".{scope}{{{}{hues}}}\n@media (prefers-color-scheme:dark){{.{scope}{{{}}}}}",
-                ink_and_bg("#16191d", "#ffffff"),
-                ink_and_bg("#e6e9ee", "#0d1117")
-            ),
-            Theme::Inherit => {
-                writeln!(s, ".{scope}{{{}{hues}}}\n{}", ink_and_bg("currentColor", "Canvas"), scoped(".ko.ground{fill:none}", scope))
-            }
-        };
-        for rules in STYLES {
-            let _ = writeln!(s, "{}", scoped(rules, scope));
+        let mut rules = String::new();
+        if self.theme == Theme::Inherit {
+            let _ = writeln!(rules, "{}", scoped(".ko.ground{fill:none}", scope));
+        }
+        for style in STYLES {
+            let _ = writeln!(rules, "{}", scoped(style, scope));
         }
         for t in TONES {
             if hue(t).is_some() {
                 let k = tone_class(t);
-                let rules = format!(
+                let toned = format!(
                     ".box.t-{k},.grp.t-{k}{{stroke:var(--{k});stroke-opacity:1;fill:var(--{k});fill-opacity:.13}}.edge.t-{k},.stop.t-{k},.track.t-{k}{{stroke:var(--{k});stroke-opacity:1}}.head.t-{k}{{fill:var(--{k})}}.tint.t-{k}{{fill:var(--{k});fill-opacity:.13}}.lbl.t-{k},.foot.t-{k}{{fill:var(--{k});fill-opacity:1;font-weight:600}}"
                 );
-                let _ = writeln!(s, "{}", scoped(&rules, scope));
+                let _ = writeln!(rules, "{}", scoped(&toned, scope));
             }
         }
         if self.used.iter().any(|u| hollow(u.marker)) {
-            let mut rules = String::from(".hollow{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}");
+            let mut hollows = String::from(".hollow{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}");
             for t in TONES {
                 if hue(t).is_some() {
                     let k = tone_class(t);
-                    let _ = write!(rules, ".hollow.t-{k}{{stroke:var(--{k})}}");
+                    let _ = write!(hollows, ".hollow.t-{k}{{stroke:var(--{k})}}");
                 }
             }
-            let _ = writeln!(s, "{}", scoped(&rules, scope));
+            let _ = writeln!(rules, "{}", scoped(&hollows, scope));
         }
+        s.push_str(&sheet(&rules, self.theme, scope));
         s.push_str("</style>\n");
         if !self.used.is_empty() {
             s.push_str("<defs>\n");

@@ -176,10 +176,15 @@ fn the_inherit_theme_follows_the_page_and_auto_has_its_own_dark_colours() {
     assert!(bg.contains(r#"<rect class="bg""#) && !auto.contains(r#"<rect class="bg""#));
 }
 
-/// A page sets `--diagrams-accent` and its like, and the SVGs in it follow: no style
-/// has a colour of its own, only the variables declared on the root.
+/// The declarations in `css`, each a property and its value.
+fn declarations(css: &str) -> Vec<(&str, &str)> {
+    css.split(['{', '}', ';', '\n']).filter_map(|d| d.split_once(':')).filter(|(k, _)| !k.starts_with('@')).collect()
+}
+
+/// A page sets `--diagrams-accent` and its like, and the SVGs in it follow. What knows no
+/// variables, as what makes images for a terminal, finds each colour itself.
 #[test]
-fn a_page_can_set_every_colour() {
+fn a_page_can_set_every_colour_and_no_colour_needs_a_variable() {
     for theme in ["auto", "inherit"] {
         // Every tone, and a hollow marker in each.
         let tones = ["accent", "good", "bad", "warn"];
@@ -188,22 +193,30 @@ fn a_page_can_set_every_colour() {
         let svg = diagrams::render(&format!("flow\ntitle: t\ntheme: {theme}\na: A\n{nodes}\n{edges}\n")).unwrap();
         let doc = roxmltree::Document::parse(&svg).unwrap();
         let css = doc.descendants().find(|n| n.has_tag_name("style")).and_then(|n| n.text()).unwrap();
-        let declarations: Vec<(&str, &str)> =
-            css.split(['{', '}', ';']).filter_map(|d| d.split_once(':')).filter(|(k, _)| !k.starts_with('@')).collect();
-        let mut declared = vec![];
-        for &(property, value) in &declarations {
-            if let Some(name) = property.strip_prefix("--") {
-                assert!(value.starts_with(&format!("var(--diagrams-{name},")), "{theme}: a page cannot set {property}: {value}");
-                declared.push(name);
-            }
+        let (plain, live) = css.split_once("@supports (fill:var(--ink)){").expect("the variables, apart");
+        // The light colours come first, then `auto`'s two for dark.
+        let mut colours: Vec<(&str, &str)> = vec![];
+        for (property, value) in declarations(plain) {
+            let Some(name) = property.strip_prefix("--") else { continue };
+            let default = value.strip_prefix(&format!("var(--diagrams-{name},")).and_then(|v| v.strip_suffix(')'));
+            colours.push((name, default.unwrap_or_else(|| panic!("{theme}: a page cannot set {property}: {value}"))));
         }
         for name in ["ink", "bg"].iter().chain(&tones) {
-            assert!(declared.contains(name), "{theme}: no colour {name}");
+            assert!(colours.iter().any(|(n, _)| n == name), "{theme}: no colour {name}");
         }
-        for &(property, value) in declarations.iter().filter(|(k, _)| ["fill", "stroke"].contains(k)) {
-            let name = value.strip_prefix("var(--").and_then(|v| v.strip_suffix(')'));
-            assert!(value == "none" || name.is_some_and(|n| declared.contains(&n)), "{theme}: {property} is {value}");
-        }
+        let painted = |css| -> Vec<(&str, &str)> {
+            declarations(css).into_iter().filter(|(k, v)| ["fill", "stroke"].contains(k) && *v != "none").collect()
+        };
+        let themselves: Vec<(&str, &str)> = painted(live)
+            .into_iter()
+            .map(|(property, value)| {
+                let name = value.strip_prefix("var(--").and_then(|v| v.strip_suffix(')'));
+                let colour = colours.iter().find(|(n, _)| Some(*n) == name);
+                (property, colour.unwrap_or_else(|| panic!("{theme}: {property} is {value}")).1)
+            })
+            .collect();
+        assert!(themselves.len() > 30, "{themselves:?}");
+        assert_eq!(painted(plain), themselves, "{theme}: each colour, in light, where there are no variables");
     }
 }
 
@@ -217,7 +230,7 @@ fn nothing_an_svg_brings_reaches_the_page_around_it() {
         let scope = doc.root_element().attribute("class").expect("the root has a class to hold the styles to");
         assert!(scope.starts_with("diagrams-") && !diagrams::render(&source.replace(theme, other)).unwrap().contains(scope));
         let css = doc.descendants().find(|n| n.has_tag_name("style")).and_then(|n| n.text()).unwrap();
-        let css = css.replace("@media (prefers-color-scheme:dark){", "");
+        let css = css.replace("@media (prefers-color-scheme:dark){", "").replace("@supports (fill:var(--ink)){", "");
         let selectors: Vec<&str> = css
             .split('}')
             .filter_map(|rule| rule.split('{').next())
