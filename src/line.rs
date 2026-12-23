@@ -280,7 +280,7 @@ mod tests {
     #[test]
     fn labels_are_drawn_over_every_arc() {
         let src = "line\ntitle: t\na: A\nb: B\nc: C\nd: D\na -> c: over\nb -> d: across\n";
-        let mut s = Svg::new(crate::model::Theme::Auto, &crate::model::Palette::new());
+        let mut s = Svg::new(crate::model::Look::Theme(crate::model::Theme::Auto), &crate::model::Palette::new());
         layout(&parse(src).unwrap().into_line()).draw(&mut s, 0.0, 0.0);
         let svg = s.finish(1.0, 1.0, "t", false);
         let (last_arc, first_label) = (svg.rfind("class=\"edge").unwrap(), svg.find("class=\"ko\"").unwrap());

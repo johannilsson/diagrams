@@ -1,7 +1,7 @@
 //! Writing SVG: escaped text, stable number formatting, the theme, and a rough
 //! measure of text width (no font is loaded, so widths are estimates).
 
-use crate::model::{LineStyle, Marker, Marks, Paint, Palette, Theme, Tone, Word};
+use crate::model::{LineStyle, Look, Marker, Marks, Paint, Palette, Scheme, Theme, Tone, Word};
 use std::collections::BTreeSet;
 use std::fmt::Write;
 
@@ -138,7 +138,7 @@ fn default(paint: Paint, theme: Theme) -> (&'static str, Option<&'static str>) {
 /// A colour every style reads as `var(--name)`.
 struct Colour {
     name: &'static str,
-    light: String,
+    value: String,
     /// In dark mode, where it is another there.
     dark: Option<String>,
 }
@@ -151,31 +151,40 @@ impl Colour {
     }
 }
 
-/// The colours of an SVG in `theme`, where `palette` sets none of its own.
-fn colours(theme: Theme, palette: &Palette) -> Vec<Colour> {
+/// The colours of an SVG in `look`: those `palette` sets, and the defaults.
+fn colours(look: Look, palette: &Palette) -> Vec<Colour> {
+    let theme = match look {
+        Look::Theme(theme) => theme,
+        Look::Only(_) => Theme::Auto,
+    };
     let tones = TONES.into_iter().filter_map(paint);
     let colour = |paint: Paint| {
         let (light, dark) = match palette.get(&paint) {
             Some(shade) => (shade.light.to_string(), shade.dark.map(|d| d.to_string())),
             None => (default(paint, theme).0.to_string(), default(paint, theme).1.map(str::to_string)),
         };
-        Colour { name: paint.word(), light, dark }
+        let (value, dark) = match look {
+            Look::Theme(_) => (light, dark),
+            Look::Only(Scheme::Light) => (light, None),
+            Look::Only(Scheme::Dark) => (dark.unwrap_or(light), None),
+        };
+        Colour { name: paint.word(), value, dark }
     };
     [Paint::Ink, Paint::Bg].into_iter().chain(tones).map(colour).collect()
 }
 
 /// The style sheet of `rules`, which name their colours as `var(--name)`. Browsers read
 /// variables. What turns an SVG into an image for a terminal or a document often does not,
-/// and would paint every box black: for that each rule is first written with the light
-/// colour itself, and the variables come after, where only what knows them looks.
+/// and would paint every box black: for that each rule is first written with the colour
+/// itself, the light one if there are two, and the variables come after, where only what knows them looks.
 fn sheet(rules: &str, colours: &[Colour], scope: &str) -> String {
-    let light: String = colours.iter().map(|c| c.declared(&c.light)).collect();
+    let values: String = colours.iter().map(|c| c.declared(&c.value)).collect();
     let dark: String = colours.iter().filter_map(|c| Some(c.declared(c.dark.as_ref()?))).collect();
-    let mut out = format!(".{scope}{{{light}}}\n");
+    let mut out = format!(".{scope}{{{values}}}\n");
     if !dark.is_empty() {
         let _ = writeln!(out, "@media (prefers-color-scheme:dark){{.{scope}{{{dark}}}}}");
     }
-    out += &colours.iter().fold(rules.to_string(), |rules, c| rules.replace(&format!("var(--{})", c.name), &c.light));
+    out += &colours.iter().fold(rules.to_string(), |rules, c| rules.replace(&format!("var(--{})", c.name), &c.value));
     let _ = writeln!(out, "@supports (fill:var(--ink)){{\n{}}}", only_variables(rules));
     out
 }
@@ -211,12 +220,16 @@ const STYLES: [&str; 11] = [
 
 /// The class on the root of an SVG, which every style and marker name in it starts
 /// with: SVGs pasted into one page share their styles and ids with it and each other.
-/// It names what the styles of two of them can differ in: the theme and, by a hash, the
-/// colours the source sets.
-fn scope(theme: Theme, palette: &Palette) -> String {
-    let theme = format!("diagrams-{}", theme.word());
+/// It names what the styles of two of them can differ in: the theme, or the one
+/// scheme, and, by a hash, the colours the source sets.
+fn scope(look: Look, palette: &Palette) -> String {
+    let look = match look {
+        Look::Theme(theme) => theme.word(),
+        Look::Only(scheme) => scheme.word(),
+    };
+    let look = format!("diagrams-{look}");
     if palette.is_empty() {
-        return theme;
+        return look;
     }
     let mut set = String::new();
     for (paint, shade) in palette {
@@ -228,7 +241,7 @@ fn scope(theme: Theme, palette: &Palette) -> String {
     }
     // FNV-1a. The standard library's hash may change from one version to the next.
     let hash = set.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
-    format!("{theme}-{hash:016x}")
+    format!("{look}-{hash:016x}")
 }
 
 /// Style rules, one after another with nothing nested, each held to what is inside
@@ -258,7 +271,7 @@ struct MarkerUse {
 }
 
 pub struct Svg {
-    theme: Theme,
+    look: Look,
     colours: Vec<Colour>,
     scope: String,
     body: String,
@@ -266,8 +279,8 @@ pub struct Svg {
 }
 
 impl Svg {
-    pub fn new(theme: Theme, palette: &Palette) -> Svg {
-        Svg { theme, colours: colours(theme, palette), scope: scope(theme, palette), body: String::new(), used: BTreeSet::new() }
+    pub fn new(look: Look, palette: &Palette) -> Svg {
+        Svg { look, colours: colours(look, palette), scope: scope(look, palette), body: String::new(), used: BTreeSet::new() }
     }
 
     pub fn raw(&mut self, s: &str) {
@@ -393,7 +406,7 @@ impl Svg {
         let _ = writeln!(s, "<title>{}</title>", esc(title));
         s.push_str("<style>\n");
         let mut rules = String::new();
-        if self.theme == Theme::Inherit {
+        if self.look == Look::Theme(Theme::Inherit) {
             let _ = writeln!(rules, "{}", scoped(".ko.ground{fill:none}", scope));
         }
         for style in STYLES {

@@ -115,6 +115,24 @@ pub enum Theme {
     Inherit,
 }
 
+/// Light or dark colours, for a picture whose viewer cannot choose: see
+/// [`Diagram::render_in`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scheme {
+    /// For a light ground.
+    Light,
+    /// For a dark ground.
+    Dark,
+}
+
+/// Where the colours of a picture come from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Look {
+    Theme(Theme),
+    /// The `auto` theme's colours for one scheme, and nothing that asks for the other.
+    Only(Scheme),
+}
+
 /// A colour a picture is drawn in, which `colors:` can set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Paint {
@@ -198,6 +216,7 @@ words! {
     Direction { "right" => Right, "down" => Down }
     Routing { "curved" => Curved, "orthogonal" => Orthogonal }
     Theme { "auto" => Auto, "inherit" => Inherit }
+    Scheme { "light" => Light, "dark" => Dark }
     Paint { "ink" => Ink, "bg" => Bg, "accent" => Accent, "good" => Good, "bad" => Bad, "warn" => Warn }
 }
 

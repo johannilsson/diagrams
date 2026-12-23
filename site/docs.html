@@ -204,7 +204,7 @@ colour. Outside <code>colors</code> these words are free: a node can have <code>
 <p>A page that has the SVG pasted into it can set the colours with CSS, and its own win:
 <code>:root { --diagrams-accent: #7a3cff }</code>, and so for each of the names above. An SVG in an
 <code>&lt;img&gt;</code> does not see them. What turns an SVG into an image, such as for a terminal, often draws
-only the light colours.</p>
+only the light colours: <code>diagrams render --scheme dark</code> gives it one that has only the dark.</p>
 
 <h2 id="compare">compare</h2>
 <p>Two or more flows side by side, at one scale. Each is a <code>panel</code> with its title, and everything in
@@ -307,6 +307,7 @@ of them.</p>
 <pre class="sh">cargo install diagrams
 diagrams render flow.diagram               # the SVG on stdout
 diagrams render flow.diagram -o flow.svg   # or to a file
+diagrams render flow.diagram --scheme dark # its dark colours alone, for a dark terminal
 diagrams build docs/*.diagram              # each as an SVG beside its source
 diagrams check docs/*.diagram              # exit 1 if an SVG is missing or out of date</pre>
 <p>Exit status: 0 done, 1 a diagram is wrong or out of date (the message names the file and what is

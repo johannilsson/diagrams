@@ -89,6 +89,7 @@ the source for you, as it does with Mermaid.
 cargo install diagrams                  # or, from a checkout: cargo install --path .
 diagrams render flow.diagram            # the SVG on stdout
 diagrams render flow.diagram -o out.svg
+diagrams render flow.diagram --scheme dark   # its dark colours alone, for a dark terminal
 diagrams build docs/*.diagram           # each as docs/<name>.svg beside its source
 diagrams check docs/*.diagram           # exit 1 if an SVG is missing or out of date (for CI)
 ```
@@ -456,8 +457,10 @@ once is for light and dark both, so set `ink` and `bg` for each. An SVG in an `<
 GitHub, does not see the page's colours.
 
 What turns an SVG into an image, for a terminal or a document, often knows neither CSS
-variables nor dark mode, as `librsvg` and `resvg` do not. It draws the light colours. For a
-dark terminal, give the light ones in `colors:` the values that read there.
+variables nor dark mode, as `librsvg` and `resvg` do not. It draws the light colours.
+`diagrams render --scheme dark` gives an SVG with the dark colours alone, whatever its
+`theme`, and `--scheme light` one with the light. Set `background: true` where the ground
+behind the picture may be another. In a library, that is `Diagram::render_in`.
 
 ## How it works, and its limits
 

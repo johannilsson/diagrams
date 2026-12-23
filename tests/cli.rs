@@ -103,7 +103,26 @@ fn no_error_sends_a_control_character() {
 }
 
 #[test]
+fn render_takes_a_scheme_and_its_options_in_any_order() {
+    let d = scratch("scheme");
+    let src = write(&d, "a.diagram", SRC);
+    let (src, file) = (src.to_str().unwrap(), d.join("x.svg"));
+    let out = file.to_str().unwrap();
+    for (word, scheme) in [("light", diagrams::Scheme::Light), ("dark", diagrams::Scheme::Dark)] {
+        let want = diagrams::parse(SRC).unwrap().render_in(scheme);
+        for args in [["render", src, "--scheme", word, "-o", out], ["render", "-o", out, "--scheme", word, src]] {
+            assert!(bin().args(args).status().unwrap().success(), "{args:?}");
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), want, "{args:?}");
+        }
+    }
+}
+
+#[test]
 fn usage_errors_exit_2() {
+    for args in ["", "a -o", "a --scheme", "a --scheme red", "a --scheme dark --scheme dark", "a -o x -o y", "a --dark", "-o x"] {
+        let out = bin().arg("render").args(args.split_whitespace()).output().unwrap();
+        assert_eq!(out.status.code(), Some(2), "render {args}");
+    }
     for args in [vec![], vec!["frobnicate"], vec!["build"], vec!["render", "a", "b"], vec!["build", "notes.txt"], vec!["build", "a.toml"]] {
         assert_eq!(bin().args(&args).output().unwrap().status.code(), Some(2), "{args:?}");
     }

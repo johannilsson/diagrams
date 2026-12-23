@@ -28,7 +28,7 @@ mod stack;
 mod svg;
 
 pub use error::{Error, InFile, Location};
-pub use model::{Diagram, Kind};
+pub use model::{Diagram, Kind, Scheme};
 pub use source::parse;
 
 /// The SVG for a diagram's source.

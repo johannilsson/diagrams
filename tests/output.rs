@@ -259,6 +259,36 @@ fn a_source_sets_its_colours() {
     assert_eq!(accent("#73f"), accent("#7733FF"), "the same colour, written in two ways");
 }
 
+/// For what does not know dark mode: one scheme's colours, and no trace of the other's.
+#[test]
+fn a_scheme_draws_its_own_colours_alone() {
+    let source = |top: &str| diagrams::parse(&format!("flow\ntitle: t\n{top}a [accent]: A\nb [good]: B\na -> b\n")).unwrap();
+    let css = |svg: &str| {
+        let style = svg.split_once("<style>").and_then(|(_, rest)| rest.split_once("</style>")).expect("a style").0;
+        style.to_string()
+    };
+    let has = |svg: &str, colour: &str| css(svg).contains(colour);
+    let own = "colors:\n  ink: #111111, dark #eeeeee\n  accent: #7a3cff, dark #a98bff\n";
+    for (top, light, dark, both) in [
+        ("", ["#16191d", "#ffffff"], ["#e6e9ee", "#0d1117"], "#0a5cff"),
+        ("theme: inherit\n", ["#16191d", "#ffffff"], ["#e6e9ee", "#0d1117"], "#0a5cff"),
+        (own, ["#111111", "#7a3cff"], ["#eeeeee", "#a98bff"], "#00a05a"),
+    ] {
+        let d = source(top);
+        for (scheme, its, others) in [(diagrams::Scheme::Light, light, dark), (diagrams::Scheme::Dark, dark, light)] {
+            let svg = d.render_in(scheme);
+            assert!(its.iter().chain([&both]).all(|c| has(&svg, c)), "{scheme:?} lacks a colour: {svg}");
+            assert!(!others.iter().any(|c| has(&svg, c)), "{scheme:?} has one of the other's: {svg}");
+            for word in ["prefers-color-scheme", "currentColor", "Canvas", ".ko.ground{fill:none}"] {
+                assert!(!svg.contains(word), "{scheme:?} depends on the page: {word}");
+            }
+            let class = |s: &str| roxmltree::Document::parse(s).unwrap().root_element().attribute("class").unwrap().to_string();
+            assert_ne!(class(&svg), class(&d.render()), "it would share the styles of the themed one");
+        }
+        assert_ne!(d.render_in(diagrams::Scheme::Light), d.render_in(diagrams::Scheme::Dark));
+    }
+}
+
 /// Pasted into one page, SVGs share their styles and ids with it and with each other.
 #[test]
 fn nothing_an_svg_brings_reaches_the_page_around_it() {
