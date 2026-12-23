@@ -518,7 +518,8 @@ fn main_positions(g: &Graph, v: &mut Verts, extra: &[f64], axes: Axes) -> Depths
             *f = (*f).min(v.layer[u]);
         }
     }
-    let title_room = title_room(g);
+    let air = g.groups.iter().map(|gr| title_air(v, &gr.id, axes)).fold(0.0, f64::max);
+    let title_room = title_room(g) + air;
     let place = |margin: &[Margin], extra: &[f64]| {
         let deep: Vec<f64> = extent.iter().zip(margin).map(|(e, m)| m.before + e + m.after).collect();
         let mut start = vec![0.0f64; v.count];
@@ -555,6 +556,18 @@ fn main_positions(g: &Graph, v: &mut Verts, extra: &[f64], axes: Axes) -> Depths
         }
     }
     depths
+}
+
+/// Under a title that arrows pass on their way down: enough line to see each one go on
+/// from the title into its arrowhead.
+const TITLE_AIR: f64 = 12.0;
+
+/// The room under a group's title, where the arrows run down and one ends in its first layer.
+fn title_air(v: &Verts, id: &str, axes: Axes) -> f64 {
+    let nodes = || (0..v.real).filter(|&u| v.group[u] == Some(id));
+    let first = nodes().map(|u| v.layer[u]).min();
+    let passed = nodes().any(|u| Some(v.layer[u]) == first && !v.ins[u].is_empty());
+    if axes.down() && passed { TITLE_AIR } else { 0.0 }
 }
 
 /// What a group's title takes at its top, with every line it has.
@@ -904,7 +917,7 @@ fn boxes(g: &Graph, v: &Verts, depths: &Depths, cross: &[f64], axes: Axes) -> (V
         let members: Vec<&Rect> = (0..v.len()).filter(|u| v.group[*u] == Some(gr.id.as_str())).map(|u| &rects[u]).collect();
         let title = title_of(g, &gr.id);
         let x0 = members.iter().map(|r| r.x).fold(f64::INFINITY, f64::min);
-        let y0 = members.iter().map(|r| r.y).fold(f64::INFINITY, f64::min) - GROUP_PAD - title_height(&title);
+        let y0 = members.iter().map(|r| r.y).fold(f64::INFINITY, f64::min) - GROUP_PAD - title_height(&title) - title_air(v, &gr.id, axes);
         let x1 = members.iter().map(|r| r.x + r.w).fold(f64::NEG_INFINITY, f64::max);
         let (x0, x1) = widened(x0, x1, title_width(&title));
         let y1 = members.iter().map(|r| r.y + r.h).fold(f64::NEG_INFINITY, f64::max) + GROUP_PAD;
@@ -2634,6 +2647,15 @@ mod tests {
                 let straight = |c: &[(f64, f64); 4]| c.iter().all(|p| cross(*p) == cross(c[0]));
                 if !straight(&first) || (e.head && !straight(&last)) || cross(last[2]) != cross(last[3]) {
                     fail(format!("{}->{} meets a box or an edge at an angle", ge.from, ge.to));
+                }
+                // Down past a group's title, there is line to see between it and the arrowhead.
+                if down
+                    && e.head
+                    && last[3].1 < to.y
+                    && let Some(LaidGroup { rect, title, .. }) = l.groups.iter().find(|gr| gr.rect.contains(to))
+                    && to.y - rect.y - title_height(title) < GROUP_PAD + TITLE_AIR - 0.01
+                {
+                    fail(format!("{}->{} has no room under a group's title", ge.from, ge.to));
                 }
                 let same = |o: &(&LaidEdge, &crate::model::Edge)| o.1.to == ge.to && o.1.tone == ge.tone && o.1.style == ge.style;
                 if !e.head {
