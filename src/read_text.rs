@@ -302,6 +302,29 @@ impl<'a> Reader<'a> {
         Ok(Placed { value: lines.join("\n"), span })
     }
 
+    /// The label of a line that holds other lines: after its colon, or in a `label: ...`
+    /// under it, which can have several lines. Whoever reads the lines under it skips that one.
+    fn label(&self, h: &Head<'a>, under: &[Item<'a>]) -> Result<Option<Placed<String>>, Error> {
+        let own = h.text.as_ref().filter(|t| !t.value.is_empty());
+        let mut label = own.map(|t| Placed { value: t.value.to_string(), span: t.span.clone() });
+        for item in under {
+            let l = self.head(item)?;
+            if l.what == "label" {
+                self.unmarked(&l)?;
+                self.once(&l, &mut label, self.said(&l, &item.under)?)?;
+            }
+        }
+        Ok(label)
+    }
+
+    /// The label of a line that needs one; empty, as `text` gives it, when there is none.
+    fn titled(&self, h: &Head<'a>, under: &[Item<'a>]) -> Result<Placed<String>, Error> {
+        match self.label(h, under)? {
+            Some(label) => Ok(label),
+            None => self.text(h, &[]),
+        }
+    }
+
     /// The text of a line that can go without.
     fn maybe_text(&self, h: &Head<'a>, under: &[Item<'a>]) -> Result<Option<String>, Error> {
         match (&h.text, under.first()) {
@@ -312,9 +335,9 @@ impl<'a> Reader<'a> {
     }
 
     /// A text that must say something.
-    fn said(&self, h: &Head<'a>, under: &[Item<'a>]) -> Result<String, Error> {
+    fn said(&self, h: &Head<'a>, under: &[Item<'a>]) -> Result<Placed<String>, Error> {
         let text = self.text(h, under)?;
-        if text.value.is_empty() { Err(self.err(&text.span, format!("`{}` is empty", h.what))) } else { Ok(text.value) }
+        if text.value.is_empty() { Err(self.err(&text.span, format!("`{}` is empty", h.what))) } else { Ok(text) }
     }
 
     /// Whether the line is a setting; then it is in `set`.
@@ -356,7 +379,7 @@ impl<'a> Reader<'a> {
             }
             "theme" => self.once(h, &mut set.theme, self.choice(h, under)?),
             "background" => {
-                let on = match said()?.as_str() {
+                let on = match said()?.value.as_str() {
                     "true" => true,
                     "false" => false,
                     other => return Err(self.err(&self.text(h, under)?.span, format!("{other:?}: `background` is `true` or `false`"))),
@@ -366,8 +389,8 @@ impl<'a> Reader<'a> {
             "direction" => self.once(h, &mut set.direction, self.choice(h, under)?),
             "routing" => self.once(h, &mut set.routing, self.choice(h, under)?),
             "tone" => self.once(h, &mut set.tone, self.choice(h, under)?),
-            "end" => self.once(h, &mut set.end, said()?),
-            "footer" => self.once(h, &mut set.footer, said()?),
+            "end" => self.once(h, &mut set.end, said()?.value),
+            "footer" => self.once(h, &mut set.footer, said()?.value),
             _ => unreachable!("`Scope::takes` takes only these"),
         }?;
         Ok(true)
@@ -424,7 +447,8 @@ impl<'a> Reader<'a> {
                     Scope::Sequence => "says which nodes it is over: `note over id: ...`; or indent it under its node, to be in its box",
                     Scope::Compare | Scope::Line | Scope::Stack => "is part of a node: indent it under the node, as `note: ...`",
                 },
-                "tag" | "label" => "is part of a node: indent it under the node",
+                "tag" => "is part of a node: indent it under the node",
+                "label" => "is for the line it is under: a node, a group, a panel or a frame",
                 "group" => "is only for `flow` and `compare`",
                 "panel" => "is only for `compare`",
                 _ => "is a frame around some of the messages of a `sequence`",
@@ -438,21 +462,18 @@ impl<'a> Reader<'a> {
         if let (Shows::Stop, Some(shape)) = (shows, &h.shape) {
             return Err(self.err(&shape.span, "a shape is only for `flow`, `compare` and `sequence`"));
         }
-        let mut label = h.text.as_ref().filter(|t| !t.value.is_empty()).map(|t| t.value.to_string());
+        let label = self.label(h, under)?;
         let (mut tag, mut note) = (None, None);
         for item in under {
             let d = self.head(item)?;
             match d.what {
-                "label" => {
-                    self.unmarked(&d)?;
-                    self.once(&d, &mut label, self.said(&d, &item.under)?)?;
-                }
+                "label" => {}
                 "tag" if shows == Shows::Stop => {
                     return Err(self.err(&d.span, "`tag` is only for `flow`, `compare` and `sequence`"));
                 }
                 "tag" | "note" => {
                     self.unmarked(&d)?;
-                    self.once(&d, if d.what == "tag" { &mut tag } else { &mut note }, self.said(&d, &item.under)?)?;
+                    self.once(&d, if d.what == "tag" { &mut tag } else { &mut note }, self.said(&d, &item.under)?.value)?;
                 }
                 _ => {
                     let takes = match shows {
@@ -468,7 +489,7 @@ impl<'a> Reader<'a> {
         }
         let tone = h.tone.as_ref().map_or(Tone::Plain, |t| t.value);
         let shape = h.shape.as_ref().map_or(Shape::Box, |s| s.value);
-        let node = Face { label: label.unwrap_or_else(|| h.what.to_string()), tag, note, tone, shape };
+        let node = Face { label: label.map_or_else(|| h.what.to_string(), |l| l.value), tag, note, tone, shape };
         Ok(NodeAt { node, id: h.what.to_string(), span: h.span.clone(), group: None })
     }
 
@@ -477,7 +498,7 @@ impl<'a> Reader<'a> {
         let mut out = FlowParts::default();
         for item in items {
             let h = self.head(item)?;
-            if self.setting(scope, &h, &item.under, set)? {
+            if self.setting(scope, &h, &item.under, set)? || (scope == Scope::Panel && h.what == "label") {
                 continue;
             }
             if let Some(edge) = self.edge(&h, &item.under)? {
@@ -504,11 +525,24 @@ impl<'a> Reader<'a> {
         if !is_id(id) {
             return Err(self.err(&h.span, "a group is `group id: Label`, and its id one word"));
         }
-        let label = h.text.as_ref().filter(|t| !t.value.is_empty()).map(|t| t.value.to_string());
+        let label = self.label(h, under)?.map(|l| l.value);
         out.groups.push(GroupAt { group: Group { id: id.to_string(), label, tone: self.tone(h)? }, id: id_at.clone() });
         for item in under {
             let n = self.head(item)?;
-            if arrow(n.what).is_some() || ["group", "note"].iter().any(|w| n.what.split_whitespace().next() == Some(w)) {
+            if n.what == "label" {
+                continue;
+            }
+            let first = n.what.split_whitespace().next();
+            if let Some(word) = first.filter(|w| scope.reserves(w) && SETTINGS.contains(w))
+                && arrow(n.what).is_none()
+            {
+                let why = match word {
+                    "tone" => format!("a group's tone goes in its brackets: `group {id} [good]: ...`"),
+                    _ => format!("`{word}` is not for a group: line it up with the `group`"),
+                };
+                return Err(self.err(&n.span, why));
+            }
+            if arrow(n.what).is_some() || ["group", "note"].iter().any(|w| first == Some(w)) {
                 return Err(self.err(&item.span, "a group holds only nodes: line this up with the `group`"));
             }
             let node = self.node(scope, &n, &item.under, Shows::Face)?;
@@ -530,7 +564,7 @@ impl<'a> Reader<'a> {
                 _ => return Err(self.err(&h.span, "in a `compare` this goes inside a panel: indent it under a `panel: Title`")),
             }
             self.unmarked(&h)?;
-            let title = self.text(&h, &[])?;
+            let title = self.titled(&h, &item.under)?;
             if title.value.is_empty() {
                 return Err(self.err(&title.span, "a panel needs a title: `panel: Title`"));
             }
@@ -576,10 +610,13 @@ impl<'a> Reader<'a> {
 
     /// The steps in a frame, or in one of an `alt`'s branches.
     fn branch(&self, word: &'static str, h: &Head<'a>, under: &[Item<'a>]) -> Result<BranchAt, Error> {
-        let when = self.text(h, &[])?;
+        let when = self.titled(h, under)?;
         let mut steps = vec![];
         for item in under {
             let h = self.head(item)?;
+            if h.what == "label" {
+                continue;
+            }
             if h.what == "end" {
                 return Err(self.err(&h.span, "a frame needs no `end`: it ends where the indentation does"));
             }
@@ -755,6 +792,10 @@ note on b [warn]: slow
             ("a: A", "a: A\npanel: x", (7, 1), "`panel` is only for `compare`"),
             ("a: A", "\ta: A", (6, 1), "indent with spaces"),
             ("group g [accent]: The group", "group [accent]: The group", (7, 1), "a group is `group id: Label`"),
+            ("group g [accent]: The group", "group g: G\n  tone: good", (8, 3), "a group's tone goes in its brackets"),
+            ("group g [accent]: The group", "group g: G\n  direction: down", (8, 3), "`direction` is not for a group"),
+            ("group g [accent]: The group", "group g: G\n  label: H", (8, 3), "a second `label`"),
+            ("a: A", "a: A\nlabel: x", (7, 1), "`label` is for the line it is under"),
             ("group g [accent]", "group g [round]", (7, 10), "only a node has a shape"),
             ("group g [accent]: The group", "group h: H\ngroup g: G", (7, 7), "group \"h\" has no nodes"),
             ("  c-1.x_y\n", "  c-1.x_y\n  a -> b\n", (14, 3), "a group holds only nodes"),
@@ -792,6 +833,22 @@ note on b [warn]: slow
         let d = parse("flow\ntitle:\n  A title\na:\n  note:\n    one\n    two\n").unwrap();
         assert_eq!((d.title(), d.graph().nodes[0].face.label.as_str()), ("A title", "a"));
         assert_eq!(d.graph().nodes[0].face.note.as_deref(), Some("one\ntwo"));
+    }
+
+    #[test]
+    fn what_holds_lines_takes_a_label_of_several() {
+        let label = "label:\n    two\n    lines";
+        let d = parse(&format!("flow\ntitle: t\ngroup g\n  {label}\n  a\n")).unwrap();
+        assert_eq!((d.graph().groups[0].label.as_deref(), d.graph().nodes.len()), (Some("two\nlines"), 1));
+        let d = parse(&format!("compare\ntitle: t\npanel\n  {label}\n  a\npanel: P\n  a\n")).unwrap();
+        let Body::Compare(panels) = &d.body else { panic!("not a compare") };
+        assert_eq!((panels[0].title.as_str(), panels[0].graph.nodes.len()), ("two\nlines", 1));
+        let src = format!("sequence\ntitle: t\na\nalt\n  {label}\n  a -> a\nelse [bad]\n  {label}\n  a -> a\n");
+        let s = parse(&src).unwrap().into_sequence();
+        let [Step::Frame(Frame::Alt(ways))] = &s.steps[..] else { panic!("{:?}", s.steps) };
+        assert!(ways.iter().all(|w| w.when == "two\nlines" && w.steps.len() == 1), "{ways:?}");
+        refused("sequence\ntitle: t\na\nloop: x\n  label: y\n  a -> a\n", (5, 3), "a second `label`");
+        refused("sequence\ntitle: t\na\nloop:\n  label: y\n", (4, 1), "nothing happens in");
     }
 
     #[test]
