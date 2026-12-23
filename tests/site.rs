@@ -42,7 +42,18 @@ fn every_source_block_is_its_example_file() {
             seen += 1;
         }
     }
-    assert!(seen >= 6, "only {seen} source blocks: the page shows each kind's source");
+    assert!(seen >= 2, "only {seen} source blocks: the page shows what a source looks like");
+}
+
+#[test]
+fn every_picture_on_the_page_opens_in_the_editor() {
+    let html = read("site/index.html");
+    let opened = tagged(&html, "a", "href").into_iter().map(|(href, _)| href).filter(|h| h.starts_with("editor.html#")).collect::<Vec<_>>();
+    let shown = tagged(&html, "img", "src")
+        .into_iter()
+        .map(|(src, _)| format!("editor.html#example={}", Path::new(&src).file_stem().unwrap().to_str().unwrap()))
+        .collect::<Vec<_>>();
+    assert_eq!(opened, shown, "each picture has a link after it that opens its own example");
 }
 
 #[test]
@@ -132,6 +143,7 @@ fn the_docs_list_the_words_that_are_no_ids() {
 
 #[test]
 fn every_link_within_the_site_goes_somewhere() {
+    let editor = read("site/editor.html");
     for page in PAGES {
         let html = read(page);
         for (href, _) in tagged(&html, "a", "href") {
@@ -143,6 +155,9 @@ fn every_link_within_the_site_goes_somewhere() {
             } else {
                 let target = Path::new("site").join(href.split('#').next().unwrap());
                 assert!(target.exists() || href == "./", "{page}: {href} goes nowhere");
+                if let Some(name) = href.strip_prefix("editor.html#example=") {
+                    assert!(editor.contains(&format!("\"../examples/{name}.diagram\"")), "{page}: the editor has no example {name}");
+                }
             }
         }
         for asset in ["style.css", "highlight.js"] {

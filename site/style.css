@@ -51,10 +51,7 @@ nav.top { display: flex; gap: 20px; align-items: baseline; margin-bottom: 40px; 
 nav.top a { color: var(--muted); text-decoration: none; }
 nav.top a:first-child { color: var(--ink); font-weight: 700; margin-right: auto; }
 nav.top a:hover, nav.top a[aria-current] { color: var(--ink); }
-details.src summary { cursor: pointer; color: var(--accent); font-size: 14px; width: max-content; }
-details.src summary::marker { color: var(--muted); }
-details.src[open] summary { margin-bottom: 10px; }
-details.src pre { max-height: 420px; }
+a.open { font-size: 14px; width: max-content; }
 footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 20px; color: var(--muted); font-size: 14px; }
 @media (max-width: 760px) {
   main { padding: 32px 16px 48px; }
@@ -76,7 +73,8 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 20px;
 /* The editor page: two panes that fill the window, each scrolling in itself. */
 .editor { max-width: none; padding: 24px 24px 16px; min-height: 100vh; display: flex; flex-direction: column; }
 .editor nav.top { margin-bottom: 20px; }
-.editor h1 { font-size: 24px; }
+.editor h1 { font-size: 24px; margin-bottom: 4px; }
+.editor .about { color: var(--muted); font-size: 15px; max-width: none; }
 .editor footer { margin-top: 16px; padding-top: 12px; }
 .panes { flex: 1; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 20px; }
 .panes section { display: flex; flex-direction: column; gap: 10px; min-width: 0; }

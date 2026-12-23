@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>diagrams</title>
-<meta name="description" content="Diagrams as data: a small text file in, one self-contained SVG out.">
+<meta name="description" content="A small, fast diagramming tool written in Rust: a text file in, one self-contained SVG out.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,10 +14,10 @@
 
 <header>
   <h1>diagrams</h1>
-  <p class="lede"><strong>Diagrams as data.</strong> A small text file describes the boxes, groups and labelled
+  <p class="lede"><strong>A small, fast diagramming tool written in Rust.</strong> A text file describes the boxes, groups and labelled
   arrows; <code>diagrams</code> lays them out and writes one self-contained SVG. Commit it next to its source,
   and GitHub, a docs site or a page shows it as an image.</p>
-  <p><a href="editor.html">Try it in the editor</a>, which draws as you type.</p>
+  <p><a href="editor.html">Try it in the editor</a>, which draws as you type: the same Rust, compiled to WebAssembly.</p>
   <p><strong>This is an experiment.</strong> The format and the pictures can still change between versions.
   <a href="#why">Why it exists</a> says what is being tried.</p>
 </header>
@@ -43,6 +43,7 @@ term -&gt; inline: iTerm2 / WezTerm
 term -&gt; blocks: Anything else</pre>
   <figure>
     <img src="../examples/terminal.svg" width="793" height="159" alt="A renderer turns Markdown into terminal output, in the best image format the terminal supports.">
+    <figcaption><a href="editor.html#example=terminal" class="open">Open in the editor</a></figcaption>
   </figure>
 </div>
 
@@ -73,207 +74,44 @@ kinds of diagram and takes no styling?</p>
 <p>For something settled, or a kind of diagram that is not here, use one of the others.</p>
 
 <h2>Five kinds</h2>
-<p>Each kind has a layout of its own, rather than one general engine.</p>
+<p>Each kind has a layout of its own, rather than one general engine. Open any of them in the editor to read its
+source and change it.</p>
 <div class="kinds">
   <section class="kind wide">
     <h3><code>flow</code></h3>
     <p>Boxes and labelled arrows in layers, with groups as boundaries: a component diagram in the spirit of C4, without its full notation.</p>
     <figure><img src="../examples/components-orthogonal.svg" class="wide" width="1548" height="454" alt="An online shop&#x27;s components: the storefront hands checkout to a service of its own; every call to a partner goes through the API gateway, and fulfilment ships the goods."></figure>
-    <details class="src"><summary>Source</summary><pre data-source="examples/components-orthogonal.diagram"># The components example, routed orthogonally: every edge runs along the axes
-# and turns with a rounded corner.
-flow
-title: An online shop's components: the storefront hands checkout to a service of its own; every call to a partner goes through the API gateway, and fulfilment ships the goods.
-routing: orthogonal
-
-customer [muted]: Customer
-  tag: person
-  note: browses, orders
-    and pays
-
-group platform: Platform
-  store: Storefront
-    tag: web app
-    note: catalogue, cart,
-      account
-  orders: Order service
-    tag: service
-    note: one per region
-  gateway [good]: API gateway
-    tag: gateway
-    note: rate limits; adds
-      the partner keys
-  fulfil: Fulfilment
-    tag: service
-    note: picks, packs
-      and ships
-
-group checkout [accent]: Checkout
-  cart: Cart
-    tag: service
-    note: items, taxes
-      and totals
-  events: Order events
-    tag: publisher
-    note: one per order
-
-payments [muted]: Payment provider
-  tag: external
-carriers [muted]: Carrier APIs
-  tag: external
-
-customer -&gt; store: browses
-store -&gt; orders: places orders
-store -&gt; cart: checks out
-orders -&gt; gateway
-orders ..&gt; fulfil: physical goods only
-cart -&gt; gateway [good]: all partner calls
-gateway -&gt; payments [good]: allowed partners
-cart -&gt; events
-events -&gt; fulfil: message queue
-fulfil -&gt; carriers: labels, tracking</pre></details>
+    <a href="editor.html#example=components-orthogonal" class="open">Open in the editor</a>
   </section>
   <section class="kind wide">
     <h3><code>compare</code></h3>
     <p>Two or more flows side by side, at one scale, each under a title with a line under it.</p>
     <figure><img src="../examples/before-after.svg" width="1002" height="499" alt="Before: five modules call the payment provider&#x27;s SDK. After: only the payments module does, and amounts come from a shared money module."></figure>
-    <details class="src"><summary>Source</summary><pre data-source="examples/before-after.diagram"># A refactor, before and after: who calls the payment provider's SDK.
-compare
-title: Before: five modules call the payment provider's SDK. After: only the payments module does, and amounts come from a shared money module.
-routing: orthogonal
-
-panel: Before
-  footer [bad]: 5 modules import the payment SDK
-
-  group app: app (the web app)
-    checkout [bad]
-      note: cart, totals
-    refunds [bad]
-      note: partial refunds
-    invoices [bad]
-      note: PDF, tax
-    renewals [bad]
-      note: subscriptions
-    admin [bad]
-      note: manual charges
-    rest [muted]: search, catalogue, auth
-  sdk: payments-sdk
-    note: the provider's client
-      cards, webhooks
-
-  checkout -&gt; sdk [bad]
-  refunds -&gt; sdk [bad]
-  invoices -&gt; sdk [bad]
-  renewals -&gt; sdk [bad]
-  admin -&gt; sdk [bad]
-
-panel: After
-  footer [good]: 1 module imports it, and a test keeps it so
-
-  group app: app (the web app)
-    core: checkout, refunds, invoices
-      note: orders, totals
-    payments [good]
-      note: charges, refunds, webhooks
-    rest [muted]: search, catalogue, auth
-  money [accent]
-    note: amounts, currencies
-  sdk: payments-sdk
-    note: the provider's client
-      cards, webhooks
-
-  payments -&gt; sdk [good]: the only door
-  core -&gt; money [accent]</pre></details>
+    <a href="editor.html#example=before-after" class="open">Open in the editor</a>
   </section>
   <section class="kind">
     <h3><code>line</code></h3>
     <p>Stops on one track in order, notes under them, arcs between them.</p>
     <figure><img src="../examples/deploy.svg" width="502" height="183" alt="A deploy runs in order: build, migrate, switch traffic. A failed step undoes the ones already done."></figure>
-    <details class="src"><summary>Source</summary><pre data-source="examples/deploy.diagram"># A deploy's steps, in the order they run.
-line
-title: A deploy runs in order: build, migrate, switch traffic. A failed step undoes the ones already done.
-tone: accent
-end: live
-
-build: 1 · Build
-  note: tests and the image
-    10 minute budget
-migrate: 2 · Migrate
-  note: schema changes,
-    backward compatible
-switch: 3 · Switch traffic
-  note: blue to green
-    health checks gate it
-
-migrate ..&gt; build [bad]: failed step: undo what ran</pre></details>
+    <a href="editor.html#example=deploy" class="open">Open in the editor</a>
   </section>
   <section class="kind">
     <h3><code>stack</code></h3>
     <p>Layers from top to bottom, all one width.</p>
     <figure><img src="../examples/layers.svg" width="392" height="276" alt="Four layers of a web service: the edge, the app, the domain, and the data underneath."></figure>
-    <details class="src"><summary>Source</summary><pre data-source="examples/layers.diagram"># A web service's layers, from the request down to the data.
-stack
-title: Four layers of a web service: the edge, the app, the domain, and the data underneath.
-
-edge: Edge
-  note: TLS, caching and rate limits, in front of everything
-app [accent]: App
-  note: routes, sessions and templates
-domain [good]: Domain
-  note: orders, payments and the rules between them
-data [warn]: Data
-  note: the database, the object store and the queue</pre></details>
+    <a href="editor.html#example=layers" class="open">Open in the editor</a>
   </section>
   <section class="kind">
     <h3><code>sequence</code></h3>
     <p>Participants side by side, and the messages between them in the order they are sent.</p>
     <figure><img src="../examples/order.svg" width="453" height="423" alt="The app reads an order through the cache; a miss goes to the database and fills the cache."></figure>
-    <details class="src"><summary>Source</summary><pre data-source="examples/order.diagram"># One request, from the top down: `-&gt;` is a call, `..&gt;` a reply.
-sequence
-title: The app reads an order through the cache; a miss goes to the database and fills the cache.
-
-app: App
-api: Orders API
-  tag: service
-cache [accent]: Cache
-db [cylinder]: Database
-  tag: postgres
-
-app -&gt; api: GET /orders/42
-api -&gt; api: check token
-api -&gt; cache [accent]: get order:42
-cache ..&gt; api [accent]: miss
-api -&gt; db: SELECT
-db ..&gt; api: row
-api -&gt; cache: set, 30 s TTL
-api ..&gt; app: 200 OK</pre></details>
+    <a href="editor.html#example=order" class="open">Open in the editor</a>
   </section>
   <section class="kind">
     <h3><code>sequence</code>, with frames and notes</h3>
     <p>Boxes around the messages that repeat, may not happen, or can go more than one way, and remarks along the way.</p>
     <figure><img src="../examples/payment.svg" width="435" height="615" alt="A payment is approved in the bank&#x27;s app; the shop polls until it is settled or declined."></figure>
-    <details class="src"><summary>Source</summary><pre data-source="examples/payment.diagram"># Frames and a note: steps that repeat, and inside them two ways it can end.
-sequence
-title: A payment is approved in the bank's app; the shop polls until it is settled or declined.
-
-shop: Shop
-pay [accent]: Payments
-bank [muted]: Bank
-  tag: external
-
-shop -&gt; pay: create payment
-pay ..&gt; shop: pending, redirect URL
-shop -&gt; bank: open the bank's app
-note over bank: The customer approves
-  or declines there
-loop: every 2 s, for up to 5 min
-  shop -&gt; pay: status?
-  pay -&gt; bank: status?
-  bank ..&gt; pay: state
-  alt [good]: approved
-    pay ..&gt; shop [good]: settled
-    shop -&gt; shop: ship the order
-  else [bad]: declined
-    pay ..&gt; shop [bad]: declined, with a reason</pre></details>
+    <a href="editor.html#example=payment" class="open">Open in the editor</a>
   </section>
 </div>
 
@@ -305,6 +143,7 @@ fill -&gt; hit
 hit -&gt; done</pre>
   <figure>
     <img src="../examples/decision.svg" width="212" height="641" alt="A request is checked against the cache; a miss reads the database and fills the cache.">
+    <figcaption><a href="editor.html#example=decision" class="open">Open in the editor</a></figcaption>
   </figure>
 </div>
 
