@@ -1,5 +1,5 @@
 // The editor: draws the source as it is typed, and keeps it in the address after `#src=`,
-// so a reload or a copied link brings it back.
+// so a reload or a copied link brings it back. `#example=payment` opens that example.
 import { load } from "./renderer.mjs";
 
 const $ = id => document.getElementById(id);
@@ -95,18 +95,25 @@ async function example(path) {
   return answer.text();
 }
 
-// The source in the address, or the first example when there is none.
+// The path of the example the address names, or undefined when the list has none by that name.
+const named = hash => Array.from(examples.options, option => option.value)
+  .find(path => path !== "" && path.split("/").pop() === `${hash.slice("#example=".length)}.diagram`);
+
+// The source or the example in the address, or the first example when there is neither.
 async function restore() {
   const now = ++turn;
   clearTimeout(saving);
-  let text, unread = false;
+  let text, path, wrong = "";
   if (location.hash.startsWith("#src=")) {
-    text = await unpack(location.hash).catch(() => { unread = true; });
+    text = await unpack(location.hash).catch(() => { wrong = "The source in this link could not be read: it may have been cut short."; });
+  } else if (location.hash.startsWith("#example=")) {
+    path = named(location.hash);
+    if (path === undefined) wrong = "There is no example by the name in this link.";
   }
-  text ??= await example(examples.options[1].value);
+  text ??= await example(path ?? examples.options[1].value);
   if (now !== turn) return;
   put(text);
-  if (unread) problem.textContent = "The source in this link could not be read: it may have been cut short. This is an example instead.";
+  if (wrong !== "") problem.textContent = `${wrong} This is an example instead.`;
 }
 
 source.addEventListener("input", () => {

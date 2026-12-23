@@ -1,9 +1,9 @@
 # diagrams
 
-Diagrams as data. A small text file describes the boxes, groups and labelled arrows, and
-`diagrams` lays them out and writes one self-contained SVG. No browser, no JavaScript, and
-nothing to load where the picture is shown: commit the SVG next to its source, and GitHub,
-a docs site or a page shows it as an image.
+A small, fast diagramming tool written in Rust. A text file describes the boxes, groups and
+labelled arrows, and `diagrams` lays them out and writes one self-contained SVG. No browser,
+no JavaScript, and nothing to load where the picture is shown: commit the SVG next to its
+source, and GitHub, a docs site or a page shows it as an image.
 
 > **This is an experiment.** It explores what a small diagram tool could be, and the format
 > and the pictures can still change between versions. For something settled, use
@@ -450,7 +450,7 @@ as a file or served as it is. `tests/site.rs` fails if a source on it differs fr
 
 `site/editor.html` is the editor: it draws a source as it is typed, with this same renderer
 compiled to WebAssembly (`web/`), and keeps the source in the address, so a copied link opens
-the diagram. It has to be built and served over HTTP. `site/build.sh` puts the whole site in
+the diagram; `editor.html#example=payment` opens that example. It has to be built and served over HTTP. `site/build.sh` puts the whole site in
 `_site/`, which any static host can serve:
 
 ```sh

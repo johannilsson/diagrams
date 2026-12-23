@@ -6,7 +6,7 @@
 <!-- A shared link brings someone else's source: nothing drawn from it may run or load anything. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>diagrams editor</title>
-<meta name="description" content="Write a diagram and see its SVG as you type. It runs in the browser; the source stays there.">
+<meta name="description" content="Write a diagram and see its SVG as you type. The Rust source, compiled to WebAssembly, runs in the browser; what you write stays there.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -15,6 +15,7 @@
 <nav class="top"><a href="./">diagrams</a><a href="editor.html" aria-current="page">Editor</a><a href="docs.html">Docs</a><a href="https://crates.io/crates/diagrams">crates.io</a><a href="https://github.com/johannilsson/diagrams">GitHub</a></nav>
 
 <h1>Editor</h1>
+<p class="about">This is <code>diagrams</code> itself: the Rust source compiled to WebAssembly, drawing in your browser as you type. JavaScript only runs the page around it.</p>
 
 <div class="panes">
   <section aria-label="Source">

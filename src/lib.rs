@@ -1,4 +1,4 @@
-//! Diagrams as data: a small text file in, one self-contained SVG out.
+//! A small, fast diagramming tool written in Rust: a text file in, one self-contained SVG out.
 //!
 //! The format is in README.md. [`parse`] reads and checks a source into a
 //! [`Diagram`], which is the only way to make one, so a `Diagram` always draws;
