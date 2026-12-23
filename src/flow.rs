@@ -2510,6 +2510,17 @@ mod tests {
     }
 
     #[test]
+    fn a_wide_title_makes_room_past_the_text_at_an_edges_end() {
+        // The long text beside a is in the group's box too, so the box reaches further back.
+        let l = laid(
+            "x\ngroup g: A title that is a good deal wider than the one node and the text\n  a\nx -- 'at least one of them' a: owns\n",
+        );
+        let (x, y, text) = l.edges[0].label.as_ref().expect("the edge has a label");
+        let (label, g) = (label_rect(*x, *y, text), &l.groups[0].rect);
+        assert!(label.x + label.w + GROUP_PAD <= g.x, "{label:?} is clear of {g:?}");
+    }
+
+    #[test]
     fn a_node_outside_a_group_stays_out_of_its_box_on_either_side() {
         // x is joined to a, in g, and wants to sit level with it, in a layer g spans.
         // Listed first it goes before g's band, listed last after it.
