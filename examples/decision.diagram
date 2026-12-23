@@ -1,0 +1,21 @@
+# A flowchart: a pill for the start and the end, a diamond for the decision,
+# a cylinder for the store.
+flow
+title: A request is checked against the cache; a miss reads the database and fills the cache.
+direction: down
+routing: orthogonal
+
+start [round]: Request
+cached [diamond]: In the cache?
+db [cylinder]: Database
+  tag: postgres
+fill: Fill the cache
+hit: Answer
+done [round, muted]: Done
+
+start -> cached
+cached -> hit [good]: yes
+cached -> db [accent]: no
+db -> fill
+fill -> hit
+hit -> done

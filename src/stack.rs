@@ -72,7 +72,7 @@ impl Picture for Laid {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::geom::testing::Rng;
+    use crate::geom::testing::{Rng, line};
     use crate::source::parse;
 
     #[test]
@@ -81,18 +81,18 @@ mod tests {
             "db",
             "a much longer layer name than the others",
             "x",
-            "two\\nlines",
+            "two\nlines",
             "the operating system",
             "a note that runs on well past the width that any of the layer labels here would need",
         ];
         let mut broken = vec![];
         for seed in 0..300 {
             let mut r = Rng::new(seed);
-            let mut src = "kind = \"stack\"\ntitle = \"t\"\n".to_string();
+            let mut src = "stack\ntitle: t\n".to_string();
             for v in 0..=r.below(6) {
-                src += &format!("[[node]]\nid = \"n{v}\"\nlabel = \"{}\"\n", r.pick(&words));
+                src += &format!("n{v}\n{}", line(2, &format!("label: {}", r.pick(&words))));
                 if r.below(2) == 0 {
-                    src += &format!("note = \"{}\"\n", r.pick(&words));
+                    src += &line(2, &format!("note: {}", r.pick(&words)));
                 }
             }
             let l = layout(&parse(&src).unwrap().into_stack());

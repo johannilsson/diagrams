@@ -12,7 +12,7 @@ cargo build --locked --package diagrams-web --profile web --target wasm32-unknow
 
 rm -rf _site
 mkdir -p _site/examples
-cp examples/*.svg examples/*.toml _site/examples/
+cp examples/*.svg examples/*.diagram _site/examples/
 cp site/*.css site/*.js site/*.mjs _site/
 cp "${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/web/diagrams_web.wasm" _site/diagrams.wasm
 for page in site/*.html; do

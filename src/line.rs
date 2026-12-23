@@ -233,31 +233,29 @@ impl Picture for Laid {
 mod tests {
     use super::*;
     use crate::geom::Rect;
-    use crate::geom::testing::Rng;
+    use crate::geom::testing::{Rng, line};
     use crate::source::parse;
 
     fn random_line(seed: u64) -> String {
         let mut r = Rng::new(seed);
-        let words = ["db", "a much longer stop name", "x", "two\\nlines", "build", "the final stop of all"];
+        let words = ["db", "a much longer stop name", "x", "two\nlines", "build", "the final stop of all"];
         let tones = ["plain", "accent", "good", "bad", "muted", "warn"];
-        let mut src = format!("kind = \"line\"\ntitle = \"t\"\ntone = \"{}\"\n", r.pick(&tones));
+        let mut src = format!("line\ntitle: t\ntone: {}\n", r.pick(&tones));
         if r.below(2) == 0 {
-            src += &format!("end = \"{}\"\n", r.pick(&words));
+            src += &line(0, &format!("end: {}", r.pick(&words)));
         }
         let n = 1 + r.below(7);
         for v in 0..n {
-            src += &format!("[[node]]\nid = \"n{v}\"\nlabel = \"{}\"\n", r.pick(&words));
+            src += &format!("n{v}\n{}", line(2, &format!("label: {}", r.pick(&words))));
             if r.below(2) == 0 {
-                src += &format!("note = \"{}\"\n", r.pick(&words));
+                src += &line(2, &format!("note: {}", r.pick(&words)));
             }
         }
         for _ in 0..r.below(n + 3) {
             let (a, b) = (r.below(n), r.below(n));
             if a != b {
-                src += &format!("[[edge]]\nfrom = \"n{a}\"\nto = \"n{b}\"\n");
-                if r.below(2) == 0 {
-                    src += &format!("label = \"{}\"\n", r.pick(&words));
-                }
+                let label = if r.below(2) == 0 { format!(": {}", r.pick(&words)) } else { String::new() };
+                src += &line(0, &format!("n{a} -> n{b}{label}"));
             }
         }
         src
@@ -281,7 +279,7 @@ mod tests {
 
     #[test]
     fn labels_are_drawn_over_every_arc() {
-        let src = "kind = \"line\"\ntitle = \"t\"\nedges = [\"a -> c: over\", \"b -> d: across\"]\n[nodes]\na = \"A\"\nb = \"B\"\nc = \"C\"\nd = \"D\"\n";
+        let src = "line\ntitle: t\na: A\nb: B\nc: C\nd: D\na -> c: over\nb -> d: across\n";
         let mut s = Svg::new(crate::model::Theme::Auto);
         layout(&parse(src).unwrap().into_line()).draw(&mut s, 0.0, 0.0);
         let svg = s.finish(1.0, 1.0, "t", false);

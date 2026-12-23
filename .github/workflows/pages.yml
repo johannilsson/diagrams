@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     # The editor runs the renderer, so a change to that is a change to the site.
-    paths: ["site/**", "web/**", "src/**", "Cargo.*", "rust-toolchain.toml", "examples/*.svg", "examples/*.toml", ".github/workflows/pages.yml"]
+    paths: ["site/**", "web/**", "src/**", "Cargo.*", "rust-toolchain.toml", "examples/*.svg", "examples/*.diagram", ".github/workflows/pages.yml"]
   workflow_dispatch:
 permissions:
   contents: read

@@ -86,24 +86,24 @@ impl Picture for Laid {
 mod tests {
     use super::*;
     use crate::geom::Rect;
-    use crate::geom::testing::Rng;
+    use crate::geom::testing::{Rng, line};
     use crate::source::parse;
 
     fn random_compare(seed: u64) -> String {
         let mut r = Rng::new(seed);
-        let words = ["db", "a much longer panel title than the flow", "x", "two\\nlines", "After"];
-        let mut src = format!("kind = \"compare\"\ntitle = \"t\"\ndirection = \"{}\"\n", r.pick(&["right", "down"]));
+        let words = ["db", "a much longer panel title than the flow", "x", "two\nlines", "After"];
+        let mut src = format!("compare\ntitle: t\ndirection: {}\n", r.pick(&["right", "down"]));
         for _ in 0..2 + r.below(3) {
-            src += &format!("[[panel]]\ntitle = \"{}\"\n", r.pick(&words));
+            src += &format!("panel\n{}", line(2, &format!("label: {}", r.pick(&words))));
             if r.below(2) == 0 {
-                src += &format!("footer = \"{}\"\n", r.pick(&words));
+                src += &line(2, &format!("footer: {}", r.pick(&words)));
             }
             let n = 1 + r.below(5);
             for v in 0..n {
-                src += &format!("[[panel.node]]\nid = \"n{v}\"\nlabel = \"{}\"\n", r.pick(&words));
+                src += &format!("  n{v}\n{}", line(4, &format!("label: {}", r.pick(&words))));
             }
             for v in 1..n {
-                src += &format!("[[panel.edge]]\nfrom = \"n{}\"\nto = \"n{v}\"\n", r.below(v));
+                src += &format!("  n{} -> n{v}\n", r.below(v));
             }
         }
         src

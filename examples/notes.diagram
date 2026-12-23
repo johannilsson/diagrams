@@ -1,0 +1,21 @@
+# Notes: a remark beside the node it is on, on a sheet of its own.
+flow
+title: An upload is stored, scanned and then published; notes say where the limits are.
+
+browser [round]: Browser
+group service: Upload service
+  api: Upload API
+    tag: service
+  bucket [cylinder]: Files
+  scanner [accent]: Scanner
+site: Public site
+
+browser -> api: upload
+api -> bucket: store
+api -> scanner [accent]: scan
+scanner -> site [good]: clean
+
+note on api: 20 MB at most;
+  larger ones are refused
+note on scanner [warn]: Takes up to a minute,
+  so the page polls

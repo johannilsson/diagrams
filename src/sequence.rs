@@ -515,41 +515,41 @@ impl Picture for Laid {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::geom::testing::Rng;
+    use crate::geom::testing::{Rng, line};
     use crate::source::parse;
 
-    const WORDS: [&str; 6] = ["ok", "a much longer label than the others", "x", "two\\nlines", "GET /orders/42", "every 2 s"];
+    const WORDS: [&str; 6] = ["ok", "a much longer label than the others", "x", "two\nlines", "GET /orders/42", "every 2 s"];
     const TONES: [&str; 6] = ["plain", "accent", "good", "bad", "muted", "warn"];
 
-    /// One to four steps among `n` participants, frames in them up to `depth` deep.
-    fn random_steps(r: &mut Rng, n: usize, depth: usize) -> String {
+    /// One to four steps among `n` participants, indented by `at`, frames in them up to
+    /// `depth` deep.
+    fn random_steps(r: &mut Rng, n: usize, depth: usize, at: usize) -> String {
         let mut out = String::new();
+        // A frame's first line: its text can have several, so it is a label.
+        let frame = |word: &str, tone: &str, when: &str| {
+            format!("{}{}", line(at, &format!("{word} [{tone}]")), line(at + 2, &format!("label: {when}")))
+        };
         for _ in 0..=r.below(4) {
             let tone = r.pick(&TONES);
             match r.below(if depth == 0 { 7 } else { 10 }) {
                 k @ 0..=5 => {
                     let label = if k == 0 { String::new() } else { format!(": {}", r.pick(&WORDS)) };
-                    out += &format!("\"n{} {} n{} [{tone}]{label}\",", r.below(n), r.pick(&["->", "..>"]), r.below(n));
+                    out += &line(at, &format!("n{} {} n{} [{tone}]{label}", r.below(n), r.pick(&["->", "..>"]), r.below(n)));
                 }
                 6 => {
-                    let over = if r.below(2) == 0 {
-                        format!("\"n{}\"", r.below(n))
-                    } else {
-                        format!("[\"n{}\", \"n{}\"]", r.below(n), r.below(n))
-                    };
-                    out += &format!("{{ note = \"{}\", tone = \"{tone}\", over = {over} }},", r.pick(&WORDS));
+                    let over = if r.below(2) == 0 { format!("n{}", r.below(n)) } else { format!("n{}, n{}", r.below(n), r.below(n)) };
+                    out += &line(at, &format!("note over {over} [{tone}]: {}", r.pick(&WORDS)));
                 }
                 k @ (7 | 8) => {
-                    let (word, when) = (if k == 7 { "loop" } else { "opt" }, r.pick(&WORDS));
-                    out += &format!("{{ {word} = \"{when}\", tone = \"{tone}\", edges = [{}] }},", random_steps(r, n, depth - 1));
+                    out += &frame(if k == 7 { "loop" } else { "opt" }, tone, r.pick(&WORDS));
+                    out += &random_steps(r, n, depth - 1, at + 2);
                 }
                 _ => {
-                    out += "{ alt = [";
-                    for _ in 0..2 + r.below(2) {
+                    for i in 0..2 + r.below(2) {
                         let (when, tone) = (r.pick(&WORDS), r.pick(&TONES));
-                        out += &format!("{{ when = \"{when}\", tone = \"{tone}\", edges = [{}] }},", random_steps(r, n, depth - 1));
+                        out += &frame(if i == 0 { "alt" } else { "else" }, tone, when);
+                        out += &random_steps(r, n, depth - 1, at + 2);
                     }
-                    out += "] },";
                 }
             }
         }
@@ -561,12 +561,15 @@ mod tests {
         let n = 1 + r.below(5);
         // Now and then frames so deep that their borders need room beside a lifeline.
         let depth = if r.below(4) == 0 { 7 } else { 0 };
-        let deep = format!("{}\"n{} -> n{}\"{}", "{ loop = \"x\", edges = [".repeat(depth), r.below(n), r.below(n), "] }".repeat(depth));
-        let mut src = format!("kind = \"sequence\"\ntitle = \"t\"\nedges = [{} {deep}]\n[nodes]\n", random_steps(&mut r, n, 3));
+        let mut deep: String = (0..depth).map(|d| line(2 * d, "loop: x")).collect();
+        deep += &line(2 * depth, &format!("n{} -> n{}", r.below(n), r.below(n)));
+        let mut src = format!("sequence\ntitle: t\n{}{deep}", random_steps(&mut r, n, 3, 0));
         for i in 0..n {
             let (label, shape) = (r.pick(&WORDS), r.pick(&["box", "round", "diamond", "cylinder"]));
-            let tag = if r.below(2) == 0 { ", tag = \"service\"" } else { "" };
-            src += &format!("n{i} = {{ label = \"{label}\", shape = \"{shape}\"{tag} }}\n");
+            src += &format!("n{i} [{shape}]\n{}", line(2, &format!("label: {label}")));
+            if r.below(2) == 0 {
+                src += "  tag: service\n";
+            }
         }
         src
     }

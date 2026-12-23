@@ -40,7 +40,7 @@ let svg = null;
 // The coloured copy under the text area: a block for each line, which numbers it, with the
 // line an error is on marked.
 function colour(text, wrong) {
-  const lines = highlightToml(text).split("\n");
+  const lines = highlight(text).split("\n");
   // The newline gives an empty line its height.
   paint.innerHTML = lines.map((line, i) => `<span class="line${i + 1 === wrong ? " wrong" : ""}">${line}\n</span>`).join("");
   paint.parentElement.style.setProperty("--digits", Math.max(2, String(lines.length).length));
@@ -157,16 +157,16 @@ function onSave(id, name, type, text) {
   $(id).addEventListener("click", () => {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([text()], { type }));
-    link.download = name;
+    link.download = name();
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
   });
 }
 
 onCopy("copy-link", async () => { await save(); return location.href; });
-onCopy("copy-toml", () => source.value);
+onCopy("copy-source", () => source.value);
 onCopy("copy-svg", () => svg);
-onSave("save-toml", "diagram.toml", "application/toml", () => source.value);
-onSave("save-svg", "diagram.svg", "image/svg+xml", () => svg);
+onSave("save-source", () => "untitled.diagram", "text/plain", () => source.value);
+onSave("save-svg", () => "diagram.svg", "image/svg+xml", () => svg);
 
 await restore();

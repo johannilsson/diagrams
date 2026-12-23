@@ -1,0 +1,1067 @@
+//! Reading text, the format README.md describes: the kind on the first line, then
+//! lines of `what [tone]: text`, where indentation means "belongs to". They become
+//! the parts `check` takes, each with where it is in the source.
+
+use crate::check::{BranchAt, EdgeAt, FlowParts, GroupAt, NodeAt, NoteAt, PanelParts, Parts, Placed, Span, StepAt, Written};
+use crate::error::Error;
+use crate::model::{Direction, Edge, Face, Group, Kind, LineStyle, Node, Routing, Shape, Stop, Theme, Tone, Word};
+use std::iter::Peekable;
+
+/// How deep lines may belong to lines: far past any picture that can be read, and
+/// little enough to walk by recursion.
+const DEEPEST: usize = 40;
+
+/// The parts of a diagram written as text.
+pub fn read(src: &str) -> Result<Written, Error> {
+    let r = Reader { src };
+    let items = r.items()?;
+    let Some((first, rest)) = items.split_first() else {
+        return Err(Error::new(format!("the source is empty: {KINDS}")));
+    };
+    let kind = r.kind(first)?;
+    let mut set = Settings::default();
+    let parts = match kind {
+        Kind::Flow => {
+            let flow = r.flow(rest, Scope::Flow, &mut set)?;
+            Parts::Flow { flow, direction: set.direction.take().unwrap_or_default(), routing: set.routing.take() }
+        }
+        Kind::Compare => {
+            let panels = r.panels(rest, &mut set)?;
+            Parts::Compare { panels, direction: set.direction.take(), routing: set.routing.take() }
+        }
+        Kind::Line => {
+            let (stops, edges) = r.stops(rest, Scope::Line, &mut set)?;
+            Parts::Line { stops, edges, end: set.end.take(), tone: set.tone.take().unwrap_or_default() }
+        }
+        Kind::Stack => {
+            let (layers, _) = r.stops(rest, Scope::Stack, &mut set)?;
+            Parts::Stack { layers, tone: set.tone.take().unwrap_or_default() }
+        }
+        Kind::Sequence => r.sequence(rest, &mut set)?,
+    };
+    let title = set.title.ok_or_else(|| r.err(&first.span, "no `title`: add a line `title: ...` that says what the picture shows"))?;
+    Ok(Written { title, theme: set.theme.unwrap_or_default(), background: set.background.unwrap_or_default(), parts })
+}
+
+const KINDS: &str = "the first line is the kind alone: `flow`, `compare`, `sequence`, `line` or `stack`";
+
+/// A line, and the lines that belong to it: those after it, indented further.
+struct Item<'a> {
+    text: &'a str,
+    span: Span,
+    under: Vec<Item<'a>>,
+}
+
+struct Line<'a> {
+    text: &'a str,
+    span: Span,
+    indent: usize,
+}
+
+/// A line taken apart: `what [marks]: text`.
+struct Head<'a> {
+    what: &'a str,
+    span: Span,
+    tone: Option<Placed<Tone>>,
+    shape: Option<Placed<Shape>>,
+    /// What follows the first colon, when there is one. It may be empty.
+    text: Option<Placed<&'a str>>,
+}
+
+/// Which lines a part of the source takes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Scope {
+    Flow,
+    Compare,
+    Panel,
+    Line,
+    Stack,
+    Sequence,
+}
+
+impl Scope {
+    /// Whether `word`, one of `SETTINGS`, is a setting here.
+    fn takes(self, word: &str) -> bool {
+        match word {
+            "title" | "theme" | "background" => self != Scope::Panel,
+            "direction" | "routing" => matches!(self, Scope::Flow | Scope::Compare | Scope::Panel),
+            "tone" => matches!(self, Scope::Line | Scope::Stack),
+            "end" => self == Scope::Line,
+            "footer" => self == Scope::Panel,
+            _ => false,
+        }
+    }
+
+    /// Whether `word` means something of its own, so that no node can have it as
+    /// its id. It is one list for every kind, so that a word in the wrong place is
+    /// an error rather than a node; only `end`, a good id in a `flow`, is not in it
+    /// where nothing is written so.
+    fn reserves(self, word: &str) -> bool {
+        match word {
+            "end" => matches!(self, Scope::Line | Scope::Sequence),
+            _ => SETTINGS.contains(&word) || ["panel", "group", "note", "tag", "label", "loop", "opt", "alt", "else"].contains(&word),
+        }
+    }
+}
+
+const SETTINGS: [&str; 8] = ["title", "theme", "background", "direction", "routing", "tone", "end", "footer"];
+
+/// The settings of the diagram, or of a panel: each once, where it is written.
+#[derive(Default)]
+struct Settings {
+    title: Option<Placed<String>>,
+    theme: Option<Theme>,
+    background: Option<bool>,
+    direction: Option<Direction>,
+    routing: Option<Routing>,
+    tone: Option<Tone>,
+    end: Option<String>,
+    footer: Option<String>,
+    footer_tone: Tone,
+}
+
+/// What a node can show: all of a `Face`, or only what a `Stop` has.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Shows {
+    Face,
+    Stop,
+}
+
+/// Whether a line is a comment: a `#` with a space after it, or alone. Without the
+/// space it can be the start of a line of text, such as `#1 slow`.
+fn is_comment(line: &str) -> bool {
+    line.strip_prefix('#').is_some_and(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace))
+}
+
+const HASH: &str = "a comment has a space after its `#`: `# like this`";
+
+/// Whether `s` can be a node's or a group's id. It starts and ends with a letter or
+/// a digit, so that another format's `a --> b` is not an edge from `a-`.
+fn is_id(s: &str) -> bool {
+    let ends = |c: char| c.is_alphanumeric() || c == '_';
+    s.starts_with(ends) && s.ends_with(ends) && s.chars().all(|c| ends(c) || c == '-' || c == '.')
+}
+
+/// `s` without the white space around it, and where what is left is, when `s`
+/// starts at `at`.
+fn trimmed(s: &str, at: usize) -> (&str, Span) {
+    let start = at + (s.len() - s.trim_start().len());
+    let t = s.trim();
+    (t, start..start + t.len())
+}
+
+/// The arrow in an edge.
+struct Arrow {
+    at: Span,
+    style: LineStyle,
+}
+
+/// Where the arrow of the edge `s` is, if `s` is one.
+fn arrow(s: &str) -> Option<Arrow> {
+    let found = |arrow: &str, style| s.find(arrow).map(|i| Arrow { at: i..i + arrow.len(), style });
+    found("..>", LineStyle::Dashed).or_else(|| found("->", LineStyle::Solid))
+}
+
+/// What follows `first second` in a line about that: the ids of `note on a`.
+fn after<'a>(h: &Head<'a>, first: &str, second: &str) -> Option<Placed<&'a str>> {
+    let rest = h.what.strip_prefix(first)?.strip_prefix(' ')?.trim_start().strip_prefix(second)?;
+    if !(rest.is_empty() || rest.starts_with(' ')) {
+        return None;
+    }
+    let (value, span) = trimmed(rest, h.span.end - rest.len());
+    Some(Placed { value, span })
+}
+
+struct Reader<'a> {
+    src: &'a str,
+}
+
+impl<'a> Reader<'a> {
+    fn err(&self, span: &Span, message: impl Into<String>) -> Error {
+        Error::at(self.src, span.clone(), message)
+    }
+
+    /// The source's lines without the blank ones and the comments, each with those
+    /// that belong to it.
+    fn items(&self) -> Result<Vec<Item<'a>>, Error> {
+        let mut lines = vec![];
+        let mut at = 0;
+        for raw in self.src.split_inclusive('\n') {
+            let (text, span) = trimmed(raw, at);
+            if !text.is_empty() && !is_comment(text) {
+                let before = &raw[..span.start - at];
+                if let Some(i) = before.find(|c| c != ' ') {
+                    return Err(self.err(&(at + i..span.start), "indent with spaces: nothing else says how far in a line is"));
+                }
+                lines.push(Line { text, span, indent: before.len() });
+            }
+            at += raw.len();
+        }
+        self.block(&mut lines.into_iter().peekable(), 0, 0)
+    }
+
+    /// The lines from here on that are indented by `indent`, with what is under each.
+    fn block(&self, lines: &mut Peekable<impl Iterator<Item = Line<'a>>>, indent: usize, depth: usize) -> Result<Vec<Item<'a>>, Error> {
+        let mut out = vec![];
+        while let Some(line) = lines.next_if(|l| l.indent >= indent) {
+            if line.indent > indent {
+                return Err(self.err(&line.span, "this line lines up with none above it: indent it like the lines it goes with"));
+            }
+            let under = match lines.peek() {
+                Some(next) if next.indent > indent => {
+                    if depth == DEEPEST {
+                        return Err(self.err(&next.span, format!("more than {DEEPEST} levels of indentation")));
+                    }
+                    let deeper = next.indent;
+                    self.block(lines, deeper, depth + 1)?
+                }
+                _ => vec![],
+            };
+            out.push(Item { text: line.text, span: line.span, under });
+        }
+        Ok(out)
+    }
+
+    fn kind(&self, first: &Item) -> Result<Kind, Error> {
+        let why = if first.text.starts_with('#') { HASH } else { KINDS };
+        let kind = Kind::from_word(first.text).ok_or_else(|| self.err(&first.span, why))?;
+        match first.under.first() {
+            Some(under) => Err(self.err(&under.span, "nothing belongs to the kind: start this line at the left edge")),
+            None => Ok(kind),
+        }
+    }
+
+    fn head(&self, item: &Item<'a>) -> Result<Head<'a>, Error> {
+        let (line, at) = (item.text, item.span.start);
+        if line.starts_with('#') {
+            return Err(self.err(&item.span, HASH));
+        }
+        let end = line.find([':', '[']).unwrap_or(line.len());
+        let (what, span) = trimmed(&line[..end], at);
+        if what.is_empty() {
+            return Err(self.err(&item.span, "a line starts with what it is about: `id: Label`, `a -> b: text`"));
+        }
+        let mut head = Head { what, span, tone: None, shape: None, text: None };
+        let mut rest_at = end;
+        if line[end..].starts_with('[') {
+            let open = end + 1;
+            let Some(len) = line[open..].find(']') else {
+                return Err(self.err(&(at + end..item.span.end), "this `[` has no `]` after it"));
+            };
+            self.marks(&line[open..open + len], at + open, &mut head)?;
+            rest_at = open + len + 1;
+        }
+        let (rest, rest_span) = trimmed(&line[rest_at..], at + rest_at);
+        if let Some(text) = rest.strip_prefix(':') {
+            let (value, span) = trimmed(text, rest_span.start + 1);
+            head.text = Some(Placed { value, span });
+        } else if !rest.is_empty() {
+            return Err(self.err(&rest_span, "after the `]` comes `: text`, or nothing"));
+        }
+        Ok(head)
+    }
+
+    /// The words in a line's brackets: a tone, a shape, or one of each.
+    fn marks(&self, inside: &str, at: usize, head: &mut Head) -> Result<(), Error> {
+        let mut from = at;
+        for part in inside.split(',') {
+            let (mark, span) = trimmed(part, from);
+            from += part.len() + 1;
+            let twice = |what| Err(self.err(&span, format!("a second {what} in the same brackets")));
+            if let Some(value) = Tone::from_word(mark) {
+                if head.tone.is_some() {
+                    return twice("tone");
+                }
+                head.tone = Some(Placed { value, span });
+            } else if let Some(value) = Shape::from_word(mark) {
+                if head.shape.is_some() {
+                    return twice("shape");
+                }
+                head.shape = Some(Placed { value, span });
+            } else {
+                let why = format!("is not a tone ({}) or a shape ({})", Tone::WORDS.join(", "), Shape::WORDS.join(", "));
+                // Empty brackets have nothing to mark but themselves.
+                let span = if mark.is_empty() { at - 1..at + inside.len() + 1 } else { span };
+                return Err(self.err(&span, format!("{mark:?} {why}")));
+            }
+        }
+        Ok(())
+    }
+
+    /// A line's tone, where a shape means nothing.
+    fn tone(&self, h: &Head) -> Result<Tone, Error> {
+        match &h.shape {
+            Some(shape) => Err(self.err(&shape.span, "only a node has a shape")),
+            None => Ok(h.tone.as_ref().map_or(Tone::Plain, |t| t.value)),
+        }
+    }
+
+    /// That a line has no brackets, where they mean nothing.
+    fn unmarked(&self, h: &Head) -> Result<(), Error> {
+        let marks = h.tone.as_ref().map(|t| &t.span).into_iter().chain(h.shape.as_ref().map(|s| &s.span));
+        match marks.min_by_key(|s| s.start) {
+            Some(span) => Err(self.err(span, format!("`{}` takes no brackets", h.what))),
+            None => Ok(()),
+        }
+    }
+
+    /// The text of a line that has one, going on over the lines under it. Where it
+    /// is empty, it is placed at what it is the text of; else at its first line.
+    fn text(&self, h: &Head<'a>, under: &[Item<'a>]) -> Result<Placed<String>, Error> {
+        let Some(first) = &h.text else {
+            return Err(self.err(&h.span, format!("`{}` needs a text: `{}: ...`", h.what, h.what)));
+        };
+        let mut lines: Vec<&str> = Some(first.value).filter(|t| !t.is_empty()).into_iter().collect();
+        let mut span = if lines.is_empty() { h.span.clone() } else { first.span.clone() };
+        for more in under {
+            if let Some(further) = more.under.first() {
+                return Err(self.err(&further.span, "a text goes on in lines that line up: this one is further in than the one before it"));
+            }
+            if lines.is_empty() {
+                span = more.span.clone();
+            }
+            lines.push(more.text);
+        }
+        Ok(Placed { value: lines.join("\n"), span })
+    }
+
+    /// The label of a line that holds other lines: after its colon, or in a `label: ...`
+    /// under it, which can have several lines. Whoever reads the lines under it skips that one.
+    fn label(&self, h: &Head<'a>, under: &[Item<'a>]) -> Result<Option<Placed<String>>, Error> {
+        let own = h.text.as_ref().filter(|t| !t.value.is_empty());
+        let mut label = own.map(|t| Placed { value: t.value.to_string(), span: t.span.clone() });
+        for item in under {
+            let l = self.head(item)?;
+            if l.what == "label" {
+                self.unmarked(&l)?;
+                self.once(&l, &mut label, self.said(&l, &item.under)?)?;
+            }
+        }
+        Ok(label)
+    }
+
+    /// The label of a line that needs one; empty, as `text` gives it, when there is none.
+    fn titled(&self, h: &Head<'a>, under: &[Item<'a>]) -> Result<Placed<String>, Error> {
+        match self.label(h, under)? {
+            Some(label) => Ok(label),
+            None => self.text(h, &[]),
+        }
+    }
+
+    /// The text of a line that can go without.
+    fn maybe_text(&self, h: &Head<'a>, under: &[Item<'a>]) -> Result<Option<String>, Error> {
+        match (&h.text, under.first()) {
+            (Some(_), _) => Ok(Some(self.text(h, under)?.value).filter(|t| !t.is_empty())),
+            (None, Some(more)) => Err(self.err(&more.span, "nothing goes under this line's `a -> b`: a text for it starts after a `:`")),
+            (None, None) => Ok(None),
+        }
+    }
+
+    /// A text that must say something.
+    fn said(&self, h: &Head<'a>, under: &[Item<'a>]) -> Result<Placed<String>, Error> {
+        let text = self.text(h, under)?;
+        if text.value.is_empty() { Err(self.err(&text.span, format!("`{}` is empty", h.what))) } else { Ok(text) }
+    }
+
+    /// Whether the line is a setting; then it is in `set`.
+    fn setting(&self, scope: Scope, h: &Head<'a>, under: &[Item<'a>], set: &mut Settings) -> Result<bool, Error> {
+        let Some(first) = h.what.split_whitespace().next().filter(|w| SETTINGS.contains(w) && scope.reserves(w)) else {
+            return Ok(false);
+        };
+        // `title -> a` is an edge, to be told that no node has that id.
+        if arrow(h.what).is_some() {
+            return Ok(false);
+        }
+        if !scope.takes(first) {
+            let why = match first {
+                "direction" | "routing" => "is only for `flow` and `compare`",
+                "tone" => "for the whole diagram is only for `line` and `stack`; give each node its own: `id [good]: Label`",
+                "footer" => "belongs in a panel of a `compare`, indented under its `panel: ...`",
+                "end" => "closes nothing here: a frame ends where the indentation does",
+                _ => "is for the whole diagram: start it at the left edge",
+            };
+            return Err(self.err(&h.span, format!("`{first}` {why}")));
+        }
+        if first != h.what {
+            return Err(self.colon(h, first));
+        }
+        if first == "footer" {
+            set.footer_tone = self.tone(h)?;
+        } else {
+            self.unmarked(h)?;
+        }
+        let said = || self.said(h, under);
+        match first {
+            "title" => {
+                // As part of the title it would be missed: no picture shows its title.
+                let setting = |i: &&Item| i.text.split_once(':').is_some_and(|(w, _)| scope.takes(w.trim_end()));
+                if let Some(lost) = under.iter().find(setting) {
+                    return Err(self.err(&lost.span, "indented, this is more of the title: start it at the left edge"));
+                }
+                self.once(h, &mut set.title, self.text(h, under)?)
+            }
+            "theme" => self.once(h, &mut set.theme, self.choice(h, under)?),
+            "background" => {
+                let on = match said()?.value.as_str() {
+                    "true" => true,
+                    "false" => false,
+                    other => return Err(self.err(&self.text(h, under)?.span, format!("{other:?}: `background` is `true` or `false`"))),
+                };
+                self.once(h, &mut set.background, on)
+            }
+            "direction" => self.once(h, &mut set.direction, self.choice(h, under)?),
+            "routing" => self.once(h, &mut set.routing, self.choice(h, under)?),
+            "tone" => self.once(h, &mut set.tone, self.choice(h, under)?),
+            "end" => self.once(h, &mut set.end, said()?.value),
+            "footer" => self.once(h, &mut set.footer, said()?.value),
+            _ => unreachable!("`Scope::takes` takes only these"),
+        }?;
+        Ok(true)
+    }
+
+    /// A setting's value, one of a few words.
+    fn choice<T: Word>(&self, h: &Head<'a>, under: &[Item<'a>]) -> Result<T, Error> {
+        let text = self.text(h, under)?;
+        let one_of = || format!("`{}` is `{}`, not {:?}", h.what, T::WORDS.join("` or `"), text.value);
+        T::from_word(&text.value).ok_or_else(|| self.err(&text.span, one_of()))
+    }
+
+    fn once<T>(&self, h: &Head, slot: &mut Option<T>, value: T) -> Result<(), Error> {
+        match slot.replace(value) {
+            Some(_) => Err(self.err(&h.span, format!("a second `{}`", h.what))),
+            None => Ok(()),
+        }
+    }
+
+    /// `loop every 2 s` for `loop: every 2 s`.
+    fn colon(&self, h: &Head, word: &str) -> Error {
+        self.err(&h.span, format!("`{word}` takes its text after a colon: `{word}: ...`"))
+    }
+
+    /// Whether the line is an edge, and which.
+    fn edge(&self, h: &Head<'a>, under: &[Item<'a>]) -> Result<Option<EdgeAt>, Error> {
+        let Some(arrow) = arrow(h.what) else {
+            // Another format's arrow, or half of one of ours.
+            return if h.what.contains(['<', '>']) { Err(self.bad_edge(h)) } else { Ok(None) };
+        };
+        let (from, from_at) = trimmed(&h.what[..arrow.at.start], h.span.start);
+        let (to, to_at) = trimmed(&h.what[arrow.at.end..], h.span.start + arrow.at.end);
+        if !is_id(from) || !is_id(to) {
+            return Err(self.bad_edge(h));
+        }
+        let (tone, label) = (self.tone(h)?, self.maybe_text(h, under)?);
+        let edge = Edge { from: from.into(), to: to.into(), label, tone, style: arrow.style };
+        Ok(Some(EdgeAt { edge, from: from_at, to: to_at }))
+    }
+
+    fn bad_edge(&self, h: &Head) -> Error {
+        let how = "write an edge as `from -> to`, or `from ..> to` (dashed), with an optional `[tone]` and `: text` after it";
+        self.err(&h.span, format!("{:?}: {how}", h.what))
+    }
+
+    /// A line that is nothing else is a node, if what it starts with can be its id.
+    fn node(&self, scope: Scope, h: &Head<'a>, under: &[Item<'a>], shows: Shows) -> Result<NodeAt<Face>, Error> {
+        let first = h.what.split_whitespace().next().expect("`head` refuses a line about nothing");
+        if scope.reserves(first) {
+            let why = match first {
+                "note" => match scope {
+                    Scope::Flow | Scope::Panel => {
+                        "says which node it is on: `note on id: ...`; or indent it under its node, to be in its box"
+                    }
+                    Scope::Sequence => "says which nodes it is over: `note over id: ...`; or indent it under its node, to be in its box",
+                    Scope::Compare | Scope::Line | Scope::Stack => "is part of a node: indent it under the node, as `note: ...`",
+                },
+                "tag" => "is part of a node: indent it under the node",
+                "label" => "is for the line it is under: a node, a group, a panel or a frame",
+                "group" => "is only for `flow` and `compare`",
+                "panel" => "is only for `compare`",
+                _ => "is a frame around some of the messages of a `sequence`",
+            };
+            return Err(self.err(&h.span, format!("`{first}` {why}")));
+        }
+        if !is_id(h.what) {
+            let why = "is not an id: an id is one word of letters, digits, `-`, `_` and `.`, and a node is `id: Label`";
+            return Err(self.err(&h.span, format!("{:?} {why}", h.what)));
+        }
+        if let (Shows::Stop, Some(shape)) = (shows, &h.shape) {
+            return Err(self.err(&shape.span, "a shape is only for `flow`, `compare` and `sequence`"));
+        }
+        let label = self.label(h, under)?;
+        let (mut tag, mut note) = (None, None);
+        for item in under {
+            let d = self.head(item)?;
+            match d.what {
+                "label" => {}
+                "tag" if shows == Shows::Stop => {
+                    return Err(self.err(&d.span, "`tag` is only for `flow`, `compare` and `sequence`"));
+                }
+                "tag" | "note" => {
+                    self.unmarked(&d)?;
+                    self.once(&d, if d.what == "tag" { &mut tag } else { &mut note }, self.said(&d, &item.under)?.value)?;
+                }
+                _ => {
+                    let takes = match shows {
+                        Shows::Face => "`tag: ...`, `note: ...`",
+                        Shows::Stop => "`note: ...`",
+                    };
+                    return Err(self.err(
+                        &item.span,
+                        format!("under a node come {takes} and, for a label of several lines, `label: ...`; anything else lines up with the node"),
+                    ));
+                }
+            }
+        }
+        let tone = h.tone.as_ref().map_or(Tone::Plain, |t| t.value);
+        let shape = h.shape.as_ref().map_or(Shape::Box, |s| s.value);
+        let node = Face { label: label.map_or_else(|| h.what.to_string(), |l| l.value), tag, note, tone, shape };
+        Ok(NodeAt { node, id: h.what.to_string(), span: h.span.clone(), group: None })
+    }
+
+    /// What a `flow` or a panel holds, with its settings put in `set`.
+    fn flow(&self, items: &[Item<'a>], scope: Scope, set: &mut Settings) -> Result<FlowParts, Error> {
+        let mut out = FlowParts::default();
+        for item in items {
+            let h = self.head(item)?;
+            if self.setting(scope, &h, &item.under, set)? || (scope == Scope::Panel && h.what == "label") {
+                continue;
+            }
+            if let Some(edge) = self.edge(&h, &item.under)? {
+                out.edges.push(edge);
+            } else if let Some(on) = after(&h, "note", "on") {
+                if !is_id(on.value) {
+                    return Err(self.err(&on.span, format!("a note is on one node, by its id, not {:?}", on.value)));
+                }
+                let on = Placed { value: on.value.to_string(), span: on.span };
+                out.notes.push(NoteAt { text: self.text(&h, &item.under)?, on, tone: self.tone(&h)? });
+            } else if after(&h, "note", "over").is_some() {
+                return Err(self.err(&h.span, "`note over` is for a `sequence`; here a note is on one node: `note on id: ...`"));
+            } else if h.what == "group" || h.what.starts_with("group ") {
+                self.group(&h, &item.under, scope, &mut out)?;
+            } else {
+                out.nodes.push(in_group(self.node(scope, &h, &item.under, Shows::Face)?, None));
+            }
+        }
+        Ok(out)
+    }
+
+    fn group(&self, h: &Head<'a>, under: &[Item<'a>], scope: Scope, out: &mut FlowParts) -> Result<(), Error> {
+        let (id, id_at) = trimmed(&h.what["group".len()..], h.span.start + "group".len());
+        if !is_id(id) {
+            return Err(self.err(&h.span, "a group is `group id: Label`, and its id one word"));
+        }
+        let label = self.label(h, under)?.map(|l| l.value);
+        out.groups.push(GroupAt { group: Group { id: id.to_string(), label, tone: self.tone(h)? }, id: id_at.clone() });
+        for item in under {
+            let n = self.head(item)?;
+            if n.what == "label" {
+                continue;
+            }
+            let first = n.what.split_whitespace().next();
+            if let Some(word) = first.filter(|w| scope.reserves(w) && SETTINGS.contains(w))
+                && arrow(n.what).is_none()
+            {
+                let why = match word {
+                    "tone" => format!("a group's tone goes in its brackets: `group {id} [good]: ...`"),
+                    _ => format!("`{word}` is not for a group: line it up with the `group`"),
+                };
+                return Err(self.err(&n.span, why));
+            }
+            if arrow(n.what).is_some() || ["group", "note"].iter().any(|w| first == Some(w)) {
+                return Err(self.err(&item.span, "a group holds only nodes: line this up with the `group`"));
+            }
+            let node = self.node(scope, &n, &item.under, Shows::Face)?;
+            out.nodes.push(in_group(node, Some(id.to_string())));
+        }
+        Ok(())
+    }
+
+    fn panels(&self, items: &[Item<'a>], set: &mut Settings) -> Result<Vec<PanelParts>, Error> {
+        let mut out = vec![];
+        for item in items {
+            let h = self.head(item)?;
+            if self.setting(Scope::Compare, &h, &item.under, set)? {
+                continue;
+            }
+            match h.what.split_whitespace().next() {
+                Some("panel") if h.what == "panel" => {}
+                Some("panel") => return Err(self.colon(&h, "panel")),
+                _ => return Err(self.err(&h.span, "in a `compare` this goes inside a panel: indent it under a `panel: Title`")),
+            }
+            self.unmarked(&h)?;
+            let title = self.titled(&h, &item.under)?;
+            if title.value.is_empty() {
+                return Err(self.err(&title.span, "a panel needs a title: `panel: Title`"));
+            }
+            let mut own = Settings::default();
+            let flow = self.flow(&item.under, Scope::Panel, &mut own)?;
+            let Settings { direction, routing, footer, footer_tone, .. } = own;
+            out.push(PanelParts { title, footer, footer_tone, direction, routing, flow });
+        }
+        Ok(out)
+    }
+
+    /// A line's stops, or a stack's layers, and a line's edges.
+    fn stops(&self, items: &[Item<'a>], scope: Scope, set: &mut Settings) -> Result<(Vec<NodeAt<Stop>>, Vec<EdgeAt>), Error> {
+        let (mut stops, mut edges) = (vec![], vec![]);
+        for item in items {
+            let h = self.head(item)?;
+            if self.setting(scope, &h, &item.under, set)? {
+                continue;
+            }
+            if let Some(edge) = self.edge(&h, &item.under)? {
+                if scope == Scope::Stack {
+                    return Err(self.err(&h.span, "a `stack` draws no edges: its layers are in order"));
+                }
+                edges.push(edge);
+            } else {
+                let NodeAt { node: Face { label, note, tone, .. }, id, span, .. } = self.node(scope, &h, &item.under, Shows::Stop)?;
+                stops.push(NodeAt { node: Stop { label, note, tone }, id, span, group: None });
+            }
+        }
+        Ok((stops, edges))
+    }
+
+    fn sequence(&self, items: &[Item<'a>], set: &mut Settings) -> Result<Parts, Error> {
+        let (mut participants, mut steps) = (vec![], vec![]);
+        for item in items {
+            let h = self.head(item)?;
+            if !self.setting(Scope::Sequence, &h, &item.under, set)? && !self.step(&h, &item.under, &mut steps)? {
+                participants.push(self.node(Scope::Sequence, &h, &item.under, Shows::Face)?);
+            }
+        }
+        Ok(Parts::Sequence { participants, steps })
+    }
+
+    /// The steps in a frame, or in one of an `alt`'s branches.
+    fn branch(&self, word: &'static str, h: &Head<'a>, under: &[Item<'a>]) -> Result<BranchAt, Error> {
+        let when = self.titled(h, under)?;
+        let mut steps = vec![];
+        for item in under {
+            let h = self.head(item)?;
+            if h.what == "label" {
+                continue;
+            }
+            if h.what == "end" {
+                return Err(self.err(&h.span, "a frame needs no `end`: it ends where the indentation does"));
+            }
+            if !self.step(&h, &item.under, &mut steps)? {
+                return Err(
+                    self.err(&item.span, format!("a frame holds messages, notes and frames: line this up with the `{word}` if it is none"))
+                );
+            }
+        }
+        Ok(BranchAt { word, when, tone: self.tone(h)?, steps, span: h.span.clone() })
+    }
+
+    /// Whether the line is a step; then it is the last of `steps`.
+    fn step(&self, h: &Head<'a>, under: &[Item<'a>], steps: &mut Vec<StepAt>) -> Result<bool, Error> {
+        if let Some(message) = self.edge(h, under)? {
+            steps.push(StepAt::Message(message));
+            return Ok(true);
+        }
+        if let Some(over) = after(h, "note", "over") {
+            let mut from = over.span.start;
+            let mut ids = vec![];
+            for part in over.value.split(',') {
+                let (id, span) = trimmed(part, from);
+                from += part.len() + 1;
+                if !is_id(id) {
+                    let at = if over.value.is_empty() { &h.span } else { &over.span };
+                    return Err(self.err(at, "a note is over a node, or several: `note over a, b: ...`"));
+                }
+                ids.push(Placed { value: id.to_string(), span });
+            }
+            steps.push(StepAt::Note { text: self.text(h, under)?, over: ids, tone: self.tone(h)? });
+            return Ok(true);
+        }
+        if after(h, "note", "on").is_some() {
+            return Err(self.err(&h.span, "`note on` is for a `flow`; in a `sequence` a note is over its nodes: `note over id: ...`"));
+        }
+        let first = h.what.split_whitespace().next().expect("`head` refuses a line about nothing");
+        let Some(word) = ["loop", "opt", "alt", "else"].into_iter().find(|w| *w == first) else { return Ok(false) };
+        if h.what != word {
+            return Err(self.colon(h, word));
+        }
+        let branch = self.branch(word, h, under)?;
+        match word {
+            "loop" => steps.push(StepAt::Loop(branch)),
+            "opt" => steps.push(StepAt::Opt(branch)),
+            "alt" => steps.push(StepAt::Alt { branches: vec![branch], span: h.span.clone() }),
+            _ => match steps.last_mut() {
+                Some(StepAt::Alt { branches, .. }) => branches.push(branch),
+                _ => return Err(self.err(&h.span, "an `else` comes right after an `alt`, and lines up with it")),
+            },
+        }
+        Ok(true)
+    }
+}
+
+fn in_group(n: NodeAt<Face>, group: Option<String>) -> NodeAt<Node> {
+    let NodeAt { node: face, id, span, .. } = n;
+    NodeAt { node: Node { id: id.clone(), face, group: group.clone() }, id, span, group }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::model::{Body, Direction, Frame, LineStyle, Routing, Shape, Step, Tone};
+    use crate::source::parse;
+
+    /// That `parse` refuses `src` with `what`, at `place`.
+    fn refused(src: &str, place: (usize, usize), what: &str) {
+        let e = parse(src).err().unwrap_or_else(|| panic!("no error, expected {what:?}, in:\n{src}"));
+        let at = e.location().unwrap_or_else(|| panic!("no location: {e}"));
+        assert!(e.message().contains(what), "{e}\ndoes not say {what:?}");
+        assert_eq!((at.line, at.column), place, "{e}");
+    }
+
+    /// `from` in `src`, once, turned into `to`.
+    fn with(src: &str, from: &str, to: &str) -> String {
+        assert_eq!(src.matches(from).count(), 1, "{from:?} should be there once");
+        src.replace(from, to)
+    }
+
+    const FLOW: &str = "\
+# A comment.
+flow
+title: A title: with a colon, a # and a [bracket]
+direction: down
+
+a: A
+group g [accent]: The group
+  b [cylinder, good]: \"B\" \\n C:\\dir
+    tag: store
+    note: one
+      two
+  # A comment between nodes.
+  c-1.x_y
+d [warn]
+  label: first
+    second
+
+a -> b: GET: /x
+b ..> c-1.x_y [bad]: it failed
+  twice
+c-1.x_y->d
+note on b [warn]: slow
+  at night
+";
+
+    #[test]
+    fn a_flow_reads_as_it_is_written() {
+        let d = parse(FLOW).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(d.title(), "A title: with a colon, a # and a [bracket]");
+        let g = d.graph();
+        assert_eq!((g.direction, g.routing), (Direction::Down, None));
+        let labels: Vec<&str> = g.nodes.iter().map(|n| n.face.label.as_str()).collect();
+        assert_eq!(labels, ["A", "\"B\" \\n C:\\dir", "c-1.x_y", "first\nsecond"], "in order, as they are, or the id");
+        let b = &g.nodes[1];
+        assert_eq!((b.face.shape, b.face.tone), (Shape::Cylinder, Tone::Good));
+        assert_eq!((b.face.tag.as_deref(), b.face.note.as_deref()), (Some("store"), Some("one\ntwo")));
+        let groups: Vec<Option<&str>> = g.nodes.iter().map(|n| n.group.as_deref()).collect();
+        assert_eq!(groups, [None, Some("g"), Some("g"), None]);
+        assert_eq!((g.groups[0].label.as_deref(), g.groups[0].tone), (Some("The group"), Tone::Accent));
+        let edges: Vec<_> = g.edges.iter().map(|e| (e.from.as_str(), e.to.as_str(), e.label.as_deref(), e.tone, e.style)).collect();
+        assert_eq!(
+            edges,
+            [
+                ("a", "b", Some("GET: /x"), Tone::Plain, LineStyle::Solid),
+                ("b", "c-1.x_y", Some("it failed\ntwice"), Tone::Bad, LineStyle::Dashed),
+                ("c-1.x_y", "d", None, Tone::Plain, LineStyle::Solid),
+            ]
+        );
+        assert_eq!((g.notes[0].on, g.notes[0].text.as_str(), g.notes[0].tone), (1, "slow\nat night", Tone::Warn));
+    }
+
+    #[test]
+    fn windows_line_ends_and_a_missing_last_one_change_nothing() {
+        let want = format!("{:?}", parse(FLOW).unwrap());
+        assert_eq!(format!("{:?}", parse(&FLOW.replace('\n', "\r\n")).unwrap()), want);
+        assert_eq!(format!("{:?}", parse(FLOW.trim_end()).unwrap()), want);
+    }
+
+    #[test]
+    fn a_wrong_flow_says_what_is_wrong_and_where() {
+        let cases = [
+            ("flow\n", "flows\n", (2, 1), "the first line is the kind alone"),
+            ("flow\n", "kind = \"flow\"\n", (2, 1), "the first line is the kind alone"),
+            ("flow\n", "kind: flow\n", (2, 1), "the first line is the kind alone"),
+            ("direction: down", "  direction: down", (4, 3), "this is more of the title"),
+            ("direction: down", "direction: up", (4, 12), "`direction` is `right` or `down`, not \"up\""),
+            ("direction: down", "direction: down\ndirection: down", (5, 1), "a second `direction`"),
+            ("direction: down", "direction [good]: down", (4, 12), "`direction` takes no brackets"),
+            ("direction: down", "direction down", (4, 1), "`direction` takes its text after a colon"),
+            ("direction: down", "direction", (4, 1), "`direction` needs a text"),
+            ("direction: down", "direction:\n  up", (5, 3), "not \"up\""),
+            ("direction: down", "background: yes", (4, 13), "`background` is `true` or `false`"),
+            ("direction: down", "tone: good", (4, 1), "`tone` for the whole diagram is only for `line` and `stack`"),
+            ("direction: down", "footer: x", (4, 1), "belongs in a panel"),
+            ("title: A title: with a colon, a # and a [bracket]", "title:", (3, 1), "`title` is empty"),
+            ("title: A title: with a colon, a # and a [bracket]\n", "", (2, 1), "no `title`"),
+            ("a: A", "a: A\na: B", (7, 1), "two nodes have the id \"a\""),
+            ("a: A", "a b: A", (6, 1), "\"a b\" is not an id"),
+            ("a: A", "a: A\n  more", (7, 3), "under a node come"),
+            ("a: A", "a: A\n  tag: x\n  tag: y", (8, 3), "a second `tag`"),
+            ("a: A", "a: A\n  label: y", (7, 3), "a second `label`"),
+            ("a: A", "a: A\n  tag:", (7, 3), "`tag` is empty"),
+            ("a: A", "a: A\n  tag [bad]: x", (7, 8), "`tag` takes no brackets"),
+            ("a: A", "a [red]: A", (6, 4), "\"red\" is not a tone"),
+            ("a: A", "a [good, bad]: A", (6, 10), "a second tone"),
+            ("a: A", "a [box,round]: A", (6, 8), "a second shape"),
+            ("a: A", "a []: A", (6, 3), "is not a tone"),
+            ("a: A", "a [good: A", (6, 3), "has no `]`"),
+            ("a: A", "a [good] A", (6, 10), "after the `]` comes `: text`"),
+            ("a: A", "a: A\n#b: B", (7, 1), "a comment has a space after its `#`"),
+            ("# A comment.", "#A comment.", (1, 1), "a comment has a space after its `#`"),
+            ("a: A", "a: A\n: x", (7, 1), "a line starts with what it is about"),
+            ("a: A", "a: A\nnote: x", (7, 1), "`note on id: ...`"),
+            ("a: A", "a: A\ntag: x", (7, 1), "indent it under the node"),
+            ("a: A", "a: A\nloop: x", (7, 1), "is a frame"),
+            ("a: A", "a: A\npanel: x", (7, 1), "`panel` is only for `compare`"),
+            ("a: A", "\ta: A", (6, 1), "indent with spaces"),
+            ("group g [accent]: The group", "group [accent]: The group", (7, 1), "a group is `group id: Label`"),
+            ("group g [accent]: The group", "group g: G\n  tone: good", (8, 3), "a group's tone goes in its brackets"),
+            ("group g [accent]: The group", "group g: G\n  direction: down", (8, 3), "`direction` is not for a group"),
+            ("group g [accent]: The group", "group g: G\n  label: H", (8, 3), "a second `label`"),
+            ("a: A", "a: A\nlabel: x", (7, 1), "`label` is for the line it is under"),
+            ("group g [accent]", "group g [round]", (7, 10), "only a node has a shape"),
+            ("group g [accent]: The group", "group h: H\ngroup g: G", (7, 7), "group \"h\" has no nodes"),
+            ("group g [accent]: The group", "group g: G\n  x\ngroup g: G", (9, 7), "two groups have the id \"g\""),
+            ("note on b [warn]", "note on b: x\nnote on b", (23, 9), "two notes are on \"b\""),
+            ("  c-1.x_y\n", "  c-1.x_y\n  a -> b\n", (14, 3), "a group holds only nodes"),
+            ("  c-1.x_y\n", " c-1.x_y\n", (13, 2), "lines up with none above it"),
+            ("a -> b: GET: /x", "a -> zz: GET", (18, 6), "no node has the id \"zz\""),
+            ("a -> b: GET: /x", "zz -> b", (18, 1), "no node has the id \"zz\""),
+            ("a -> b: GET: /x", "a -> title", (18, 6), "no node has the id \"title\""),
+            ("a -> b: GET: /x", "title -> a", (18, 1), "no node has the id \"title\""),
+            ("a -> b: GET: /x", "a -> a", (18, 6), "from a node to itself"),
+            ("a -> b: GET: /x", "a --> b: x", (18, 1), "write an edge as"),
+            ("a -> b: GET: /x", "a => b: x", (18, 1), "write an edge as"),
+            ("a -> b: GET: /x", "a -> b -> d", (18, 1), "write an edge as"),
+            ("a -> b: GET: /x", "a -> b # why", (18, 1), "write an edge as"),
+            ("a -> b: GET: /x", "a ->", (18, 1), "write an edge as"),
+            ("a -> b: GET: /x", "a -> b [round]: x", (18, 9), "only a node has a shape"),
+            ("a -> b: GET: /x", "a -> b\n  GET", (19, 3), "starts after a `:`"),
+            ("  twice\n", "  twice\n    more\n", (21, 5), "in lines that line up"),
+            ("note on b [warn]", "note on zz [warn]", (22, 9), "a note is on \"zz\""),
+            ("note on b [warn]", "note on a, b", (22, 9), "a note is on one node"),
+            ("note on b [warn]", "note over b", (22, 1), "`note over` is for a `sequence`"),
+            ("note on b [warn]: slow\n  at night", "note on b:", (22, 1), "`note` is empty"),
+            ("note on b [warn]: slow\n  at night", "note on b", (22, 1), "needs a text"),
+        ];
+        for (from, to, place, what) in cases {
+            // `flow` is in its first line and in nothing else that starts one.
+            refused(&if from == "flow\n" { FLOW.replacen(from, to, 1) } else { with(FLOW, from, to) }, place, what);
+        }
+        refused("flow\n  title: t\n  a\n", (2, 3), "nothing belongs to the kind");
+        assert!(parse("").unwrap_err().message().contains("the source is empty"));
+        assert!(parse("flow\ntitle: t\n").unwrap_err().message().contains("no nodes"));
+    }
+
+    #[test]
+    fn a_text_may_start_on_the_line_under_its_colon() {
+        let d = parse("flow\ntitle:\n  A title\na:\n  note:\n    one\n    two\n").unwrap();
+        assert_eq!((d.title(), d.graph().nodes[0].face.label.as_str()), ("A title", "a"));
+        assert_eq!(d.graph().nodes[0].face.note.as_deref(), Some("one\ntwo"));
+    }
+
+    #[test]
+    fn a_line_of_text_may_start_with_a_hash() {
+        let d = parse("#\nflow\ntitle: t\na\n  note: Ranked\n    #1 slow\n    # A comment.\n    #\n    #2 costly\n").unwrap();
+        assert_eq!(d.graph().nodes[0].face.note.as_deref(), Some("Ranked\n#1 slow\n#2 costly"));
+    }
+
+    #[test]
+    fn what_holds_lines_takes_a_label_of_several() {
+        let label = "label:\n    two\n    lines";
+        let d = parse(&format!("flow\ntitle: t\ngroup g\n  {label}\n  a\n")).unwrap();
+        assert_eq!((d.graph().groups[0].label.as_deref(), d.graph().nodes.len()), (Some("two\nlines"), 1));
+        let d = parse(&format!("compare\ntitle: t\npanel\n  {label}\n  a\npanel: P\n  a\n")).unwrap();
+        let Body::Compare(panels) = &d.body else { panic!("not a compare") };
+        assert_eq!((panels[0].title.as_str(), panels[0].graph.nodes.len()), ("two\nlines", 1));
+        let src = format!("sequence\ntitle: t\na\nalt\n  {label}\n  a -> a\nelse [bad]\n  {label}\n  a -> a\n");
+        let s = parse(&src).unwrap().into_sequence();
+        let [Step::Frame(Frame::Alt(ways))] = &s.steps[..] else { panic!("{:?}", s.steps) };
+        assert!(ways.iter().all(|w| w.when == "two\nlines" && w.steps.len() == 1), "{ways:?}");
+        refused("sequence\ntitle: t\na\nloop: x\n  label: y\n  a -> a\n", (5, 3), "a second `label`");
+        refused("sequence\ntitle: t\na\nloop:\n  label: y\n", (4, 1), "nothing happens in");
+    }
+
+    #[test]
+    fn lines_nested_past_reading_are_an_error_and_not_a_crash() {
+        let mut src = String::from("sequence\ntitle: t\na\n");
+        for depth in 0..3000 {
+            src += &format!("{}loop: x\n", " ".repeat(depth));
+        }
+        refused(&src, (45, 42), "more than 40 levels");
+    }
+
+    const COMPARE: &str = "\
+compare
+title: t
+direction: down
+routing: orthogonal
+
+panel: One
+  footer [bad]: So so
+  a: A
+  b: B
+  a -> b
+panel: Two
+  direction: right
+  routing: curved
+  group g: G
+    a: A
+  note on a: here
+";
+
+    #[test]
+    fn panels_take_the_settings_of_the_whole_and_their_own() {
+        let d = parse(COMPARE).unwrap_or_else(|e| panic!("{e}"));
+        let Body::Compare(p) = &d.body else { panic!("not a compare") };
+        assert_eq!((p[0].title.as_str(), p[0].footer.as_deref(), p[0].footer_tone), ("One", Some("So so"), Tone::Bad));
+        assert_eq!((p[0].graph.direction, p[0].graph.routing), (Direction::Down, Some(Routing::Orthogonal)));
+        assert_eq!((p[1].graph.direction, p[1].graph.routing), (Direction::Right, Some(Routing::Curved)));
+        assert_eq!((p[1].graph.groups.len(), p[1].graph.notes.len(), p[1].footer.as_deref()), (1, 1, None));
+        let cases = [
+            ("panel: One", "panel One", (6, 1), "`panel` takes its text after a colon"),
+            ("panel: One", "panel:", (6, 1), "a panel needs a title"),
+            ("panel: One", "panel [good]: One", (6, 8), "takes no brackets"),
+            ("panel: One", "x: X\npanel: One", (6, 1), "this goes inside a panel"),
+            ("panel: One", "a -> b\npanel: One", (6, 1), "this goes inside a panel"),
+            ("  a -> b", "  a -> zz", (10, 8), "panel \"One\": edge \"a\" -> \"zz\""),
+            ("  footer [bad]: So so", "  theme: auto", (7, 3), "start it at the left edge"),
+        ];
+        for (from, to, place, what) in cases {
+            refused(&with(COMPARE, from, to), place, what);
+        }
+        let one = &COMPARE[..COMPARE.find("panel: Two").unwrap()];
+        assert!(parse(one).unwrap_err().message().contains("at least two panels, found 1"));
+    }
+
+    const SEQUENCE: &str = "\
+sequence
+title: t
+a: A
+b: B
+c: C
+
+a -> b: hi
+loop [warn]: often
+  b -> b
+  alt [good]: yes
+    b ..> a [good]: ok
+  else: no
+    note over c, a: neither
+  opt: maybe
+    a -> c
+note over b: done
+";
+
+    #[test]
+    fn a_sequence_keeps_its_steps_in_order_and_nested() {
+        let s = parse(SEQUENCE).unwrap_or_else(|e| panic!("{e}")).into_sequence();
+        let [Step::Message(hi), Step::Frame(Frame::Loop(often)), Step::Remark(done)] = &s.steps[..] else { panic!("{:?}", s.steps) };
+        assert_eq!((hi.from, hi.to, hi.label.as_deref()), (0, 1, Some("hi")));
+        assert_eq!((often.when.as_str(), often.tone), ("often", Tone::Warn));
+        assert_eq!((done.from, done.to, done.text.as_str()), (1, 1, "done"));
+        let [Step::Message(itself), Step::Frame(Frame::Alt(ways)), Step::Frame(Frame::Opt(maybe))] = &often.steps[..] else {
+            panic!("{:?}", often.steps)
+        };
+        assert_eq!((itself.from, itself.to, maybe.steps.len()), (1, 1, 1));
+        let whens: Vec<(&str, Tone)> = ways.iter().map(|b| (b.when.as_str(), b.tone)).collect();
+        assert_eq!(whens, [("yes", Tone::Good), ("no", Tone::Plain)]);
+        assert!(matches!(&ways[1].steps[..], [Step::Remark(r)] if (r.from, r.to) == (0, 2)));
+    }
+
+    #[test]
+    fn a_wrong_sequence_says_what_is_wrong_and_where() {
+        let cases = [
+            ("loop [warn]: often", "loop often", (8, 1), "`loop` takes its text after a colon"),
+            ("loop [warn]: often", "loop", (8, 1), "`loop` needs a text"),
+            ("loop [warn]: often", "loop:", (8, 1), "`loop` is empty"),
+            ("loop [warn]: often", "loop [round]: often", (8, 7), "only a node has a shape"),
+            ("  else: no\n", "  else: no\n    d: D\n", (13, 5), "a frame holds messages, notes and frames"),
+            ("  else: no\n", "    else: no\n", (12, 5), "an `else` comes right after an `alt`"),
+            ("  else: no\n    note over c, a: neither\n", "", (10, 3), "needs at least two branches, found 1"),
+            ("    note over c, a: neither\n", "", (12, 3), "nothing happens in \"no\""),
+            ("    a -> c\n", "    a -> c\n  end\n", (16, 3), "a frame needs no `end`"),
+            ("note over b: done", "end", (16, 1), "a frame ends where the indentation does"),
+            ("note over b", "note over b, zz", (16, 14), "a note is over \"zz\""),
+            ("note over b", "note over b,", (16, 11), "a note is over a node, or several"),
+            ("note over b", "note over", (16, 1), "a note is over a node, or several"),
+            ("note over b", "note on b", (16, 1), "`note on` is for a `flow`"),
+            ("note over b", "note", (16, 1), "`note over id: ...`"),
+            ("a -> b: hi", "a -> zz: hi", (7, 6), "no node has the id \"zz\""),
+            ("a: A", "group g: G\n  a: A", (3, 1), "`group` is only for `flow` and `compare`"),
+            ("title: t", "title: t\ndirection: down", (3, 1), "`direction` is only for `flow` and `compare`"),
+        ];
+        for (from, to, place, what) in cases {
+            refused(&with(SEQUENCE, from, to), place, what);
+        }
+        assert!(parse("sequence\ntitle: t\na\n").unwrap_err().message().contains("no messages"));
+    }
+
+    #[test]
+    fn a_line_and_a_stack_take_what_they_draw() {
+        let line = "line\ntitle: t\ntone: accent\nend: live\na: A\n  note: x\nb [bad]: B\nb ..> a: undo\n";
+        let d = parse(line).unwrap_or_else(|e| panic!("{e}"));
+        let Body::Line(l) = &d.body else { panic!("not a line") };
+        assert_eq!((l.end.as_deref(), l.tone, l.links.len()), (Some("live"), Tone::Accent, 1));
+        assert_eq!((l.links[0].from, l.links[0].to), (1, 0), "a link points at its stops");
+        let stops: Vec<_> = l.stops.iter().map(|s| (s.label.as_str(), s.note.as_deref(), s.tone)).collect();
+        assert_eq!(stops, [("A", Some("x"), Tone::Accent), ("B", None, Tone::Bad)]);
+        refused(&with(line, "  note: x", "  tag: x"), (6, 3), "`tag` is only for");
+        refused(&with(line, "a: A", "a [round]: A"), (5, 4), "a shape is only for");
+        refused(&with(line, "end: live", "end [good]: live"), (4, 6), "`end` takes no brackets");
+        let stack = line.replace("line\n", "stack\n").replace("end: live\n", "");
+        refused(&stack, (7, 1), "a `stack` draws no edges");
+        let stack = with(&stack, "b ..> a: undo\n", "");
+        let Body::Stack(s) = parse(&stack).unwrap().body else { panic!("not a stack") };
+        assert_eq!(s.layers.len(), 2);
+    }
+
+    #[test]
+    fn end_is_a_node_where_it_is_nothing_else() {
+        let d = parse("flow\ntitle: t\nstart\nend [round]: Done\nstart -> end\n").unwrap();
+        assert_eq!(d.graph().nodes[1].face.label, "Done");
+    }
+
+    /// A source broken anywhere is read or refused, never a crash, and what is
+    /// read draws.
+    #[test]
+    fn broken_sources_never_panic() {
+        let mut seed = 0x9e37_79b9_7f4a_7c15_u64;
+        let mut next = |n: usize| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed % n as u64) as usize
+        };
+        let bits =
+            [" ", "\n", ":", "[", "]", ",", "->", "..>", "#", "é", "\t", "  ", "note on a", "else: x\n", "alt: y\n", "end", "\r", "\u{a0}"];
+        let (mut read, mut refused) = (0, 0);
+        for _ in 0..3000 {
+            let mut src: Vec<char> = [FLOW, COMPARE, SEQUENCE][next(3)].chars().collect();
+            for _ in 0..=next(3) {
+                let at = next(src.len());
+                match next(3) {
+                    0 => drop(src.remove(at)),
+                    1 => drop(src.splice(at..at, bits[next(bits.len())].chars())),
+                    _ => drop(src.splice(at..(at + next(30)).min(src.len()), [])),
+                }
+            }
+            let src: String = src.into_iter().collect();
+            match parse(&src) {
+                Ok(d) => {
+                    assert!(d.render().starts_with("<svg"));
+                    read += 1;
+                }
+                Err(e) => {
+                    assert!(e.to_string().contains(e.message()));
+                    refused += 1;
+                }
+            }
+        }
+        assert!(read > 200 && refused > 200, "{read} read and {refused} refused: too few of one to show anything");
+    }
+}

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>diagrams</title>
-<meta name="description" content="Diagrams as data: a small TOML file in, one self-contained SVG out.">
+<meta name="description" content="Diagrams as data: a small text file in, one self-contained SVG out.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,32 +14,33 @@
 
 <header>
   <h1>diagrams</h1>
-  <p class="lede"><strong>Diagrams as data.</strong> A small TOML file describes the boxes, groups and labelled
+  <p class="lede"><strong>Diagrams as data.</strong> A small text file describes the boxes, groups and labelled
   arrows; <code>diagrams</code> lays them out and writes one self-contained SVG. Commit it next to its source,
   and GitHub, a docs site or a page shows it as an image.</p>
   <p><a href="editor.html">Try it in the editor</a>, which draws as you type.</p>
+  <p><strong>This is an experiment.</strong> The format and the pictures can still change between versions.
+  <a href="#why">Why it exists</a> says what is being tried.</p>
 </header>
 
 <div class="pair">
-  <pre data-source="examples/terminal.toml"># The terminal is the decision, so a diamond.
-kind = "flow"
-title = "A renderer turns Markdown into terminal output, in the best image format the terminal supports."
-routing = "orthogonal"
-edges = [
-  "md -&gt; renderer",
-  "renderer -&gt; term",
-  "term -&gt; kitty: Kitty / Ghostty",
-  "term -&gt; inline: iTerm2 / WezTerm",
-  "term -&gt; blocks: Anything else",
-]
+  <pre data-source="examples/terminal.diagram"># The terminal is the decision, so a diamond.
+flow
+title: A renderer turns Markdown into terminal output, in the best image format the terminal supports.
+routing: orthogonal
 
-[nodes]
-md = { label = "Markdown", shape = "round" }
-renderer = { label = "Renderer", tone = "accent" }
-term = { label = "Terminal", tag = "which one?", shape = "diamond" }
-kitty = "Kitty graphics"
-inline = "Inline images"
-blocks = "Unicode blocks"</pre>
+md [round]: Markdown
+renderer [accent]: Renderer
+term [diamond]: Terminal
+  tag: which one?
+kitty: Kitty graphics
+inline: Inline images
+blocks: Unicode blocks
+
+md -&gt; renderer
+renderer -&gt; term
+term -&gt; kitty: Kitty / Ghostty
+term -&gt; inline: iTerm2 / WezTerm
+term -&gt; blocks: Anything else</pre>
   <figure>
     <img src="../examples/terminal.svg" width="793" height="159" alt="A renderer turns Markdown into terminal output, in the best image format the terminal supports.">
   </figure>
@@ -51,6 +52,26 @@ blocks = "Unicode blocks"</pre>
   <div><h3>Checked in CI</h3><p>The same source always gives the same bytes, so <code>diagrams check</code> fails when a committed SVG is out of date.</p></div>
 </div>
 
+<h2 id="why">Why it exists</h2>
+<p>I used to draw my diagrams by hand. Then I moved to Mermaid, and later to PlantUML, because I liked how it
+spreads things out and its more compact style. Today I use both, and sometimes have an agent write the SVG
+directly. This explores what could come next: pictures that follow the reader's light or dark theme, and many
+other small things that make drawing a diagram easy, fast and fun.</p>
+<p>Mermaid, PlantUML and Graphviz still do far more than this does. The experiment asks a narrower question: how good can the picture and its source be, if the tool draws only a few
+kinds of diagram and takes no styling?</p>
+<ul>
+  <li><strong>A layout per kind.</strong> A comparison, a timeline and a sequence are different pictures, so
+  each is laid out for what it shows.</li>
+  <li><strong>Meaning instead of styling.</strong> You write that something is <code>good</code>,
+  <code>bad</code> or <code>muted</code>, not which colour it has.</li>
+  <li><strong>A source worth reading.</strong> It is short plain text, so a change to a diagram can be reviewed
+  like a change to code.</li>
+  <li><strong>Mistakes that show.</strong> A misspelt name is an error with its line and column, not an extra
+  box in the picture. That helps a person, and an AI that writes the source.</li>
+  <li><strong>A file that lasts.</strong> One SVG that needs no script, font or service to be shown.</li>
+</ul>
+<p>For something settled, or a kind of diagram that is not here, use one of the others.</p>
+
 <h2>Five kinds</h2>
 <p>Each kind has a layout of its own, rather than one general engine.</p>
 <div class="kinds">
@@ -58,206 +79,201 @@ blocks = "Unicode blocks"</pre>
     <h3><code>flow</code></h3>
     <p>Boxes and labelled arrows in layers, with groups as boundaries: a component diagram in the spirit of C4, without its full notation.</p>
     <figure><img src="../examples/components-orthogonal.svg" class="wide" width="1548" height="454" alt="An online shop&#x27;s components: the storefront hands checkout to a service of its own; every call to a partner goes through the API gateway, and fulfilment ships the goods."></figure>
-    <details class="src"><summary>Source</summary><pre data-source="examples/components-orthogonal.toml"># The components example, routed orthogonally: every edge runs along the axes
+    <details class="src"><summary>Source</summary><pre data-source="examples/components-orthogonal.diagram"># The components example, routed orthogonally: every edge runs along the axes
 # and turns with a rounded corner.
-kind = "flow"
-routing = "orthogonal"
-title = "An online shop's components: the storefront hands checkout to a service of its own; every call to a partner goes through the API gateway, and fulfilment ships the goods."
+flow
+title: An online shop's components: the storefront hands checkout to a service of its own; every call to a partner goes through the API gateway, and fulfilment ships the goods.
+routing: orthogonal
 
-edges = [
-  "customer -&gt; store: browses",
-  "store -&gt; orders: places orders",
-  "store -&gt; cart: checks out",
-  "orders -&gt; gateway",
-  "orders ..&gt; fulfil: physical goods only",
-  "cart -&gt; gateway [good]: all partner calls",
-  "gateway -&gt; payments [good]: allowed partners",
-  "cart -&gt; events",
-  "events -&gt; fulfil: message queue",
-  "fulfil -&gt; carriers: labels, tracking",
-]
+customer [muted]: Customer
+  tag: person
+  note: browses, orders
+    and pays
 
-[groups]
-platform = "Platform"
-checkout = { label = "Checkout", tone = "accent" }
+group platform: Platform
+  store: Storefront
+    tag: web app
+    note: catalogue, cart,
+      account
+  orders: Order service
+    tag: service
+    note: one per region
+  gateway [good]: API gateway
+    tag: gateway
+    note: rate limits; adds
+      the partner keys
+  fulfil: Fulfilment
+    tag: service
+    note: picks, packs
+      and ships
 
-[nodes]
-customer = { label = "Customer", tag = "person", note = "browses, orders\nand pays", tone = "muted" }
-store = { label = "Storefront", tag = "web app", note = "catalogue, cart,\naccount", group = "platform" }
-orders = { label = "Order service", tag = "service", note = "one per region", group = "platform" }
-gateway = { label = "API gateway", tag = "gateway", note = "rate limits; adds\nthe partner keys", group = "platform", tone = "good" }
-fulfil = { label = "Fulfilment", tag = "service", note = "picks, packs\nand ships", group = "platform" }
-cart = { label = "Cart", tag = "service", note = "items, taxes\nand totals", group = "checkout" }
-events = { label = "Order events", tag = "publisher", note = "one per order", group = "checkout" }
-payments = { label = "Payment provider", tag = "external", tone = "muted" }
-carriers = { label = "Carrier APIs", tag = "external", tone = "muted" }</pre></details>
+group checkout [accent]: Checkout
+  cart: Cart
+    tag: service
+    note: items, taxes
+      and totals
+  events: Order events
+    tag: publisher
+    note: one per order
+
+payments [muted]: Payment provider
+  tag: external
+carriers [muted]: Carrier APIs
+  tag: external
+
+customer -&gt; store: browses
+store -&gt; orders: places orders
+store -&gt; cart: checks out
+orders -&gt; gateway
+orders ..&gt; fulfil: physical goods only
+cart -&gt; gateway [good]: all partner calls
+gateway -&gt; payments [good]: allowed partners
+cart -&gt; events
+events -&gt; fulfil: message queue
+fulfil -&gt; carriers: labels, tracking</pre></details>
   </section>
   <section class="kind wide">
     <h3><code>compare</code></h3>
     <p>Two or more flows side by side, at one scale, each under a title with a line under it.</p>
     <figure><img src="../examples/before-after.svg" width="1002" height="499" alt="Before: five modules call the payment provider&#x27;s SDK. After: only the payments module does, and amounts come from a shared money module."></figure>
-    <details class="src"><summary>Source</summary><pre data-source="examples/before-after.toml"># A refactor, before and after: who calls the payment provider's SDK.
-kind = "compare"
-routing = "orthogonal"
-title = "Before: five modules call the payment provider's SDK. After: only the payments module does, and amounts come from a shared money module."
+    <details class="src"><summary>Source</summary><pre data-source="examples/before-after.diagram"># A refactor, before and after: who calls the payment provider's SDK.
+compare
+title: Before: five modules call the payment provider's SDK. After: only the payments module does, and amounts come from a shared money module.
+routing: orthogonal
 
-[[panel]]
-title = "Before"
-footer = "5 modules import the payment SDK"
-footer_tone = "bad"
-edges = [
-  "checkout -&gt; sdk [bad]",
-  "refunds -&gt; sdk [bad]",
-  "invoices -&gt; sdk [bad]",
-  "renewals -&gt; sdk [bad]",
-  "admin -&gt; sdk [bad]",
-]
+panel: Before
+  footer [bad]: 5 modules import the payment SDK
 
-[panel.groups]
-app = "app (the web app)"
+  group app: app (the web app)
+    checkout [bad]
+      note: cart, totals
+    refunds [bad]
+      note: partial refunds
+    invoices [bad]
+      note: PDF, tax
+    renewals [bad]
+      note: subscriptions
+    admin [bad]
+      note: manual charges
+    rest [muted]: search, catalogue, auth
+  sdk: payments-sdk
+    note: the provider's client
+      cards, webhooks
 
-[panel.nodes]
-checkout = { label = "checkout", note = "cart, totals", tone = "bad", group = "app" }
-refunds = { label = "refunds", note = "partial refunds", tone = "bad", group = "app" }
-invoices = { label = "invoices", note = "PDF, tax", tone = "bad", group = "app" }
-renewals = { label = "renewals", note = "subscriptions", tone = "bad", group = "app" }
-admin = { label = "admin", note = "manual charges", tone = "bad", group = "app" }
-rest = { label = "search, catalogue, auth", tone = "muted", group = "app" }
-sdk = { label = "payments-sdk", note = "the provider's client\ncards, webhooks" }
+  checkout -&gt; sdk [bad]
+  refunds -&gt; sdk [bad]
+  invoices -&gt; sdk [bad]
+  renewals -&gt; sdk [bad]
+  admin -&gt; sdk [bad]
 
-[[panel]]
-title = "After"
-footer = "1 module imports it, and a test keeps it so"
-footer_tone = "good"
-edges = [
-  "payments -&gt; sdk [good]: the only door",
-  "core -&gt; money [accent]",
-]
+panel: After
+  footer [good]: 1 module imports it, and a test keeps it so
 
-[panel.groups]
-app = "app (the web app)"
+  group app: app (the web app)
+    core: checkout, refunds, invoices
+      note: orders, totals
+    payments [good]
+      note: charges, refunds, webhooks
+    rest [muted]: search, catalogue, auth
+  money [accent]
+    note: amounts, currencies
+  sdk: payments-sdk
+    note: the provider's client
+      cards, webhooks
 
-[panel.nodes]
-core = { label = "checkout, refunds, invoices", note = "orders, totals", group = "app" }
-payments = { label = "payments", note = "charges, refunds, webhooks", tone = "good", group = "app" }
-rest = { label = "search, catalogue, auth", tone = "muted", group = "app" }
-money = { label = "money", note = "amounts, currencies", tone = "accent" }
-sdk = { label = "payments-sdk", note = "the provider's client\ncards, webhooks" }</pre></details>
+  payments -&gt; sdk [good]: the only door
+  core -&gt; money [accent]</pre></details>
   </section>
   <section class="kind">
     <h3><code>line</code></h3>
     <p>Stops on one track in order, notes under them, arcs between them.</p>
     <figure><img src="../examples/deploy.svg" width="502" height="183" alt="A deploy runs in order: build, migrate, switch traffic. A failed step undoes the ones already done."></figure>
-    <details class="src"><summary>Source</summary><pre data-source="examples/deploy.toml"># A deploy's steps, in the order they run.
-kind = "line"
-title = "A deploy runs in order: build, migrate, switch traffic. A failed step undoes the ones already done."
-tone = "accent"
-end = "live"
+    <details class="src"><summary>Source</summary><pre data-source="examples/deploy.diagram"># A deploy's steps, in the order they run.
+line
+title: A deploy runs in order: build, migrate, switch traffic. A failed step undoes the ones already done.
+tone: accent
+end: live
 
-[[node]]
-id = "build"
-label = "1 · Build"
-note = "tests and the image\n10 minute budget"
-[[node]]
-id = "migrate"
-label = "2 · Migrate"
-note = "schema changes,\nbackward compatible"
-[[node]]
-id = "switch"
-label = "3 · Switch traffic"
-note = "blue to green\nhealth checks gate it"
+build: 1 · Build
+  note: tests and the image
+    10 minute budget
+migrate: 2 · Migrate
+  note: schema changes,
+    backward compatible
+switch: 3 · Switch traffic
+  note: blue to green
+    health checks gate it
 
-[[edge]]
-from = "migrate"
-to = "build"
-label = "failed step: undo what ran"
-tone = "bad"
-style = "dashed"</pre></details>
+migrate ..&gt; build [bad]: failed step: undo what ran</pre></details>
   </section>
   <section class="kind">
     <h3><code>stack</code></h3>
     <p>Layers from top to bottom, all one width.</p>
     <figure><img src="../examples/layers.svg" width="392" height="276" alt="Four layers of a web service: the edge, the app, the domain, and the data underneath."></figure>
-    <details class="src"><summary>Source</summary><pre data-source="examples/layers.toml"># A web service's layers, from the request down to the data.
-kind = "stack"
-title = "Four layers of a web service: the edge, the app, the domain, and the data underneath."
+    <details class="src"><summary>Source</summary><pre data-source="examples/layers.diagram"># A web service's layers, from the request down to the data.
+stack
+title: Four layers of a web service: the edge, the app, the domain, and the data underneath.
 
-[[node]]
-id = "edge"
-label = "Edge"
-note = "TLS, caching and rate limits, in front of everything"
-[[node]]
-id = "app"
-label = "App"
-note = "routes, sessions and templates"
-tone = "accent"
-[[node]]
-id = "domain"
-label = "Domain"
-note = "orders, payments and the rules between them"
-tone = "good"
-[[node]]
-id = "data"
-label = "Data"
-note = "the database, the object store and the queue"
-tone = "warn"</pre></details>
+edge: Edge
+  note: TLS, caching and rate limits, in front of everything
+app [accent]: App
+  note: routes, sessions and templates
+domain [good]: Domain
+  note: orders, payments and the rules between them
+data [warn]: Data
+  note: the database, the object store and the queue</pre></details>
   </section>
   <section class="kind">
     <h3><code>sequence</code></h3>
     <p>Participants side by side, and the messages between them in the order they are sent.</p>
     <figure><img src="../examples/order.svg" width="453" height="423" alt="The app reads an order through the cache; a miss goes to the database and fills the cache."></figure>
-    <details class="src"><summary>Source</summary><pre data-source="examples/order.toml"># One request, from the top down: `-&gt;` is a call, `..&gt;` a reply.
-kind = "sequence"
-title = "The app reads an order through the cache; a miss goes to the database and fills the cache."
-edges = [
-  "app -&gt; api: GET /orders/42",
-  "api -&gt; api: check token",
-  "api -&gt; cache [accent]: get order:42",
-  "cache ..&gt; api [accent]: miss",
-  "api -&gt; db: SELECT",
-  "db ..&gt; api: row",
-  "api -&gt; cache: set, 30 s TTL",
-  "api ..&gt; app: 200 OK",
-]
+    <details class="src"><summary>Source</summary><pre data-source="examples/order.diagram"># One request, from the top down: `-&gt;` is a call, `..&gt;` a reply.
+sequence
+title: The app reads an order through the cache; a miss goes to the database and fills the cache.
 
-[nodes]
-app = "App"
-api = { label = "Orders API", tag = "service" }
-cache = { label = "Cache", tone = "accent" }
-db = { label = "Database", tag = "postgres", shape = "cylinder" }</pre></details>
+app: App
+api: Orders API
+  tag: service
+cache [accent]: Cache
+db [cylinder]: Database
+  tag: postgres
+
+app -&gt; api: GET /orders/42
+api -&gt; api: check token
+api -&gt; cache [accent]: get order:42
+cache ..&gt; api [accent]: miss
+api -&gt; db: SELECT
+db ..&gt; api: row
+api -&gt; cache: set, 30 s TTL
+api ..&gt; app: 200 OK</pre></details>
   </section>
   <section class="kind">
     <h3><code>sequence</code>, with frames and notes</h3>
     <p>Boxes around the messages that repeat, may not happen, or can go more than one way, and remarks along the way.</p>
     <figure><img src="../examples/payment.svg" width="435" height="615" alt="A payment is approved in the bank&#x27;s app; the shop polls until it is settled or declined."></figure>
-    <details class="src"><summary>Source</summary><pre data-source="examples/payment.toml"># Frames and a note: steps that repeat, and inside them two ways it can end.
-kind = "sequence"
-title = "A payment is approved in the bank's app; the shop polls until it is settled or declined."
-edges = [
-  "shop -&gt; pay: create payment",
-  "pay ..&gt; shop: pending, redirect URL",
-  "shop -&gt; bank: open the bank's app",
-  { note = "The customer approves\nor declines there", over = "bank" },
-  { loop = "every 2 s, for up to 5 min", edges = [
-    "shop -&gt; pay: status?",
-    "pay -&gt; bank: status?",
-    "bank ..&gt; pay: state",
-    { alt = [
-      { when = "approved", tone = "good", edges = [
-        "pay ..&gt; shop [good]: settled",
-        "shop -&gt; shop: ship the order",
-      ] },
-      { when = "declined", tone = "bad", edges = [
-        "pay ..&gt; shop [bad]: declined, with a reason",
-      ] },
-    ] },
-  ] },
-]
+    <details class="src"><summary>Source</summary><pre data-source="examples/payment.diagram"># Frames and a note: steps that repeat, and inside them two ways it can end.
+sequence
+title: A payment is approved in the bank's app; the shop polls until it is settled or declined.
 
-[nodes]
-shop = "Shop"
-pay = { label = "Payments", tone = "accent" }
-bank = { label = "Bank", tag = "external", tone = "muted" }</pre></details>
+shop: Shop
+pay [accent]: Payments
+bank [muted]: Bank
+  tag: external
+
+shop -&gt; pay: create payment
+pay ..&gt; shop: pending, redirect URL
+shop -&gt; bank: open the bank's app
+note over bank: The customer approves
+  or declines there
+loop: every 2 s, for up to 5 min
+  shop -&gt; pay: status?
+  pay -&gt; bank: status?
+  bank ..&gt; pay: state
+  alt [good]: approved
+    pay ..&gt; shop [good]: settled
+    shop -&gt; shop: ship the order
+  else [bad]: declined
+    pay ..&gt; shop [bad]: declined, with a reason</pre></details>
   </section>
 </div>
 
@@ -266,28 +282,27 @@ bank = { label = "Bank", tag = "external", tone = "muted" }</pre></details>
 for a store. A <code>tone</code> says what a mark means (accent, good, bad, warn, muted) and keeps one hue in
 light and dark.</p>
 <div class="side">
-  <pre data-source="examples/decision.toml"># A flowchart: a pill for the start and the end, a diamond for the decision,
+  <pre data-source="examples/decision.diagram"># A flowchart: a pill for the start and the end, a diamond for the decision,
 # a cylinder for the store.
-kind = "flow"
-title = "A request is checked against the cache; a miss reads the database and fills the cache."
-direction = "down"
-routing = "orthogonal"
-edges = [
-  "start -&gt; cached",
-  "cached -&gt; hit [good]: yes",
-  "cached -&gt; db [accent]: no",
-  "db -&gt; fill",
-  "fill -&gt; hit",
-  "hit -&gt; done",
-]
+flow
+title: A request is checked against the cache; a miss reads the database and fills the cache.
+direction: down
+routing: orthogonal
 
-[nodes]
-start = { label = "Request", shape = "round" }
-cached = { label = "In the cache?", shape = "diamond" }
-db = { label = "Database", tag = "postgres", shape = "cylinder" }
-fill = "Fill the cache"
-hit = "Answer"
-done = { label = "Done", shape = "round", tone = "muted" }</pre>
+start [round]: Request
+cached [diamond]: In the cache?
+db [cylinder]: Database
+  tag: postgres
+fill: Fill the cache
+hit: Answer
+done [round, muted]: Done
+
+start -&gt; cached
+cached -&gt; hit [good]: yes
+cached -&gt; db [accent]: no
+db -&gt; fill
+fill -&gt; hit
+hit -&gt; done</pre>
   <figure>
     <img src="../examples/decision.svg" width="212" height="641" alt="A request is checked against the cache; a miss reads the database and fills the cache.">
   </figure>
@@ -307,12 +322,12 @@ routings, and checks each of them.</p>
 
 <h2>Use</h2>
 <pre class="sh">cargo install diagrams
-diagrams render flow.toml -o flow.svg   # one diagram
-diagrams build docs/*.toml              # each as an SVG beside its source
-diagrams check docs/*.toml              # exit 1 if an SVG is missing or out of date</pre>
+diagrams render flow.diagram -o flow.svg   # one diagram
+diagrams build docs/*.diagram              # each as an SVG beside its source
+diagrams check docs/*.diagram              # exit 1 if an SVG is missing or out of date</pre>
 <p style="margin-top:16px">Every key, briefly, is in the <a href="docs.html">docs</a>; every detail of the layout in the <a href="https://github.com/johannilsson/diagrams#readme">README</a>.</p>
 
-<footer>diagrams · TOML in, one SVG out.</footer>
+<footer>diagrams · text in, one SVG out.</footer>
 </main>
 <script src="highlight.js"></script>
 </body>
