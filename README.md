@@ -42,7 +42,7 @@ Edges take a marker at each end, so a class diagram reads as one: a triangle for
 is extended or implemented, a filled diamond for the owner, written with the arrows
 Mermaid uses (`<|--`, `*--`, `..|>`).
 
-![A class diagram: an editor window controller, its subclasses and its parts](examples/classes.svg)
+![A class diagram: an order, its lines, its customer and what it extends and implements](examples/classes.svg)
 
 A note is a remark on a sheet of its own, beside the node it is on.
 

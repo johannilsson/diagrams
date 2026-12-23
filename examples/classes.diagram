@@ -1,43 +1,19 @@
 # A class diagram, with a class diagram's arrows: <|-- extends, *-- owns,
-# -> uses, ..|> implements. The arrow says what is drawn at each end, and text
-# in quotes stands beside the box on its side: a workspace has one document or
+# o-- holds, ..|> implements. The arrow says what is drawn at each end, and
+# text in quotes stands beside the box on its side: an order has one line or
 # more. The boxes are still laid out from the first id to the second.
 flow
-title: The editor window controller owns the workspace, the scroll view and the annotations; two subclasses open one file or a set, and both editor views implement the annotation surface.
+title: An order is a document that can be printed; it owns its lines, each for a product, and refers to a customer.
 
-editor [accent]: EditorWindowController
-  note: mode: preview or source
-    commentsOn
-folio: FolioWindowController
-set: SetWindowController
-workspace: Workspace
-scroll: EditorScrollView
-annotations: AnnotationController
-store: AnnotationStore
 document: Document
-  note: file, sidecar
-    polls both
-foliodoc: FolioDocument
-preview: PreviewView
-source: SourceEditorView
-surface: AnnotationSurface
-  tag: protocol
-sidebar: SidebarViewController
-openpane: OpenPaneView
+order: Order
+line: Line
+customer: Customer
+printable: Printable
+product: Product
 
-editor <|-- folio: one file
-editor <|-- set: a set
-editor *-- workspace
-editor *-- scroll
-editor *-- annotations
-editor *-- store: one per file
-workspace *-- '1..*' document
-foliodoc -> document: files
-store -> document
-scroll *-- preview
-scroll *-- source
-annotations -> surface: the mode on screen
-preview ..|> surface
-source ..|> surface
-set *-- sidebar
-set *-- openpane
+document <|-- order
+order '1' *-- '1..*' line: contains
+order '0..*' o-- '1' customer: placed by
+order ..|> printable
+line '0..*' -- '1' product
