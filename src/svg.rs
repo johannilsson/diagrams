@@ -1,7 +1,8 @@
 //! Writing SVG: escaped text, stable number formatting, the theme, and a rough
 //! measure of text width (no font is loaded, so widths are estimates).
 
-use crate::model::{LineStyle, Theme, Tone};
+use crate::model::{LineStyle, Marker, Marks, Theme, Tone};
+use std::collections::BTreeSet;
 use std::fmt::Write;
 
 pub const FONT: &str = "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
@@ -108,15 +109,6 @@ pub fn tone_class(t: Tone) -> &'static str {
 
 const TONES: [Tone; 6] = [Tone::Plain, Tone::Muted, Tone::Accent, Tone::Good, Tone::Bad, Tone::Warn];
 
-// `TONES` is in declaration order, so a tone's index in it is `tone as usize`.
-const _: () = {
-    let mut i = 0;
-    while i < TONES.len() {
-        assert!(TONES[i] as usize == i, "TONES must list the tones in the order `Tone` declares them");
-        i += 1;
-    }
-};
-
 /// The fixed hue of a tone, or None for the ink colour.
 pub fn hue(t: Tone) -> Option<&'static str> {
     match t {
@@ -164,24 +156,30 @@ fn scoped(rules: &str, scope: &str) -> String {
     })
 }
 
+/// Which end of a path a marker is at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum PathEnd {
+    End,
+    Start,
+}
+
+/// A marker as a path uses it, which gets one definition however often it does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct MarkerUse {
+    marker: Marker,
+    at: PathEnd,
+    tone: Tone,
+}
+
 pub struct Svg {
     theme: Theme,
     body: String,
-    used: [bool; 6],
+    used: BTreeSet<MarkerUse>,
 }
 
 impl Svg {
     pub fn new(theme: Theme) -> Svg {
-        Svg { theme, body: String::new(), used: [false; 6] }
-    }
-
-    /// The name of the arrowhead of a tone.
-    fn marker(&self, t: Tone) -> String {
-        format!("{}-{}", scope(self.theme), tone_class(t))
-    }
-
-    fn mark(&mut self, t: Tone) {
-        self.used[t as usize] = true;
+        Svg { theme, body: String::new(), used: BTreeSet::new() }
     }
 
     pub fn raw(&mut self, s: &str) {
@@ -280,12 +278,19 @@ impl Svg {
         self.text(x, y, s, LABEL, "start", "title");
     }
 
-    /// A path with an arrowhead at its end, in the tone's colour.
-    pub fn arrow(&mut self, d: &str, tone: Tone, style: LineStyle, head: bool) {
-        self.mark(tone);
+    /// A path with its markers, in the tone's colour: the head where it ends,
+    /// the tail where it starts.
+    pub fn arrow(&mut self, d: &str, tone: Tone, style: LineStyle, marks: Marks) {
         let dash = if style == LineStyle::Dashed { r#" stroke-dasharray="6 5""# } else { "" };
-        let end = if head { format!(r#" marker-end="url(#{})""#, self.marker(tone)) } else { String::new() };
-        let _ = writeln!(self.body, r#"<path class="edge t-{}" d="{d}"{dash}{end}/>"#, tone_class(tone));
+        let mut ends = String::new();
+        for (marker, at, attribute) in [(marks.tail, PathEnd::Start, "marker-start"), (marks.head, PathEnd::End, "marker-end")] {
+            if let Some(marker) = marker {
+                let used = MarkerUse { marker, at, tone };
+                let _ = write!(ends, r#" {attribute}="url(#{})""#, used.id(scope(self.theme)));
+                self.used.insert(used);
+            }
+        }
+        let _ = writeln!(self.body, r#"<path class="edge t-{}" d="{d}"{dash}{ends}/>"#, tone_class(tone));
     }
 
     pub fn finish(self, w: f64, h: f64, title: &str, background: bool) -> String {
@@ -318,18 +323,20 @@ impl Svg {
                 let _ = writeln!(s, "{}", scoped(&rules, scope));
             }
         }
-        s.push_str("</style>\n");
-        if self.used.iter().any(|u| *u) {
-            s.push_str("<defs>\n");
-            for (i, t) in TONES.iter().enumerate() {
-                if self.used[i] {
-                    let _ = writeln!(
-                        s,
-                        r#"<marker id="{id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-{k}" d="M0 0L10 5L0 10z"/></marker>"#,
-                        id = self.marker(*t),
-                        k = tone_class(*t)
-                    );
+        if self.used.iter().any(|u| hollow(u.marker)) {
+            let mut rules = String::from(".hollow{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}");
+            for t in TONES {
+                if let Some(c) = hue(t) {
+                    let _ = write!(rules, ".hollow.t-{}{{stroke:{c}}}", tone_class(t));
                 }
+            }
+            let _ = writeln!(s, "{}", scoped(&rules, scope));
+        }
+        s.push_str("</style>\n");
+        if !self.used.is_empty() {
+            s.push_str("<defs>\n");
+            for u in &self.used {
+                let _ = writeln!(s, "{}", u.def(scope));
             }
             s.push_str("</defs>\n");
         }
@@ -342,9 +349,88 @@ impl Svg {
     }
 }
 
+/// How long a marker is along its line, in px, and how wide across it. Ends on a
+/// full side are some 10 apart and a tail's straight run is 14: diamonds of 18
+/// by 11 ran together into one bar and covered the corner after them.
+pub fn marker_size(m: Marker) -> (f64, f64) {
+    match m {
+        // 7 times its line's width, which is 2.
+        Marker::Arrow => (14.0, 14.0),
+        Marker::Triangle => (13.0, 13.0),
+        Marker::Diamond | Marker::FilledDiamond => (15.0, 9.0),
+    }
+}
+
+/// Whether a marker is an outline, filled with the background.
+fn hollow(m: Marker) -> bool {
+    matches!(m, Marker::Triangle | Marker::Diamond)
+}
+
+impl MarkerUse {
+    /// Its name, in an SVG of the class `scope`.
+    fn id(self, scope: &str) -> String {
+        let k = match self.marker {
+            Marker::Arrow => "",
+            Marker::Triangle => "-tri",
+            Marker::Diamond => "-dia",
+            Marker::FilledDiamond => "-fdia",
+        };
+        let at = match self.at {
+            PathEnd::End => "",
+            PathEnd::Start => "-s",
+        };
+        format!("{scope}{k}{at}-{}", tone_class(self.tone))
+    }
+
+    /// Its definition. A marker's tip meets the box's outline: a path's end stops
+    /// 2 short of it, its start is on it. Drawn the other way round at the start,
+    /// so it points into the box there too.
+    fn def(self, scope: &str) -> String {
+        let (id, k) = (self.id(scope), tone_class(self.tone));
+        if self.marker == Marker::Arrow {
+            // In tenths of its own size, which grows with the line's width.
+            let ref_x = if self.at == PathEnd::Start { 10 } else { 9 };
+            return format!(
+                r#"<marker id="{id}" viewBox="0 0 10 10" refX="{ref_x}" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-{k}" d="M0 0L10 5L0 10z"/></marker>"#
+            );
+        }
+        // The tip at (len, wide / 2).
+        let (len, wide) = marker_size(self.marker);
+        let h = n(wide / 2.0);
+        let d = if self.marker == Marker::Triangle {
+            format!("M0 0L{len} {h}L0 {wide}z")
+        } else {
+            let m = n(len / 2.0);
+            format!("M0 {h}L{m} 0L{len} {h}L{m} {wide}z")
+        };
+        // A stroked outline keeps its stroke inside the box's.
+        let (class, inset) = if hollow(self.marker) { ("hollow", 0.75) } else { ("head", 0.0) };
+        let short = if self.at == PathEnd::Start { 0.0 } else { 2.0 };
+        let (w, t) = (n(len + 2.0), n(wide + 2.0));
+        format!(
+            r#"<marker id="{id}" viewBox="-1 -1 {w} {t}" refX="{}" refY="{h}" markerWidth="{w}" markerHeight="{t}" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="{class} t-{k}" d="{d}"/></marker>"#,
+            n(len - inset - short)
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_marker_is_a_closed_path_of_points() {
+        for marker in [Marker::Arrow, Marker::Triangle, Marker::Diamond, Marker::FilledDiamond] {
+            for at in [PathEnd::Start, PathEnd::End] {
+                let def = MarkerUse { marker, at, tone: Tone::Plain }.def("s");
+                let d = def.split(" d=\"").nth(1).and_then(|r| r.split('"').next()).expect("a path");
+                // Each command is one point: two numbers, a space between them.
+                let points: Vec<&str> = d.trim_end_matches('z').split(['M', 'L']).filter(|p| !p.is_empty()).collect();
+                assert!(points.iter().all(|p| p.split(' ').filter(|v| v.parse::<f64>().is_ok()).count() == 2), "{marker:?}: {d}");
+                assert!(d.ends_with('z'), "{marker:?}: {d}");
+            }
+        }
+    }
 
     #[test]
     fn text_cannot_break_out_of_its_element_or_attribute() {

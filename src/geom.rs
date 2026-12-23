@@ -26,6 +26,7 @@ impl Rect {
 pub enum Anchor {
     Start,
     Middle,
+    End,
 }
 
 impl Anchor {
@@ -33,6 +34,7 @@ impl Anchor {
         match self {
             Anchor::Start => "start",
             Anchor::Middle => "middle",
+            Anchor::End => "end",
         }
     }
 }
@@ -59,7 +61,8 @@ pub enum Role {
     Foot(Tone),
     /// A sequence's frame's keyword: `loop`, `opt`, `alt`.
     Keyword,
-    /// A sequence's message's label, or when a frame's steps happen, in its tone.
+    /// A sequence's message's label, when a frame's steps happen, or the text
+    /// beside one end of a flow's edge, in its tone.
     Label(Tone),
 }
 
@@ -110,6 +113,7 @@ impl Text {
         let x = match self.anchor {
             Anchor::Start => self.x,
             Anchor::Middle => self.x - w / 2.0,
+            Anchor::End => self.x - w,
         };
         Rect { x, y: self.y, w, h: svg::block_height(&self.content, size) }
     }

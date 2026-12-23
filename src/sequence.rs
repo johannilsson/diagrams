@@ -7,7 +7,7 @@
 //! go down the page, each below the one before.
 
 use crate::geom::{Anchor, Picture, Rect, Role, Text};
-use crate::model::{self, Face, Frame, LineStyle, Message, Remark, Shape, Step, Tone};
+use crate::model::{self, Face, Frame, LineStyle, Marks, Message, Remark, Shape, Step, Tone};
 use crate::node;
 use crate::sheet::{self, Sheet};
 use crate::svg::{self, Svg};
@@ -498,7 +498,7 @@ impl Picture for Laid {
             s.raw(&format!(r#"<path class="rule" d="{}"/>"#, runs.join("")));
         }
         for a in &l.arrows {
-            s.arrow(&a.way.path(dx, dy), a.tone, a.style, true);
+            s.arrow(&a.way.path(dx, dy), a.tone, a.style, Marks::default());
         }
         for p in &l.participants {
             node::draw(&p.face, &p.rect, s, dx, dy);

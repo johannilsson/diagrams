@@ -3,8 +3,9 @@
 //! the parts `check` takes, each with where it is in the source.
 
 use crate::check::{BranchAt, EdgeAt, FlowParts, GroupAt, NodeAt, NoteAt, PanelParts, Parts, Placed, Span, StepAt, Written};
+use crate::edge::{self, Arrow, Ends};
 use crate::error::Error;
-use crate::model::{Direction, Edge, Face, Group, Kind, LineStyle, Node, Routing, Shape, Stop, Theme, Tone, Word};
+use crate::model::{Direction, Edge, Face, Group, Kind, Node, Routing, Shape, Stop, Theme, Tone, Word};
 use std::iter::Peekable;
 
 /// How deep lines may belong to lines: far past any picture that can be read, and
@@ -136,30 +137,24 @@ fn is_comment(line: &str) -> bool {
 const HASH: &str = "a comment has a space after its `#`: `# like this`";
 
 /// Whether `s` can be a node's or a group's id. It starts and ends with a letter or
-/// a digit, so that another format's `a --> b` is not an edge from `a-`.
+/// a digit, so that another format's `a --> b` is not an edge from `a-`, and holds
+/// no `--` or `..`, so that `a--b` is a mistake that shows and not a node.
 fn is_id(s: &str) -> bool {
     let ends = |c: char| c.is_alphanumeric() || c == '_';
-    s.starts_with(ends) && s.ends_with(ends) && s.chars().all(|c| ends(c) || c == '-' || c == '.')
+    s.starts_with(ends) && s.ends_with(ends) && s.chars().all(|c| ends(c) || c == '-' || c == '.') && !holds_line(s)
+}
+
+/// Whether `s` has the line of an arrow in it, which there goes between spaces.
+fn holds_line(s: &str) -> bool {
+    s.contains("--") || s.contains("..")
 }
 
 /// `s` without the white space around it, and where what is left is, when `s`
 /// starts at `at`.
-fn trimmed(s: &str, at: usize) -> (&str, Span) {
+pub fn trimmed(s: &str, at: usize) -> (&str, Span) {
     let start = at + (s.len() - s.trim_start().len());
     let t = s.trim();
     (t, start..start + t.len())
-}
-
-/// The arrow in an edge.
-struct Arrow {
-    at: Span,
-    style: LineStyle,
-}
-
-/// Where the arrow of the edge `s` is, if `s` is one.
-fn arrow(s: &str) -> Option<Arrow> {
-    let found = |arrow: &str, style| s.find(arrow).map(|i| Arrow { at: i..i + arrow.len(), style });
-    found("..>", LineStyle::Dashed).or_else(|| found("->", LineStyle::Solid))
 }
 
 /// What follows `first second` in a line about that: the ids of `note on a`.
@@ -236,7 +231,9 @@ impl<'a> Reader<'a> {
         if line.starts_with('#') {
             return Err(self.err(&item.span, HASH));
         }
-        let end = line.find([':', '[']).unwrap_or(line.len());
+        // Past an edge's ends: a text in quotes there can hold a `:` or a `[`.
+        let past = edge::ends(line).map_or(0, |e| e.to.span.end);
+        let end = line[past..].find([':', '[']).map_or(line.len(), |i| past + i);
         let (what, span) = trimmed(&line[..end], at);
         if what.is_empty() {
             return Err(self.err(&item.span, "a line starts with what it is about: `id: Label`, `a -> b: text`"));
@@ -369,7 +366,7 @@ impl<'a> Reader<'a> {
             return Ok(false);
         };
         // `title -> a` is an edge, to be told that no node has that id.
-        if arrow(h.what).is_some() {
+        if edge::has_arrow(h.what) {
             return Ok(false);
         }
         if !scope.takes(first) {
@@ -440,22 +437,24 @@ impl<'a> Reader<'a> {
 
     /// Whether the line is an edge, and which.
     fn edge(&self, h: &Head<'a>, under: &[Item<'a>]) -> Result<Option<EdgeAt>, Error> {
-        let Some(arrow) = arrow(h.what) else {
+        if !edge::has_arrow(h.what) {
             // Another format's arrow, or half of one of ours.
             return if h.what.contains(['<', '>']) { Err(self.bad_edge(h)) } else { Ok(None) };
+        }
+        let Some(Ends { from, arrow: Arrow { style, marks }, labels: end_labels, to }) = edge::ends(h.what) else {
+            return Err(self.bad_edge(h));
         };
-        let (from, from_at) = trimmed(&h.what[..arrow.at.start], h.span.start);
-        let (to, to_at) = trimmed(&h.what[arrow.at.end..], h.span.start + arrow.at.end);
-        if !is_id(from) || !is_id(to) {
+        if !is_id(from.value) || !is_id(to.value) || to.span.end != h.what.len() {
             return Err(self.bad_edge(h));
         }
         let (tone, label) = (self.tone(h)?, self.maybe_text(h, under)?);
-        let edge = Edge { from: from.into(), to: to.into(), label, tone, style: arrow.style };
-        Ok(Some(EdgeAt { edge, from: from_at, to: to_at }))
+        let edge = Edge { from: from.value.into(), to: to.value.into(), label, tone, style, marks, end_labels };
+        let here = |s: Span| h.span.start + s.start..h.span.start + s.end;
+        Ok(Some(EdgeAt { edge, from: here(from.span), to: here(to.span) }))
     }
 
     fn bad_edge(&self, h: &Head) -> Error {
-        let how = "write an edge as `from -> to`, or `from ..> to` (dashed), with an optional `[tone]` and `: text` after it";
+        let how = "write an edge as `from -> to`, or `from ..> to` (dashed), or with a class diagram's arrow such as `base <|-- sub`, with text at an end in quotes, as in `whole '1' *-- '1..*' part`, and an optional `[tone]` and `: text` after it";
         self.err(&h.span, format!("{:?}: {how}", h.what))
     }
 
@@ -480,6 +479,10 @@ impl<'a> Reader<'a> {
             return Err(self.err(&h.span, format!("`{first}` {why}")));
         }
         if !is_id(h.what) {
+            if holds_line(h.what) {
+                let why = "is not an id: `--` and `..` are the lines of arrows, which go between spaces: `a -- b`, `a <|-- b`";
+                return Err(self.err(&h.span, format!("{:?} {why}", h.what)));
+            }
             let why = "is not an id: an id is one word of letters, digits, `-`, `_` and `.`, and a node is `id: Label`";
             return Err(self.err(&h.span, format!("{:?} {why}", h.what)));
         }
@@ -558,7 +561,7 @@ impl<'a> Reader<'a> {
             }
             let first = n.what.split_whitespace().next();
             if let Some(word) = first.filter(|w| scope.reserves(w) && SETTINGS.contains(w))
-                && arrow(n.what).is_none()
+                && !edge::has_arrow(n.what)
             {
                 let why = match word {
                     "tone" => format!("a group's tone goes in its brackets: `group {id} [good]: ...`"),
@@ -566,7 +569,7 @@ impl<'a> Reader<'a> {
                 };
                 return Err(self.err(&n.span, why));
             }
-            if arrow(n.what).is_some() || ["group", "note"].iter().any(|w| first == Some(w)) {
+            if edge::has_arrow(n.what) || ["group", "note"].iter().any(|w| first == Some(w)) {
                 return Err(self.err(&item.span, "a group holds only nodes: line this up with the `group`"));
             }
             let node = self.node(scope, &n, &item.under, Shows::Face)?;
@@ -703,7 +706,7 @@ fn in_group(n: NodeAt<Face>, group: Option<String>) -> NodeAt<Node> {
 
 #[cfg(test)]
 mod tests {
-    use crate::model::{Body, Direction, Frame, LineStyle, Routing, Shape, Step, Tone};
+    use crate::model::{Body, Direction, Edge, Frame, LineStyle, Marker, Marks, Routing, Shape, Step, Tone};
     use crate::source::parse;
 
     /// That `parse` refuses `src` with `what`, at `place`.
@@ -855,6 +858,74 @@ note on b [warn]: slow
         refused("flow\n  title: t\n  a\n", (2, 3), "nothing belongs to the kind");
         assert!(parse("").unwrap_err().message().contains("the source is empty"));
         assert!(parse("flow\ntitle: t\n").unwrap_err().message().contains("no nodes"));
+    }
+
+    const CLASSES: &str = "\
+flow
+title: t
+a: A
+b: B
+
+a '1' *-- '1..*' b [good]: contains: x
+  and more
+a ..|> b
+a -- b
+a \"n: [1] -> m\" <|.. b
+";
+
+    #[test]
+    fn an_edge_takes_a_class_diagrams_arrow_and_texts_at_its_ends() {
+        let g = parse(CLASSES).unwrap_or_else(|e| panic!("{e}")).into_graph();
+        let marks: Vec<(LineStyle, Marks)> = g.edges.iter().map(|e| (e.style, e.marks)).collect();
+        let (none, filled, triangle) = (None, Some(Marker::FilledDiamond), Some(Marker::Triangle));
+        assert_eq!(
+            marks,
+            [
+                (LineStyle::Solid, Marks { head: none, tail: filled }),
+                (LineStyle::Dashed, Marks { head: triangle, tail: none }),
+                (LineStyle::Solid, Marks { head: none, tail: none }),
+                (LineStyle::Dashed, Marks { head: none, tail: triangle }),
+            ]
+        );
+        let texts = |e: &Edge| (e.end_labels.tail.clone().unwrap_or_default(), e.end_labels.head.clone().unwrap_or_default());
+        assert_eq!(texts(&g.edges[0]), ("1".into(), "1..*".into()));
+        assert_eq!((g.edges[0].tone, g.edges[0].label.as_deref()), (Tone::Good, Some("contains: x\nand more")));
+        assert_eq!(texts(&g.edges[1]), (String::new(), String::new()));
+        assert_eq!(texts(&g.edges[3]), ("n: [1] -> m".into(), String::new()), "in quotes `:` and `[` are text");
+    }
+
+    #[test]
+    fn a_wrong_class_diagrams_arrow_says_what_is_wrong_and_where() {
+        let cases = [
+            ("a -- b", "a -- zz", (9, 6), "no node has the id \"zz\""),
+            ("a -- b", "a '1' -- '2' zz", (9, 14), "no node has the id \"zz\""),
+            ("a -- b", "a --> b", (9, 1), "write an edge as"),
+            ("a -- b", "a <| b", (9, 1), "write an edge as"),
+            ("a -- b", "a ==> b", (9, 1), "write an edge as"),
+            ("a -- b", "a <|--b", (9, 1), "write an edge as"),
+            ("a -- b", "a<|--b", (9, 1), "write an edge as"),
+            ("a -- b", "a--b", (9, 1), "which go between spaces"),
+            ("a -- b", "a*--b", (9, 1), "which go between spaces"),
+            ("a -- b", "a..b", (9, 1), "which go between spaces"),
+            ("a -- b", "a -- b b", (9, 1), "write an edge as"),
+            ("a -- b", "a 1 -- b", (9, 1), "write an edge as"),
+            ("a -- b", "a -- 1 b", (9, 1), "write an edge as"),
+            ("a -- b", "a '1 -- b", (9, 1), "write an edge as"),
+            ("a -- b", "a -- b '1'", (9, 1), "write an edge as"),
+            ("a -- b", "'a' -- b", (9, 1), "write an edge as"),
+            ("a -- b", "a -- b [round]", (9, 9), "only a node has a shape"),
+            ("a -- b", "group g: G\n  a -- b", (10, 3), "a group holds only nodes"),
+            ("a -- b", "title -- b", (9, 1), "no node has the id \"title\""),
+        ];
+        for (from, to, place, what) in cases {
+            refused(&with(CLASSES, from, to), place, what);
+        }
+        for kind in ["line", "sequence"] {
+            for edge in ["a *-- b", "a '1' -> b"] {
+                let src = format!("{kind}\ntitle: t\na\nb\n{edge}: x\n");
+                refused(&src, (5, 1), &format!("a `{kind}` draws only `->` and `..>`"));
+            }
+        }
     }
 
     #[test]
@@ -1037,11 +1108,32 @@ note over b: done
             seed ^= seed << 17;
             (seed % n as u64) as usize
         };
-        let bits =
-            [" ", "\n", ":", "[", "]", ",", "->", "..>", "#", "é", "\t", "  ", "note on a", "else: x\n", "alt: y\n", "end", "\r", "\u{a0}"];
+        let bits = [
+            " ",
+            "\n",
+            ":",
+            "[",
+            "]",
+            ",",
+            "->",
+            "..>",
+            "#",
+            "é",
+            "\t",
+            "  ",
+            "note on a",
+            "else: x\n",
+            "alt: y\n",
+            "end",
+            "\r",
+            "\u{a0}",
+            "'",
+            " -- ",
+            "<|",
+        ];
         let (mut read, mut refused) = (0, 0);
         for _ in 0..3000 {
-            let mut src: Vec<char> = [FLOW, COMPARE, SEQUENCE][next(3)].chars().collect();
+            let mut src: Vec<char> = [FLOW, COMPARE, SEQUENCE, CLASSES][next(4)].chars().collect();
             for _ in 0..=next(3) {
                 let at = next(src.len());
                 match next(3) {

@@ -125,6 +125,12 @@ fn text_from_the_source_is_never_markup() {
     assert!(!doc.descendants().any(|n| n.has_tag_name("script")), "a <script> element appeared");
     let survive = doc.descendants().filter(|n| n.has_tag_name("text") && n.text() == Some(evil)).count();
     assert_eq!(survive, 5, "the group, the label, both notes and the edge's label survive as text");
+    // The texts at an edge's ends are in quotes, so without any of their own.
+    let quoted = "</text><script>1</script>&";
+    let svg = diagrams::render(&format!("flow\ntitle: t\na\nb\na '{quoted}' -- '{quoted}' b\n")).unwrap();
+    let doc = roxmltree::Document::parse(&svg).unwrap_or_else(|e| panic!("{e}\n{svg}"));
+    assert!(!doc.descendants().any(|n| n.has_tag_name("script")), "a <script> element appeared");
+    assert_eq!(doc.descendants().filter(|n| n.has_tag_name("text") && n.text() == Some(quoted)).count(), 2, "both ends");
     // When a sequence's frame's steps happen, and a note.
     let src = format!("sequence\ntitle: t\na: A\nloop: {evil}\n  a -> a\nnote over a: {evil}\n");
     let svg = diagrams::render(&src).unwrap();

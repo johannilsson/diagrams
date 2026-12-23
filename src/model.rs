@@ -19,7 +19,7 @@ pub enum Kind {
 }
 
 /// What a mark means. Each has one fixed hue that reads on light and dark grounds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub enum Tone {
     #[default]
     Plain,
@@ -56,6 +56,43 @@ pub enum LineStyle {
     #[default]
     Solid,
     Dashed,
+}
+
+/// What an edge draws at one of its ends, in `flow` and `compare`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Marker {
+    /// A filled arrowhead: where the edge goes.
+    Arrow,
+    /// A hollow triangle: in a class diagram, the class extended or the interface implemented.
+    Triangle,
+    /// A hollow diamond: the whole that holds the part (aggregation).
+    Diamond,
+    /// A filled diamond: the whole that owns the part (composition).
+    FilledDiamond,
+}
+
+/// The markers at an edge's two ends; at an end without one, the line meets the
+/// box and stops.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Marks {
+    /// Where it meets `to`.
+    pub head: Option<Marker>,
+    /// Where it leaves `from`.
+    pub tail: Option<Marker>,
+}
+
+impl Default for Marks {
+    fn default() -> Self {
+        Marks { head: Some(Marker::Arrow), tail: None }
+    }
+}
+
+/// The texts beside an edge's two ends, each about the node there: in a class
+/// diagram, how many of it there are.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EndLabels {
+    pub head: Option<String>,
+    pub tail: Option<String>,
 }
 
 /// How `flow` draws its edges.
@@ -139,6 +176,10 @@ pub struct Edge {
     pub label: Option<String>,
     pub tone: Tone,
     pub style: LineStyle,
+    /// Other than the default in `flow` and `compare` only.
+    pub marks: Marks,
+    /// `flow` and `compare` only.
+    pub end_labels: EndLabels,
 }
 
 #[derive(Debug, Clone)]

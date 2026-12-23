@@ -12,6 +12,7 @@
 
 mod check;
 mod compare;
+mod edge;
 mod error;
 mod flow;
 mod geom;
