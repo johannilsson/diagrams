@@ -1,0 +1,52 @@
+# The components example, routed orthogonally: every edge runs along the axes
+# and turns with a rounded corner.
+flow
+title: An online shop's components: the storefront hands checkout to a service of its own; every call to a partner goes through the API gateway, and fulfilment ships the goods.
+routing: orthogonal
+
+customer [muted]: Customer
+  tag: person
+  note: browses, orders
+    and pays
+
+group platform: Platform
+  store: Storefront
+    tag: web app
+    note: catalogue, cart,
+      account
+  orders: Order service
+    tag: service
+    note: one per region
+  gateway [good]: API gateway
+    tag: gateway
+    note: rate limits; adds
+      the partner keys
+  fulfil: Fulfilment
+    tag: service
+    note: picks, packs
+      and ships
+
+group checkout [accent]: Checkout
+  cart: Cart
+    tag: service
+    note: items, taxes
+      and totals
+  events: Order events
+    tag: publisher
+    note: one per order
+
+payments [muted]: Payment provider
+  tag: external
+carriers [muted]: Carrier APIs
+  tag: external
+
+customer -> store: browses
+store -> orders: places orders
+store -> cart: checks out
+orders -> gateway
+orders ..> fulfil: physical goods only
+cart -> gateway [good]: all partner calls
+gateway -> payments [good]: allowed partners
+cart -> events
+events -> fulfil: message queue
+fulfil -> carriers: labels, tracking

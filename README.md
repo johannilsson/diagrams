@@ -1,9 +1,14 @@
 # diagrams
 
-Diagrams as data. A small TOML file describes the boxes, groups and labelled arrows, and
+Diagrams as data. A small text file describes the boxes, groups and labelled arrows, and
 `diagrams` lays them out and writes one self-contained SVG. No browser, no JavaScript, and
 nothing to load where the picture is shown: commit the SVG next to its source, and GitHub,
 a docs site or a page shows it as an image.
+
+> **This is an experiment.** It explores what a small diagram tool could be, and the format
+> and the pictures can still change between versions. For something settled, use
+> [Mermaid](https://mermaid.js.org) or [PlantUML](https://plantuml.com). [Why it exists](#why-it-exists)
+> says what is being tried.
 
 ![Before and after: who calls the payment SDK](examples/before-after.svg)
 
@@ -11,11 +16,11 @@ Five kinds of diagram, each with a layout of its own rather than one general eng
 
 | Kind | Draws | Example |
 |---|---|---|
-| `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [request](examples/request.toml), [components](examples/components.toml), [orthogonal](examples/components-orthogonal.toml), [decision](examples/decision.toml), [terminal](examples/terminal.toml), [notes](examples/notes.toml), [classes](examples/classes.toml) |
-| `compare` | two or more flows side by side, each under a title, a line under each | [before-after](examples/before-after.toml) |
-| `line` | stops on one track in order, notes under them, arcs between them | [deploy](examples/deploy.toml) |
-| `stack` | layers from top to bottom | [layers](examples/layers.toml) |
-| `sequence` | participants side by side, and the messages between them in order, with loops and alternatives | [order](examples/order.toml), [payment](examples/payment.toml) |
+| `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [request](examples/request.diagram), [components](examples/components.diagram), [orthogonal](examples/components-orthogonal.diagram), [decision](examples/decision.diagram), [terminal](examples/terminal.diagram), [notes](examples/notes.diagram), [classes](examples/classes.diagram) |
+| `compare` | two or more flows side by side, each under a title, a line under each | [before-after](examples/before-after.diagram) |
+| `line` | stops on one track in order, notes under them, arcs between them | [deploy](examples/deploy.diagram) |
+| `stack` | layers from top to bottom | [layers](examples/layers.diagram) |
+| `sequence` | participants side by side, and the messages between them in order, with loops and alternatives | [order](examples/order.diagram), [payment](examples/payment.diagram) |
 
 `flow` with groups and tags makes a component diagram in the spirit of C4: boundaries,
 what each part is, what it does, and what the parts say to each other, without C4's
@@ -23,7 +28,7 @@ full notation.
 
 ![An online shop's components](examples/components.svg)
 
-The same diagram with `routing = "orthogonal"`: every edge runs along the axes and turns
+The same diagram with `routing: orthogonal`: every edge runs along the axes and turns
 with a rounded corner.
 
 ![An online shop's components, routed orthogonally](examples/components-orthogonal.svg)
@@ -48,24 +53,53 @@ go more than one way, and notes.
 
 ![A payment: the shop polls until it is settled or declined](examples/payment.svg)
 
+## Why it exists
+
+I used to draw my diagrams by hand. Then I moved to Mermaid, and later to PlantUML, because I
+liked how it spreads things out and its more compact style. Today I use both, and sometimes
+have an agent write the SVG directly. This explores what could come next: pictures that follow
+the reader's light or dark theme, and many other small things that make drawing a diagram
+easy, fast and fun.
+
+Mermaid, PlantUML and Graphviz still do far more than this does. The experiment asks a
+narrower question: how good can the picture and its source be, if
+the tool draws only a few kinds of diagram and takes no styling?
+
+What it tries out:
+
+- **A layout per kind.** A comparison, a timeline and a sequence are different pictures, so each
+  is laid out for what it shows, with promises that a test checks on random input.
+- **Meaning instead of styling.** You write that something is `good`, `bad` or `muted`, not which
+  colour it has. The diagrams then look alike, in light and dark.
+- **A source worth reading.** It is short plain text without quotes or closing brackets, so a
+  change to a diagram can be reviewed like a change to code.
+- **Mistakes that show.** A misspelt name is an error with its line and column, not an extra box
+  in the picture. That helps a person, and it helps an AI that writes the source and has to
+  correct itself.
+- **A file that lasts.** The result is one SVG that needs no script, font or service to be shown,
+  and the same source gives the same bytes, so CI can tell when a picture is out of date.
+
+What it gives up: the other tools' many diagram types, their fine control, and GitHub drawing
+the source for you, as it does with Mermaid.
+
 ## Use
 
 ```sh
-cargo install diagrams               # or, from a checkout: cargo install --path .
-diagrams render flow.toml            # the SVG on stdout
-diagrams render flow.toml -o out.svg
-diagrams build docs/*.toml           # each as docs/<name>.svg beside its source
-diagrams check docs/*.toml           # exit 1 if an SVG is missing or out of date (for CI)
+cargo install diagrams                  # or, from a checkout: cargo install --path .
+diagrams render flow.diagram            # the SVG on stdout
+diagrams render flow.diagram -o out.svg
+diagrams build docs/*.diagram           # each as docs/<name>.svg beside its source
+diagrams check docs/*.diagram           # exit 1 if an SVG is missing or out of date (for CI)
 ```
 
 Exit status: 0 done, 1 a diagram is wrong or out of date, 2 a usage error. A wrong
 source is reported as compilers report code, so an editor can jump to it:
 
 ```text
-docs/flow.toml:7:6: edge "a" -> "zz": no node has the id "zz"
+docs/flow.diagram:7:6: edge "a" -> "zz": no node has the id "zz"
   |
-7 | to = "zz"
-  |      ^^^^
+7 | a -> zz: GET
+  |      ^^
 ```
 
 As a library, `diagrams::render(&source)` gives the SVG, or a `diagrams::Error` with the
@@ -75,49 +109,71 @@ gives a checked `Diagram` to `render()` later; it is the only way to make one.
 
 ## The format
 
-Every document has a `kind` and a `title`. The title is one sentence saying what the
-picture shows: it becomes the SVG's `<title>` and `aria-label`, so screen readers and
-search see it.
+A source is text: the kind on the first line, then lines of `what [tone]: text`. By
+convention it is in a `.diagram` file.
 
-```toml
-kind = "flow"
-title = "A request goes through the cache to the database; a miss fills the cache."
-direction = "right"        # flow and compare: "right" (default) or "down"
-routing = "curved"         # flow and compare: "curved" (default) or "orthogonal"; a compare's
-                           # panels take both from the top unless they set their own
-theme = "auto"             # "auto" (default) or "inherit"; see Themes
-background = false         # fill the picture with the theme's background
+```
+# A comment, on a line of its own.
+flow
+title: A request goes through the cache to the database; a miss fills the cache.
 
-[[node]]
-id = "cache"               # what edges and groups refer to
-label = "Cache"            # defaults to the id; "\n" starts a new line
-tag = "service"            # flow and compare: what it is, in small capitals under the label
-note = "30 s TTL"          # smaller, muted text under that
-tone = "accent"            # see Tones
-shape = "box"              # flow and compare: "box" (default), "round", "diamond" or "cylinder"
-group = "core"             # flow and compare: the [[group]] it is drawn inside
+client: Client
+group core: The service
+  cache [accent]: Cache
+    tag: service
+    note: 30 s TTL
+      per key
+  db [cylinder]: Database
 
-[[edge]]
-from = "client"
-to = "cache"
-label = "GET"
-tone = "plain"
-style = "solid"            # or "dashed"
-head = "arrow"             # flow and compare: what is drawn at `to`; see Markers
-tail = "none"              # and at `from`
-head_label = "1..*"        # flow and compare: text beside the end at `to`; see Markers
-tail_label = "1"           # and at `from`
-
-[[group]]                  # flow and compare
-id = "core"
-label = "The service"
-tone = "plain"
+client -> cache: GET
+cache ..> db [accent]: miss
+note on cache [warn]: Misses are about 2 %
+  of all requests
 ```
 
-### The short form
+- **The kind** is `flow`, `compare`, `sequence`, `line` or `stack`.
+- **The text** is everything after the first colon, as it is: no quotes, and no escapes. It
+  can hold colons, brackets and `#`. The brackets and the text are optional where they say
+  nothing: `web -> env` is an edge, and `web` alone is a node.
+- **Indentation**, in spaces, means "belongs to": the details of a node, the nodes in a
+  group, the steps in a loop. Lines that belong together line up. A text goes on over
+  several lines when the next one is indented under it; a node's label cannot, since its
+  details go there, so write such a label as a detail: `label: ...`.
+- **Blank lines** mean nothing. A line that starts with `#` is a comment, also in the middle
+  of a text.
+- **Order**: nodes are drawn in the order they are written, where the edges leave a choice.
+  Settings, nodes and edges can otherwise come in any order.
 
-The same diagram, written shorter: nodes and groups as `id = "Label"` or `id = { ... }`
-under `[nodes]` and `[groups]`, in the order written, and each edge as one string.
+| Line | For |
+|---|---|
+| `title: ...` | one sentence saying what the picture shows: the SVG's `<title>` and `aria-label`, so screen readers and search see it. The only line a source must have |
+| `direction: right` | `flow` and `compare`: `right` (default) or `down` |
+| `routing: curved` | `flow` and `compare`: `curved` (default) or `orthogonal` |
+| `theme: auto` | `auto` (default) or `inherit`; see [Themes](#themes) |
+| `background: true` | fill the picture with the theme's background |
+| `id [tone, shape]: Label` | a node. The label defaults to the id. For the shapes see [`flow`](#flow), and for the tones [Tones](#tones) |
+| `tag: ...`, under a node | `flow`, `compare` and `sequence`: what it is, in small capitals under the label |
+| `note: ...`, under a node | smaller, muted text under that |
+| `group id [tone]: Label` | `flow` and `compare`: a boundary around the nodes indented under it |
+| `a -> b [tone]: text` | an edge; `a ..> b` is dashed. A `flow` and a `compare` also take a class diagram's arrows; see [Markers](#markers) |
+| `note on id [tone]: ...` | `flow` and `compare`: a remark on a sheet beside a node. A node takes one |
+
+An id is one word of letters, digits, `-`, `_` and `.`, without `--` or `..`, which are the
+lines of arrows. It cannot be a word that means
+something of its own, in any kind: `title`, `theme`, `background`, `direction`, `routing`,
+`tone`, `panel`, `footer`, `group`, `label`, `tag`, `note`, `loop`, `opt`, `alt`, `else`; and
+in a `line` or a `sequence` also `end`.
+
+Unknown words and values are errors, not ignored, so a typo shows up at once. So are an edge
+to a node that does not exist, an edge from a node to itself (except in a `sequence`), two
+nodes with one id, a group with no nodes, a line that lines up with nothing, and what the kind
+does not draw: a `tag` or a `direction` in a `stack`, a `tone:` at the top of a `flow`. The
+error says where, and which kinds take it.
+
+### TOML
+
+A diagram can also be TOML, for a program that writes one or a file that already is. It draws
+the same picture. A file is one or the other, told apart by its first line.
 
 ```toml
 kind = "flow"
@@ -126,41 +182,35 @@ title = "A request goes through the cache to the database; a miss fills the cach
 edges = [
   "client -> cache: GET",            # solid
   "cache ..> db [accent]: miss",     # ..> is dashed; [tone] is optional
+  { note = "Misses are about 2 %\nof all requests", on = "cache", tone = "warn" },
 ]
 
 [groups]
-core = "The service"
+core = "The service"                 # or { label = "...", tone = "..." }
 
 [nodes]
 client = "Client"
-cache = { label = "Cache", note = "30 s TTL", tone = "accent", group = "core" }
-db = { label = "Database", tag = "postgres", group = "core" }
+cache = { label = "Cache", tag = "service", note = "30 s TTL\nper key", tone = "accent", group = "core" }
+db = { label = "Database", shape = "cylinder", group = "core" }
 ```
 
-An edge string is `from -> to` or `from ..> to`, then an optional `[tone]`, then an
-optional `: label`; the label is everything after the first colon. The arrow can also
-be a class diagram's, as a word of its own (see Markers). Put `edges` above
-the first `[table]` line: in TOML, every key after one belongs to that table. The two
-forms mix, short entries first. In `compare`, each `[[panel]]` takes `edges = [...]`
-and `[panel.nodes]`, `[panel.groups]`. `examples/components.toml` is written this way.
+Settings are keys at the top. Put `edges` above the first `[table]` line: in TOML, every key
+after one belongs to that table. In double quotes `\n` starts a new line. In a `compare`,
+each `[[panel]]` has a `title`, `footer`, `footer_tone`, `direction`, `routing`, `edges`,
+`[panel.nodes]` and `[panel.groups]`. In a `sequence`, the tables among the `edges` are:
 
-In `flow` and `compare`, a table among the `edges` is a note on a node:
+| Table | For |
+|---|---|
+| `{ loop = "...", edges = [...] }`, `{ opt = "...", edges = [...] }` | a frame around its own `edges` |
+| `{ alt = [{ when = "...", edges = [...] }, ...] }` | two or more branches |
+| `{ note = "...", over = "id" }` | a note; `over = ["a", "b"]` for several |
 
-```toml
-edges = [
-  "client -> cache: GET",
-  { note = "Misses are about 2 %\nof all requests", on = "cache", tone = "accent" },
-]
-```
-
-`tone` is optional. A node takes one note; a second is an error, since both fit on one sheet.
-(A node's own `note` is different: smaller text inside its box.) In a `sequence` a note is
-`over` a lifeline instead; see there.
-
-Unknown keys and values are errors, not ignored, so a typo shows up at once. So are an edge
-to a node that does not exist, an edge from a node to itself, two nodes with one id, a group
-with no nodes, and a key the kind does not draw: `tag` or `direction` on a `stack`, `tone`
-at the top of a `flow`, `end` anywhere but a `line`. (A `sequence` does take an edge from a node to itself.) The error says which kinds take it.
+Each frame, branch and note takes a `tone`. Nodes, groups and edges also have long forms,
+which come after the short ones: `[[node]]` and `[[group]]` with an `id`, and `[[edge]]` with
+`from`, `to`, `label`, `tone` and `style` (`"solid"` or `"dashed"`); in a `flow` and a `compare`
+it also takes what is at its two ends (see [Markers](#markers)): `head` and `tail`, each `"none"`,
+`"arrow"`, `"triangle"`, `"diamond"` or `"filled-diamond"`, and the texts `head_label` and
+`tail_label`. `tests/toml/` has every example written in TOML.
 
 ### `flow`
 
@@ -177,7 +227,7 @@ and drawn back. Within a layer, nodes are ordered to keep edges short.
   between them.
 - Groups then close up: each slides whole toward what it is joined to, as far as the
   nodes, labels and boxes that share its layers allow.
-- A note sits right beside its node, below it or, with `direction = "down"`, to its right,
+- A note sits right beside its node, below it or, with `direction: down`, to its right,
   tied to it by a dotted line. It goes where its node goes, inside the same group's box, and
   edges go around it as they go around nodes.
 - Boxes drawn together, in one layer and one group (or both in none), are one size
@@ -219,19 +269,30 @@ graphs, each with both routings, with and without shapes, notes and markers, and
 
 ### Markers
 
-`head` is drawn where an edge meets `to`, `tail` where it leaves `from`: `arrow` (the
-default head), `none` (the default tail), `triangle` (hollow), `diamond` (hollow) or
-`filled-diamond`. The edge is still laid out from `from` to `to`, whatever its ends
-show, so write the base class or the whole first and it comes first.
+An edge in a `flow` or a `compare` can end in more than an arrowhead, as in a class diagram:
 
-In an edge string the arrow says both: a marker for the tail, the line, a marker for
-the head. `--` (or `-`) is solid and `..` dashed; at the head `>` is an arrow, `|>` a
-triangle, `o` a diamond and `*` a filled one, and at the tail their mirror images,
-`<`, `<|`, `o` and `*`.
+```
+flow
+title: An order owns its lines, refers to a customer, and can be printed.
 
-| Arrow | Tail, line, head | In a class diagram |
+order: Order
+line: Line
+customer: Customer
+printable: Printable
+
+order '1' *-- '1..*' line: contains
+order o-- customer
+order ..|> printable
+```
+
+The arrow says what is drawn at both ends: a marker for the first id, the line, and a marker
+for the second. `--` (or `-`) is solid and `..` dashed; at the second id `>` is an arrow, `|>` a
+triangle, `o` a diamond and `*` a filled one, and at the first their mirror images, `<`, `<|`,
+`o` and `*`. These arrows have a space on each side; only `->` and `..>` go without.
+
+| Arrow | First end, line, second end | In a class diagram |
 |---|---|---|
-| `a -> b`, `a --> b` | none, solid, arrow | a uses b |
+| `a -> b` | none, solid, arrow | a uses b |
 | `a ..> b` | none, dashed, arrow | a depends on b |
 | `a <\|-- b` | triangle, solid, none | b extends a |
 | `a ..\|> b` | none, dashed, triangle | a implements b |
@@ -239,15 +300,13 @@ triangle, `o` a diamond and `*` a filled one, and at the tail their mirror image
 | `a o-- b` | diamond, solid, none | a holds b (aggregation) |
 | `a -- b`, `a .. b` | none, solid or dashed, none | a is associated with b |
 
-`head_label` and `tail_label` are short texts beside the two ends, each by the node it is
-about: in a class diagram, how many of it there are. In an edge string they are in single
-(or double) quotes, on their side of the arrow, and what is after the `:` stays in the
-middle, for the relationship's name. Only a word in quotes between the two ids is such a
-text, so an id may start with a quote itself:
+The edge is still laid out from the first id to the second, whatever its ends show, so write
+the base class or the whole first and it comes first. `-->` is an error: other formats draw it
+solid in one kind of diagram and dashed in another.
 
-```toml
-edges = ["order '1' *-- '1..*' line: contains"]
-```
+Text in single (or double) quotes between the arrow and an id stands beside that id's box: in a
+class diagram, how many of it there are. It is the only text in quotes; what is after the `:`
+stays in the middle, for the relationship's name.
 
 Such a text sits just past the marker, above a line that runs right and to the right of
 one that runs down, clear of every box, line and other text. The ends on that side of
@@ -262,28 +321,24 @@ square on its box.
 
 ### `compare`
 
-```toml
-kind = "compare"
-title = "Before: five modules call the payment SDK. After: one module does."
+```
+compare
+title: Before: five modules call the payment SDK. After: one module does.
 
-[[panel]]
-title = "Before"
-footer = "5 modules import the payment SDK"
-footer_tone = "bad"
-direction = "right"
-[[panel.node]]
-id = "checkout"
-[[panel.edge]]
-from = "checkout"
-to = "sdk"
+panel: Before
+  footer [bad]: 5 modules import the payment SDK
+  checkout
+  sdk: payments-sdk
+  checkout -> sdk [bad]
 
-[[panel]]
-title = "After"
-# ...
+panel: After
+  footer [good]: 1 module imports it
+  # ...
 ```
 
-Each panel is a `flow` with its own nodes, edges and groups (ids only need to be unique
-within a panel). The panels' contents start at the same height, with a rule between them.
+Each panel is a `flow` with everything in it indented: its own nodes, edges, groups and notes
+(ids only need to be unique within a panel), an optional `footer`, a line under it such as its
+conclusion, and its own `direction` and `routing` where they differ from the ones at the top. The panels' contents start at the same height, with a rule between them.
 
 ### `line`
 
@@ -293,12 +348,19 @@ the notes. An arc's label sits just above it, between its feet: where a label is
 its arc, the stops it spans move apart until it fits. `tone` at the top colours the track
 and the stops; a node's own `tone` overrides it for its stop.
 
-```toml
-kind = "line"
-title = "Services start in order; a failed start stops the ones already started."
-tone = "accent"
-end = "ready"              # a label at the end of the track
 ```
+line
+title: Services start in order; a failed start stops the ones already started.
+tone: accent
+end: ready
+
+db: Database
+api: API
+  note: waits for the database
+api ..> db [bad]: failed start
+```
+
+`end` is a label at the end of the track.
 
 ### `stack`
 
@@ -308,46 +370,44 @@ default for layers that set none.
 ### `sequence`
 
 The nodes are the participants, from left to right in the order they are listed; they take
-`label`, `tag`, `note`, `tone` and `shape`, as in a `flow`. The edges are the messages, from
+a `tag`, a `note`, a tone and a shape, as in a `flow`. The edges are the messages, from
 top to bottom in the order they are listed: `->` for a call, `..>` for a reply. A message
 from a node to itself is drawn as a turn beside its lifeline.
 
-```toml
-kind = "sequence"
-title = "The app polls until the job is done or has failed."
-edges = [
-  "app -> api: start the job",
-  { loop = "every 2 s", edges = [
-    "app -> api: status?",
-    { note = "the token lasts an hour", over = "api" },
-    "api -> api: check the token",
-    { alt = [
-      { when = "done", tone = "good", edges = ["api ..> app [good]: the result"] },
-      { when = "failed", tone = "bad", edges = ["api ..> app [bad]: the reason"] },
-    ] },
-  ] },
-  { opt = "the user asked for it", edges = ["app -> api: delete the job"] },
-]
+```
+sequence
+title: The app polls until the job is done or has failed.
 
-[nodes]
-app = "App"
-api = { label = "API", tag = "service" }
+app: App
+api: API
+  tag: service
+
+app -> api: start the job
+loop: every 2 s
+  app -> api: status?
+  note over api: the token lasts an hour
+  api -> api: check the token
+  alt [good]: done
+    api ..> app [good]: the result
+  else [bad]: failed
+    api ..> app [bad]: the reason
+opt: the user asked for it
+  app -> api: delete the job
 ```
 
-Among the messages in `edges`, a table is a note, or a frame around messages of its own.
-Frames hold frames and notes too:
+Among the messages are notes, and frames around the steps indented under them. Frames hold
+frames and notes too:
 
-| Table | For |
+| Line | For |
 |---|---|
-| `{ loop = "...", edges = [...] }` | steps that repeat; the text says how often or until when |
-| `{ opt = "...", edges = [...] }` | steps that may not happen; the text says when they do |
-| `{ alt = [{ when = "...", edges = [...] }, ...] }` | two or more branches, of which one happens |
-| `{ note = "...", over = "id" }` | a remark on a participant; `over = ["a", "b"]` reaches from the leftmost to the rightmost of several |
+| `loop: ...` | steps that repeat; the text says how often or until when |
+| `opt: ...` | steps that may not happen; the text says when they do |
+| `alt: ...`, then `else: ...` | two or more branches, of which one happens; each text says when. An `else` lines up with its `alt`, and there can be several |
+| `note over id: ...` | a remark on a participant; `note over a, b` reaches from the leftmost to the rightmost of several |
 
-A `loop`, an `opt`, each branch of an `alt` and a `note` take a `tone`. This note is a sheet
-of its own at one point in time; the `note` of a node is text in its box. A frame or a branch with no
-messages is an error. Messages can also be written as `[[edge]]`s, which come after everything
-in `edges`; frames and notes cannot.
+Each of them takes a tone. This note is a sheet of its own at one point in time; the `note`
+under a node is text in its box. A frame ends where the indentation does, and one with no
+messages is an error.
 
 - Each message has a row of its own. Its label sits above its arrow, between the two
   lifelines, which move apart until it fits.
@@ -391,7 +451,7 @@ An SVG's styles apply to that SVG alone, so several can be pasted into one page.
 In `auto`, nodes, notes, a sequence's frames and the labels on edges are filled with the
 theme's background, so their text reads on a page of any colour. Lines, a `compare`'s titles
 and the names along a `line` stand on the page itself: where it may not match the viewer's
-scheme, set `background = true`.
+scheme, set `background: true`.
 
 ## How it works, and its limits
 
@@ -423,7 +483,7 @@ scheme, set `background = true`.
 ```sh
 cargo test --workspace         # unit tests, the examples, the CLI
 cargo clippy --workspace --all-targets   # keep it at zero warnings
-cargo run -- build examples/*.toml   # after a change to how anything is drawn
+cargo run -- build examples/*.diagram   # after a change to how anything is drawn
 ```
 
 `site/index.html` is the project page: plain HTML that shows the committed example SVGs, opened

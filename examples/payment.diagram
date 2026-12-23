@@ -1,0 +1,23 @@
+# Frames and a note: steps that repeat, and inside them two ways it can end.
+sequence
+title: A payment is approved in the bank's app; the shop polls until it is settled or declined.
+
+shop: Shop
+pay [accent]: Payments
+bank [muted]: Bank
+  tag: external
+
+shop -> pay: create payment
+pay ..> shop: pending, redirect URL
+shop -> bank: open the bank's app
+note over bank: The customer approves
+  or declines there
+loop: every 2 s, for up to 5 min
+  shop -> pay: status?
+  pay -> bank: status?
+  bank ..> pay: state
+  alt [good]: approved
+    pay ..> shop [good]: settled
+    shop -> shop: ship the order
+  else [bad]: declined
+    pay ..> shop [bad]: declined, with a reason

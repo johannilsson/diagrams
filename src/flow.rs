@@ -2288,7 +2288,7 @@ mod tests {
         assert!(!g.intersects(at(&l, "b")), "{g:?} covers b at {:?}", at(&l, "b"));
     }
 
-    const COMPONENTS: &str = include_str!("../examples/components.toml");
+    const COMPONENTS: &str = include_str!("../examples/components.diagram");
 
     /// The components example, laid out both ways: groups across shared layers,
     /// long edges, labels between groups.
@@ -2296,7 +2296,7 @@ mod tests {
         ["right", "down"]
             .iter()
             .map(|d| {
-                let src = COMPONENTS.replacen("kind = \"flow\"", &format!("kind = \"flow\"\ndirection = \"{d}\""), 1);
+                let src = COMPONENTS.replacen("\nflow\n", &format!("\nflow\ndirection: {d}\n"), 1);
                 let g = parse(&src).unwrap().into_graph();
                 (layout(&g), g)
             })
@@ -3516,11 +3516,7 @@ mod tests {
         // leaving room only for the labels between them.
         for routing in ["curved", "orthogonal"] {
             for direction in ["right", "down"] {
-                let src = COMPONENTS.replacen(
-                    "kind = \"flow\"\n",
-                    &format!("kind = \"flow\"\nrouting = \"{routing}\"\ndirection = \"{direction}\"\n"),
-                    1,
-                );
+                let src = COMPONENTS.replacen("\nflow\n", &format!("\nflow\nrouting: {routing}\ndirection: {direction}\n"), 1);
                 let g = parse(&src).unwrap().into_graph();
                 let l = layout(&g);
                 let down = direction == "down";

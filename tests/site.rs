@@ -53,8 +53,8 @@ fn every_picture_is_a_committed_example_with_its_title_as_alt() {
     for (src, rest) in images {
         let svg = Path::new("site").join(&src);
         assert!(svg.exists(), "{src} does not exist");
-        let toml = std::fs::read_to_string(svg.with_extension("toml")).unwrap_or_else(|e| panic!("{src}: no source beside it: {e}"));
-        let title = diagrams::parse(&toml).unwrap().title().to_string();
+        let source = std::fs::read_to_string(svg.with_extension("diagram")).unwrap_or_else(|e| panic!("{src}: no source beside it: {e}"));
+        let title = diagrams::parse(&source).unwrap().title().to_string();
         let tag = &rest[..rest.find('>').unwrap()];
         let alt = tag.split("alt=\"").nth(1).and_then(|a| a.split('"').next()).unwrap_or_else(|| panic!("{src} has no alt"));
         assert_eq!(unescape(alt), title, "{src}: the alt text should be the diagram's title");
@@ -79,7 +79,7 @@ fn keys_of(src: &str) -> Vec<String> {
 }
 
 #[test]
-fn the_docs_name_every_key_the_format_takes() {
+fn the_docs_name_every_key_toml_takes() {
     let docs = read("site/docs.html");
     // Every part of every kind: its error for an unknown key lists the keys it takes.
     let base = "kind = \"flow\"\ntitle = \"t\"\n";
@@ -105,6 +105,48 @@ fn the_docs_name_every_key_the_format_takes() {
         let named = [format!("<code>{k}</code>"), format!("<code>[{k}]</code>"), format!("<code>[[{k}]]</code>")];
         assert!(named.iter().any(|n| docs.contains(n)), "the docs do not mention `{k}`");
     }
+}
+
+/// Both ways: each word the docs list as no id is refused as one, and none is left out.
+#[test]
+fn the_docs_list_the_words_that_are_no_ids() {
+    let docs = read("site/docs.html");
+    let section = docs.split("<h2 id=\"ids\">").nth(1).and_then(|s| s.split("<h2").next()).expect("a section on ids");
+    let listed = section.split("as its id:").nth(1).and_then(|s| s.split(", and in a").next()).expect("the list");
+    let listed: Vec<&str> = listed.split("<code>").skip(1).map(|w| w.split('<').next().unwrap()).collect();
+    let is_id = |kind: &str, word: &str| {
+        diagrams::parse(&format!("{kind}\ntitle: t\n{word}\n{word} -> {word}\n")).map_err(|e| e.message().to_string())
+    };
+    for word in [
+        "title",
+        "theme",
+        "background",
+        "direction",
+        "routing",
+        "tone",
+        "panel",
+        "footer",
+        "group",
+        "label",
+        "tag",
+        "note",
+        "loop",
+        "opt",
+        "alt",
+        "else",
+    ] {
+        assert!(listed.contains(&word), "the docs do not list `{word}`");
+    }
+    for word in listed {
+        let said = is_id("sequence", word).expect_err(word);
+        assert!(
+            said.starts_with(&format!("`{word}`")) || said.starts_with("a group is") || said.starts_with("a second"),
+            "`{word}`: {said}"
+        );
+    }
+    is_id("sequence", "end").expect_err("`end` closes nothing in a sequence");
+    is_id("sequence", "ends").expect("a word that only starts as one of them is an id");
+    diagrams::parse("flow\ntitle: t\nend\n").expect("`end` is an id in a flow");
 }
 
 #[test]
@@ -137,7 +179,7 @@ fn the_editor_offers_every_example() {
     let mut examples = std::fs::read_dir("examples")
         .unwrap()
         .map(|e| e.unwrap().file_name().into_string().unwrap())
-        .filter(|name| Path::new(name).extension().is_some_and(|e| e == "toml"))
+        .filter(|name| Path::new(name).extension().is_some_and(|e| e == "diagram"))
         .map(|name| format!("../examples/{name}"))
         .collect::<Vec<_>>();
     examples.sort();
@@ -156,4 +198,20 @@ fn the_editor_script_finds_every_element_it_asks_for() {
         seen += 1;
     }
     assert!(seen >= 9, "only {seen} elements found in the script");
+}
+
+/// Each block in the README that is a whole source, text or TOML.
+#[test]
+fn every_source_in_the_readme_renders() {
+    let readme = read("README.md");
+    let blocks = readme.split("```").skip(1).step_by(2);
+    let sources: Vec<&str> = blocks
+        .filter_map(|b| b.split_once('\n'))
+        .filter(|(language, body)| (language.is_empty() || *language == "toml") && !body.contains("# ..."))
+        .map(|(_, body)| body)
+        .collect();
+    assert!(sources.len() >= 4, "only {} sources", sources.len());
+    for s in sources {
+        diagrams::render(s).unwrap_or_else(|e| panic!("a source in the README does not render: {e}\n{s}"));
+    }
 }

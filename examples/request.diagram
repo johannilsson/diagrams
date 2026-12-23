@@ -1,0 +1,14 @@
+# A request through a cache, with the retry that loops back.
+flow
+title: A request goes through the cache to the database; a miss fills the cache, and a timeout retries.
+
+client: Client
+cache [accent]: Cache
+  note: 30 s TTL
+db: Database
+queue [warn]: Retry queue
+
+client -> cache: GET
+cache -> db [accent]: miss
+db ..> queue [warn]: timeout
+queue ..> cache [warn]: retry

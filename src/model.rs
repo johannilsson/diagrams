@@ -1,4 +1,4 @@
-//! A diagram as the layouts read it. `source` reads and checks the TOML and
+//! A diagram as the layouts read it. `source` reads and checks a source and
 //! builds these, so every id an edge or a node names is one that exists, and
 //! nothing a kind does not draw is set.
 

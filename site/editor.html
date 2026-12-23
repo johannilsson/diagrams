@@ -6,7 +6,7 @@
 <!-- A shared link brings someone else's source: nothing drawn from it may run or load anything. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>diagrams editor</title>
-<meta name="description" content="Write a diagram's TOML and see its SVG as you type. It runs in the browser; the source stays there.">
+<meta name="description" content="Write a diagram and see its SVG as you type. It runs in the browser; the source stays there.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -21,26 +21,26 @@
     <div class="bar">
       <select id="examples" aria-label="Load an example">
         <option value="" selected>Examples…</option>
-        <option value="../examples/terminal.toml">Flow: terminal</option>
-        <option value="../examples/request.toml">Flow: request</option>
-        <option value="../examples/decision.toml">Flow: decision</option>
-        <option value="../examples/components.toml">Flow: components</option>
-        <option value="../examples/components-orthogonal.toml">Flow: components, orthogonal</option>
-        <option value="../examples/classes.toml">Flow: classes</option>
-        <option value="../examples/notes.toml">Flow: upload, with notes</option>
-        <option value="../examples/before-after.toml">Compare: before and after</option>
-        <option value="../examples/deploy.toml">Line: deploy</option>
-        <option value="../examples/layers.toml">Stack: layers</option>
-        <option value="../examples/order.toml">Sequence: order</option>
-        <option value="../examples/payment.toml">Sequence: payment, with frames</option>
+        <option value="../examples/terminal.diagram">Flow: terminal</option>
+        <option value="../examples/request.diagram">Flow: request</option>
+        <option value="../examples/decision.diagram">Flow: decision</option>
+        <option value="../examples/components.diagram">Flow: components</option>
+        <option value="../examples/components-orthogonal.diagram">Flow: components, orthogonal</option>
+        <option value="../examples/classes.diagram">Flow: classes</option>
+        <option value="../examples/notes.diagram">Flow: upload, with notes</option>
+        <option value="../examples/before-after.diagram">Compare: before and after</option>
+        <option value="../examples/deploy.diagram">Line: deploy</option>
+        <option value="../examples/layers.diagram">Stack: layers</option>
+        <option value="../examples/order.diagram">Sequence: order</option>
+        <option value="../examples/payment.diagram">Sequence: payment, with frames</option>
       </select>
       <button type="button" id="copy-link">Copy link</button>
-      <button type="button" id="copy-toml">Copy TOML</button>
-      <button type="button" id="save-toml">Download TOML</button>
+      <button type="button" id="copy-source">Copy source</button>
+      <button type="button" id="save-source">Download source</button>
     </div>
     <div class="code">
       <pre id="paint" aria-hidden="true"></pre>
-      <textarea id="source" aria-label="TOML source" aria-describedby="problem" rows="1" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+      <textarea id="source" aria-label="Source" aria-describedby="problem" rows="1" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
     </div>
   </section>
   <section aria-label="Picture">

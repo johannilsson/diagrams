@@ -3,11 +3,11 @@ name = "diagrams"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
-description = "Diagrams as data: a small TOML file in, one self-contained SVG out. Flows, component diagrams, sequences, timelines and stacks, laid out the way you'd draw them."
+description = "Diagrams as data: a small text file in, one self-contained SVG out. Flows, component diagrams, sequences, timelines and stacks, laid out the way you'd draw them."
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/johannilsson/diagrams"
 readme = "README.md"
-keywords = ["diagram", "svg", "toml", "flowchart", "c4"]
+keywords = ["diagram", "svg", "text", "flowchart", "c4"]
 categories = ["command-line-utilities", "visualization"]
 # Only for working on this repository: the project page and its test, CI, the
 # pinned toolchain (which would make `cargo install` fetch it), notes for Claude.

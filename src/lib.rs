@@ -1,22 +1,26 @@
-//! Diagrams as data: a small TOML file in, one self-contained SVG out.
+//! Diagrams as data: a small text file in, one self-contained SVG out.
 //!
 //! The format is in README.md. [`parse`] reads and checks a source into a
 //! [`Diagram`], which is the only way to make one, so a `Diagram` always draws;
 //! [`render`] does both.
 //!
 //! ```
-//! let svg = diagrams::render("kind = \"stack\"\ntitle = \"One layer.\"\n[nodes]\napp = \"App\"\n")?;
+//! let svg = diagrams::render("stack\ntitle: One layer.\napp: App\n")?;
 //! assert!(svg.starts_with("<svg"));
 //! # Ok::<(), diagrams::Error>(())
 //! ```
 
+mod check;
 mod compare;
+mod edge;
 mod error;
 mod flow;
 mod geom;
 mod line;
 mod model;
 mod node;
+mod read_text;
+mod read_toml;
 mod render;
 mod sequence;
 mod sheet;
@@ -28,7 +32,7 @@ pub use error::{Error, InFile, Location};
 pub use model::{Diagram, Kind};
 pub use source::parse;
 
-/// The SVG for a diagram's TOML source.
+/// The SVG for a diagram's source, text or TOML.
 ///
 /// # Errors
 ///
