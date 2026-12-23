@@ -50,9 +50,10 @@ go more than one way, and notes.
 ## Why it exists
 
 I used to draw my diagrams by hand. Then I moved to Mermaid, and later to PlantUML, because I
-liked how it spreads things out and its more compact style. This is the next step: pictures
-that follow the reader's light or dark theme, and many other small things that make drawing a
-diagram easy, fast and fun.
+liked how it spreads things out and its more compact style. Today I use both, and sometimes
+have an agent write the SVG directly. This explores what could come next: pictures that follow
+the reader's light or dark theme, and many other small things that make drawing a diagram
+easy, fast and fun.
 
 Mermaid, PlantUML and Graphviz still do far more than this does. The experiment asks a
 narrower question: how good can the picture and its source be, if
