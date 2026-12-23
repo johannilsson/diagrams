@@ -18,6 +18,8 @@
   arrows; <code>diagrams</code> lays them out and writes one self-contained SVG. Commit it next to its source,
   and GitHub, a docs site or a page shows it as an image.</p>
   <p><a href="editor.html">Try it in the editor</a>, which draws as you type.</p>
+  <p><strong>This is an experiment.</strong> The format and the pictures can still change between versions.
+  <a href="#why">Why it exists</a> says what is being tried.</p>
 </header>
 
 <div class="pair">
@@ -49,6 +51,23 @@ term -&gt; blocks: Anything else</pre>
   <div><h3>Laid out the way you'd draw it</h3><p>Nodes in line, straight runs, no needless bends. Labels never sit on a box or on each other.</p></div>
   <div><h3>Checked in CI</h3><p>The same source always gives the same bytes, so <code>diagrams check</code> fails when a committed SVG is out of date.</p></div>
 </div>
+
+<h2 id="why">Why it exists</h2>
+<p>Mermaid, PlantUML and Graphviz already turn text into diagrams, and they do far more than this does. This
+project asks a narrower question: how good can the picture and its source be, if the tool draws only a few
+kinds of diagram and takes no styling?</p>
+<ul>
+  <li><strong>A layout per kind.</strong> A comparison, a timeline and a sequence are different pictures, so
+  each is laid out for what it shows.</li>
+  <li><strong>Meaning instead of styling.</strong> You write that something is <code>good</code>,
+  <code>bad</code> or <code>muted</code>, not which colour it has.</li>
+  <li><strong>A source worth reading.</strong> It is short plain text, so a change to a diagram can be reviewed
+  like a change to code.</li>
+  <li><strong>Mistakes that show.</strong> A misspelt name is an error with its line and column, not an extra
+  box in the picture. That helps a person, and an AI that writes the source.</li>
+  <li><strong>A file that lasts.</strong> One SVG that needs no script, font or service to be shown.</li>
+</ul>
+<p>For something settled, or a kind of diagram that is not here, use one of the others.</p>
 
 <h2>Five kinds</h2>
 <p>Each kind has a layout of its own, rather than one general engine.</p>

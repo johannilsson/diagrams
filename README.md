@@ -5,6 +5,11 @@ Diagrams as data. A small text file describes the boxes, groups and labelled arr
 nothing to load where the picture is shown: commit the SVG next to its source, and GitHub,
 a docs site or a page shows it as an image.
 
+> **This is an experiment.** It explores what a small diagram tool could be, and the format
+> and the pictures can still change between versions. For something settled, use
+> [Mermaid](https://mermaid.js.org) or [PlantUML](https://plantuml.com). [Why it exists](#why-it-exists)
+> says what is being tried.
+
 ![Before and after: who calls the payment SDK](examples/before-after.svg)
 
 Five kinds of diagram, each with a layout of its own rather than one general engine:
@@ -41,6 +46,29 @@ A `sequence` shows who says what to whom, in order, frames around what repeats o
 go more than one way, and notes.
 
 ![A payment: the shop polls until it is settled or declined](examples/payment.svg)
+
+## Why it exists
+
+Mermaid, PlantUML and Graphviz already turn text into diagrams, and they do far more than this
+does. This project asks a narrower question: how good can the picture and its source be, if
+the tool draws only a few kinds of diagram and takes no styling?
+
+What it tries out:
+
+- **A layout per kind.** A comparison, a timeline and a sequence are different pictures, so each
+  is laid out for what it shows, with promises that a test checks on random input.
+- **Meaning instead of styling.** You write that something is `good`, `bad` or `muted`, not which
+  colour it has. The diagrams then look alike, in light and dark.
+- **A source worth reading.** It is short plain text without quotes or closing brackets, so a
+  change to a diagram can be reviewed like a change to code.
+- **Mistakes that show.** A misspelt name is an error with its line and column, not an extra box
+  in the picture. That helps a person, and it helps an AI that writes the source and has to
+  correct itself.
+- **A file that lasts.** The result is one SVG that needs no script, font or service to be shown,
+  and the same source gives the same bytes, so CI can tell when a picture is out of date.
+
+What it gives up: the other tools' many diagram types, their fine control, and GitHub drawing
+the source for you, as it does with Mermaid.
 
 ## Use
 
