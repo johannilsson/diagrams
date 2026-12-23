@@ -97,6 +97,35 @@ db -&gt; client [bad]</pre>
 <p>Edges into one node in the same tone and style share one arrowhead. An edge that closes a cycle is
 drawn back. An edge from a node to itself is an error, except in a
 <a href="#sequence"><code>sequence</code></a>.</p>
+<p>In a <code>flow</code> and a <code>compare</code>, an edge can also have a class diagram's arrow, with a
+space on each side of it. The first id is still laid out first, so write the base class or the whole there.
+How many there are at an end goes in single quotes between the arrow and that id, and is drawn beside its
+box.</p>
+<pre data-parse>flow
+title: An order owns its lines, refers to a customer, and is a document that can be printed.
+
+document: Document
+order: Order
+line: Line
+customer: Customer
+printable: Printable
+product: Product
+
+document &lt;|-- order
+order '1' *-- '1..*' line: contains
+order '0..*' o-- '1' customer
+order ..|&gt; printable
+line -- product</pre>
+<table>
+  <tr><th>Arrow</th><th>Draws</th><th>In a class diagram</th></tr>
+  <tr><td><code>a &lt;|-- b</code></td><td>a hollow triangle at <code>a</code></td><td>b extends a</td></tr>
+  <tr><td><code>a ..|&gt; b</code></td><td>dashed, a hollow triangle at <code>b</code></td><td>a implements b</td></tr>
+  <tr><td><code>a *-- b</code></td><td>a filled diamond at <code>a</code></td><td>a owns b</td></tr>
+  <tr><td><code>a o-- b</code></td><td>a hollow diamond at <code>a</code></td><td>a holds b</td></tr>
+  <tr><td><code>a -- b</code>, <code>a .. b</code></td><td>only the line, solid or dashed</td><td>a goes with b</td></tr>
+</table>
+<p>Edges out of one node share a triangle or a diamond, as edges into one share an arrowhead, unless there
+is text at that end.</p>
 
 <h2 id="notes">Notes</h2>
 <p>In a <code>flow</code> or a <code>compare</code>, <code>note on id</code> is a remark on a sheet of its own,
@@ -237,7 +266,7 @@ opt: the user asked for it
 <p>Each of them takes a tone. A frame ends where the indentation does.</p>
 
 <h2 id="ids">Ids</h2>
-<p>An id is one word of letters, digits, <code>-</code>, <code>_</code> and <code>.</code>. These words mean
+<p>An id is one word of letters, digits, <code>-</code>, <code>_</code> and <code>.</code>, without <code>--</code> or <code>..</code>. These words mean
 something of their own, in every kind, so no node can have one as its id:
 <code>title</code>, <code>theme</code>, <code>background</code>, <code>direction</code>, <code>routing</code>,
 <code>tone</code>, <code>panel</code>, <code>footer</code>, <code>group</code>, <code>label</code>,

@@ -4,7 +4,7 @@ Text in, one self-contained SVG out. `README.md` is the format reference; keep i
 step with `src/read_text.rs`.
 
 ## Layout
-`src/source.rs` `parse`, from a source to a checked diagram · `src/read_text.rs` the format: lines, what belongs to what, and what each line is · `src/check.rs` the parts the reader gives, with where each id is, and every check that is not about how it is written · `src/model.rs` the checked diagram the layouts read, plain data; only `source::parse` makes one · `src/render.rs` `Diagram::render`, which hands each kind to its layout · `src/error.rs` `Error`, with the line and column, and `in_file` for the CLI's `file:line:col` · `src/svg.rs` escaping, number
+`src/source.rs` `parse`, from a source to a checked diagram · `src/read_text.rs` the format: lines, what belongs to what, and what each line is · `src/edge.rs` an edge's ids, the arrow between them and the texts at its ends · `src/check.rs` the parts the reader gives, with where each id is, and every check that is not about how it is written · `src/model.rs` the checked diagram the layouts read, plain data; only `source::parse` makes one · `src/render.rs` `Diagram::render`, which hands each kind to its layout · `src/error.rs` `Error`, with the line and column, and `in_file` for the CLI's `file:line:col` · `src/svg.rs` escaping, number
 formatting, text width, the theme and tones · `src/geom.rs` `Rect`, placed `Text` with the
 `Role` that sets its size, weight and class, and the `Picture` trait every layout implements · `src/flow.rs` the layered layout (`flow`, and each `compare` panel) ·
 `src/compare.rs` · `src/line.rs` · `src/stack.rs` · `src/sequence.rs` · `src/node.rs` a node's box, sized and drawn, and `src/sheet.rs` a note's sheet, for `flow` and `sequence` · `src/lib.rs` the public API · `src/main.rs` the CLI · `examples/` the sources, each with its committed SVG · `site/` the project page (`index.html`) and the docs (`docs.html`), sharing `style.css` and `highlight.js`, no build step; `tests/site.rs` holds their sources to the examples, renders every docs snippet and checks the docs name every word. `editor.html` + `editor.mjs` is the live editor, which runs `web/` (the unpublished crate that exports `render` as WebAssembly) through `renderer.mjs`; `site/build.sh` puts the whole site in `_site/`. A new example goes into the editor's list. A new word goes into `src/read_text.rs`, `Scope::reserves`, `highlight.js` and `site/docs.html` too.
@@ -28,7 +28,7 @@ formatting, text width, the theme and tones · `src/geom.rs` `Rect`, placed `Tex
 - Every kind is `layout` from (0, 0), then `draw` moved by an offset: geometry is decided
   in `layout`, and `draw` only writes it.
 - Each kind's geometry promises are checked on random input: `flow` in
-  `random_graphs_keep_every_invariant` (no edge through a node, labels clear, groups hold
+  `random_graphs_keep_every_invariant` (no edge through a node, labels clear, no marker on another, each end's text by its own node, groups hold
   only their own nodes, square arrowheads, no overshoot), and `random_lines_…`,
   `random_stacks_…`, `random_sequences_…`, `random_compares_keep_every_invariant`. A layout
   change keeps them passing; a new promise goes into them.

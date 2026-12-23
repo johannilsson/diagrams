@@ -4,8 +4,8 @@
 
 use crate::error::Error;
 use crate::model::{
-    Aside, Body, Branch, Diagram, Direction, Edge, Face, Frame, Graph, Group, Line, Link, Message, Node, Panel, Remark, Routing, Sequence,
-    Stack, Step, Stop, Theme, Tone,
+    Aside, Body, Branch, Diagram, Direction, Edge, EndLabels, Face, Frame, Graph, Group, Line, Link, Marks, Message, Node, Panel, Remark,
+    Routing, Sequence, Stack, Step, Stop, Theme, Tone,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
@@ -154,6 +154,16 @@ impl Checker<'_> {
         Ok(())
     }
 
+    /// An edge of a kind that draws arrowheads only.
+    fn plain(&self, e: &EdgeAt, kind: &str) -> Result<(), Error> {
+        if e.edge.marks == Marks::default() && e.edge.end_labels == EndLabels::default() {
+            return Ok(());
+        }
+        let (from, to) = (&e.edge.from, &e.edge.to);
+        let why = format!("a `{kind}` draws only `->` and `..>`; the other arrows, and text at an end, are for `flow` and `compare`");
+        Err(self.err(e.from.start..e.to.end, format!("edge {from:?} to {to:?}: {why}")))
+    }
+
     /// Every id is unique, and every reference to one resolves.
     fn check<T>(&self, nodes: &[NodeAt<T>], edges: &[EdgeAt], groups: &[GroupAt]) -> Result<(), Error> {
         if nodes.is_empty() {
@@ -248,6 +258,7 @@ impl Checker<'_> {
 
     fn line(&self, nodes: &[NodeAt<Stop>], edges: Vec<EdgeAt>, end: Option<String>, tone: Tone) -> Result<Line, Error> {
         let stops = self.stops(nodes, &edges, tone)?;
+        edges.iter().try_for_each(|e| self.plain(e, "line"))?;
         // If the check in `stops` ever changes, this panics rather than drawing a wrong line.
         let index: BTreeMap<&str, usize> = nodes.iter().enumerate().map(|(i, n)| (n.id.as_str(), i)).collect();
         let at = |id: &str| *index.get(id).expect("`stops` checked that every end names a stop");
@@ -300,8 +311,9 @@ impl Checker<'_> {
     }
 
     fn message(&self, e: EdgeAt, places: &Places) -> Result<Message, Error> {
+        self.plain(&e, "sequence")?;
         self.ends(&e, |id| places.contains_key(id))?;
-        let Edge { from, to, label, tone, style } = e.edge;
+        let Edge { from, to, label, tone, style, .. } = e.edge;
         Ok(Message { from: places[from.as_str()], to: places[to.as_str()], label, tone, style })
     }
 

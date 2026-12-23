@@ -3,7 +3,7 @@
 //! labels, so it never crosses a note.
 
 use crate::geom::{Anchor, Picture, Role, Text};
-use crate::model::{self, LineStyle, Tone};
+use crate::model::{self, LineStyle, Marks, Tone};
 use crate::svg::{self, LABEL, NOTE, Svg};
 
 const R: f64 = 13.0;
@@ -217,7 +217,7 @@ impl Picture for Laid {
         for arc in &l.arcs {
             let p = arc.curve.map(|(x, y)| (svg::n(x + dx), svg::n(y + dy)));
             let path = format!("M{} {} C{} {} {} {} {} {}", p[0].0, p[0].1, p[1].0, p[1].1, p[2].0, p[2].1, p[3].0, p[3].1);
-            s.arrow(&path, arc.tone, arc.style, true);
+            s.arrow(&path, arc.tone, arc.style, Marks::default());
         }
         // Over every arc: an arc whose span crosses a labelled one's must rise
         // through its middle, and the label's box hides it there.

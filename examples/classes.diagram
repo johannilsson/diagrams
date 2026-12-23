@@ -1,0 +1,19 @@
+# A class diagram, with a class diagram's arrows: <|-- extends, *-- owns,
+# o-- holds, ..|> implements. The arrow says what is drawn at each end, and
+# text in quotes stands beside the box on its side: an order has one line or
+# more. The boxes are still laid out from the first id to the second.
+flow
+title: An order is a document that can be printed; it owns its lines, each for a product, and refers to a customer.
+
+document: Document
+order: Order
+line: Line
+customer: Customer
+printable: Printable
+product: Product
+
+document <|-- order
+order '1' *-- '1..*' line: contains
+order '0..*' o-- '1' customer: placed by
+order ..|> printable
+line '0..*' -- '1' product

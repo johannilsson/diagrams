@@ -16,7 +16,7 @@ Five kinds of diagram, each with a layout of its own rather than one general eng
 
 | Kind | Draws | Example |
 |---|---|---|
-| `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [request](examples/request.diagram), [components](examples/components.diagram), [orthogonal](examples/components-orthogonal.diagram), [decision](examples/decision.diagram), [terminal](examples/terminal.diagram), [notes](examples/notes.diagram) |
+| `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [request](examples/request.diagram), [components](examples/components.diagram), [orthogonal](examples/components-orthogonal.diagram), [decision](examples/decision.diagram), [terminal](examples/terminal.diagram), [notes](examples/notes.diagram), [classes](examples/classes.diagram) |
 | `compare` | two or more flows side by side, each under a title, a line under each | [before-after](examples/before-after.diagram) |
 | `line` | stops on one track in order, notes under them, arcs between them | [deploy](examples/deploy.diagram) |
 | `stack` | layers from top to bottom | [layers](examples/layers.diagram) |
@@ -37,6 +37,12 @@ Nodes take a `shape`, so a flowchart reads as one: a pill to start and end, a di
 for a decision, a cylinder for a store.
 
 ![A flowchart: request, cache check, database](examples/decision.svg)
+
+Edges take a marker at each end, so a class diagram reads as one: a triangle for what
+is extended or implemented, a filled diamond for the owner, written with the arrows
+Mermaid uses (`<|--`, `*--`, `..|>`).
+
+![A class diagram: an order, its lines, its customer and what it extends and implements](examples/classes.svg)
 
 A note is a remark on a sheet of its own, beside the node it is on.
 
@@ -150,10 +156,11 @@ note on cache [warn]: Misses are about 2 %
 | `tag: ...`, under a node | `flow`, `compare` and `sequence`: what it is, in small capitals under the label |
 | `note: ...`, under a node | smaller, muted text under that |
 | `group id [tone]: Label` | `flow` and `compare`: a boundary around the nodes indented under it |
-| `a -> b [tone]: text` | an edge; `a ..> b` is dashed |
+| `a -> b [tone]: text` | an edge; `a ..> b` is dashed. A `flow` and a `compare` also take a class diagram's arrows; see [Markers](#markers) |
 | `note on id [tone]: ...` | `flow` and `compare`: a remark on a sheet beside a node. A node takes one |
 
-An id is one word of letters, digits, `-`, `_` and `.`. It cannot be a word that means
+An id is one word of letters, digits, `-`, `_` and `.`, without `--` or `..`, which are the
+lines of arrows. It cannot be a word that means
 something of its own, in any kind: `title`, `theme`, `background`, `direction`, `routing`,
 `tone`, `panel`, `footer`, `group`, `label`, `tag`, `note`, `loop`, `opt`, `alt`, `else`; and
 in a `line` or a `sequence` also `end`.
@@ -191,6 +198,9 @@ and drawn back. Within a layer, nodes are ordered to keep edges short.
 - Nodes packed against each other in a layer move as one block, so a fan of edges
   balances about the node it leaves: the middle branch of three runs straight across,
   and the node sits over it, whatever the widths of the boxes and labels beside it.
+- The placement always comes to rest. Where boxes and labels packed together would push
+  each other along for good, it goes back to the shortest placement it passed and slides
+  things only where that shortens the edges, so the picture is not stretched.
 - Arrows leave and meet boxes square, and curves never overshoot the points they pass.
   Routed curved, a gap is widened until no curve across it runs steeper than about 50°,
   so edges that meet at one arrowhead, or fan out of one box, spread out gently.
@@ -217,7 +227,59 @@ and drawn back. Within a layer, nodes are ordered to keep edges short.
   so no line meets an outline nearly along it.
 
 These hold for every graph, not only the examples: a test lays out hundreds of random
-graphs, each with both routings, with and without shapes and notes, and checks each of them.
+graphs, each with both routings, with and without shapes, notes and markers, and checks each of them.
+
+### Markers
+
+An edge in a `flow` or a `compare` can end in more than an arrowhead, as in a class diagram:
+
+```
+flow
+title: An order owns its lines, refers to a customer, and can be printed.
+
+order: Order
+line: Line
+customer: Customer
+printable: Printable
+
+order '1' *-- '1..*' line: contains
+order o-- customer
+order ..|> printable
+```
+
+The arrow says what is drawn at both ends: a marker for the first id, the line, and a marker
+for the second. `--` (or `-`) is solid and `..` dashed; at the second id `>` is an arrow, `|>` a
+triangle, `o` a diamond and `*` a filled one, and at the first their mirror images, `<`, `<|`,
+`o` and `*`. These arrows have a space on each side; only `->` and `..>` go without.
+
+| Arrow | First end, line, second end | In a class diagram |
+|---|---|---|
+| `a -> b` | none, solid, arrow | a uses b |
+| `a ..> b` | none, dashed, arrow | a depends on b |
+| `a <\|-- b` | triangle, solid, none | b extends a |
+| `a ..\|> b` | none, dashed, triangle | a implements b |
+| `a *-- b` | filled diamond, solid, none | a owns b (composition) |
+| `a o-- b` | diamond, solid, none | a holds b (aggregation) |
+| `a -- b`, `a .. b` | none, solid or dashed, none | a is associated with b |
+
+The edge is still laid out from the first id to the second, whatever its ends show, so write
+the base class or the whole first and it comes first. `-->` is an error: other formats draw it
+solid in one kind of diagram and dashed in another.
+
+Text in single (or double) quotes between the arrow and an id stands beside that id's box: in a
+class diagram, how many of it there are. It is the only text in quotes; what is after the `:`
+stays in the middle, for the relationship's name.
+
+Such a text sits just past the marker, above a line that runs right and to the right of
+one that runs down, clear of every box, line and other text. The ends on that side of
+the box spread out for it, and the box grows where they need more than it has.
+
+Edges that show the same marker at the same end, on one side of a node, share it when
+their tone and style are the same too: a base class has one triangle for all that extend
+it. Ends with no marker, or with a text, never share. Where the markers differ, the box
+grows until none of them touch. An end with no marker meets the outline. A marked tail
+has as long a straight run after it as an arrowhead has before it, so a diamond sits
+square on its box.
 
 ### `compare`
 
