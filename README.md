@@ -134,8 +134,8 @@ note on cache [warn]: Misses are about 2 %
   several lines when the next one is indented under it. The exceptions are the lines that hold
   other lines: a node, a `group`, a `panel`, and the frames of a `sequence`. For several lines
   of text there, put a `label: ...` under it.
-- **Blank lines** mean nothing. A line that starts with `#` is a comment, also in the middle
-  of a text.
+- **Blank lines** mean nothing. A `#` with a space after it starts a comment, on a line of
+  its own, also in the middle of a text; `#1 slow` is text.
 - **Order**: nodes are drawn in the order they are written, where the edges leave a choice.
   Settings, nodes and edges can otherwise come in any order.
 

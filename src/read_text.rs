@@ -131,6 +131,14 @@ enum Shows {
     Stop,
 }
 
+/// Whether a line is a comment: a `#` with a space after it, or alone. Without the
+/// space it can be the start of a line of text, such as `#1 slow`.
+fn is_comment(line: &str) -> bool {
+    line.strip_prefix('#').is_some_and(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace))
+}
+
+const HASH: &str = "a comment has a space after its `#`: `# like this`";
+
 /// Whether `s` can be a node's or a group's id. It starts and ends with a letter or
 /// a digit, so that another format's `a --> b` is not an edge from `a-`.
 fn is_id(s: &str) -> bool {
@@ -169,7 +177,7 @@ impl<'a> Reader<'a> {
         let mut at = 0;
         for raw in self.src.split_inclusive('\n') {
             let (text, span) = trimmed(raw, at);
-            if !text.is_empty() && !text.starts_with('#') {
+            if !text.is_empty() && !is_comment(text) {
                 let before = &raw[..span.start - at];
                 if let Some(i) = before.find(|c| c != ' ') {
                     return Err(self.err(&(at + i..span.start), "indent with spaces: nothing else says how far in a line is"));
@@ -204,7 +212,8 @@ impl<'a> Reader<'a> {
     }
 
     fn kind(&self, first: &Item) -> Result<Kind, Error> {
-        let kind = word(first.text).map_err(|_| self.err(&first.span, KINDS))?;
+        let why = if first.text.starts_with('#') { HASH } else { KINDS };
+        let kind = word(first.text).map_err(|_| self.err(&first.span, why))?;
         match first.under.first() {
             Some(under) => Err(self.err(&under.span, "nothing belongs to the kind: start this line at the left edge")),
             None => Ok(kind),
@@ -213,6 +222,9 @@ impl<'a> Reader<'a> {
 
     fn head(&self, item: &Item<'a>) -> Result<Head<'a>, Error> {
         let (line, at) = (item.text, item.span.start);
+        if line.starts_with('#') {
+            return Err(self.err(&item.span, HASH));
+        }
         let end = line.find([':', '[']).unwrap_or(line.len());
         let (what, span) = trimmed(&line[..end], at);
         if what.is_empty() {
@@ -708,7 +720,7 @@ group g [accent]: The group
     tag: store
     note: one
       two
-  #A comment between nodes.
+  # A comment between nodes.
   c-1.x_y
 d [warn]
   label: first
@@ -785,6 +797,8 @@ note on b [warn]: slow
             ("a: A", "a []: A", (6, 3), "is not a tone"),
             ("a: A", "a [good: A", (6, 3), "has no `]`"),
             ("a: A", "a [good] A", (6, 10), "after the `]` comes `: text`"),
+            ("a: A", "a: A\n#b: B", (7, 1), "a comment has a space after its `#`"),
+            ("# A comment.", "#A comment.", (1, 1), "a comment has a space after its `#`"),
             ("a: A", "a: A\n: x", (7, 1), "a line starts with what it is about"),
             ("a: A", "a: A\nnote: x", (7, 1), "`note on id: ...`"),
             ("a: A", "a: A\ntag: x", (7, 1), "indent it under the node"),
@@ -833,6 +847,12 @@ note on b [warn]: slow
         let d = parse("flow\ntitle:\n  A title\na:\n  note:\n    one\n    two\n").unwrap();
         assert_eq!((d.title(), d.graph().nodes[0].face.label.as_str()), ("A title", "a"));
         assert_eq!(d.graph().nodes[0].face.note.as_deref(), Some("one\ntwo"));
+    }
+
+    #[test]
+    fn a_line_of_text_may_start_with_a_hash() {
+        let d = parse("#\nflow\ntitle: t\na\n  note: Ranked\n    #1 slow\n    # A comment.\n    #\n    #2 costly\n").unwrap();
+        assert_eq!(d.graph().nodes[0].face.note.as_deref(), Some("Ranked\n#1 slow\n#2 costly"));
     }
 
     #[test]
