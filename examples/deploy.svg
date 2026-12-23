@@ -53,7 +53,7 @@
 }
 </style>
 <defs>
-<marker id="diagrams-auto-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-bad" d="M0 0L10 5L0 10z"/></marker>
+<marker id="diagrams-auto-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-bad" d="M0 0L10 5L0 10z"/></marker>
 </defs>
 <text class="title" x="486.9" y="116.6" font-size="13" text-anchor="start">live</text>
 <path class="track t-accent" d="M20 114 L473.9 114"/>

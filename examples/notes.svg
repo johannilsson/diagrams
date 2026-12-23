@@ -53,9 +53,9 @@
 }
 </style>
 <defs>
-<marker id="diagrams-auto-plain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-plain" d="M0 0L10 5L0 10z"/></marker>
-<marker id="diagrams-auto-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-accent" d="M0 0L10 5L0 10z"/></marker>
-<marker id="diagrams-auto-good" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-good" d="M0 0L10 5L0 10z"/></marker>
+<marker id="diagrams-auto-plain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-plain" d="M0 0L10 5L0 10z"/></marker>
+<marker id="diagrams-auto-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-accent" d="M0 0L10 5L0 10z"/></marker>
+<marker id="diagrams-auto-good" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-good" d="M0 0L10 5L0 10z"/></marker>
 </defs>
 <rect class="grp t-plain" x="202.7" y="16" width="430.3" height="204" rx="10"/>
 <path class="edge t-plain" d="M105.5 75.5 C108.8 75.5 112.1 75.5 115.5 75.5 C130.3 75.5 145.2 75.5 160.1 75.5 C178.3 75.5 196.5 75.5 214.7 75.5 C223.2 75.5 231.7 75.5 240.2 75.5" marker-end="url(#diagrams-auto-plain)"/>

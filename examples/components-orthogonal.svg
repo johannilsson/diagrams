@@ -53,8 +53,8 @@
 }
 </style>
 <defs>
-<marker id="diagrams-auto-plain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-plain" d="M0 0L10 5L0 10z"/></marker>
-<marker id="diagrams-auto-good" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-good" d="M0 0L10 5L0 10z"/></marker>
+<marker id="diagrams-auto-plain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-plain" d="M0 0L10 5L0 10z"/></marker>
+<marker id="diagrams-auto-good" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-good" d="M0 0L10 5L0 10z"/></marker>
 </defs>
 <rect class="grp t-plain" x="246.1" y="77" width="1004.2" height="187.5" rx="10"/>
 <rect class="grp t-accent" x="521.4" y="308.5" width="433.7" height="129" rx="10"/>

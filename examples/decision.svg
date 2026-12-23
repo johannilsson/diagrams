@@ -53,9 +53,9 @@
 }
 </style>
 <defs>
-<marker id="diagrams-auto-plain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-plain" d="M0 0L10 5L0 10z"/></marker>
-<marker id="diagrams-auto-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-accent" d="M0 0L10 5L0 10z"/></marker>
-<marker id="diagrams-auto-good" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-good" d="M0 0L10 5L0 10z"/></marker>
+<marker id="diagrams-auto-plain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-plain" d="M0 0L10 5L0 10z"/></marker>
+<marker id="diagrams-auto-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-accent" d="M0 0L10 5L0 10z"/></marker>
+<marker id="diagrams-auto-good" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-good" d="M0 0L10 5L0 10z"/></marker>
 </defs>
 <path class="edge t-plain" d="M97.3 49 C97.3 49 97.3 81 97.3 81 C97.3 81 97.3 111 97.3 111" marker-end="url(#diagrams-auto-plain)"/>
 <path class="edge t-good" d="M65.5 158.1 C65.5 158.1 65.5 169 65.5 169 C65.5 169 65.5 201 65.5 201 C65.5 201 65.5 217 65.5 217 C65.5 217 65.5 249 65.5 249 C65.5 249 65.5 317.8 65.5 317.8 C65.5 317.8 65.5 349.8 65.5 349.8 C65.5 349.8 65.5 365.8 65.5 365.8 C65.5 365.8 65.5 397.8 65.5 397.8 C65.5 397.8 65.5 430.8 65.5 430.8 C65.5 430.8 65.5 440.8 65.5 440.8 C65.5 444.1 68.2 446.8 71.5 446.8 C71.5 446.8 79.3 446.8 79.3 446.8 C82.6 446.8 85.3 449.5 85.3 452.8 C85.3 452.8 85.3 462.8 85.3 462.8 C85.3 462.8 85.3 492.8 85.3 492.8" marker-end="url(#diagrams-auto-good)"/>

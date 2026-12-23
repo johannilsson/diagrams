@@ -53,9 +53,9 @@
 }
 </style>
 <defs>
-<marker id="diagrams-auto-plain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-plain" d="M0 0L10 5L0 10z"/></marker>
-<marker id="diagrams-auto-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-accent" d="M0 0L10 5L0 10z"/></marker>
-<marker id="diagrams-auto-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-warn" d="M0 0L10 5L0 10z"/></marker>
+<marker id="diagrams-auto-plain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-plain" d="M0 0L10 5L0 10z"/></marker>
+<marker id="diagrams-auto-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-accent" d="M0 0L10 5L0 10z"/></marker>
+<marker id="diagrams-auto-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-warn" d="M0 0L10 5L0 10z"/></marker>
 </defs>
 <path class="edge t-plain" d="M82.9 49.7 C86.3 49.7 89.6 49.7 92.9 49.7 C105.7 49.7 118.4 49.7 131.2 49.7 C143.3 49.7 155.3 49.7 167.4 49.7 C170.8 49.7 174.1 49.7 177.4 49.7" marker-end="url(#diagrams-auto-plain)"/>
 <path class="edge t-accent" d="M259.7 30.4 C263.1 30.4 266.4 30.4 269.7 30.4 C283.1 30.4 296.4 34.7 309.7 34.7 C322.3 34.7 334.9 32.5 347.6 32.5 C350.9 32.5 354.3 32.5 357.6 32.5" marker-end="url(#diagrams-auto-accent)"/>

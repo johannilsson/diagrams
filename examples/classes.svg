@@ -59,10 +59,10 @@
 }
 </style>
 <defs>
-<marker id="diagrams-auto-tri-plain" viewBox="-1 -1 15 15" refX="10.3" refY="6.5" markerWidth="15" markerHeight="15" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="hollow t-plain" d="M0 0L13 6.5L0 13z"/></marker>
-<marker id="diagrams-auto-tri-s-plain" viewBox="-1 -1 15 15" refX="12.3" refY="6.5" markerWidth="15" markerHeight="15" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="hollow t-plain" d="M0 0L13 6.5L0 13z"/></marker>
-<marker id="diagrams-auto-dia-s-plain" viewBox="-1 -1 17 11" refX="14.3" refY="4.5" markerWidth="17" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="hollow t-plain" d="M0 4.5L7.5 0L15 4.5L7.5 9z"/></marker>
-<marker id="diagrams-auto-fdia-s-plain" viewBox="-1 -1 17 11" refX="15" refY="4.5" markerWidth="17" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="head t-plain" d="M0 4.5L7.5 0L15 4.5L7.5 9z"/></marker>
+<marker id="diagrams-auto-tri-plain" viewBox="-1 -1 15 15" refX="10.3" refY="6.5" markerWidth="15" markerHeight="15" markerUnits="userSpaceOnUse" orient="auto"><path class="hollow t-plain" d="M0 0L13 6.5L0 13z"/></marker>
+<marker id="diagrams-auto-tri-s-plain" viewBox="-1 -1 15 15" refX="0.8" refY="6.5" markerWidth="15" markerHeight="15" markerUnits="userSpaceOnUse" orient="auto"><path class="hollow t-plain" d="M0 0L13 6.5L0 13z" transform="rotate(180 6.5 6.5)"/></marker>
+<marker id="diagrams-auto-dia-s-plain" viewBox="-1 -1 17 11" refX="0.8" refY="4.5" markerWidth="17" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path class="hollow t-plain" d="M0 4.5L7.5 0L15 4.5L7.5 9z" transform="rotate(180 7.5 4.5)"/></marker>
+<marker id="diagrams-auto-fdia-s-plain" viewBox="-1 -1 17 11" refX="0" refY="4.5" markerWidth="17" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path class="head t-plain" d="M0 4.5L7.5 0L15 4.5L7.5 9z" transform="rotate(180 7.5 4.5)"/></marker>
 </defs>
 <path class="edge t-plain" d="M110.5 79.5 C114.8 79.5 119.2 79.5 123.5 79.5 C129.8 79.5 136.2 79.5 142.5 79.5 C149.2 79.5 155.8 79.5 162.5 79.5 C165.8 79.5 169.2 79.5 172.5 79.5 C172.5 79.5 174.5 79.5 174.5 79.5" marker-start="url(#diagrams-auto-tri-s-plain)"/>
 <path class="edge t-plain" d="M238.7 57 C251.9 57 265.2 57 278.5 57 C299.6 57 320.6 53 341.7 49.5 C362.7 46 383.7 32.5 404.8 32.5 C412.4 32.5 420 32.5 427.7 32.5 C427.7 32.5 429.7 32.5 429.7 32.5" marker-start="url(#diagrams-auto-fdia-s-plain)"/>

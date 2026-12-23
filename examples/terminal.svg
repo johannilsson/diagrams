@@ -53,7 +53,7 @@
 }
 </style>
 <defs>
-<marker id="diagrams-auto-plain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-plain" d="M0 0L10 5L0 10z"/></marker>
+<marker id="diagrams-auto-plain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-plain" d="M0 0L10 5L0 10z"/></marker>
 </defs>
 <path class="edge t-plain" d="M118.5 79.5 C118.5 79.5 150.6 79.5 150.6 79.5 C150.6 79.5 180.6 79.5 180.6 79.5" marker-end="url(#diagrams-auto-plain)"/>
 <path class="edge t-plain" d="M270.1 79.5 C270.1 79.5 302.1 79.5 302.1 79.5 C302.1 79.5 332.1 79.5 332.1 79.5" marker-end="url(#diagrams-auto-plain)"/>

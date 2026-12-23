@@ -440,15 +440,19 @@ impl MarkerUse {
     }
 
     /// Its definition. A marker's tip meets the box's outline: a path's end stops
-    /// 2 short of it, its start is on it. Drawn the other way round at the start,
-    /// so it points into the box there too.
+    /// 2 short of it, its start is on it. At the start its shape is turned round, so it
+    /// points into the box there too: `orient="auto-start-reverse"` would do that, but
+    /// resvg does not know it, and leaves every arrow pointing right.
     fn def(self, scope: &str) -> String {
         let (id, k) = (self.id(scope), tone_class(self.tone));
         if self.marker == Marker::Arrow {
             // In tenths of its own size, which grows with the line's width.
-            let ref_x = if self.at == PathEnd::Start { 10 } else { 9 };
+            let (ref_x, turn) = match self.at {
+                PathEnd::Start => (0, r#" transform="rotate(180 5 5)""#),
+                PathEnd::End => (9, ""),
+            };
             return format!(
-                r#"<marker id="{id}" viewBox="0 0 10 10" refX="{ref_x}" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-{k}" d="M0 0L10 5L0 10z"/></marker>"#
+                r#"<marker id="{id}" viewBox="0 0 10 10" refX="{ref_x}" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-{k}" d="M0 0L10 5L0 10z"{turn}/></marker>"#
             );
         }
         // The tip at (len, wide / 2).
@@ -462,11 +466,14 @@ impl MarkerUse {
         };
         // A stroked outline keeps its stroke inside the box's.
         let (class, inset) = if hollow(self.marker) { ("hollow", 0.75) } else { ("head", 0.0) };
-        let short = if self.at == PathEnd::Start { 0.0 } else { 2.0 };
+        let (ref_x, turn) = match self.at {
+            PathEnd::Start => (inset, format!(r#" transform="rotate(180 {} {h})""#, n(len / 2.0))),
+            PathEnd::End => (len - inset - 2.0, String::new()),
+        };
         let (w, t) = (n(len + 2.0), n(wide + 2.0));
         format!(
-            r#"<marker id="{id}" viewBox="-1 -1 {w} {t}" refX="{}" refY="{h}" markerWidth="{w}" markerHeight="{t}" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="{class} t-{k}" d="{d}"/></marker>"#,
-            n(len - inset - short)
+            r#"<marker id="{id}" viewBox="-1 -1 {w} {t}" refX="{}" refY="{h}" markerWidth="{w}" markerHeight="{t}" markerUnits="userSpaceOnUse" orient="auto"><path class="{class} t-{k}" d="{d}"{turn}/></marker>"#,
+            n(ref_x)
         )
     }
 }
@@ -476,7 +483,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_marker_is_a_closed_path_of_points() {
+    fn every_marker_is_a_closed_path_of_points_turned_at_the_start() {
         for marker in [Marker::Arrow, Marker::Triangle, Marker::Diamond, Marker::FilledDiamond] {
             for at in [PathEnd::Start, PathEnd::End] {
                 let def = MarkerUse { marker, at, tone: Tone::Plain }.def("s");
@@ -485,6 +492,9 @@ mod tests {
                 let points: Vec<&str> = d.trim_end_matches('z').split(['M', 'L']).filter(|p| !p.is_empty()).collect();
                 assert!(points.iter().all(|p| p.split(' ').filter(|v| v.parse::<f64>().is_ok()).count() == 2), "{marker:?}: {d}");
                 assert!(d.ends_with('z'), "{marker:?}: {d}");
+                // resvg knows no `auto-start-reverse`: at the start the shape itself is turned.
+                assert!(def.contains(r#"orient="auto">"#), "{def}");
+                assert_eq!(def.contains("rotate(180 "), at == PathEnd::Start, "{def}");
             }
         }
     }
