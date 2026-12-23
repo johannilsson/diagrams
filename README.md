@@ -49,8 +49,13 @@ go more than one way, and notes.
 
 ## Why it exists
 
-Mermaid, PlantUML and Graphviz already turn text into diagrams, and they do far more than this
-does. This project asks a narrower question: how good can the picture and its source be, if
+I used to draw my diagrams by hand. Then I moved to Mermaid, and later to PlantUML, because I
+liked how it spreads things out and its more compact style. This is the next step: pictures
+that follow the reader's light or dark theme, and many other small things that make drawing a
+diagram easy, fast and fun.
+
+Mermaid, PlantUML and Graphviz still do far more than this does. The experiment asks a
+narrower question: how good can the picture and its source be, if
 the tool draws only a few kinds of diagram and takes no styling?
 
 What it tries out:
