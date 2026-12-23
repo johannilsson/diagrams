@@ -55,7 +55,7 @@ pub fn knockout_size(text: &str) -> (f64, f64) {
 }
 
 /// The patch behind a text that takes the box `[x, y, w, h]`.
-fn patch_of([x, y, w, h]: [f64; 4]) -> [f64; 4] {
+pub fn patch_of([x, y, w, h]: [f64; 4]) -> [f64; 4] {
     [x - PATCH_X, y - PATCH_Y, w + 2.0 * PATCH_X, h + 2.0 * PATCH_Y]
 }
 
