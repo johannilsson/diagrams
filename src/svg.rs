@@ -64,9 +64,15 @@ pub fn block_height(text: &str, size: f64) -> f64 {
     n * size + (n - 1.0) * LINE_GAP
 }
 
+/// Whether a picture cannot hold `c`: a control character other than tab and newline,
+/// which XML forbids or a terminal obeys, or one of the two that are no characters.
+pub fn is_unwritable(c: char) -> bool {
+    (c.is_control() && !matches!(c, '\t' | '\n')) || matches!(c, '\u{fffe}' | '\u{ffff}')
+}
+
 /// Text for an element's content or an attribute value: everything that could end
-/// either, or start markup, is escaped. Control characters other than tab and
-/// newline are not allowed in XML at all, so they are dropped.
+/// either, or start markup, is escaped. `source::parse` refuses what a
+/// picture cannot hold; none gets past here either.
 pub fn esc(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
@@ -76,8 +82,7 @@ pub fn esc(s: &str) -> String {
             '>' => out.push_str("&gt;"),
             '"' => out.push_str("&quot;"),
             '\'' => out.push_str("&apos;"),
-            '\t' | '\n' => out.push(c),
-            c if (c as u32) < 0x20 || c == '\u{7f}' => {}
+            c if is_unwritable(c) => {}
             c => out.push(c),
         }
     }
@@ -430,7 +435,7 @@ mod tests {
     #[test]
     fn text_cannot_break_out_of_its_element_or_attribute() {
         assert_eq!(esc(r#"<a href="x">&'"#), "&lt;a href=&quot;x&quot;&gt;&amp;&apos;");
-        assert_eq!(esc("a\u{0}b\u{1b}c\u{7f}"), "abc", "characters XML cannot hold are dropped");
+        assert_eq!(esc("a\u{0}b\u{1b}c\u{7f}\u{9b}\u{ffff}\t\n"), "abc\t\n", "characters XML cannot hold are dropped");
     }
 
     #[test]

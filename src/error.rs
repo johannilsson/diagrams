@@ -1,6 +1,7 @@
 //! What is wrong with a source, and where: the line and column, and that line
 //! with a mark under the part that is wrong.
 
+use crate::svg;
 use std::fmt;
 use std::ops::Range;
 use std::path::Path;
@@ -76,16 +77,21 @@ impl Error {
     /// Writes the error after `place` when it has a location, or after
     /// `no_place` when it has none.
     fn write(&self, f: &mut fmt::Formatter<'_>, place: &str, no_place: &str) -> fmt::Result {
-        let Some(at) = &self.at else { return write!(f, "{no_place}{}", self.message) };
+        let Some(at) = &self.at else { return write!(f, "{no_place}{}", visible(&self.message)) };
         let Location { line, column } = at.location;
+        // The marks go under what is shown, where one character can be several.
+        let mut chars = at.text.chars();
+        let before = visible(&chars.by_ref().take(column - 1).collect::<String>());
+        let marked = visible(&chars.by_ref().take(at.width).collect::<String>());
+        let after = visible(chars.as_str());
         let gutter = " ".repeat(line.to_string().len());
         write!(
             f,
             "{place}{line}:{column}: {}\n{gutter} |\n{line} | {}\n{gutter} | {}{}",
-            self.message,
-            at.text,
-            " ".repeat(column - 1),
-            "^".repeat(at.width)
+            visible(&self.message),
+            format_args!("{before}{marked}{after}"),
+            " ".repeat(before.chars().count()),
+            "^".repeat(marked.chars().count().max(1))
         )
     }
 }
@@ -99,9 +105,16 @@ pub struct InFile<'a> {
 
 impl fmt::Display for InFile<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.file.display())?;
+        f.write_str(&visible(&self.file.display().to_string()))?;
         self.error.write(f, ":", ": ")
     }
+}
+
+/// `s` for a terminal, which would obey a control character: each is written as in Rust,
+/// `\u{1b}`.
+fn visible(s: &str) -> String {
+    let show = |c: char| if c.is_control() || svg::is_unwritable(c) { c.escape_default().to_string() } else { c.to_string() };
+    s.chars().map(show).collect()
 }
 
 fn floor_char_boundary(s: &str, mut i: usize) -> usize {
@@ -127,18 +140,27 @@ mod tests {
 
     #[test]
     fn an_error_shows_its_line_and_marks_the_wrong_part() {
-        let src = "a = 1\nto = \"zz\"\n";
-        let e = Error::at(src, 11..15, "no node has the id \"zz\"");
+        let src = "a: A\na -> zz\n";
+        let e = Error::at(src, 10..12, "no node has the id \"zz\"");
         assert_eq!(e.location(), Some(Location { line: 2, column: 6 }));
-        assert_eq!(e.to_string(), "2:6: no node has the id \"zz\"\n  |\n2 | to = \"zz\"\n  |      ^^^^");
+        assert_eq!(e.to_string(), "2:6: no node has the id \"zz\"\n  |\n2 | a -> zz\n  |      ^^");
     }
 
     #[test]
     fn columns_count_characters_and_a_span_past_its_line_is_cut_there() {
-        let src = "név = \"x\"\nb";
-        let e = Error::at(src, 7..100, "m");
-        assert_eq!(e.location(), Some(Location { line: 1, column: 7 }));
-        assert!(e.to_string().ends_with("|       ^^^"), "{e}");
+        let src = "név -> x\nb";
+        let e = Error::at(src, 8..100, "m");
+        assert_eq!(e.location(), Some(Location { line: 1, column: 8 }));
+        assert!(e.to_string().ends_with("|        ^"), "{e}");
+    }
+
+    #[test]
+    fn nothing_shown_reaches_the_terminal_as_a_control_character() {
+        let e = Error::at("a\u{1b}[2J\tb\u{9b}c", 1..2, "m\u{1b}");
+        assert_eq!(e.to_string(), "1:2: m\\u{1b}\n  |\n1 | a\\u{1b}[2J\\tb\\u{9b}c\n  |  ^^^^^^");
+        let after_a_tab = Error::at("a\tb", 2..3, "m").to_string();
+        assert!(after_a_tab.ends_with("1 | a\\tb\n  |    ^"), "the mark is under what is shown: {after_a_tab}");
+        assert_eq!(Error::new("m\u{7}").in_file(Path::new("d\u{1b}\n")).to_string(), "d\\u{1b}\\n: m\\u{7}");
     }
 
     #[test]
@@ -148,10 +170,10 @@ mod tests {
 
     #[test]
     fn in_a_file_the_place_follows_the_file_name() {
-        let file = Path::new("d/a.toml");
-        assert_eq!(Error::new("m").in_file(file).to_string(), "d/a.toml: m");
-        let e = Error::at("a = 1\n", 0..1, "m");
-        assert_eq!(e.in_file(file).to_string(), format!("d/a.toml:{e}"));
-        assert!(e.in_file(file).to_string().starts_with("d/a.toml:1:1: m\n"), "{}", e.in_file(file));
+        let file = Path::new("d/a.diagram");
+        assert_eq!(Error::new("m").in_file(file).to_string(), "d/a.diagram: m");
+        let e = Error::at("a: A\n", 0..1, "m");
+        assert_eq!(e.in_file(file).to_string(), format!("d/a.diagram:{e}"));
+        assert!(e.in_file(file).to_string().starts_with("d/a.diagram:1:1: m\n"), "{}", e.in_file(file));
     }
 }

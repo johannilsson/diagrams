@@ -20,7 +20,6 @@ mod line;
 mod model;
 mod node;
 mod read_text;
-mod read_toml;
 mod render;
 mod sequence;
 mod sheet;
@@ -32,7 +31,7 @@ pub use error::{Error, InFile, Location};
 pub use model::{Diagram, Kind};
 pub use source::parse;
 
-/// The SVG for a diagram's source, text or TOML.
+/// The SVG for a diagram's source.
 ///
 /// # Errors
 ///

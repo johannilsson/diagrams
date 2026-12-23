@@ -2,11 +2,8 @@
 //! builds these, so every id an edge or a node names is one that exists, and
 //! nothing a kind does not draw is set.
 
-use serde::Deserialize;
-
 /// What a diagram draws: the `kind` at the top of its source.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Kind {
     /// Boxes and labelled arrows, laid out in layers.
@@ -22,8 +19,7 @@ pub enum Kind {
 }
 
 /// What a mark means. Each has one fixed hue that reads on light and dark grounds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub enum Tone {
     #[default]
     Plain,
@@ -35,8 +31,7 @@ pub enum Tone {
 }
 
 /// The outline of a node in `flow`, `compare` and `sequence`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Shape {
     /// A box with slightly rounded corners.
     #[default]
@@ -49,16 +44,14 @@ pub enum Shape {
     Cylinder,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Direction {
     #[default]
     Right,
     Down,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum LineStyle {
     #[default]
     Solid,
@@ -66,8 +59,7 @@ pub enum LineStyle {
 }
 
 /// What an edge draws at one of its ends, in `flow` and `compare`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
-#[serde(rename_all = "kebab-case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Marker {
     /// A filled arrowhead: where the edge goes.
     Arrow,
@@ -104,8 +96,7 @@ pub struct EndLabels {
 }
 
 /// How `flow` draws its edges.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Routing {
     /// Smooth curves through the waypoints.
     Curved,
@@ -113,14 +104,47 @@ pub enum Routing {
     Orthogonal,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Theme {
     /// Its own light and dark colours (prefers-color-scheme), for use as an image file.
     #[default]
     Auto,
     /// The surrounding text colour (currentColor), for SVG pasted into a page.
     Inherit,
+}
+
+/// What a source sets with one of a few words.
+pub trait Word: Sized + 'static {
+    /// Every word, as an error lists them.
+    const WORDS: &'static [&'static str];
+    /// What `word` means, if it is one of them.
+    fn from_word(word: &str) -> Option<Self>;
+}
+
+macro_rules! words {
+    ($($type:ident { $($word:literal => $variant:ident),+ })+) => {$(
+        impl Word for $type {
+            const WORDS: &'static [&'static str] = &[$($word),+];
+
+            fn from_word(word: &str) -> Option<$type> {
+                // So that a new variant cannot be left without its word.
+                const _: fn($type) = |v| match v { $($type::$variant => ()),+ };
+                match word {
+                    $($word => Some($type::$variant),)+
+                    _ => None,
+                }
+            }
+        }
+    )+};
+}
+
+words! {
+    Kind { "flow" => Flow, "compare" => Compare, "sequence" => Sequence, "line" => Line, "stack" => Stack }
+    Tone { "plain" => Plain, "muted" => Muted, "accent" => Accent, "good" => Good, "bad" => Bad, "warn" => Warn }
+    Shape { "box" => Box, "round" => Round, "diamond" => Diamond, "cylinder" => Cylinder }
+    Direction { "right" => Right, "down" => Down }
+    Routing { "curved" => Curved, "orthogonal" => Orthogonal }
+    Theme { "auto" => Auto, "inherit" => Inherit }
 }
 
 /// What a node's box shows, in `flow`, `compare` and `sequence`.
@@ -401,7 +425,3 @@ impl Diagram {
         }
     }
 }
-
-/// Kept here for the layouts' tests, which read a source into a graph.
-#[cfg(test)]
-pub use crate::source::parse;

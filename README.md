@@ -40,7 +40,7 @@ for a decision, a cylinder for a store.
 
 Edges take a marker at each end, so a class diagram reads as one: a triangle for what
 is extended or implemented, a filled diamond for the owner, written with the arrows
-Mermaid uses (`<|--`, `*--`, `..|>`, `-->`).
+Mermaid uses (`<|--`, `*--`, `..|>`).
 
 ![A class diagram: an editor window controller, its subclasses and its parts](examples/classes.svg)
 
@@ -167,51 +167,9 @@ in a `line` or a `sequence` also `end`.
 
 Unknown words and values are errors, not ignored, so a typo shows up at once. So are an edge
 to a node that does not exist, an edge from a node to itself (except in a `sequence`), two
-nodes with one id, a group with no nodes, a line that lines up with nothing, and what the kind
-does not draw: a `tag` or a `direction` in a `stack`, a `tone:` at the top of a `flow`. The
-error says where, and which kinds take it.
-
-### TOML
-
-A diagram can also be TOML, for a program that writes one or a file that already is. It draws
-the same picture. A file is one or the other, told apart by its first line.
-
-```toml
-kind = "flow"
-title = "A request goes through the cache to the database; a miss fills the cache."
-
-edges = [
-  "client -> cache: GET",            # solid
-  "cache ..> db [accent]: miss",     # ..> is dashed; [tone] is optional
-  { note = "Misses are about 2 %\nof all requests", on = "cache", tone = "warn" },
-]
-
-[groups]
-core = "The service"                 # or { label = "...", tone = "..." }
-
-[nodes]
-client = "Client"
-cache = { label = "Cache", tag = "service", note = "30 s TTL\nper key", tone = "accent", group = "core" }
-db = { label = "Database", shape = "cylinder", group = "core" }
-```
-
-Settings are keys at the top. Put `edges` above the first `[table]` line: in TOML, every key
-after one belongs to that table. In double quotes `\n` starts a new line. In a `compare`,
-each `[[panel]]` has a `title`, `footer`, `footer_tone`, `direction`, `routing`, `edges`,
-`[panel.nodes]` and `[panel.groups]`. In a `sequence`, the tables among the `edges` are:
-
-| Table | For |
-|---|---|
-| `{ loop = "...", edges = [...] }`, `{ opt = "...", edges = [...] }` | a frame around its own `edges` |
-| `{ alt = [{ when = "...", edges = [...] }, ...] }` | two or more branches |
-| `{ note = "...", over = "id" }` | a note; `over = ["a", "b"]` for several |
-
-Each frame, branch and note takes a `tone`. Nodes, groups and edges also have long forms,
-which come after the short ones: `[[node]]` and `[[group]]` with an `id`, and `[[edge]]` with
-`from`, `to`, `label`, `tone` and `style` (`"solid"` or `"dashed"`); in a `flow` and a `compare`
-it also takes what is at its two ends (see [Markers](#markers)): `head` and `tail`, each `"none"`,
-`"arrow"`, `"triangle"`, `"diamond"` or `"filled-diamond"`, and the texts `head_label` and
-`tail_label`. `tests/toml/` has every example written in TOML.
+nodes with one id, a group with no nodes, a line that lines up with nothing, a control
+character, and what the kind does not draw: a `tag` or a `direction` in a `stack`, a `tone:`
+at the top of a `flow`. The error says where, and which kinds take it.
 
 ### `flow`
 

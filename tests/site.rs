@@ -1,6 +1,6 @@
 //! The project page, the docs page and the editor in `site/`: their source blocks are the
 //! example files as they are, their pictures are committed SVGs, every snippet
-//! in the docs renders, the docs name every key the format takes, and every
+//! in the docs renders, the docs name every word the format takes, and every
 //! link within the site goes somewhere. What the editor draws is `web/check.mjs`'s to check.
 
 use std::path::Path;
@@ -71,39 +71,20 @@ fn every_snippet_in_the_docs_renders() {
     }
 }
 
-/// The keys one part of the format takes, as its own error lists them.
-fn keys_of(src: &str) -> Vec<String> {
-    let err = diagrams::parse(src).unwrap_err();
-    let list = err.message().split("expected one of ").nth(1).unwrap_or_else(|| panic!("no key list in: {err}"));
-    list.split(", ").map(|k| k.trim_matches(|c: char| c == '`' || c.is_whitespace()).to_string()).collect()
-}
-
+/// Every word an error lists as one the format takes is in the docs.
 #[test]
-fn the_docs_name_every_key_toml_takes() {
+fn the_docs_name_every_value() {
     let docs = read("site/docs.html");
-    // Every part of every kind: its error for an unknown key lists the keys it takes.
-    let base = "kind = \"flow\"\ntitle = \"t\"\n";
-    let mut keys = keys_of(&format!("{base}zzz = 1\n"));
-    keys.extend(keys_of(&format!("{base}[[node]]\nid = \"a\"\nzzz = 1\n")));
-    keys.extend(keys_of(&format!("{base}[[node]]\nid = \"a\"\n[[node]]\nid = \"b\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\nzzz = 1\n")));
-    keys.extend(keys_of(&format!("{base}[[group]]\nid = \"g\"\nzzz = 1\n[[node]]\nid = \"a\"\ngroup = \"g\"\n")));
-    keys.extend(keys_of("kind = \"compare\"\ntitle = \"t\"\nzzz = 1\n"));
-    keys.extend(keys_of("kind = \"compare\"\ntitle = \"t\"\n[[panel]]\ntitle = \"p\"\nzzz = 1\n"));
-    for kind in ["line", "stack", "sequence"] {
-        keys.extend(keys_of(&format!("kind = \"{kind}\"\ntitle = \"t\"\nzzz = 1\n")));
-        keys.extend(keys_of(&format!("kind = \"{kind}\"\ntitle = \"t\"\n[[node]]\nid = \"a\"\nzzz = 1\n")));
+    let mut words = vec![];
+    for line in ["direction: zzz", "routing: zzz", "theme: zzz", "background: zzz", "a [zzz]"] {
+        let err = diagrams::parse(&format!("flow\ntitle: t\n{line}\n")).unwrap_err();
+        // A setting's are in backticks, a mark's in parentheses.
+        let listed = err.message().split(['`', '(', ')', ',', ' ']).filter(|w| w.len() > 2 && w.chars().all(|c| c.is_ascii_lowercase()));
+        words.extend(listed.filter(|w| !["not", "tone", "shape"].contains(w)).map(str::to_string));
     }
-    for step in ["{ zzz = 1 }", "{ alt = [{ zzz = 1 }] }"] {
-        keys.extend(keys_of(&format!("kind = \"sequence\"\ntitle = \"t\"\nedges = [{step}]\n")));
-    }
-    keys.extend(keys_of(&format!("{base}edges = [{{ zzz = 1 }}]\n")));
-    keys.sort();
-    keys.dedup();
-    // `id` is the key before `=` in the short form; the docs say so in words.
-    for k in keys.iter().filter(|k| *k != "id") {
-        // A table's key is written as TOML writes it: [nodes], [[panel]].
-        let named = [format!("<code>{k}</code>"), format!("<code>[{k}]</code>"), format!("<code>[[{k}]]</code>")];
-        assert!(named.iter().any(|n| docs.contains(n)), "the docs do not mention `{k}`");
+    assert!(words.len() >= 22, "too few words in the errors: {words:?}");
+    for w in words {
+        assert!(docs.contains(&format!("<code>{w}</code>")), "the docs do not mention `{w}`");
     }
 }
 
@@ -200,17 +181,17 @@ fn the_editor_script_finds_every_element_it_asks_for() {
     assert!(seen >= 9, "only {seen} elements found in the script");
 }
 
-/// Each block in the README that is a whole source, text or TOML.
+/// Each block in the README that is a whole source.
 #[test]
 fn every_source_in_the_readme_renders() {
     let readme = read("README.md");
     let blocks = readme.split("```").skip(1).step_by(2);
     let sources: Vec<&str> = blocks
         .filter_map(|b| b.split_once('\n'))
-        .filter(|(language, body)| (language.is_empty() || *language == "toml") && !body.contains("# ..."))
+        .filter(|(language, body)| language.is_empty() && !body.contains("# ..."))
         .map(|(_, body)| body)
         .collect();
-    assert!(sources.len() >= 4, "only {} sources", sources.len());
+    assert!(sources.len() >= 3, "only {} sources", sources.len());
     for s in sources {
         diagrams::render(s).unwrap_or_else(|e| panic!("a source in the README does not render: {e}\n{s}"));
     }

@@ -2209,17 +2209,34 @@ impl Picture for Laid {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::geom::testing::Rng;
-    use crate::model::parse;
+    use crate::geom::testing::{Rng, line};
+    use crate::source::parse;
 
     fn laid(src: &str) -> Laid {
-        layout(&parse(&format!("kind = \"flow\"\ntitle = \"t\"\n{src}")).unwrap().into_graph())
+        layout(&parse(&format!("flow\ntitle: t\n{src}")).unwrap().into_graph())
     }
+
+    /// The graph with its nodes in the order of `ids`. In a source a group's nodes come
+    /// together, and the layout must not lean on that.
+    fn in_order(mut g: Graph, ids: &[&str]) -> Graph {
+        let place = |id: &str| ids.iter().position(|i| *i == id).expect("`ids` names every node");
+        for n in &mut g.notes {
+            n.on = place(&g.nodes[n.on].id);
+        }
+        g.nodes.sort_by_key(|n| place(&n.id));
+        g
+    }
+
+    /// As `laid`, with the nodes in the order of `ids`.
+    fn laid_in_order(ids: &[&str], src: &str) -> Laid {
+        layout(&in_order(parse(&format!("flow\ntitle: t\n{src}")).unwrap().into_graph(), ids))
+    }
+
     fn at<'a>(l: &'a Laid, id: &str) -> &'a Rect {
         &l.nodes.iter().find(|n| n.node.id == id).unwrap().rect
     }
 
-    const CHAIN: &str = "[[node]]\nid = \"a\"\n[[node]]\nid = \"b\"\n[[node]]\nid = \"c\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\n[[edge]]\nfrom = \"b\"\nto = \"c\"\n";
+    const CHAIN: &str = "a\nb\nc\na -> b\nb -> c\n";
 
     #[test]
     fn a_chain_runs_left_to_right_one_layer_each() {
@@ -2231,7 +2248,7 @@ mod tests {
 
     #[test]
     fn down_swaps_the_axes() {
-        let l = laid(&format!("direction = \"down\"\n{CHAIN}"));
+        let l = laid(&format!("direction: down\n{CHAIN}"));
         let (a, b, c) = (at(&l, "a"), at(&l, "b"), at(&l, "c"));
         assert!(a.y + a.h < b.y && b.y + b.h < c.y, "{a:?} {b:?} {c:?}");
     }
@@ -2239,16 +2256,14 @@ mod tests {
     #[test]
     fn a_node_takes_the_layer_after_its_longest_path() {
         // a -> b -> c and a -> c: c is after b, not beside it.
-        let l = laid(&format!("{CHAIN}[[edge]]\nfrom = \"a\"\nto = \"c\"\n"));
+        let l = laid(&format!("{CHAIN}a -> c\n"));
         assert!(at(&l, "b").x + at(&l, "b").w < at(&l, "c").x);
     }
 
     #[test]
     fn the_longest_path_wins_whichever_predecessor_is_reached_last() {
         // x is laid out after c (input order), and its edge to t is shorter; t must still follow c.
-        let l = laid(&format!(
-            "{CHAIN}[[node]]\nid = \"t\"\n[[node]]\nid = \"x\"\n[[edge]]\nfrom = \"c\"\nto = \"t\"\n[[edge]]\nfrom = \"x\"\nto = \"t\"\n"
-        ));
+        let l = laid(&format!("{CHAIN}t\nx\nc -> t\nx -> t\n"));
         assert!(at(&l, "c").x + at(&l, "c").w < at(&l, "t").x, "{:?} {:?}", at(&l, "c"), at(&l, "t"));
     }
 
@@ -2258,7 +2273,7 @@ mod tests {
         // still balances about its source, which stays level with what leads in.
         for (routing, direction) in [("curved", "right"), ("orthogonal", "right"), ("orthogonal", "down")] {
             let l = laid(&format!(
-                "routing = \"{routing}\"\ndirection = \"{direction}\"\nedges = [\"md -> k\", \"k -> t\", \"t -> a: Kitty / Ghostty\", \"t -> b: iTerm2 / WezTerm\", \"t -> c: Anything else\"]\n[nodes]\nmd = \"Markdown\"\nk = \"Renderer\"\nt = {{ label = \"Terminal\", tag = \"which one?\" }}\na = \"Kitty graphics\"\nb = \"Inline images\"\nc = \"Unicode blocks\"\n"
+                "routing: {routing}\ndirection: {direction}\nmd: Markdown\nk: Renderer\nt: Terminal\n  tag: which one?\na: Kitty graphics\nb: Inline images\nc: Unicode blocks\nmd -> k\nk -> t\nt -> a: Kitty / Ghostty\nt -> b: iTerm2 / WezTerm\nt -> c: Anything else\n"
             ));
             let mid = |id: &str| {
                 let r = at(&l, id);
@@ -2291,10 +2306,7 @@ mod tests {
     #[test]
     fn a_group_never_covers_a_node_outside_it() {
         // a and c are in g, two layers apart; b sits between them and is not.
-        let l = laid(&format!(
-            "[[group]]\nid = \"g\"\n{}",
-            CHAIN.replace("id = \"a\"", "id = \"a\"\ngroup = \"g\"").replace("id = \"c\"", "id = \"c\"\ngroup = \"g\"")
-        ));
+        let l = laid_in_order(&["a", "b", "c"], "group g\n  a\n  c\nb\na -> b\nb -> c\n");
         let g = &l.groups[0].rect;
         assert!(g.contains(at(&l, "a")) && g.contains(at(&l, "c")), "{g:?}");
         assert!(!g.intersects(at(&l, "b")), "{g:?} covers b at {:?}", at(&l, "b"));
@@ -2370,8 +2382,8 @@ mod tests {
         // And the plainest case: a -> c skips b's layer and goes around b, which
         // is much wider than the nodes either side, so the edge must keep clear
         // along all of b's layer, not only at its middle.
-        let wide = CHAIN.replace("id = \"b\"", "id = \"b\"\nlabel = \"a node in the middle that is much wider than the others\"");
-        let l = laid(&format!("{wide}[[edge]]\nfrom = \"a\"\nto = \"c\"\n"));
+        let wide = CHAIN.replace("\nb\n", "\nb: a node in the middle that is much wider than the others\n");
+        let l = laid(&format!("{wide}a -> c\n"));
         let b = at(&l, "b");
         for c in &l.edges[2].curves {
             for k in 0..=20 {
@@ -2428,9 +2440,7 @@ mod tests {
     fn a_group_only_blocks_the_layers_it_spans() {
         // Three nodes in g feed t, one layer on and outside g: t sits beside g's
         // middle node, not below the whole group.
-        let l = laid(
-            "[[group]]\nid = \"g\"\n[[node]]\nid = \"a\"\ngroup = \"g\"\n[[node]]\nid = \"b\"\ngroup = \"g\"\n[[node]]\nid = \"c\"\ngroup = \"g\"\n[[node]]\nid = \"t\"\n[[edge]]\nfrom = \"a\"\nto = \"t\"\n[[edge]]\nfrom = \"b\"\nto = \"t\"\n[[edge]]\nfrom = \"c\"\nto = \"t\"\n",
-        );
+        let l = laid("group g\n  a\n  b\n  c\nt\na -> t\nb -> t\nc -> t\n");
         let (b, t) = (at(&l, "b"), at(&l, "t"));
         assert!(((b.y + b.h / 2.0) - (t.y + t.h / 2.0)).abs() < 1.0, "{b:?} {t:?}");
     }
@@ -2439,9 +2449,9 @@ mod tests {
     fn a_node_outside_a_group_stays_out_of_its_box_on_either_side() {
         // x is joined to a, in g, and wants to sit level with it, in a layer g spans.
         // Listed first it goes before g's band, listed last after it.
-        let g = "[[group]]\nid = \"g\"\n[[node]]\nid = \"a\"\ngroup = \"g\"\n[[node]]\nid = \"b\"\ngroup = \"g\"\n[[node]]\nid = \"c\"\ngroup = \"g\"\n";
-        let x = "[[node]]\nid = \"x\"\n";
-        let e = "[[edge]]\nfrom = \"a\"\nto = \"b\"\n[[edge]]\nfrom = \"b\"\nto = \"c\"\n[[edge]]\nfrom = \"a\"\nto = \"x\"\n[[edge]]\nfrom = \"x\"\nto = \"c\"\n";
+        let g = "group g\n  a\n  b\n  c\n";
+        let x = "x\n";
+        let e = "a -> b\nb -> c\na -> x\nx -> c\n";
         for src in [format!("{x}{g}{e}"), format!("{g}{x}{e}")] {
             let l = laid(&src);
             assert!(!l.groups[0].rect.intersects(at(&l, "x")), "{:?} covers x at {:?}", l.groups[0].rect, at(&l, "x"));
@@ -2450,9 +2460,7 @@ mod tests {
 
     #[test]
     fn groups_side_by_side_leave_room_between_their_boxes() {
-        let l = laid(
-            "[[group]]\nid = \"g\"\n[[group]]\nid = \"h\"\n[[node]]\nid = \"a\"\ngroup = \"g\"\n[[node]]\nid = \"b\"\ngroup = \"h\"\n[[node]]\nid = \"c\"\n[[edge]]\nfrom = \"a\"\nto = \"c\"\n[[edge]]\nfrom = \"b\"\nto = \"c\"\n",
-        );
+        let l = laid("group g\n  a\ngroup h\n  b\nc\na -> c\nb -> c\n");
         let (g, h) = (&l.groups[0].rect, &l.groups[1].rect);
         assert!(g.y + g.h + GAP_CROSS <= h.y + 0.01 || h.y + h.h + GAP_CROSS <= g.y + 0.01, "{g:?} {h:?}");
     }
@@ -2497,52 +2505,171 @@ mod tests {
         }
     }
 
-    /// A small seeded random graph: up to 9 nodes with labels of mixed width,
+    /// A random graph before it is written: nodes and edges with labels, tags and tones,
     /// edges mostly forward, up to two groups, either direction.
-    fn random_graph(seed: u64) -> String {
+    struct RandomGraph {
+        direction: &'static str,
+        /// Each group's title, or none for its id.
+        groups: Vec<Option<&'static str>>,
+        nodes: Vec<RandomNode>,
+        edges: Vec<RandomEdge>,
+    }
+
+    struct RandomEdge {
+        /// By number.
+        from: u64,
+        to: u64,
+        dashed: bool,
+        bad: bool,
+        label: Option<&'static str>,
+        /// What is at each end, as an arrow has it there.
+        tail: &'static str,
+        head: &'static str,
+        /// The texts at the ends; empty for none.
+        tail_text: &'static str,
+        head_text: &'static str,
+    }
+
+    impl RandomEdge {
+        fn source(&self) -> String {
+            let RandomEdge { from, to, tail, head, .. } = self;
+            let arrow = match (*tail, self.dashed, *head) {
+                ("", false, ">") => "->".to_string(),
+                (_, false, _) => format!("{tail}--{head}"),
+                (_, true, _) => format!("{tail}..{head}"),
+            };
+            let quoted = |t: &str| if t.is_empty() { String::new() } else { format!("'{t}' ") };
+            let tone = if self.bad { " [bad]" } else { "" };
+            let label = self.label.map_or(String::new(), |l| format!(": {l}"));
+            format!("n{from} {}{arrow} {}n{to}{tone}{label}", quoted(self.tail_text), quoted(self.head_text))
+        }
+    }
+
+    struct RandomNode {
+        id: String,
+        label: Option<&'static str>,
+        tagged: bool,
+        /// By index.
+        group: Option<usize>,
+        shape: Option<&'static str>,
+        note: Option<&'static str>,
+    }
+
+    /// The nodes and edges are drawn in one order from one stream: a change to it makes
+    /// other graphs, and the counts of small steps are for these.
+    fn random_graph(seed: u64) -> RandomGraph {
         let mut r = Rng::new(seed);
         let mut rnd = move |n: u64| r.below(n as usize) as u64;
         let n = 3 + rnd(7) as usize;
         let words = ["db", "cache", "a rather long service name", "queue", "the gateway in front", "x"];
-        let mut src = format!("direction = \"{}\"\n", if rnd(2) == 0 { "right" } else { "down" });
+        let direction = if rnd(2) == 0 { "right" } else { "down" };
         let groups = rnd(3) as usize;
-        for g in 0..groups {
-            src += &format!("[[group]]\nid = \"g{g}\"\n");
-        }
-        let mut used = vec![false; groups];
+        let mut nodes = vec![];
         for v in 0..n {
-            src += &format!("[[node]]\nid = \"n{v}\"\nlabel = \"{}\"\n", words[rnd(words.len() as u64) as usize]);
-            if rnd(3) == 0 {
-                src += "tag = \"service\"\n";
-            }
-            if groups > 0 && rnd(2) == 0 {
-                let g = rnd(groups as u64) as usize;
-                used[g] = true;
-                src += &format!("group = \"g{g}\"\n");
+            let label = Some(words[rnd(words.len() as u64) as usize]);
+            let tagged = rnd(3) == 0;
+            let group = if groups > 0 && rnd(2) == 0 { Some(rnd(groups as u64) as usize) } else { None };
+            nodes.push(RandomNode { id: format!("n{v}"), label, tagged, group, shape: None, note: None });
+        }
+        for g in 0..groups {
+            if !nodes.iter().any(|n| n.group == Some(g)) {
+                nodes.push(RandomNode { id: format!("filler{g}"), label: None, tagged: false, group: Some(g), shape: None, note: None });
             }
         }
-        for (g, u) in used.iter().enumerate() {
-            if !u {
-                src += &format!("[[node]]\nid = \"filler{g}\"\ngroup = \"g{g}\"\n");
-            }
-        }
+        let mut edges = vec![];
         for _ in 0..n + rnd(n as u64) as usize {
             let (a, b) = (rnd(n as u64), rnd(n as u64));
             if a == b {
                 continue;
             }
             let (a, b) = if rnd(5) == 0 { (a.max(b), a.min(b)) } else { (a.min(b), a.max(b)) };
-            src += &format!("[[edge]]\nfrom = \"n{a}\"\nto = \"n{b}\"\n");
-            match rnd(6) {
-                0 => src += "tone = \"bad\"\n",
-                1 => src += "style = \"dashed\"\n",
-                _ => {}
-            }
-            if rnd(2) == 0 {
-                src += &format!("label = \"{}\"\n", words[rnd(words.len() as u64) as usize]);
-            }
+            let look = rnd(6);
+            let label = if rnd(2) == 0 { Some(words[rnd(words.len() as u64) as usize]) } else { None };
+            let (dashed, bad) = (look == 1, look == 0);
+            edges.push(RandomEdge { from: a, to: b, dashed, bad, label, tail: "", head: ">", tail_text: "", head_text: "" });
         }
-        src
+        RandomGraph { direction, groups: vec![None; groups], nodes, edges }
+    }
+
+    impl RandomGraph {
+        /// With a shape on every node but the fillers, drawn from a stream of its own, so
+        /// the graph is the same one.
+        fn shaped(mut self, seed: u64) -> RandomGraph {
+            let shapes = ["box", "round", "diamond", "cylinder"];
+            for (v, n) in self.nodes.iter_mut().filter(|n| n.label.is_some()).enumerate() {
+                let h = (seed * 31 + v as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 59;
+                n.shape = Some(shapes[h as usize % 4]);
+            }
+            self
+        }
+
+        /// With a note on about every third node, the fillers left out.
+        fn noted(mut self, seed: u64) -> RandomGraph {
+            let words = ["slow", "a note that runs on for longer than its node", "two\nlines", "three\nshort\nlines"];
+            let mut r = Rng::new(seed);
+            for n in self.nodes.iter_mut().filter(|n| n.label.is_some()) {
+                if r.below(3) == 0 {
+                    n.note = Some(r.pick(&words));
+                }
+            }
+            self
+        }
+
+        /// With markers on its edges: mostly arrowheads at the head and nothing at the tail,
+        /// sometimes a class diagram's triangle or diamond, sometimes nothing at either end.
+        fn marked(mut self, seed: u64) -> RandomGraph {
+            let heads = [">", ">", "", "|>", "*"];
+            let tails = ["", "", "<|", "o", "*", "<"];
+            for (k, e) in self.edges.iter_mut().enumerate() {
+                let h = (seed * 131 + k as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+                (e.head, e.tail) = (heads[(h >> 59) as usize % 5], tails[(h >> 40) as usize % 6]);
+            }
+            self
+        }
+
+        /// With texts beside its edges' ends: mostly a multiplicity, sometimes words much
+        /// wider than a box's share of its side, or nothing.
+        fn texted(mut self, seed: u64) -> RandomGraph {
+            let texts = ["", "", "1", "1", "0..1", "1..*", "two lines", "at least one of them"];
+            for (k, e) in self.edges.iter_mut().enumerate() {
+                let h = (seed * 173 + k as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+                (e.head_text, e.tail_text) = (texts[(h >> 61) as usize], texts[(h >> 45) as usize % 8]);
+            }
+            self
+        }
+
+        /// With three lines of title on its first group only, so that a tall one meets a low one.
+        fn titled(mut self) -> RandomGraph {
+            if let Some(title) = self.groups.first_mut() {
+                *title = Some("g\nof\n3");
+            }
+            self
+        }
+
+        fn source(&self, routing: &str) -> String {
+            let mut src = format!("flow\ntitle: t\nrouting: {routing}\ndirection: {}\n", self.direction);
+            let node = |at: usize, n: &RandomNode| {
+                let shape = n.shape.map_or(String::new(), |s| format!(" [{s}]"));
+                let label = n.label.map_or(String::new(), |l| format!(": {l}"));
+                let tag = if n.tagged { line(at + 2, "tag: service") } else { String::new() };
+                format!("{}{tag}", line(at, &format!("{}{shape}{label}", n.id)))
+            };
+            for (g, title) in self.groups.iter().enumerate() {
+                src += &format!("group g{g}\n");
+                src += &title.map_or(String::new(), |t| line(2, &format!("label: {t}")));
+                src.extend(self.nodes.iter().filter(|n| n.group == Some(g)).map(|n| node(2, n)));
+            }
+            src.extend(self.nodes.iter().filter(|n| n.group.is_none()).map(|n| node(0, n)));
+            src.extend(self.edges.iter().map(|e| line(0, &e.source())));
+            src.extend(self.nodes.iter().filter_map(|n| n.note.map(|note| line(0, &format!("note on {}: {note}", n.id)))));
+            src
+        }
+
+        /// What its source reads as, with the nodes in the order they were drawn in.
+        fn graph(&self, routing: &str) -> Graph {
+            let ids: Vec<&str> = self.nodes.iter().map(|n| n.id.as_str()).collect();
+            in_order(parse(&self.source(routing)).unwrap().into_graph(), &ids)
+        }
     }
 
     /// An edge's straight runs, longer than a point.
@@ -2594,42 +2721,6 @@ mod tests {
         upright(a) && upright(b) && (a.0.0 - b.0.0).abs() < 0.5 && shared(span(a.0.1, a.1.1), span(b.0.1, b.1.1))
     }
 
-    /// `random_graph(seed)` with a shape on most nodes, drawn from a stream of
-    /// its own, so the graph is the same one.
-    fn shaped(seed: u64, src: &str) -> String {
-        let shapes = ["box", "round", "diamond", "cylinder"];
-        let mut out = String::new();
-        for line in src.lines() {
-            out += line;
-            out.push('\n');
-            if let Some(v) = line.strip_prefix("id = \"n").and_then(|r| r.strip_suffix('"')).and_then(|v| v.parse::<u64>().ok()) {
-                let h = (seed * 31 + v).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 59;
-                out += &format!("shape = \"{}\"\n", shapes[h as usize % 4]);
-            }
-        }
-        out
-    }
-
-    /// The same graph with markers on its edges: mostly arrowheads at the head
-    /// and nothing at the tail, sometimes a class diagram's triangle or diamond,
-    /// sometimes nothing at either end.
-    fn marked(seed: u64, src: &str) -> String {
-        let heads = ["arrow", "arrow", "none", "triangle", "filled-diamond"];
-        let tails = ["none", "none", "triangle", "diamond", "filled-diamond", "arrow"];
-        let mut out = String::new();
-        let mut k = 0u64;
-        for line in src.lines() {
-            out += line;
-            out.push('\n');
-            if line.starts_with("to = ") {
-                let h = (seed * 131 + k).wrapping_mul(0x9E37_79B9_7F4A_7C15);
-                out += &format!("head = \"{}\"\ntail = \"{}\"\n", heads[(h >> 59) as usize % 5], tails[(h >> 40) as usize % 6]);
-                k += 1;
-            }
-        }
-        out
-    }
-
     /// What a random graph's edges show at their ends.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     enum Ends {
@@ -2637,25 +2728,6 @@ mod tests {
         Marked,
         /// Markers, and texts beside most of them.
         Texted,
-    }
-
-    /// The same graph with texts beside its edges' ends: mostly a multiplicity,
-    /// sometimes two lines or words much wider than a box's share of its side, or
-    /// nothing.
-    fn texted(seed: u64, src: &str) -> String {
-        let texts = ["", "", "1", "1", "0..1", "1..*", "two\\nlines", "at least one of them"];
-        let mut out = String::new();
-        let mut k = 0u64;
-        for line in src.lines() {
-            out += line;
-            out.push('\n');
-            if line.starts_with("to = ") {
-                let h = (seed * 173 + k).wrapping_mul(0x9E37_79B9_7F4A_7C15);
-                out += &format!("head_label = \"{}\"\ntail_label = \"{}\"\n", texts[(h >> 61) as usize], texts[(h >> 45) as usize % 8]);
-                k += 1;
-            }
-        }
-        out
     }
 
     /// Whether an edge's line, taken in short stretches, passes through `r`.
@@ -2762,8 +2834,8 @@ mod tests {
         // Each of these, before, had two edges trade two lines less than a pixel
         // apart in one gap, and run together on one of them.
         for (seed, with_shapes) in [(4282, true), (7275, false), (11726, false), (14879, false), (17915, false)] {
-            let graph = if with_shapes { shaped(seed, &random_graph(seed)) } else { random_graph(seed) };
-            let g = parse(&format!("kind = \"flow\"\ntitle = \"t\"\n{ORTH}{graph}")).unwrap().into_graph();
+            let graph = random_graph(seed);
+            let g = if with_shapes { graph.shaped(seed) } else { graph }.graph("orthogonal");
             let l = layout(&g);
             let pairs: Vec<_> = l.edges.iter().zip(&g.edges).collect();
             for (i, (e, ge)) in pairs.iter().enumerate() {
@@ -2774,19 +2846,6 @@ mod tests {
                 }
             }
         }
-    }
-
-    /// A graph with a note on about every third node of `random_graph`'s.
-    fn noted(seed: u64, src: &str) -> String {
-        let words = ["slow", "a note that runs on for longer than its node", "two\\nlines", "three\\nshort\\nlines"];
-        let mut r = Rng::new(seed);
-        let mut notes = String::new();
-        for id in src.lines().filter_map(|l| l.strip_prefix("id = ")).filter(|id| id.starts_with("\"n")) {
-            if r.below(3) == 0 {
-                notes += &format!("{{ note = \"{}\", on = {id} }},", r.pick(&words));
-            }
-        }
-        format!("edges = [{notes}]\n{src}")
     }
 
     /// What a random graph is given besides its nodes, edges and groups.
@@ -2852,13 +2911,12 @@ mod tests {
 
     #[test]
     fn a_note_does_not_move_its_group_past_another() {
-        let src = "[groups]\none = \"One\"\ntwo = \"Two\"\nthree = \"Three\"\n[nodes]\na = { group = \"one\" }\nb = { group = \"two\" }\nc = { group = \"three\" }\n";
-        let l = laid(&format!("edges = [{{ note = \"x\", on = \"c\" }}]\n{src}"));
+        let l = laid("group one: One\n  a\ngroup two: Two\n  b\ngroup three: Three\n  c\nnote on c: x\n");
         assert!(at(&l, "a").y < at(&l, "b").y && at(&l, "b").y < at(&l, "c").y);
         // Groups of several nodes, tied but for a note on one of them.
-        let src = "[groups]\none = \"One\"\ntwo = \"Two\"\n[nodes]\na = { group = \"one\" }\nb = { group = \"two\" }\nc = { group = \"two\" }\nd = { group = \"one\" }\n";
+        let src = "group one: One\n  a\n  d\ngroup two: Two\n  b\n  c\n";
         for on in ["a", "b", "c", "d"] {
-            let l = laid(&format!("edges = [{{ note = \"x\", on = \"{on}\" }}]\n{src}"));
+            let l = laid_in_order(&["a", "b", "c", "d"], &format!("{src}note on {on}: x\n"));
             assert!(at(&l, "d").y < at(&l, "b").y, "a note on {on} moved group one below group two");
         }
     }
@@ -2868,10 +2926,7 @@ mod tests {
         // The labels beside each other push the boxes they join on, round after
         // round, away from the box joined to nothing: 1140 tall, if the finish
         // starts from where that leaves them.
-        let l = laid(
-            "edges = [\"b -> c: db\", \"a -> c: a rather long service name\", \"a -> c: cache\"]\n\
-             [nodes]\na = { label = \"db\", tag = \"service\" }\nb = \"db\"\nc = \"db\"\nd = \"cache\"\n",
-        );
+        let l = laid("a: db\n  tag: service\nb: db\nc: db\nd: cache\nb -> c: db\na -> c: a rather long service name\na -> c: cache\n");
         assert!(l.h < 200.0, "{} tall", l.h);
     }
 
@@ -2889,18 +2944,16 @@ mod tests {
             let graph = random_graph(seed);
             let graph = match with {
                 With::Nothing => graph,
-                // On the first group only, so that a tall title meets a low one.
-                With::TallTitles => graph.replace("id = \"g0\"\n", "id = \"g0\"\nlabel = \"g\\nof\\n3\"\n"),
-                With::Shapes => shaped(seed, &graph),
-                With::ShapesAndNotes => noted(seed, &shaped(seed, &graph)),
+                With::TallTitles => graph.titled(),
+                With::Shapes => graph.shaped(seed),
+                With::ShapesAndNotes => graph.shaped(seed).noted(seed),
             };
-            let graph = match show {
+            let g = match show {
                 Ends::Plain => graph,
-                Ends::Marked => marked(seed, &graph),
-                Ends::Texted => texted(seed, &marked(seed, &graph)),
-            };
-            let src = format!("kind = \"flow\"\ntitle = \"t\"\nrouting = \"{routing}\"\n{graph}");
-            let g = parse(&src).unwrap().into_graph();
+                Ends::Marked => graph.marked(seed),
+                Ends::Texted => graph.marked(seed).texted(seed),
+            }
+            .graph(routing);
             let l = layout(&g);
             // The ratchet below counts graphs without markers.
             let steps = match (show, with) {
@@ -3323,9 +3376,7 @@ mod tests {
     #[test]
     fn edges_into_one_node_share_an_arrowhead_by_tone_and_style() {
         // a, b, c and d all feed t; a and b alike, c dashed, d red: three arrowheads, not four.
-        let l = laid(
-            "[[node]]\nid = \"a\"\n[[node]]\nid = \"b\"\n[[node]]\nid = \"c\"\n[[node]]\nid = \"d\"\n[[node]]\nid = \"t\"\n[[edge]]\nfrom = \"a\"\nto = \"t\"\n[[edge]]\nfrom = \"b\"\nto = \"t\"\n[[edge]]\nfrom = \"c\"\nto = \"t\"\nstyle = \"dashed\"\n[[edge]]\nfrom = \"d\"\nto = \"t\"\ntone = \"bad\"\n",
-        );
+        let l = laid("a\nb\nc\nd\nt\na -> t\nb -> t\nc ..> t\nd -> t [bad]\n");
         assert_eq!(l.edges.iter().map(|e| e.marks.head.is_some()).collect::<Vec<_>>(), [true, false, true, true]);
         let end = |e: &LaidEdge| e.curves[e.curves.len() - 1][3];
         assert!(l.edges[0].curves.iter().any(|c| c[0] == end(&l.edges[1])), "b meets a's run");
@@ -3334,27 +3385,22 @@ mod tests {
 
     #[test]
     fn a_box_grown_to_just_fit_a_text_draws() {
-        let src = "edges = [\"c -> d\", \"d -> b\"]\n[nodes]\na = \"A\"\n\
-            b = { label = \"B\", shape = \"diamond\" }\nc = \"C\"\nd = \"D\"\n\
-            [[edge]]\nfrom = \"b\"\nto = \"c\"\nhead_label = \"two\\nlines\"\n";
+        let src = "a [diamond]\nb [cylinder]\nc [diamond]\nd [round]\na '1..*' -- 'at least one' b\nc 'two words' -> 'n' d\nd -- c\n";
         for routing in ["curved", "orthogonal"] {
-            let l = laid(&format!("routing = \"{routing}\"\n{src}"));
-            assert_eq!(l.edges.iter().map(|e| e.end_labels.len()).sum::<usize>(), 1, "{routing}");
+            let l = laid(&format!("routing: {routing}\n{src}"));
+            assert_eq!(l.edges.iter().map(|e| e.end_labels.len()).sum::<usize>(), 4, "{routing}");
         }
     }
 
     #[test]
     fn a_base_class_shows_one_triangle_and_makes_room_for_what_differs() {
         let fan = |arrows: [&str; 5]| {
-            let edges: Vec<String> = arrows.iter().enumerate().map(|(i, a)| format!("\"base {a} s{i}\"")).collect();
-            format!(
-                "edges = [{}]\n[nodes]\nbase = \"Base\"\ns0 = \"A\"\ns1 = \"B\"\ns2 = \"C\"\ns3 = \"D\"\ns4 = \"E\"\n",
-                edges.join(", ")
-            )
+            let edges: Vec<String> = arrows.iter().enumerate().map(|(i, a)| format!("base {a} s{i}\n")).collect();
+            format!("base: Base\ns0: A\ns1: B\ns2: C\ns3: D\ns4: E\n{}", edges.concat())
         };
         for routing in ["curved", "orthogonal"] {
             for direction in ["right", "down"] {
-                let top = format!("routing = \"{routing}\"\ndirection = \"{direction}\"\n");
+                let top = format!("routing: {routing}\ndirection: {direction}\n");
                 let laid = |arrows| laid(&format!("{top}{}", fan(arrows)));
                 let plain = laid(["--"; 5]);
                 let alike = laid(["<|--"; 5]);
@@ -3371,17 +3417,14 @@ mod tests {
 
     #[test]
     fn a_tag_makes_room_for_itself() {
-        let plain = node::size(&parse("kind = \"flow\"\ntitle = \"t\"\n[[node]]\nid = \"a\"\n").unwrap().into_graph().nodes[0].face);
-        let tagged = node::size(
-            &parse("kind = \"flow\"\ntitle = \"t\"\n[[node]]\nid = \"a\"\ntag = \"a rather long tag\"\n").unwrap().into_graph().nodes[0]
-                .face,
-        );
+        let plain = node::size(&parse("flow\ntitle: t\na\n").unwrap().into_graph().nodes[0].face);
+        let tagged = node::size(&parse("flow\ntitle: t\na\n  tag: a rather long tag\n").unwrap().into_graph().nodes[0].face);
         assert!(tagged.1 > plain.1 + svg::TAG && tagged.0 > plain.0 + 60.0, "{plain:?} {tagged:?}");
     }
 
     #[test]
     fn a_cycle_is_laid_out_and_its_closing_edge_drawn() {
-        let l = laid(&format!("{CHAIN}[[edge]]\nfrom = \"c\"\nto = \"a\"\n"));
+        let l = laid(&format!("{CHAIN}c -> a\n"));
         assert!(at(&l, "a").x < at(&l, "c").x, "the edge back to a does not move a");
         assert_eq!(l.edges.len(), 3);
         assert!(l.h > at(&l, "a").h + 10.0, "the bowed edge has room below the nodes");
@@ -3389,17 +3432,14 @@ mod tests {
 
     #[test]
     fn a_fan_in_target_is_centred_on_its_sources() {
-        let l = laid(
-            "[[node]]\nid = \"a\"\n[[node]]\nid = \"b\"\n[[node]]\nid = \"c\"\n[[node]]\nid = \"t\"\n[[edge]]\nfrom = \"a\"\nto = \"t\"\n[[edge]]\nfrom = \"b\"\nto = \"t\"\n[[edge]]\nfrom = \"c\"\nto = \"t\"\n",
-        );
+        let l = laid("a\nb\nc\nt\na -> t\nb -> t\nc -> t\n");
         let (b, t) = (at(&l, "b"), at(&l, "t"));
         assert!(((b.y + b.h / 2.0) - (t.y + t.h / 2.0)).abs() < 0.5, "{b:?} {t:?}");
     }
 
     #[test]
     fn nodes_in_a_layer_never_overlap_and_groups_hold_their_nodes() {
-        let l =
-            laid("[[group]]\nid = \"g\"\n[[node]]\nid = \"a\"\ngroup = \"g\"\n[[node]]\nid = \"x\"\n[[node]]\nid = \"b\"\ngroup = \"g\"\n");
+        let l = laid_in_order(&["a", "x", "b"], "group g\n  a\n  b\nx\n");
         for (i, LaidNode { rect: r, .. }) in l.nodes.iter().enumerate() {
             for LaidNode { rect: o, .. } in &l.nodes[i + 1..] {
                 assert!(!r.intersects(o), "{r:?} {o:?}");
@@ -3415,13 +3455,13 @@ mod tests {
 
     #[test]
     fn a_wide_edge_label_widens_the_gap_it_sits_in() {
-        let short = laid(&CHAIN.replace("to = \"b\"", "to = \"b\"\nlabel = \"x\""));
-        let long = laid(&CHAIN.replace("to = \"b\"", "to = \"b\"\nlabel = \"a label much wider than the gap\""));
+        let short = laid(&CHAIN.replace("a -> b", "a -> b: x"));
+        let long = laid(&CHAIN.replace("a -> b", "a -> b: a label much wider than the gap"));
         let gap = |l: &Laid| at(l, "b").x - (at(l, "a").x + at(l, "a").w);
         assert!(gap(&long) > gap(&short) + 60.0, "{} {}", gap(&long), gap(&short));
     }
 
-    const ORTH: &str = "routing = \"orthogonal\"\n";
+    const ORTH: &str = "routing: orthogonal\n";
 
     #[test]
     fn turns_that_cannot_touch_share_a_lane() {
@@ -3429,9 +3469,9 @@ mod tests {
         // other, so they share the first lane, as a person would draw them; the
         // inner two share the next, so neither crosses the outer one beside it.
         let mut src = String::from(ORTH);
-        src += "[[node]]\nid = \"a\"\n";
+        src += "a\n";
         for t in ["b", "c", "d", "e"] {
-            src += &format!("[[node]]\nid = \"{t}\"\n[[edge]]\nfrom = \"a\"\nto = \"{t}\"\n");
+            src += &format!("{t}\na -> {t}\n");
         }
         let l = laid(&src);
         // An edge's lane: where its first turn comes out of its first corner.
@@ -3451,7 +3491,7 @@ mod tests {
         // either side of the source, so no branch cuts across another.
         for direction in ["right", "down"] {
             let l = laid(&format!(
-                "{ORTH}direction = \"{direction}\"\nedges = [\"a -> b\", \"a -> c\", \"a -> d\", \"a -> e\"]\n[nodes]\na = \"Source\"\nb = \"One\"\nc = \"Two\"\nd = \"Three\"\ne = \"Four\"\n"
+                "{ORTH}direction: {direction}\na: Source\nb: One\nc: Two\nd: Three\ne: Four\na -> b\na -> c\na -> d\na -> e\n"
             ));
             let cross = |a: &((f64, f64), (f64, f64)), b: &((f64, f64), (f64, f64))| {
                 let (h, v) = if a.0.1 == a.1.1 && b.0.0 == b.1.0 {
@@ -3476,8 +3516,7 @@ mod tests {
     #[test]
     fn a_long_edge_runs_level_when_nothing_is_in_the_way() {
         // a -> d passes two layers; with nothing beside it there, it runs level.
-        let l =
-            laid(&format!("{ORTH}{CHAIN}[[node]]\nid = \"d\"\n[[edge]]\nfrom = \"c\"\nto = \"d\"\n[[edge]]\nfrom = \"a\"\nto = \"d\"\n"));
+        let l = laid(&format!("{ORTH}{CHAIN}d\nc -> d\na -> d\n"));
         let e = &l.edges[3];
         let flats: Vec<f64> = e.curves.iter().filter(|c| c[0].1 == c[3].1 && c[0].0 != c[3].0).map(|c| c[0].1).collect();
         let mut levels = flats.clone();
@@ -3489,8 +3528,8 @@ mod tests {
     #[test]
     fn curved_is_the_default_and_draws_no_corners() {
         let curved = laid(CHAIN);
-        assert_eq!(curved.edges.len(), laid(&format!("routing = \"curved\"\n{CHAIN}")).edges.len());
-        let fan = "[[node]]\nid = \"a\"\n[[node]]\nid = \"b\"\n[[node]]\nid = \"c\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\n[[edge]]\nfrom = \"a\"\nto = \"c\"\n";
+        assert_eq!(curved.edges.len(), laid(&format!("routing: curved\n{CHAIN}")).edges.len());
+        let fan = "a\nb\nc\na -> b\na -> c\n";
         let axis = |c: &[(f64, f64); 4]| c.iter().all(|p| p.0 == c[0].0) || c.iter().all(|p| p.1 == c[0].1);
         assert!(laid(fan).edges.iter().any(|e| e.curves.iter().any(|c| !axis(c))), "curved bends");
         let orth = laid(&format!("{ORTH}{fan}"));
@@ -3503,9 +3542,7 @@ mod tests {
     #[test]
     fn an_end_sits_level_with_what_it_heads_for() {
         // a is tall; b and c beside it fit within its side: two straight lines.
-        let src = format!(
-            "{ORTH}[[node]]\nid = \"a\"\nlabel = \"a\\nb\\nc\\nd\"\n[[node]]\nid = \"b\"\n[[node]]\nid = \"c\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\n[[edge]]\nfrom = \"a\"\nto = \"c\"\n"
-        );
+        let src = format!("{ORTH}a\n  label: a\n    b\n    c\n    d\nb\nc\na -> b\na -> c\n");
         let l = laid(&src);
         let (a, b, c) = (at(&l, "a"), at(&l, "b"), at(&l, "c"));
         assert!(b.y > a.y && c.y + c.h < a.y + a.h, "the test needs b and c beside a: {a:?} {b:?} {c:?}");
@@ -3518,8 +3555,7 @@ mod tests {
     fn a_joining_edge_ends_on_the_head_line_not_in_its_corner() {
         // Found among 5,000 random graphs: an edge that meets the head's line just
         // before the head turns stops short of the turn.
-        let src = format!("kind = \"flow\"\ntitle = \"t\"\n{ORTH}{}", random_graph(748));
-        let g = parse(&src).unwrap().into_graph();
+        let g = random_graph(748).graph("orthogonal");
         let l = layout(&g);
         let pairs: Vec<_> = l.edges.iter().zip(&g.edges).collect();
         for (e, ge) in &pairs {
@@ -3571,9 +3607,7 @@ mod tests {
     fn groups_in_different_layers_line_up() {
         // a, in g, feeds b, which feeds c, in h: h shares no layer with g, so it
         // slides level with it and the chain runs straight.
-        let l = laid(
-            "[[group]]\nid = \"g\"\n[[group]]\nid = \"h\"\n[[node]]\nid = \"a\"\ngroup = \"g\"\n[[node]]\nid = \"b\"\n[[node]]\nid = \"c\"\ngroup = \"h\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\n[[edge]]\nfrom = \"b\"\nto = \"c\"\n",
-        );
+        let l = laid("group g\n  a\nb\ngroup h\n  c\na -> b\nb -> c\n");
         let mid = |r: &Rect| r.y + r.h / 2.0;
         assert!((mid(at(&l, "a")) - mid(at(&l, "c"))).abs() < 1.0, "{:?} {:?}", at(&l, "a"), at(&l, "c"));
     }
@@ -3585,8 +3619,7 @@ mod tests {
         // also when it is drawn back, so its own line is where its turn ends (3890).
         // 765 and 6573 catch a forward joining edge left out of the order.
         for seed in [765, 3890, 6573] {
-            let src = format!("kind = \"flow\"\ntitle = \"t\"\n{ORTH}{}", random_graph(seed));
-            let g = parse(&src).unwrap().into_graph();
+            let g = random_graph(seed).graph("orthogonal");
             let l = layout(&g);
             let pairs: Vec<_> = l.edges.iter().zip(&g.edges).collect();
             for (k, (e, ge)) in pairs.iter().enumerate() {

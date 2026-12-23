@@ -2,12 +2,10 @@
 //! lines of `what [tone]: text`, where indentation means "belongs to". They become
 //! the parts `check` takes, each with where it is in the source.
 
-use crate::check::{BranchAt, EdgeAt, FlowParts, GroupAt, NodeAt, NoteAt, PanelParts, Parts, Placed, Span, StepAt, Written, trimmed};
+use crate::check::{BranchAt, EdgeAt, FlowParts, GroupAt, NodeAt, NoteAt, PanelParts, Parts, Placed, Span, StepAt, Written};
 use crate::edge::{self, Arrow, Ends};
 use crate::error::Error;
-use crate::model::{Direction, Edge, Face, Group, Kind, Node, Routing, Shape, Stop, Theme, Tone};
-use serde::Deserialize;
-use serde::de::value::{Error as Unknown, StrDeserializer};
+use crate::model::{Direction, Edge, Face, Group, Kind, Node, Routing, Shape, Stop, Theme, Tone, Word};
 use std::iter::Peekable;
 
 /// How deep lines may belong to lines: far past any picture that can be read, and
@@ -151,9 +149,12 @@ fn holds_line(s: &str) -> bool {
     s.contains("--") || s.contains("..")
 }
 
-/// One of the words `T` can be.
-fn word<'a, T: Deserialize<'a>>(s: &'a str) -> Result<T, String> {
-    T::deserialize(StrDeserializer::<Unknown>::new(s)).map_err(|e| e.to_string())
+/// `s` without the white space around it, and where what is left is, when `s`
+/// starts at `at`.
+pub fn trimmed(s: &str, at: usize) -> (&str, Span) {
+    let start = at + (s.len() - s.trim_start().len());
+    let t = s.trim();
+    (t, start..start + t.len())
 }
 
 /// What follows `first second` in a line about that: the ids of `note on a`.
@@ -218,7 +219,7 @@ impl<'a> Reader<'a> {
 
     fn kind(&self, first: &Item) -> Result<Kind, Error> {
         let why = if first.text.starts_with('#') { HASH } else { KINDS };
-        let kind = word(first.text).map_err(|_| self.err(&first.span, why))?;
+        let kind = Kind::from_word(first.text).ok_or_else(|| self.err(&first.span, why))?;
         match first.under.first() {
             Some(under) => Err(self.err(&under.span, "nothing belongs to the kind: start this line at the left edge")),
             None => Ok(kind),
@@ -264,18 +265,18 @@ impl<'a> Reader<'a> {
             let (mark, span) = trimmed(part, from);
             from += part.len() + 1;
             let twice = |what| Err(self.err(&span, format!("a second {what} in the same brackets")));
-            if let Ok(value) = word::<Tone>(mark) {
+            if let Some(value) = Tone::from_word(mark) {
                 if head.tone.is_some() {
                     return twice("tone");
                 }
                 head.tone = Some(Placed { value, span });
-            } else if let Ok(value) = word::<Shape>(mark) {
+            } else if let Some(value) = Shape::from_word(mark) {
                 if head.shape.is_some() {
                     return twice("shape");
                 }
                 head.shape = Some(Placed { value, span });
             } else {
-                let why = "is not a tone (plain, muted, accent, good, bad, warn) or a shape (box, round, diamond, cylinder)";
+                let why = format!("is not a tone ({}) or a shape ({})", Tone::WORDS.join(", "), Shape::WORDS.join(", "));
                 // Empty brackets have nothing to mark but themselves.
                 let span = if mark.is_empty() { at - 1..at + inside.len() + 1 } else { span };
                 return Err(self.err(&span, format!("{mark:?} {why}")));
@@ -416,9 +417,10 @@ impl<'a> Reader<'a> {
     }
 
     /// A setting's value, one of a few words.
-    fn choice<T: for<'w> Deserialize<'w>>(&self, h: &Head<'a>, under: &[Item<'a>]) -> Result<T, Error> {
+    fn choice<T: Word>(&self, h: &Head<'a>, under: &[Item<'a>]) -> Result<T, Error> {
         let text = self.text(h, under)?;
-        word(&text.value).map_err(|e| self.err(&text.span, format!("`{}`: {e}", h.what)))
+        let one_of = || format!("`{}` is `{}`, not {:?}", h.what, T::WORDS.join("` or `"), text.value);
+        T::from_word(&text.value).ok_or_else(|| self.err(&text.span, one_of()))
     }
 
     fn once<T>(&self, h: &Head, slot: &mut Option<T>, value: T) -> Result<(), Error> {
@@ -571,7 +573,7 @@ impl<'a> Reader<'a> {
                 return Err(self.err(&item.span, "a group holds only nodes: line this up with the `group`"));
             }
             let node = self.node(scope, &n, &item.under, Shows::Face)?;
-            out.nodes.push(in_group(node, Some(Placed { value: id.to_string(), span: id_at.clone() })));
+            out.nodes.push(in_group(node, Some(id.to_string())));
         }
         Ok(())
     }
@@ -697,9 +699,9 @@ impl<'a> Reader<'a> {
     }
 }
 
-fn in_group(n: NodeAt<Face>, group: Option<Placed<String>>) -> NodeAt<Node> {
+fn in_group(n: NodeAt<Face>, group: Option<String>) -> NodeAt<Node> {
     let NodeAt { node: face, id, span, .. } = n;
-    NodeAt { node: Node { id: id.clone(), face, group: group.as_ref().map(|g| g.value.clone()) }, id, span, group }
+    NodeAt { node: Node { id: id.clone(), face, group: group.clone() }, id, span, group }
 }
 
 #[cfg(test)]
@@ -784,14 +786,15 @@ note on b [warn]: slow
     fn a_wrong_flow_says_what_is_wrong_and_where() {
         let cases = [
             ("flow\n", "flows\n", (2, 1), "the first line is the kind alone"),
+            ("flow\n", "kind = \"flow\"\n", (2, 1), "the first line is the kind alone"),
             ("flow\n", "kind: flow\n", (2, 1), "the first line is the kind alone"),
             ("direction: down", "  direction: down", (4, 3), "this is more of the title"),
-            ("direction: down", "direction: up", (4, 12), "`direction`: unknown variant `up`"),
+            ("direction: down", "direction: up", (4, 12), "`direction` is `right` or `down`, not \"up\""),
             ("direction: down", "direction: down\ndirection: down", (5, 1), "a second `direction`"),
             ("direction: down", "direction [good]: down", (4, 12), "`direction` takes no brackets"),
             ("direction: down", "direction down", (4, 1), "`direction` takes its text after a colon"),
             ("direction: down", "direction", (4, 1), "`direction` needs a text"),
-            ("direction: down", "direction:\n  up", (5, 3), "unknown variant `up`"),
+            ("direction: down", "direction:\n  up", (5, 3), "not \"up\""),
             ("direction: down", "background: yes", (4, 13), "`background` is `true` or `false`"),
             ("direction: down", "tone: good", (4, 1), "`tone` for the whole diagram is only for `line` and `stack`"),
             ("direction: down", "footer: x", (4, 1), "belongs in a panel"),
@@ -825,6 +828,8 @@ note on b [warn]: slow
             ("a: A", "a: A\nlabel: x", (7, 1), "`label` is for the line it is under"),
             ("group g [accent]", "group g [round]", (7, 10), "only a node has a shape"),
             ("group g [accent]: The group", "group h: H\ngroup g: G", (7, 7), "group \"h\" has no nodes"),
+            ("group g [accent]: The group", "group g: G\n  x\ngroup g: G", (9, 7), "two groups have the id \"g\""),
+            ("note on b [warn]", "note on b: x\nnote on b", (23, 9), "two notes are on \"b\""),
             ("  c-1.x_y\n", "  c-1.x_y\n  a -> b\n", (14, 3), "a group holds only nodes"),
             ("  c-1.x_y\n", " c-1.x_y\n", (13, 2), "lines up with none above it"),
             ("a -> b: GET: /x", "a -> zz: GET", (18, 6), "no node has the id \"zz\""),
@@ -1073,6 +1078,7 @@ note over b: done
         let d = parse(line).unwrap_or_else(|e| panic!("{e}"));
         let Body::Line(l) = &d.body else { panic!("not a line") };
         assert_eq!((l.end.as_deref(), l.tone, l.links.len()), (Some("live"), Tone::Accent, 1));
+        assert_eq!((l.links[0].from, l.links[0].to), (1, 0), "a link points at its stops");
         let stops: Vec<_> = l.stops.iter().map(|s| (s.label.as_str(), s.note.as_deref(), s.tone)).collect();
         assert_eq!(stops, [("A", Some("x"), Tone::Accent), ("B", None, Tone::Bad)]);
         refused(&with(line, "  note: x", "  tag: x"), (6, 3), "`tag` is only for");
