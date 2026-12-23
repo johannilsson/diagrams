@@ -160,9 +160,9 @@ in a `line` or a `sequence` also `end`.
 
 Unknown words and values are errors, not ignored, so a typo shows up at once. So are an edge
 to a node that does not exist, an edge from a node to itself (except in a `sequence`), two
-nodes with one id, a group with no nodes, a line that lines up with nothing, and what the kind
-does not draw: a `tag` or a `direction` in a `stack`, a `tone:` at the top of a `flow`. The
-error says where, and which kinds take it.
+nodes with one id, a group with no nodes, a line that lines up with nothing, a control
+character, and what the kind does not draw: a `tag` or a `direction` in a `stack`, a `tone:`
+at the top of a `flow`. The error says where, and which kinds take it.
 
 ### `flow`
 

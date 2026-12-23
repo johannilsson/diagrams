@@ -86,6 +86,22 @@ fn a_source_with_no_one_wrong_place_names_the_file() {
     assert!(err.starts_with(&format!("{}: no nodes", src.display())), "{err}");
 }
 
+/// Someone else's file, or its name, must not steer the terminal that shows what is wrong.
+#[test]
+fn no_error_sends_a_control_character() {
+    let d = scratch("control");
+    let named = write(&d, "a\u{1b}[2J.diagram", "flow\ntitle: t\na\u{1b}[31m\n");
+    let other = d.join("b\u{1b}.txt");
+    let missing = d.join("c\u{1b}\n.diagram");
+    for args in [["check", named.to_str().unwrap()], ["build", other.to_str().unwrap()], ["render", missing.to_str().unwrap()]] {
+        let out = bin().args(args).output().unwrap();
+        assert!(!out.status.success());
+        let err = String::from_utf8(out.stderr).unwrap();
+        assert!(!err.contains(|c: char| c.is_control() && c != '\n'), "{err:?}");
+        assert!(err.contains("\\u{1b}"), "{err}");
+    }
+}
+
 #[test]
 fn usage_errors_exit_2() {
     for args in [vec![], vec!["frobnicate"], vec!["build"], vec!["render", "a", "b"], vec!["build", "notes.txt"], vec!["build", "a.toml"]] {

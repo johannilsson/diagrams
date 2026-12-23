@@ -48,8 +48,14 @@ impl std::fmt::Display for Failure {
     }
 }
 
+/// A path as a message has it: a name can hold control characters, which a terminal obeys.
+fn shown(path: &Path) -> String {
+    let show = |c: char| if c.is_control() { c.escape_default().to_string() } else { c.to_string() };
+    path.display().to_string().chars().map(show).collect()
+}
+
 fn io(path: &Path, e: &std::io::Error) -> Failure {
-    Failure::Run(format!("{}: {e}", path.display()))
+    Failure::Run(format!("{}: {e}", shown(path)))
 }
 
 fn svg_path(src: &Path) -> PathBuf {
@@ -94,7 +100,7 @@ fn run(args: &[String]) -> Result<(), Failure> {
             // Every argument is checked before any file is written.
             let srcs: Vec<&Path> = rest.iter().map(Path::new).collect();
             if let Some(src) = srcs.iter().find(|s| !is_source(s)) {
-                return Err(Failure::Usage(format!("{}: expected a .diagram file", src.display())));
+                return Err(Failure::Usage(format!("{}: expected a .diagram file", shown(src))));
             }
             let mut failed = vec![];
             for src in srcs {
@@ -104,8 +110,8 @@ fn run(args: &[String]) -> Result<(), Failure> {
                     Ok(svg) if cmd == "build" => std::fs::write(&out, svg).map_err(|e| io(&out, &e))?,
                     Ok(svg) => match std::fs::read_to_string(&out) {
                         Ok(have) if have == svg => {}
-                        Ok(_) => failed.push(format!("{}: out of date; run `diagrams build {}`", out.display(), src.display())),
-                        Err(_) => failed.push(format!("{}: missing; run `diagrams build {}`", out.display(), src.display())),
+                        Ok(_) => failed.push(format!("{}: out of date; run `diagrams build {}`", shown(&out), shown(src))),
+                        Err(_) => failed.push(format!("{}: missing; run `diagrams build {}`", shown(&out), shown(src))),
                     },
                 }
             }
