@@ -94,6 +94,11 @@ impl Scope {
         }
     }
 
+    /// Where its settings go.
+    fn top(self) -> &'static str {
+        if self == Scope::Panel { "at the top of its panel" } else { "at the top, under the kind" }
+    }
+
     /// Whether `word` means something of its own, so that no node can have it as
     /// its id. It is one list for every kind, so that a word in the wrong place is
     /// an error rather than a node; only `end`, a good id in a `flow`, is not in it
@@ -107,6 +112,18 @@ impl Scope {
 }
 
 const SETTINGS: [&str; 9] = ["title", "theme", "colors", "background", "direction", "routing", "tone", "end", "footer"];
+
+/// Why `word`, one of `SETTINGS`, is no setting where the scope does not take it.
+fn refusal(word: &str) -> String {
+    let why = match word {
+        "direction" | "routing" => "is only for `flow` and `compare`",
+        "tone" => "for the whole diagram is only for `line` and `stack`; give each node its own: `id [good]: Label`",
+        "footer" => "belongs in a panel of a `compare`, indented under its `panel: ...`",
+        "end" => "closes nothing here: a frame ends where the indentation does",
+        _ => return format!("`{word}` is for the whole diagram: put it {}", Scope::Compare.top()),
+    };
+    format!("`{word}` {why}")
+}
 
 /// The settings of the diagram, or of a panel: each once, above what is drawn.
 #[derive(Default)]
@@ -384,21 +401,13 @@ impl<'a> Reader<'a> {
             return Ok(false);
         }
         if !scope.takes(first) {
-            let why = match first {
-                "direction" | "routing" => "is only for `flow` and `compare`",
-                "tone" => "for the whole diagram is only for `line` and `stack`; give each node its own: `id [good]: Label`",
-                "footer" => "belongs in a panel of a `compare`, indented under its `panel: ...`",
-                "end" => "closes nothing here: a frame ends where the indentation does",
-                _ => "is for the whole diagram: start it at the left edge",
-            };
-            return Err(self.err(&h.span, format!("`{first}` {why}")));
+            return Err(self.err(&h.span, refusal(first)));
         }
         if first != h.what {
             return Err(self.colon(h, first));
         }
         if set.ended {
-            let top = if scope == Scope::Panel { "at the top of its panel" } else { "at the top, under the kind" };
-            return Err(self.err(&h.span, format!("`{first}` is a setting, and they come first: put it {top}")));
+            return Err(self.err(&h.span, format!("`{first}` is a setting, and they come first: put it {}", scope.top())));
         }
         if first == "footer" {
             set.footer_tone = self.tone(h)?;
@@ -522,7 +531,8 @@ impl<'a> Reader<'a> {
                 ),
             ));
         }
-        if ["color", "colour", "colours"].contains(&h.what) && !under.is_empty() {
+        let is_colour = |i: &Item| i.text.split_once(':').is_some_and(|(w, _)| Paint::WORDS.contains(&w.trim_end()));
+        if ["color", "colour", "colours"].contains(&h.what) && under.iter().any(is_colour) {
             return Err(self.err(&h.span, "colours are set under `colors:`, spelled so"));
         }
         if scope.reserves(first) {
@@ -630,7 +640,8 @@ impl<'a> Reader<'a> {
             {
                 let why = match word {
                     "tone" => format!("a group's tone goes in its brackets: `group {id} [good]: ...`"),
-                    _ => format!("`{word}` is not for a group: line it up with the `group`"),
+                    _ if scope.takes(word) => format!("`{word}` is not for a group: put it {}", scope.top()),
+                    _ => refusal(word),
                 };
                 return Err(self.err(&n.span, why));
             }
@@ -860,6 +871,11 @@ note on b [warn]: slow
             parse(&format!("{kind}\ntitle: t\ncolors:\n  bad: #123\nbad: Bad\n  note: n\n{more}"))
                 .unwrap_or_else(|e| panic!("{kind}: {e}"));
         }
+        for id in ["color", "colour", "colours"] {
+            for line in ["label: C", "tag: column", "note: ink or bg"] {
+                parse(&format!("flow\ntitle: t\n{id}: C\n  {line}\n").replace("C\n  label", "\n  label")).unwrap_or_else(|e| panic!("{e}"));
+            }
+        }
         parse("flow\ntitle: t\ncolor\nbad\n  label: #123\n").expect("a node, and a node that says `#123`");
     }
 
@@ -888,7 +904,7 @@ note on b [warn]: slow
             ("ink: #fff, dark #000", (3, 1), "a colour is set under `colors:`"),
             ("colours:\n  accent: #7a3cff", (3, 1), "under `colors:`, spelled so"),
             ("color:\n  accent: #7a3cff", (3, 1), "under `colors:`, spelled so"),
-            ("group g\n  colors:\n    bad: #7a3cff", (4, 3), "`colors` is not for a group"),
+            ("group g\n  colors:\n    bad: #7a3cff", (4, 3), "`colors` is not for a group: put it at the top, under the kind"),
             ("colors:\n  ink: #2b1d0e", (4, 8), "`ink` needs a colour for dark mode too: `ink: #2b1d0e, dark #...`"),
             ("colors:\n  accent: #7a3cff\n  bg: #fff", (5, 7), "`bg` needs a colour for dark mode too"),
             ("theme: inherit\ncolors:\n  ink: #fff, dark #000", (5, 8), "`ink` is the page's own"),
@@ -898,7 +914,11 @@ note on b [warn]: slow
         for (lines, place, what) in cases {
             refused(&format!("flow\ntitle: t\n{lines}\na: A\n"), place, what);
         }
-        refused("compare\ntitle: t\npanel: A\n  colors:\n    bad: #fff\n  a\npanel: B\n  b\n", (4, 3), "start it at the left edge");
+        refused(
+            "compare\ntitle: t\npanel: A\n  colors:\n    bad: #fff\n  a\npanel: B\n  b\n",
+            (4, 3),
+            "`colors` is for the whole diagram: put it at the top, under the kind",
+        );
         refused("flow\ntitle: t\n  colors:\n    bad: #fff\na\n", (3, 3), "this is more of the title");
         refused("stack\ntitle: t\nbad: #fff\n", (3, 1), "a colour is set under `colors:`");
     }
@@ -922,6 +942,15 @@ note on b [warn]: slow
             let src = format!("compare\ntitle: t\npanel: A\n  a\n  {setting}\npanel: B\n  b\n");
             refused(&src, (5, 3), "put it at the top of its panel");
         }
+        for (setting, what) in [
+            ("direction: down", "`direction` is not for a group: put it at the top of its panel"),
+            ("footer: f", "`footer` is not for a group: put it at the top of its panel"),
+            ("theme: auto", "`theme` is for the whole diagram: put it at the top, under the kind"),
+        ] {
+            let src = format!("compare\ntitle: t\npanel: A\n  group g\n    a\n    {setting}\npanel: B\n  b\n");
+            refused(&src, (6, 5), what);
+        }
+        refused("flow\ntitle: t\ngroup g\n  a\n  footer: f\n", (5, 3), "`footer` belongs in a panel");
         // Each panel starts anew, and its title is no part of what is drawn.
         parse("compare\ntitle: t\npanel:\n  label: A\n  footer: f\n  a\npanel: B\n  footer: g\n  b\n").expect("settings first");
         // No blank line is needed, and one between the settings ends nothing.
@@ -969,7 +998,12 @@ note on b [warn]: slow
             ("a: A", "\ta: A", (6, 1), "indent with spaces"),
             ("group g [accent]: The group", "group [accent]: The group", (7, 1), "a group is `group id: Label`"),
             ("group g [accent]: The group", "group g: G\n  tone: good", (8, 3), "a group's tone goes in its brackets"),
-            ("group g [accent]: The group", "group g: G\n  direction: down", (8, 3), "`direction` is not for a group"),
+            (
+                "group g [accent]: The group",
+                "group g: G\n  direction: down",
+                (8, 3),
+                "`direction` is not for a group: put it at the top, under the kind",
+            ),
             ("group g [accent]: The group", "group g: G\n  label: H", (8, 3), "a second `label`"),
             ("a: A", "a: A\nlabel: x", (7, 1), "`label` is for the line it is under"),
             ("group g [accent]", "group g [round]", (7, 10), "only a node has a shape"),
@@ -1146,7 +1180,7 @@ panel: Two
             ("panel: One", "x: X\npanel: One", (6, 1), "this goes inside a panel"),
             ("panel: One", "a -> b\npanel: One", (6, 1), "this goes inside a panel"),
             ("  a -> b", "  a -> zz", (10, 8), "panel \"One\": edge \"a\" -> \"zz\""),
-            ("  footer [bad]: So so", "  theme: auto", (7, 3), "start it at the left edge"),
+            ("  footer [bad]: So so", "  theme: auto", (7, 3), "put it at the top, under the kind"),
         ];
         for (from, to, place, what) in cases {
             refused(&with(COMPARE, from, to), place, what);

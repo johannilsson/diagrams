@@ -212,10 +212,13 @@ fn a_page_can_set_every_colour_and_no_colour_needs_a_variable() {
             .map(|(property, value)| {
                 let name = value.strip_prefix("var(--").and_then(|v| v.strip_suffix(')'));
                 let colour = colours.iter().find(|(n, _)| Some(*n) == name);
-                (property, colour.unwrap_or_else(|| panic!("{theme}: {property} is {value}")).1)
+                let value = colour.unwrap_or_else(|| panic!("{theme}: {property} is {value}")).1;
+                // Only browsers know the system colours, too.
+                (property, if value == "Canvas" { "#ffffff" } else { value })
             })
             .collect();
         assert!(themselves.len() > 30, "{themselves:?}");
+        assert!(themselves.iter().all(|(_, v)| v.starts_with('#') || *v == "currentColor"), "{themselves:?}");
         assert_eq!(painted(plain), themselves, "{theme}: each colour, in light, where there are no variables");
     }
 }
@@ -282,10 +285,12 @@ fn a_scheme_draws_its_own_colours_alone() {
             for word in ["prefers-color-scheme", "currentColor", "Canvas", ".ko.ground{fill:none}"] {
                 assert!(!svg.contains(word), "{scheme:?} depends on the page: {word}");
             }
-            let class = |s: &str| roxmltree::Document::parse(s).unwrap().root_element().attribute("class").unwrap().to_string();
-            assert_ne!(class(&svg), class(&d.render()), "it would share the styles of the themed one");
         }
-        assert_ne!(d.render_in(diagrams::Scheme::Light), d.render_in(diagrams::Scheme::Dark));
+        // In one page, two of one class would share their styles.
+        let class = |s: &str| roxmltree::Document::parse(s).unwrap().root_element().attribute("class").unwrap().to_string();
+        let [themed, light, dark] =
+            [d.render(), d.render_in(diagrams::Scheme::Light), d.render_in(diagrams::Scheme::Dark)].map(|svg| class(&svg));
+        assert!(themed != light && themed != dark && light != dark, "{themed}, {light}, {dark}");
     }
 }
 

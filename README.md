@@ -140,8 +140,8 @@ note on cache [warn]: Misses are about 2 %
 - **Indentation**, in spaces, means "belongs to": the details of a node, the nodes in a
   group, the steps in a loop. Lines that belong together line up. A text goes on over
   several lines when the next one is indented under it. The exceptions are the lines that hold
-  other lines: a node, a `group`, a `panel`, and the frames of a `sequence`. For several lines
-  of text there, put a `label: ...` under it.
+  other lines: `colors:`, a node, a `group`, a `panel`, and the frames of a `sequence`. For
+  several lines of text in the last four, put a `label: ...` under it.
 - **Blank lines** mean nothing. A `#` with a space after it starts a comment, on a line of
   its own, also in the middle of a text; `#1 slow` is text.
 - **Order**: nodes are drawn in the order they are written, where the edges leave a choice.
@@ -439,7 +439,9 @@ shop -> payments: charge
   reads on light and dark.
 - `theme: inherit` takes its ink and background from the page and cannot tell whether that is
   dark, so there only a tone can be set, to one colour.
-- Only under `colors:` are these words colours: a node can have `accent` as its id.
+- Only under `colors:` are these words colours: a node can have `accent` as its id. A text
+  that is itself a colour, such as `good: #123`, goes in a `label:` under such a node, since
+  it is most often a line of `colors:` that lost its indent.
 
 A page that has the SVG pasted into it can set the colours too, in either theme, for all its
 diagrams or for those inside one element. The page's win over the source's:

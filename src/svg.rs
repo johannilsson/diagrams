@@ -120,6 +120,9 @@ pub fn paint(t: Tone) -> Option<Paint> {
     }
 }
 
+/// The colour a browser gives the page itself, where its styles set none.
+const CANVAS: &str = "Canvas";
+
 /// What `paint` is where neither the page nor the source sets it: in light, and in dark
 /// where it is another there.
 fn default(paint: Paint, theme: Theme) -> (&'static str, Option<&'static str>) {
@@ -127,7 +130,7 @@ fn default(paint: Paint, theme: Theme) -> (&'static str, Option<&'static str>) {
         (Paint::Ink, Theme::Auto) => ("#16191d", Some("#e6e9ee")),
         (Paint::Bg, Theme::Auto) => ("#ffffff", Some("#0d1117")),
         (Paint::Ink, Theme::Inherit) => ("currentColor", None),
-        (Paint::Bg, Theme::Inherit) => ("Canvas", None),
+        (Paint::Bg, Theme::Inherit) => (CANVAS, None),
         (Paint::Accent, _) => ("#0a5cff", None),
         (Paint::Good, _) => ("#00a05a", None),
         (Paint::Bad, _) => ("#e6261f", None),
@@ -148,6 +151,12 @@ impl Colour {
     /// inside a page that sets that.
     fn declared(&self, value: &str) -> String {
         format!("--{0}:var(--diagrams-{0},{value});", self.name)
+    }
+
+    /// Its value for what knows no variables, and so none of CSS's system colours either:
+    /// it would paint `Canvas` black.
+    fn plain(&self) -> &str {
+        if self.value == CANVAS { "#ffffff" } else { &self.value }
     }
 }
 
@@ -176,7 +185,8 @@ fn colours(look: Look, palette: &Palette) -> Vec<Colour> {
 /// The style sheet of `rules`, which name their colours as `var(--name)`. Browsers read
 /// variables. What turns an SVG into an image for a terminal or a document often does not,
 /// and would paint every box black: for that each rule is first written with the colour
-/// itself, the light one if there are two, and the variables come after, where only what knows them looks.
+/// itself, the light one if there are two, and the variables come after, where only what
+/// knows them looks.
 fn sheet(rules: &str, colours: &[Colour], scope: &str) -> String {
     let values: String = colours.iter().map(|c| c.declared(&c.value)).collect();
     let dark: String = colours.iter().filter_map(|c| Some(c.declared(c.dark.as_ref()?))).collect();
@@ -184,7 +194,7 @@ fn sheet(rules: &str, colours: &[Colour], scope: &str) -> String {
     if !dark.is_empty() {
         let _ = writeln!(out, "@media (prefers-color-scheme:dark){{.{scope}{{{dark}}}}}");
     }
-    out += &colours.iter().fold(rules.to_string(), |rules, c| rules.replace(&format!("var(--{})", c.name), &c.value));
+    out += &colours.iter().fold(rules.to_string(), |rules, c| rules.replace(&format!("var(--{})", c.name), c.plain()));
     let _ = writeln!(out, "@supports (fill:var(--ink)){{\n{}}}", only_variables(rules));
     out
 }
@@ -537,7 +547,16 @@ mod tests {
                 assert!(d.ends_with('z'), "{marker:?}: {d}");
                 // resvg knows no `auto-start-reverse`: at the start the shape itself is turned.
                 assert!(def.contains(r#"orient="auto">"#), "{def}");
-                assert_eq!(def.contains("rotate(180 "), at == PathEnd::Start, "{def}");
+                let number = |after: &str| -> Option<f64> { def.split(after).nth(1)?.split([' ', '"']).next()?.parse().ok() };
+                let turned_about = number("rotate(180 ");
+                assert_eq!(turned_about.is_some(), at == PathEnd::Start, "{def}");
+                // Its tip is at the point the line has there, or as far past it as the line stops short.
+                let tip = points.iter().filter_map(|p| p.split(' ').next()?.parse().ok()).fold(0.0, f64::max);
+                let ref_x = number(" refX=\"").expect("where the line meets it");
+                match turned_about {
+                    Some(middle) => assert!((2.0 * middle - tip - ref_x).abs() < 1.0, "off the box: {def}"),
+                    None => assert!((0.9..3.0).contains(&(tip - ref_x)), "off the box: {def}"),
+                }
             }
         }
     }

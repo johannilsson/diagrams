@@ -200,7 +200,8 @@ shop -&gt; payments: charge</pre>
 </table>
 <p>A colour is <code>#rrggbb</code> or <code>#rgb</code>, and <code>dark</code> gives another for dark mode.
 <code>ink</code> and <code>bg</code> need both. With <code>theme: inherit</code> only a tone can be set, to one
-colour. Outside <code>colors</code> these words are free: a node can have <code>accent</code> as its id.</p>
+colour. Outside <code>colors</code> these words are free: a node can have <code>accent</code> as its id. A text
+that is itself a colour, such as <code>good: #123</code>, goes in a <code>label</code> under such a node.</p>
 <p>A page that has the SVG pasted into it can set the colours with CSS, and its own win:
 <code>:root { --diagrams-accent: #7a3cff }</code>, and so for each of the names above. An SVG in an
 <code>&lt;img&gt;</code> does not see them. What turns an SVG into an image, such as for a terminal, often draws
