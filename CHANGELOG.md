@@ -33,6 +33,7 @@ New:
 - `colors:` sets a picture's own colours, for light and dark. A page can set them too, with CSS
   variables such as `--diagrams-accent`.
 - `start:` in a `line`, a label before the first stop, as `end:` is one after the last.
+- In a `line`, a stop's tone also colours the track up to it, to show how far things have come.
 - `diagrams render --scheme light|dark` draws one scheme's colours alone, for a terminal.
 - Errors show the line, and mark what is wrong in it.
 - [An editor](https://markupartist.com/diagrams/editor.html) that draws as you type.

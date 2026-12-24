@@ -323,8 +323,6 @@ pub struct Line {
     pub start: Option<String>,
     /// A label after the last stop, at the end of the track.
     pub end: Option<String>,
-    /// The track's.
-    pub tone: Tone,
 }
 
 /// `stack`: layers from top to bottom.

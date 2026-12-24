@@ -1,0 +1,15 @@
+# How far a release has come: each stop's tone colours the track up to it.
+line
+title: The release is built and tested, is being tried by a few users, and has yet to reach everyone.
+start: 2.0
+end: released
+
+build [good]: Build
+  note: done Monday
+test [good]: Test
+  note: done Tuesday
+beta [accent]: Beta
+  note: 5 % of users,
+    until Friday
+rollout [muted]: Rollout
+  note: next week

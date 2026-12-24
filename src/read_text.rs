@@ -1261,7 +1261,7 @@ note over b: done
         let d = parse(line).unwrap_or_else(|e| panic!("{e}"));
         let Body::Line(l) = &d.body else { panic!("not a line") };
         assert_eq!((l.start.as_deref(), l.end.as_deref()), (Some("commit"), Some("live")));
-        assert_eq!((l.tone, l.links.len()), (Tone::Accent, 1));
+        assert_eq!(l.links.len(), 1);
         assert_eq!((l.links[0].from, l.links[0].to), (1, 0), "a link points at its stops");
         let stops: Vec<_> = l.stops.iter().map(|s| (s.label.as_str(), s.note.as_deref(), s.tone)).collect();
         assert_eq!(stops, [("A", Some("x"), Tone::Accent), ("B", None, Tone::Bad)]);

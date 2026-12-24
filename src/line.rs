@@ -48,7 +48,6 @@ pub struct Laid {
     pub w: f64,
     pub h: f64,
     track: Track,
-    tone: Tone,
     stops: Vec<Stop>,
     arcs: Vec<Arc>,
     /// The label before the first stop.
@@ -57,11 +56,18 @@ pub struct Laid {
     end: Option<Text>,
 }
 
-/// The line the stops sit on: from `x0` to `x1`, at height `y`.
+/// The line the stops sit on, at height `y`.
 struct Track {
+    y: f64,
+    /// From the left, each starting where the one before it ends, at a stop's centre.
+    runs: Vec<Run>,
+}
+
+/// A part of the track in one tone, from `x0` to `x1`.
+struct Run {
     x0: f64,
     x1: f64,
-    y: f64,
+    tone: Tone,
 }
 
 struct Stop {
@@ -183,6 +189,23 @@ fn centres(line: &model::Line, first: f64, order: &[usize], feet: &[Feet], reach
     cx
 }
 
+/// The track from `x0` to `x1`: up to each stop in that stop's tone, so that it shows
+/// how far things have come, and after the last in the last one's.
+fn runs(stops: &[Stop], x0: f64, x1: f64) -> Vec<Run> {
+    let mut runs: Vec<Run> = vec![];
+    for stop in stops {
+        match runs.last_mut() {
+            Some(run) if run.tone == stop.tone => run.x1 = stop.cx,
+            last => {
+                let from = last.map_or(x0, |run| run.x1);
+                runs.push(Run { x0: from, x1: stop.cx, tone: stop.tone });
+            }
+        }
+    }
+    runs.last_mut().expect("`parse` refuses a line with no stops").x1 = x1;
+    runs
+}
+
 pub fn layout(line: &model::Line) -> Laid {
     let first = line.stops.first().expect("`parse` refuses a line with no stops");
     let last = line.stops.last().expect("it has a first stop");
@@ -255,7 +278,8 @@ pub fn layout(line: &model::Line) -> Laid {
     let w = cx[cx.len() - 1] + after.room;
     let notes = stops.iter().filter_map(|s| s.note.as_ref()).chain(&start).chain(&end).map(Text::rect);
     let h = notes.map(|r| r.y + r.h).fold(track + R, f64::max);
-    Laid { w, h, track: Track { x0, x1, y: track }, tone: line.tone, stops, arcs, start, end }
+    let runs = runs(&stops, x0, x1);
+    Laid { w, h, track: Track { y: track, runs }, stops, arcs, start, end }
 }
 
 impl Picture for Laid {
@@ -265,18 +289,21 @@ impl Picture for Laid {
 
     fn draw(&self, s: &mut Svg, dx: f64, dy: f64) {
         let l = self;
-        let Track { x0, x1, y } = l.track;
+        let y = l.track.y;
         for label in l.start.iter().chain(&l.end) {
             label.draw(s, dx, dy);
         }
-        s.raw(&format!(
-            r#"<path class="track t-{}" d="M{} {} L{} {}"/>"#,
-            svg::tone_class(l.tone),
-            svg::n(x0 + dx),
-            svg::n(y + dy),
-            svg::n(x1 + dx),
-            svg::n(y + dy)
-        ));
+        // Where two runs meet, the stop there covers their ends.
+        for run in &l.track.runs {
+            s.raw(&format!(
+                r#"<path class="track t-{}" d="M{} {} L{} {}"/>"#,
+                svg::tone_class(run.tone),
+                svg::n(run.x0 + dx),
+                svg::n(y + dy),
+                svg::n(run.x1 + dx),
+                svg::n(y + dy)
+            ));
+        }
         for stop in &l.stops {
             // A muted ring lets through what is under it, so the track stops short of it.
             if stop.tone == Tone::Muted {
@@ -340,7 +367,8 @@ mod tests {
         }
         let n = 1 + r.below(7);
         for v in 0..n {
-            src += &format!("n{v}\n{}", line(2, &format!("label: {}", r.pick(&words))));
+            let tone = if r.below(2) == 0 { format!(" [{}]", r.pick(&tones)) } else { String::new() };
+            src += &format!("n{v}{tone}\n{}", line(2, &format!("label: {}", r.pick(&words))));
             if r.below(2) == 0 {
                 src += &line(2, &format!("note: {}", r.pick(&words)));
             }
@@ -412,7 +440,8 @@ mod tests {
             let mut fail = |what: String| broken.push(format!("seed {seed}: {what}"));
             // The picture, give or take rounding.
             let picture = Rect { x: -0.01, y: -0.01, w: l.w + 0.02, h: l.h + 0.02 };
-            let Track { x0, x1, y: track } = l.track;
+            let Track { y: track, ref runs } = l.track;
+            let (x0, x1) = (runs[0].x0, runs[runs.len() - 1].x1);
             let texts: Vec<Rect> = l.stops.iter().flat_map(|s| std::iter::once(&s.label).chain(&s.note)).map(Text::rect).collect();
             let labels: Vec<Rect> = l.arcs.iter().filter_map(|a| a.label.as_ref().map(knockout)).collect();
             // Each arc's span, in stops.
@@ -466,6 +495,19 @@ mod tests {
             feet.sort_by(f64::total_cmp);
             if let Some(f) = feet.windows(2).find(|f| f[1] - f[0] < 16.0) {
                 fail(format!("two arcs' ends touch: {f:?}"));
+            }
+            if runs.windows(2).any(|r| {
+                (r[0].x1 - r[1].x0).abs() > 0.01 || r[0].tone == r[1].tone || l.stops.iter().all(|s| (s.cx - r[0].x1).abs() > 0.01)
+            }) {
+                fail("two parts of the track do not meet at a stop, or are one".to_string());
+            }
+            // Up to each stop, and after the last, the track is in the stop's tone.
+            let tone_at = |x: f64| runs.iter().find(|r| r.x0 < x && x < r.x1).map(|r| r.tone);
+            let ends = l.stops.iter().map(|s| (s.cx - R, s.tone)).chain(l.stops.last().map(|s| (s.cx + R, s.tone)));
+            for (x, tone) in ends {
+                if tone_at(x) != Some(tone) {
+                    fail(format!("the track at {x} is {:?}, not its stop's {tone:?}", tone_at(x)));
+                }
             }
             for s in &l.stops {
                 if s.cx - R < x0 || s.cx + R > x1 {

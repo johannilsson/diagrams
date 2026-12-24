@@ -18,7 +18,7 @@ Five kinds of diagram, each with a layout of its own rather than one general eng
 |---|---|---|
 | `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [request](examples/request.diagram), [components](examples/components.diagram), [orthogonal](examples/components-orthogonal.diagram), [decision](examples/decision.diagram), [terminal](examples/terminal.diagram), [notes](examples/notes.diagram), [classes](examples/classes.diagram), [colours](examples/colors.diagram) |
 | `compare` | two or more flows side by side, each under a title, a line under each | [before-after](examples/before-after.diagram) |
-| `line` | stops on one track in order, notes under them, arcs between them | [deploy](examples/deploy.diagram) |
+| `line` | stops on one track in order, notes under them, arcs between them | [deploy](examples/deploy.diagram), [progress](examples/progress.diagram) |
 | `stack` | layers from top to bottom | [layers](examples/layers.diagram) |
 | `sequence` | participants side by side, and the messages between them in order, with loops and alternatives | [order](examples/order.diagram), [payment](examples/payment.diagram) |
 
@@ -319,8 +319,10 @@ below it. Each edge is an arc above the labels, the narrowest lowest, so arcs ne
 the notes. An arc goes straight up, level and straight down, with round corners, so its
 arrowhead is in line with it, and each arc has a place of its own at a stop: no arrowhead sits
 on another arc. An arc's label sits just above it, between its feet. Where the arcs or a label
-need more room, the stops move apart until they fit. `tone` at the top colours the track
-and the stops; a node's own `tone` overrides it for its stop.
+need more room, the stops move apart until they fit. `tone` at the top is
+the default for stops that set none. A stop's tone also colours the track that leads up to it, so
+a line can show [how far things have come](examples/progress.diagram): `good` for what is done,
+`accent` for what is going on, `muted` for what is left.
 
 ```
 line

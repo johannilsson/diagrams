@@ -130,7 +130,7 @@ pub fn diagram(src: &str, written: Written) -> Result<Diagram, Error> {
         Parts::Compare { panels, direction, routing } => Body::Compare(c.panels(panels, direction, routing)?),
         Parts::Line { stops, edges, start, end, tone } => {
             let (stops, links) = c.line(&stops, edges, tone)?;
-            Body::Line(Line { stops, links, start, end, tone })
+            Body::Line(Line { stops, links, start, end })
         }
         Parts::Stack { layers, tone } => Body::Stack(Stack { layers: c.stops(&layers, &[], tone)? }),
         Parts::Sequence { participants, steps } => Body::Sequence(c.sequence(participants, steps)?),
