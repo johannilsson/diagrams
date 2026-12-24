@@ -1,7 +1,7 @@
 //! Writing SVG: escaped text, stable number formatting, the theme, and a rough
 //! measure of text width (no font is loaded, so widths are estimates).
 
-use crate::model::{LineStyle, Marker, Marks, Theme, Tone};
+use crate::model::{LineStyle, Look, Marker, Marks, Paint, Palette, Scheme, Theme, Tone, Word};
 use std::collections::BTreeSet;
 use std::fmt::Write;
 
@@ -109,15 +109,108 @@ pub fn tone_class(t: Tone) -> &'static str {
 
 const TONES: [Tone; 6] = [Tone::Plain, Tone::Muted, Tone::Accent, Tone::Good, Tone::Bad, Tone::Warn];
 
-/// The fixed hue of a tone, or None for the ink colour.
-pub fn hue(t: Tone) -> Option<&'static str> {
+/// The paint of a tone with a hue of its own, or None for the ink.
+pub fn paint(t: Tone) -> Option<Paint> {
     match t {
         Tone::Plain | Tone::Muted => None,
-        Tone::Accent => Some("#0a5cff"),
-        Tone::Good => Some("#00a05a"),
-        Tone::Bad => Some("#e6261f"),
-        Tone::Warn => Some("#e09b00"),
+        Tone::Accent => Some(Paint::Accent),
+        Tone::Good => Some(Paint::Good),
+        Tone::Bad => Some(Paint::Bad),
+        Tone::Warn => Some(Paint::Warn),
     }
+}
+
+/// The colour a browser gives the page itself, where its styles set none.
+const CANVAS: &str = "Canvas";
+
+/// What `paint` is where neither the page nor the source sets it: in light, and in dark
+/// where it is another there.
+fn default(paint: Paint, theme: Theme) -> (&'static str, Option<&'static str>) {
+    match (paint, theme) {
+        (Paint::Ink, Theme::Auto) => ("#16191d", Some("#e6e9ee")),
+        (Paint::Bg, Theme::Auto) => ("#ffffff", Some("#0d1117")),
+        (Paint::Ink, Theme::Inherit) => ("currentColor", None),
+        (Paint::Bg, Theme::Inherit) => (CANVAS, None),
+        (Paint::Accent, _) => ("#0a5cff", None),
+        (Paint::Good, _) => ("#00a05a", None),
+        (Paint::Bad, _) => ("#e6261f", None),
+        (Paint::Warn, _) => ("#e09b00", None),
+    }
+}
+
+/// A colour every style reads as `var(--name)`.
+struct Colour {
+    name: &'static str,
+    value: String,
+    /// In dark mode, where it is another there.
+    dark: Option<String>,
+}
+
+impl Colour {
+    /// Declares it as `value`, or as the page's own `--diagrams-name` where the SVG is
+    /// inside a page that sets that.
+    fn declared(&self, value: &str) -> String {
+        format!("--{0}:var(--diagrams-{0},{value});", self.name)
+    }
+
+    /// Its value for what knows no variables, and so none of CSS's system colours either:
+    /// it would paint `Canvas` black.
+    fn plain(&self) -> &str {
+        if self.value == CANVAS { "#ffffff" } else { &self.value }
+    }
+}
+
+/// The colours of an SVG in `look`: those `palette` sets, and the defaults.
+fn colours(look: Look, palette: &Palette) -> Vec<Colour> {
+    let theme = match look {
+        Look::Theme(theme) => theme,
+        Look::Only(_) => Theme::Auto,
+    };
+    let tones = TONES.into_iter().filter_map(paint);
+    let colour = |paint: Paint| {
+        let (light, dark) = match palette.get(&paint) {
+            Some(shade) => (shade.light.to_string(), shade.dark.map(|d| d.to_string())),
+            None => (default(paint, theme).0.to_string(), default(paint, theme).1.map(str::to_string)),
+        };
+        let (value, dark) = match look {
+            Look::Theme(_) => (light, dark),
+            Look::Only(Scheme::Light) => (light, None),
+            Look::Only(Scheme::Dark) => (dark.unwrap_or(light), None),
+        };
+        Colour { name: paint.word(), value, dark }
+    };
+    [Paint::Ink, Paint::Bg].into_iter().chain(tones).map(colour).collect()
+}
+
+/// The style sheet of `rules`, which name their colours as `var(--name)`. Browsers read
+/// variables. What turns an SVG into an image for a terminal or a document often does not,
+/// and would paint every box black: for that each rule is first written with the colour
+/// itself, the light one if there are two, and the variables come after, where only what
+/// knows them looks.
+fn sheet(rules: &str, colours: &[Colour], scope: &str) -> String {
+    let values: String = colours.iter().map(|c| c.declared(&c.value)).collect();
+    let dark: String = colours.iter().filter_map(|c| Some(c.declared(c.dark.as_ref()?))).collect();
+    let mut out = format!(".{scope}{{{values}}}\n");
+    if !dark.is_empty() {
+        let _ = writeln!(out, "@media (prefers-color-scheme:dark){{.{scope}{{{dark}}}}}");
+    }
+    out += &colours.iter().fold(rules.to_string(), |rules, c| rules.replace(&format!("var(--{})", c.name), c.plain()));
+    let _ = writeln!(out, "@supports (fill:var(--ink)){{\n{}}}", only_variables(rules));
+    out
+}
+
+/// Of `rules`, what is set to a variable.
+fn only_variables(rules: &str) -> String {
+    rules.lines().fold(String::new(), |mut out, line| {
+        for rule in line.split_inclusive('}') {
+            let (selectors, body) = rule.split_once('{').expect("a rule is selectors, then a block");
+            let set: Vec<&str> = body.trim_end_matches('}').split(';').filter(|d| d.contains("var(")).collect();
+            if !set.is_empty() {
+                let _ = writeln!(out, "{selectors}{{{}}}", set.join(";"));
+            }
+        }
+        out
+    })
 }
 
 /// The styles that are the same in every theme and no tone's own.
@@ -137,12 +230,28 @@ const STYLES: [&str; 11] = [
 
 /// The class on the root of an SVG, which every style and marker name in it starts
 /// with: SVGs pasted into one page share their styles and ids with it and each other.
-/// It names the theme, since that is all the styles of two of them can differ in.
-fn scope(theme: Theme) -> &'static str {
-    match theme {
-        Theme::Auto => "diagrams-auto",
-        Theme::Inherit => "diagrams-inherit",
+/// It names what the styles of two of them can differ in: the theme, or the one
+/// scheme, and, by a hash, the colours the source sets.
+fn scope(look: Look, palette: &Palette) -> String {
+    let look = match look {
+        Look::Theme(theme) => theme.word(),
+        Look::Only(scheme) => scheme.word(),
+    };
+    let look = format!("diagrams-{look}");
+    if palette.is_empty() {
+        return look;
     }
+    let mut set = String::new();
+    for (paint, shade) in palette {
+        let _ = write!(set, "{} {}", paint.word(), shade.light);
+        if let Some(dark) = shade.dark {
+            let _ = write!(set, " {dark}");
+        }
+        set.push(';');
+    }
+    // FNV-1a. The standard library's hash may change from one version to the next.
+    let hash = set.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
+    format!("{look}-{hash:016x}")
 }
 
 /// Style rules, one after another with nothing nested, each held to what is inside
@@ -172,14 +281,16 @@ struct MarkerUse {
 }
 
 pub struct Svg {
-    theme: Theme,
+    look: Look,
+    colours: Vec<Colour>,
+    scope: String,
     body: String,
     used: BTreeSet<MarkerUse>,
 }
 
 impl Svg {
-    pub fn new(theme: Theme) -> Svg {
-        Svg { theme, body: String::new(), used: BTreeSet::new() }
+    pub fn new(look: Look, palette: &Palette) -> Svg {
+        Svg { look, colours: colours(look, palette), scope: scope(look, palette), body: String::new(), used: BTreeSet::new() }
     }
 
     pub fn raw(&mut self, s: &str) {
@@ -286,7 +397,7 @@ impl Svg {
         for (marker, at, attribute) in [(marks.tail, PathEnd::Start, "marker-start"), (marks.head, PathEnd::End, "marker-end")] {
             if let Some(marker) = marker {
                 let used = MarkerUse { marker, at, tone };
-                let _ = write!(ends, r#" {attribute}="url(#{})""#, used.id(scope(self.theme)));
+                let _ = write!(ends, r#" {attribute}="url(#{})""#, used.id(&self.scope));
                 self.used.insert(used);
             }
         }
@@ -296,7 +407,7 @@ impl Svg {
     pub fn finish(self, w: f64, h: f64, title: &str, background: bool) -> String {
         let mut s = String::new();
         let (w, h) = (w.ceil(), h.ceil());
-        let scope = scope(self.theme);
+        let scope = self.scope.as_str();
         let _ = writeln!(
             s,
             r#"<svg xmlns="http://www.w3.org/2000/svg" class="{scope}" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="{}" font-family="{FONT}">"#,
@@ -304,34 +415,33 @@ impl Svg {
         );
         let _ = writeln!(s, "<title>{}</title>", esc(title));
         s.push_str("<style>\n");
-        let _ = match self.theme {
-            Theme::Auto => writeln!(
-                s,
-                ".{scope}{{--ink:#16191d;--bg:#ffffff}}\n@media (prefers-color-scheme:dark){{.{scope}{{--ink:#e6e9ee;--bg:#0d1117}}}}"
-            ),
-            Theme::Inherit => writeln!(s, ".{scope}{{--ink:currentColor;--bg:Canvas}}\n{}", scoped(".ko.ground{fill:none}", scope)),
-        };
-        for rules in STYLES {
-            let _ = writeln!(s, "{}", scoped(rules, scope));
+        let mut rules = String::new();
+        if self.look == Look::Theme(Theme::Inherit) {
+            let _ = writeln!(rules, "{}", scoped(".ko.ground{fill:none}", scope));
+        }
+        for style in STYLES {
+            let _ = writeln!(rules, "{}", scoped(style, scope));
         }
         for t in TONES {
-            if let Some(c) = hue(t) {
+            if paint(t).is_some() {
                 let k = tone_class(t);
-                let rules = format!(
-                    ".box.t-{k},.grp.t-{k}{{stroke:{c};stroke-opacity:1;fill:{c};fill-opacity:.13}}.edge.t-{k},.stop.t-{k},.track.t-{k}{{stroke:{c};stroke-opacity:1}}.head.t-{k}{{fill:{c}}}.tint.t-{k}{{fill:{c};fill-opacity:.13}}.lbl.t-{k},.foot.t-{k}{{fill:{c};fill-opacity:1;font-weight:600}}"
+                let toned = format!(
+                    ".box.t-{k},.grp.t-{k}{{stroke:var(--{k});stroke-opacity:1;fill:var(--{k});fill-opacity:.13}}.edge.t-{k},.stop.t-{k},.track.t-{k}{{stroke:var(--{k});stroke-opacity:1}}.head.t-{k}{{fill:var(--{k})}}.tint.t-{k}{{fill:var(--{k});fill-opacity:.13}}.lbl.t-{k},.foot.t-{k}{{fill:var(--{k});fill-opacity:1;font-weight:600}}"
                 );
-                let _ = writeln!(s, "{}", scoped(&rules, scope));
+                let _ = writeln!(rules, "{}", scoped(&toned, scope));
             }
         }
         if self.used.iter().any(|u| hollow(u.marker)) {
-            let mut rules = String::from(".hollow{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}");
+            let mut hollows = String::from(".hollow{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}");
             for t in TONES {
-                if let Some(c) = hue(t) {
-                    let _ = write!(rules, ".hollow.t-{}{{stroke:{c}}}", tone_class(t));
+                if paint(t).is_some() {
+                    let k = tone_class(t);
+                    let _ = write!(hollows, ".hollow.t-{k}{{stroke:var(--{k})}}");
                 }
             }
-            let _ = writeln!(s, "{}", scoped(&rules, scope));
+            let _ = writeln!(rules, "{}", scoped(&hollows, scope));
         }
+        s.push_str(&sheet(&rules, &self.colours, scope));
         s.push_str("</style>\n");
         if !self.used.is_empty() {
             s.push_str("<defs>\n");
@@ -383,15 +493,19 @@ impl MarkerUse {
     }
 
     /// Its definition. A marker's tip meets the box's outline: a path's end stops
-    /// 2 short of it, its start is on it. Drawn the other way round at the start,
-    /// so it points into the box there too.
+    /// 2 short of it, its start is on it. At the start its shape is turned round, so it
+    /// points into the box there too: `orient="auto-start-reverse"` would do that, but
+    /// resvg does not know it, and leaves every arrow pointing right.
     fn def(self, scope: &str) -> String {
         let (id, k) = (self.id(scope), tone_class(self.tone));
         if self.marker == Marker::Arrow {
             // In tenths of its own size, which grows with the line's width.
-            let ref_x = if self.at == PathEnd::Start { 10 } else { 9 };
+            let (ref_x, turn) = match self.at {
+                PathEnd::Start => (0, r#" transform="rotate(180 5 5)""#),
+                PathEnd::End => (9, ""),
+            };
             return format!(
-                r#"<marker id="{id}" viewBox="0 0 10 10" refX="{ref_x}" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t-{k}" d="M0 0L10 5L0 10z"/></marker>"#
+                r#"<marker id="{id}" viewBox="0 0 10 10" refX="{ref_x}" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-{k}" d="M0 0L10 5L0 10z"{turn}/></marker>"#
             );
         }
         // The tip at (len, wide / 2).
@@ -405,11 +519,14 @@ impl MarkerUse {
         };
         // A stroked outline keeps its stroke inside the box's.
         let (class, inset) = if hollow(self.marker) { ("hollow", 0.75) } else { ("head", 0.0) };
-        let short = if self.at == PathEnd::Start { 0.0 } else { 2.0 };
+        let (ref_x, turn) = match self.at {
+            PathEnd::Start => (inset, format!(r#" transform="rotate(180 {} {h})""#, n(len / 2.0))),
+            PathEnd::End => (len - inset - 2.0, String::new()),
+        };
         let (w, t) = (n(len + 2.0), n(wide + 2.0));
         format!(
-            r#"<marker id="{id}" viewBox="-1 -1 {w} {t}" refX="{}" refY="{h}" markerWidth="{w}" markerHeight="{t}" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="{class} t-{k}" d="{d}"/></marker>"#,
-            n(len - inset - short)
+            r#"<marker id="{id}" viewBox="-1 -1 {w} {t}" refX="{}" refY="{h}" markerWidth="{w}" markerHeight="{t}" markerUnits="userSpaceOnUse" orient="auto"><path class="{class} t-{k}" d="{d}"{turn}/></marker>"#,
+            n(ref_x)
         )
     }
 }
@@ -419,7 +536,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_marker_is_a_closed_path_of_points() {
+    fn every_marker_is_a_closed_path_of_points_turned_at_the_start() {
         for marker in [Marker::Arrow, Marker::Triangle, Marker::Diamond, Marker::FilledDiamond] {
             for at in [PathEnd::Start, PathEnd::End] {
                 let def = MarkerUse { marker, at, tone: Tone::Plain }.def("s");
@@ -428,6 +545,18 @@ mod tests {
                 let points: Vec<&str> = d.trim_end_matches('z').split(['M', 'L']).filter(|p| !p.is_empty()).collect();
                 assert!(points.iter().all(|p| p.split(' ').filter(|v| v.parse::<f64>().is_ok()).count() == 2), "{marker:?}: {d}");
                 assert!(d.ends_with('z'), "{marker:?}: {d}");
+                // resvg knows no `auto-start-reverse`: at the start the shape itself is turned.
+                assert!(def.contains(r#"orient="auto">"#), "{def}");
+                let number = |after: &str| -> Option<f64> { def.split(after).nth(1)?.split([' ', '"']).next()?.parse().ok() };
+                let turned_about = number("rotate(180 ");
+                assert_eq!(turned_about.is_some(), at == PathEnd::Start, "{def}");
+                // Its tip is at the point the line has there, or as far past it as the line stops short.
+                let tip = points.iter().filter_map(|p| p.split(' ').next()?.parse().ok()).fold(0.0, f64::max);
+                let ref_x = number(" refX=\"").expect("where the line meets it");
+                match turned_about {
+                    Some(middle) => assert!((2.0 * middle - tip - ref_x).abs() < 1.0, "off the box: {def}"),
+                    None => assert!((0.9..3.0).contains(&(tip - ref_x)), "off the box: {def}"),
+                }
             }
         }
     }

@@ -4,8 +4,8 @@
 
 use crate::error::Error;
 use crate::model::{
-    Aside, Body, Branch, Diagram, Direction, Edge, EndLabels, Face, Frame, Graph, Group, Line, Link, Marks, Message, Node, Panel, Remark,
-    Routing, Sequence, Stack, Step, Stop, Theme, Tone,
+    Aside, Body, Branch, Diagram, Direction, Edge, EndLabels, Face, Frame, Graph, Group, Line, Link, Marks, Message, Node, Paint, Palette,
+    Panel, Remark, Routing, Sequence, Shade, Stack, Step, Stop, Theme, Tone, Word,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
@@ -101,19 +101,30 @@ pub enum Parts {
     Sequence { participants: Vec<NodeAt<Face>>, steps: Vec<StepAt> },
 }
 
+/// A line of `colors:`.
+pub struct ColorAt {
+    pub paint: Paint,
+    pub shade: Shade,
+    /// Where its value is.
+    pub span: Span,
+}
+
 /// A whole source, read and not yet checked.
 pub struct Written {
     pub title: Placed<String>,
     pub theme: Theme,
+    /// Each paint once, in the source's order.
+    pub colors: Vec<ColorAt>,
     pub background: bool,
     pub parts: Parts,
 }
 
 /// The diagram `written` in `src` is, or what is wrong with it.
 pub fn diagram(src: &str, written: Written) -> Result<Diagram, Error> {
-    let Written { title, theme, background, parts } = written;
+    let Written { title, theme, colors, background, parts } = written;
     let c = Checker { src };
     let title = c.title(title)?;
+    let palette = c.palette(theme, colors)?;
     let body = match parts {
         Parts::Flow { flow, direction, routing } => Body::Flow(c.graph(flow, direction, routing)?),
         Parts::Compare { panels, direction, routing } => Body::Compare(c.panels(panels, direction, routing)?),
@@ -121,7 +132,7 @@ pub fn diagram(src: &str, written: Written) -> Result<Diagram, Error> {
         Parts::Stack { layers, tone } => Body::Stack(Stack { layers: c.stops(&layers, &[], tone)? }),
         Parts::Sequence { participants, steps } => Body::Sequence(c.sequence(participants, steps)?),
     };
-    Ok(Diagram { title, theme, background, body })
+    Ok(Diagram { title, theme, palette, background, body })
 }
 
 /// Which participant each id is, from the left.
@@ -141,6 +152,29 @@ impl Checker<'_> {
             return Err(self.err(t.span, "`title` is empty: say in a sentence what the picture shows"));
         }
         Ok(t.value)
+    }
+
+    /// That the colours suit the theme: what can be read in light and in dark.
+    fn palette(&self, theme: Theme, colors: Vec<ColorAt>) -> Result<Palette, Error> {
+        let mut palette = Palette::new();
+        for ColorAt { paint, shade, span } in colors {
+            let word = paint.word();
+            let why = match (theme, paint, shade.dark) {
+                (Theme::Auto, Paint::Ink | Paint::Bg, None) => {
+                    format!("`{word}` needs a colour for dark mode too: `{word}: {}, dark #...`", shade.light)
+                }
+                (Theme::Inherit, Paint::Ink | Paint::Bg, _) => format!("with `theme: inherit`, `{word}` is the page's own: take this out"),
+                (Theme::Inherit, _, Some(_)) => {
+                    "`theme: inherit` cannot tell whether the page is dark: give one colour that reads on both".to_string()
+                }
+                _ => {
+                    palette.insert(paint, shade);
+                    continue;
+                }
+            };
+            return Err(self.err(span, why));
+        }
+        Ok(palette)
     }
 
     /// Both ends of an edge are nodes, `known` by their ids.

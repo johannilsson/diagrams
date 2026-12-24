@@ -81,7 +81,7 @@ impl Role {
         match self {
             Role::Heading | Role::Stop | Role::Layer | Role::Foot(_) | Role::Keyword => true,
             Role::Note => false,
-            Role::Label(tone) => svg::hue(tone).is_some(),
+            Role::Label(tone) => svg::paint(tone).is_some(),
         }
     }
 

@@ -3,7 +3,7 @@
 //! layouts read and does not depend on them.
 
 use crate::geom::Picture;
-use crate::model::{Body, Diagram};
+use crate::model::{Body, Diagram, Look, Scheme};
 use crate::svg::Svg;
 use crate::{compare, flow, line, sequence, stack};
 
@@ -14,7 +14,18 @@ impl Diagram {
     /// The diagram as one self-contained SVG document.
     #[must_use]
     pub fn render(&self) -> String {
-        let mut s = Svg::new(self.theme);
+        self.drawn(Look::Theme(self.theme))
+    }
+
+    /// The diagram in the colours of `scheme` alone, whatever its `theme`: for what shows
+    /// an SVG and does not know dark mode, such as an image in a terminal.
+    #[must_use]
+    pub fn render_in(&self, scheme: Scheme) -> String {
+        self.drawn(Look::Only(scheme))
+    }
+
+    fn drawn(&self, look: Look) -> String {
+        let mut s = Svg::new(look, &self.palette);
         // Each kind lays itself out from (0, 0), then draws inside the margin.
         let (w, h) = match &self.body {
             Body::Flow(g) => put(&flow::layout(g), &mut s),

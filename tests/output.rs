@@ -160,7 +160,7 @@ fn the_inherit_theme_follows_the_page_and_auto_has_its_own_dark_colours() {
     let auto = diagrams::render(base).unwrap();
     assert!(auto.contains("prefers-color-scheme:dark") && !auto.contains("currentColor"));
     let inherit = diagrams::render(&base.replace("title", "theme: inherit\ntitle")).unwrap();
-    assert!(inherit.contains("--ink:currentColor") && !inherit.contains("prefers-color-scheme"));
+    assert!(inherit.contains("--ink:var(--diagrams-ink,currentColor)") && !inherit.contains("prefers-color-scheme"));
     // `Canvas` may be white on a page its own CSS makes dark, with light text: only
     // a patch that hides a line is filled with it.
     let unfilled = ".ko.ground{fill:none}";
@@ -176,6 +176,124 @@ fn the_inherit_theme_follows_the_page_and_auto_has_its_own_dark_colours() {
     assert!(bg.contains(r#"<rect class="bg""#) && !auto.contains(r#"<rect class="bg""#));
 }
 
+/// The declarations in `css`, each a property and its value.
+fn declarations(css: &str) -> Vec<(&str, &str)> {
+    css.split(['{', '}', ';', '\n']).filter_map(|d| d.split_once(':')).filter(|(k, _)| !k.starts_with('@')).collect()
+}
+
+/// A page sets `--diagrams-accent` and its like, and the SVGs in it follow. What knows no
+/// variables, as what makes images for a terminal, finds each colour itself.
+#[test]
+fn a_page_can_set_every_colour_and_no_colour_needs_a_variable() {
+    for theme in ["auto", "inherit"] {
+        // Every tone, and a hollow marker in each.
+        let tones = ["accent", "good", "bad", "warn"];
+        let nodes = tones.map(|t| format!("{t}1 [{t}]: {t}")).join("\n");
+        let edges = tones.map(|t| format!("a <|-- {t}1 [{t}]")).join("\n");
+        let svg = diagrams::render(&format!("flow\ntitle: t\ntheme: {theme}\na: A\n{nodes}\n{edges}\n")).unwrap();
+        let doc = roxmltree::Document::parse(&svg).unwrap();
+        let css = doc.descendants().find(|n| n.has_tag_name("style")).and_then(|n| n.text()).unwrap();
+        let (plain, live) = css.split_once("@supports (fill:var(--ink)){").expect("the variables, apart");
+        // The light colours come first, then `auto`'s two for dark.
+        let mut colours: Vec<(&str, &str)> = vec![];
+        for (property, value) in declarations(plain) {
+            let Some(name) = property.strip_prefix("--") else { continue };
+            let default = value.strip_prefix(&format!("var(--diagrams-{name},")).and_then(|v| v.strip_suffix(')'));
+            colours.push((name, default.unwrap_or_else(|| panic!("{theme}: a page cannot set {property}: {value}"))));
+        }
+        for name in ["ink", "bg"].iter().chain(&tones) {
+            assert!(colours.iter().any(|(n, _)| n == name), "{theme}: no colour {name}");
+        }
+        let painted = |css| -> Vec<(&str, &str)> {
+            declarations(css).into_iter().filter(|(k, v)| ["fill", "stroke"].contains(k) && *v != "none").collect()
+        };
+        let themselves: Vec<(&str, &str)> = painted(live)
+            .into_iter()
+            .map(|(property, value)| {
+                let name = value.strip_prefix("var(--").and_then(|v| v.strip_suffix(')'));
+                let colour = colours.iter().find(|(n, _)| Some(*n) == name);
+                let value = colour.unwrap_or_else(|| panic!("{theme}: {property} is {value}")).1;
+                // Only browsers know the system colours, too.
+                (property, if value == "Canvas" { "#ffffff" } else { value })
+            })
+            .collect();
+        assert!(themselves.len() > 30, "{themselves:?}");
+        assert!(themselves.iter().all(|(_, v)| v.starts_with('#') || *v == "currentColor"), "{themselves:?}");
+        assert_eq!(painted(plain), themselves, "{theme}: each colour, in light, where there are no variables");
+    }
+}
+
+/// A source's own colours take the place of the defaults, under a class of their own:
+/// SVGs with other colours can be in the same page.
+#[test]
+fn a_source_sets_its_colours() {
+    let source = |theme: &str, colors: &str| {
+        diagrams::render(&format!("flow\ntitle: t\ntheme: {theme}\n{colors}a [accent]: A\nb: B\na -> b [good]\n")).unwrap()
+    };
+    let class = |svg: &str| roxmltree::Document::parse(svg).unwrap().root_element().attribute("class").unwrap().to_string();
+    let auto = source("auto", "colors:\n  ink: #2b1d0e, dark #f3e9dc\n  accent: #7a3cff\n  good: #2f8f6b, dark #6fd3ad\n");
+    for want in [
+        "--ink:var(--diagrams-ink,#2b1d0e);--bg:var(--diagrams-bg,#ffffff);--accent:var(--diagrams-accent,#7a3cff);--good:var(--diagrams-good,#2f8f6b);",
+        "{--ink:var(--diagrams-ink,#f3e9dc);--bg:var(--diagrams-bg,#0d1117);--good:var(--diagrams-good,#6fd3ad);}",
+        ".head.t-good{fill:#2f8f6b}",
+        " text{fill:#2b1d0e}",
+    ] {
+        assert!(auto.contains(want), "no {want} in {auto}");
+    }
+    assert!(!auto.contains("#0a5cff") && !auto.contains("#16191d") && !auto.contains("#e6e9ee"), "a default is left");
+    let inherit = source("inherit", "colors:\n  accent: #7a3cff\n");
+    assert!(inherit.contains("--accent:var(--diagrams-accent,#7a3cff);") && !inherit.contains("prefers-color-scheme"));
+
+    let accent = |hex: &str| class(&source("auto", &format!("colors:\n  accent: {hex}\n")));
+    let classes = [
+        class(&source("auto", "")),
+        class(&auto),
+        class(&inherit),
+        accent("#7a3cff"),
+        accent("#7a3cfe"),
+        accent("#7a3cff, dark #7a3cff"),
+        class(&source("auto", "colors:\n  good: #7a3cff\n")),
+    ];
+    for (i, one) in classes.iter().enumerate() {
+        assert!(!classes[..i].contains(one), "{one} is the class of two palettes");
+    }
+    // `.diagrams-auto` styles what has that class, and not one that only starts so.
+    assert_eq!(classes[0], "diagrams-auto");
+    assert_eq!(accent("#73f"), accent("#7733FF"), "the same colour, written in two ways");
+}
+
+/// For what does not know dark mode: one scheme's colours, and no trace of the other's.
+#[test]
+fn a_scheme_draws_its_own_colours_alone() {
+    let source = |top: &str| diagrams::parse(&format!("flow\ntitle: t\n{top}a [accent]: A\nb [good]: B\na -> b\n")).unwrap();
+    let css = |svg: &str| {
+        let style = svg.split_once("<style>").and_then(|(_, rest)| rest.split_once("</style>")).expect("a style").0;
+        style.to_string()
+    };
+    let has = |svg: &str, colour: &str| css(svg).contains(colour);
+    let own = "colors:\n  ink: #111111, dark #eeeeee\n  accent: #7a3cff, dark #a98bff\n";
+    for (top, light, dark, both) in [
+        ("", ["#16191d", "#ffffff"], ["#e6e9ee", "#0d1117"], "#0a5cff"),
+        ("theme: inherit\n", ["#16191d", "#ffffff"], ["#e6e9ee", "#0d1117"], "#0a5cff"),
+        (own, ["#111111", "#7a3cff"], ["#eeeeee", "#a98bff"], "#00a05a"),
+    ] {
+        let d = source(top);
+        for (scheme, its, others) in [(diagrams::Scheme::Light, light, dark), (diagrams::Scheme::Dark, dark, light)] {
+            let svg = d.render_in(scheme);
+            assert!(its.iter().chain([&both]).all(|c| has(&svg, c)), "{scheme:?} lacks a colour: {svg}");
+            assert!(!others.iter().any(|c| has(&svg, c)), "{scheme:?} has one of the other's: {svg}");
+            for word in ["prefers-color-scheme", "currentColor", "Canvas", ".ko.ground{fill:none}"] {
+                assert!(!svg.contains(word), "{scheme:?} depends on the page: {word}");
+            }
+        }
+        // In one page, two of one class would share their styles.
+        let class = |s: &str| roxmltree::Document::parse(s).unwrap().root_element().attribute("class").unwrap().to_string();
+        let [themed, light, dark] =
+            [d.render(), d.render_in(diagrams::Scheme::Light), d.render_in(diagrams::Scheme::Dark)].map(|svg| class(&svg));
+        assert!(themed != light && themed != dark && light != dark, "{themed}, {light}, {dark}");
+    }
+}
+
 /// Pasted into one page, SVGs share their styles and ids with it and with each other.
 #[test]
 fn nothing_an_svg_brings_reaches_the_page_around_it() {
@@ -186,7 +304,7 @@ fn nothing_an_svg_brings_reaches_the_page_around_it() {
         let scope = doc.root_element().attribute("class").expect("the root has a class to hold the styles to");
         assert!(scope.starts_with("diagrams-") && !diagrams::render(&source.replace(theme, other)).unwrap().contains(scope));
         let css = doc.descendants().find(|n| n.has_tag_name("style")).and_then(|n| n.text()).unwrap();
-        let css = css.replace("@media (prefers-color-scheme:dark){", "");
+        let css = css.replace("@media (prefers-color-scheme:dark){", "").replace("@supports (fill:var(--ink)){", "");
         let selectors: Vec<&str> = css
             .split('}')
             .filter_map(|rule| rule.split('{').next())

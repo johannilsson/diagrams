@@ -87,15 +87,54 @@ fn every_snippet_in_the_docs_renders() {
 fn the_docs_name_every_value() {
     let docs = read("site/docs.html");
     let mut words = vec![];
-    for line in ["direction: zzz", "routing: zzz", "theme: zzz", "background: zzz", "a [zzz]"] {
+    for line in ["direction: zzz", "routing: zzz", "theme: zzz", "background: zzz", "colors:\n  zzz: #fff", "a [zzz]"] {
         let err = diagrams::parse(&format!("flow\ntitle: t\n{line}\n")).unwrap_err();
         // A setting's are in backticks, a mark's in parentheses.
         let listed = err.message().split(['`', '(', ')', ',', ' ']).filter(|w| w.len() > 2 && w.chars().all(|c| c.is_ascii_lowercase()));
-        words.extend(listed.filter(|w| !["not", "tone", "shape"].contains(w)).map(str::to_string));
+        words.extend(listed.filter(|w| !["not", "tone", "shape", "colour", "set"].contains(w)).map(str::to_string));
     }
     assert!(words.len() >= 22, "too few words in the errors: {words:?}");
     for w in words {
         assert!(docs.contains(&format!("<code>{w}</code>")), "the docs do not mention `{w}`");
+    }
+}
+
+/// The words that are no node's id in any kind.
+const RESERVED: [&str; 17] = [
+    "title",
+    "theme",
+    "colors",
+    "background",
+    "direction",
+    "routing",
+    "tone",
+    "panel",
+    "footer",
+    "group",
+    "label",
+    "tag",
+    "note",
+    "loop",
+    "opt",
+    "alt",
+    "else",
+];
+
+/// The editor and the pages mark each of them, and know which hold lines of their own.
+#[test]
+fn the_highlighter_knows_every_word() {
+    let js = read("site/highlight.js");
+    // The words between `start` and the end of its regular expression.
+    let listed = |start: &str| -> Vec<&str> {
+        let list = js.split_once(start).and_then(|(_, rest)| rest.split_once('/')).expect(start).0;
+        list.split(['|', '(', ')']).collect()
+    };
+    let (words, holders) = (listed("const words = /^(?:"), listed("const holds = what => /^(?:"));
+    for word in RESERVED.iter().chain(&["end"]) {
+        assert!(words.contains(word), "it does not mark `{word}`");
+    }
+    for word in ["colors", "group", "panel", "loop", "opt", "alt", "else"] {
+        assert!(holders.contains(&word), "it takes the lines under `{word}` for its text");
     }
 }
 
@@ -109,24 +148,7 @@ fn the_docs_list_the_words_that_are_no_ids() {
     let is_id = |kind: &str, word: &str| {
         diagrams::parse(&format!("{kind}\ntitle: t\n{word}\n{word} -> {word}\n")).map_err(|e| e.message().to_string())
     };
-    for word in [
-        "title",
-        "theme",
-        "background",
-        "direction",
-        "routing",
-        "tone",
-        "panel",
-        "footer",
-        "group",
-        "label",
-        "tag",
-        "note",
-        "loop",
-        "opt",
-        "alt",
-        "else",
-    ] {
+    for word in RESERVED {
         assert!(listed.contains(&word), "the docs do not list `{word}`");
     }
     for word in listed {

@@ -63,14 +63,15 @@ easy, fast and fun.
 
 Mermaid, PlantUML and Graphviz still do far more than this does. The experiment asks a
 narrower question: how good can the picture and its source be, if
-the tool draws only a few kinds of diagram and takes no styling?
+the tool draws only a few kinds of diagram and takes almost no styling?
 
 What it tries out:
 
 - **A layout per kind.** A comparison, a timeline and a sequence are different pictures, so each
   is laid out for what it shows, with promises that a test checks on random input.
 - **Meaning instead of styling.** You write that something is `good`, `bad` or `muted`, not which
-  colour it has. The diagrams then look alike, in light and dark.
+  colour it has. The diagrams then look alike, in light and dark. What `good` looks like can be set
+  [once for the picture](#colours), never for one box.
 - **A source worth reading.** It is short plain text without quotes or closing brackets, so a
   change to a diagram can be reviewed like a change to code.
 - **Mistakes that show.** A misspelt name is an error with its line and column, not an extra box
@@ -88,6 +89,7 @@ the source for you, as it does with Mermaid.
 cargo install diagrams                  # or, from a checkout: cargo install --path .
 diagrams render flow.diagram            # the SVG on stdout
 diagrams render flow.diagram -o out.svg
+diagrams render flow.diagram --scheme dark   # its dark colours alone, for a dark terminal
 diagrams build docs/*.diagram           # each as docs/<name>.svg beside its source
 diagrams check docs/*.diagram           # exit 1 if an SVG is missing or out of date (for CI)
 ```
@@ -138,12 +140,12 @@ note on cache [warn]: Misses are about 2 %
 - **Indentation**, in spaces, means "belongs to": the details of a node, the nodes in a
   group, the steps in a loop. Lines that belong together line up. A text goes on over
   several lines when the next one is indented under it. The exceptions are the lines that hold
-  other lines: a node, a `group`, a `panel`, and the frames of a `sequence`. For several lines
-  of text there, put a `label: ...` under it.
+  other lines: `colors:`, a node, a `group`, a `panel`, and the frames of a `sequence`. For
+  several lines of text in the last four, put a `label: ...` under it.
 - **Blank lines** mean nothing. A `#` with a space after it starts a comment, on a line of
   its own, also in the middle of a text; `#1 slow` is text.
 - **Order**: nodes are drawn in the order they are written, where the edges leave a choice.
-  Settings, nodes and edges can otherwise come in any order.
+  Settings come first, in the diagram and in a panel; then nodes and edges, in any order.
 
 | Line | For |
 |---|---|
@@ -151,6 +153,7 @@ note on cache [warn]: Misses are about 2 %
 | `direction: right` | `flow` and `compare`: `right` (default) or `down` |
 | `routing: curved` | `flow` and `compare`: `curved` (default) or `orthogonal` |
 | `theme: auto` | `auto` (default) or `inherit`; see [Themes](#themes) |
+| `colors:` | under it, the picture's own colours, such as `accent: #7a3cff`; see [Colours](#colours) |
 | `background: true` | fill the picture with the theme's background |
 | `id [tone, shape]: Label` | a node. The label defaults to the id. For the shapes see [`flow`](#flow), and for the tones [Tones](#tones) |
 | `tag: ...`, under a node | `flow`, `compare` and `sequence`: what it is, in small capitals under the label |
@@ -161,7 +164,7 @@ note on cache [warn]: Misses are about 2 %
 
 An id is one word of letters, digits, `-`, `_` and `.`, without `--` or `..`, which are the
 lines of arrows. It cannot be a word that means
-something of its own, in any kind: `title`, `theme`, `background`, `direction`, `routing`,
+something of its own, in any kind: `title`, `theme`, `colors`, `background`, `direction`, `routing`,
 `tone`, `panel`, `footer`, `group`, `label`, `tag`, `note`, `loop`, `opt`, `alt`, `else`; and
 in a `line` or a `sequence` also `end`.
 
@@ -385,9 +388,8 @@ A test lays out hundreds of random sequences and checks each of these.
 
 ## Tones
 
-A tone says what a mark means. Each has one fixed hue that reads on light and dark
-grounds; boxes get a tinted fill and a stroke in it, edges and their labels the colour
-itself.
+A tone says what a mark means. Each has one hue that reads on light and dark grounds;
+boxes get a tinted fill and a stroke in it, edges and their labels the colour itself.
 
 | Tone | For |
 |---|---|
@@ -415,6 +417,56 @@ In `auto`, nodes, notes, a sequence's frames and the labels on edges are filled 
 theme's background, so their text reads on a page of any colour. Lines, a `compare`'s titles
 and the names along a `line` stand on the page itself: where it may not match the viewer's
 scheme, set `background: true`.
+
+## Colours
+
+`colors:` sets the picture's own colours, one on each line under it: `ink`, `bg` and the
+tones `accent`, `good`, `bad` and `warn`. Those left out keep their default. `plain` and
+`muted` are drawn in the ink.
+
+```
+flow
+title: The shop charges a payment.
+colors:
+  ink: #2b1d0e, dark #f3e9dc
+  bg: #fffaf0, dark #1a1410
+  accent: #7a3cff
+  warn: #b36b00, dark #ffb84d
+
+shop: Shop
+payments [accent]: Payments
+shop -> payments: charge
+```
+
+- A colour is `#rrggbb` or `#rgb`. After a comma, `dark` gives another for dark mode.
+- `ink` and `bg` need both, since no one text or ground suits both. A tone can have one that
+  reads on light and dark.
+- `theme: inherit` takes its ink and background from the page and cannot tell whether that is
+  dark, so there only a tone can be set, to one colour.
+- Only under `colors:` are these words colours: a node can have `accent` as its id. A text
+  that is itself a colour, such as `good: #123`, goes in a `label:` under such a node, since
+  it is most often a line of `colors:` that lost its indent.
+
+A page that has the SVG pasted into it can set the colours too, in either theme, for all its
+diagrams or for those inside one element. The page's win over the source's:
+
+```css
+:root { --diagrams-accent: #7a3cff; --diagrams-good: #2f8f6b; }
+@media (prefers-color-scheme: dark) {
+  :root { --diagrams-accent: #a98bff; }
+}
+```
+
+They are `--diagrams-ink`, `--diagrams-bg`, `--diagrams-accent`, `--diagrams-good`,
+`--diagrams-bad` and `--diagrams-warn`; one that is not set stays as it was. A colour set
+once is for light and dark both, so set `ink` and `bg` for each. An SVG in an `<img>`, as on
+GitHub, does not see the page's colours.
+
+What turns an SVG into an image, for a terminal or a document, often knows neither CSS
+variables nor dark mode, as `librsvg` and `resvg` do not. It draws the light colours.
+`diagrams render --scheme dark` gives an SVG with the dark colours alone, whatever its
+`theme`, and `--scheme light` one with the light. Set `background: true` where the ground
+behind the picture may be another. In a library, that is `Diagram::render_in`.
 
 ## How it works, and its limits
 
