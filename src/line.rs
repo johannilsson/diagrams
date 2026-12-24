@@ -7,6 +7,8 @@ use crate::model::{self, LineStyle, Marks, Tone};
 use crate::svg::{self, LABEL, NOTE, Svg};
 
 const R: f64 = 13.0;
+/// The width of a stop's ring, half of it outside `R`: the `.stop` style's stroke.
+const RING: f64 = 7.0;
 const MIN_COL: f64 = 130.0;
 const COL_PAD: f64 = 36.0;
 /// From the bottom of a stop's label to its circle.
@@ -276,6 +278,15 @@ impl Picture for Laid {
             svg::n(y + dy)
         ));
         for stop in &l.stops {
+            // A muted ring lets through what is under it, so the track stops short of it.
+            if stop.tone == Tone::Muted {
+                s.raw(&format!(
+                    r#"<circle class="ko" cx="{}" cy="{}" r="{}"/>"#,
+                    svg::n(stop.cx + dx),
+                    svg::n(y + dy),
+                    svg::n(R + RING / 2.0)
+                ));
+            }
             s.raw(&format!(
                 r#"<circle class="stop t-{}" cx="{}" cy="{}" r="{}"/>"#,
                 svg::tone_class(stop.tone),
@@ -368,6 +379,17 @@ mod tests {
 
     fn inside(r: &Rect, (x, y): (f64, f64)) -> bool {
         x > r.x + 0.5 && x < r.x + r.w - 0.5 && y > r.y + 0.5 && y < r.y + r.h - 0.5
+    }
+
+    #[test]
+    fn the_track_does_not_show_through_a_muted_stop() {
+        let svg = parse("line\ntitle: t\na: A\nb [muted]: B\n").unwrap().render();
+        let at = |what: &str| svg.find(what).unwrap_or_else(|| panic!("no {what}"));
+        let (track, ground, stop) = (at("<path class=\"track"), at("<circle class=\"ko\""), at("<circle class=\"stop t-muted"));
+        assert!(track < ground && ground < stop, "the ground is not between the track and the stop");
+        let style = svg.split_once(".stop{").and_then(|(_, rest)| rest.split_once('}')).expect("a style for stops").0;
+        assert!(style.contains(&format!("stroke-width:{RING}")), "the ring is not as wide as its ground takes it to be: {style}");
+        assert_eq!(svg.matches("<circle class=\"ko\"").count(), 1, "only a muted stop needs one");
     }
 
     #[test]

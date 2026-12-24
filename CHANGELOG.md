@@ -42,7 +42,8 @@ Fixed:
 - What knows no CSS variables, such as `librsvg` and `resvg`, no longer draws the boxes black,
   and in `resvg` the arrows point the right way.
 - In a `line`, an arc no longer bends under its arrowhead, two arcs at one stop no longer end on
-  each other, and an `end:` of several lines keeps clear of the last stop's note.
+  each other, an `end:` of several lines keeps clear of the last stop's note, and the track
+  no longer shows through a `muted` stop.
 
 In the library:
 
