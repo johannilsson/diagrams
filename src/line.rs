@@ -19,12 +19,12 @@ const NOTE_DROP: f64 = 12.0;
 const LEAD: f64 = 30.0;
 /// How much further it runs to a label at its end.
 const LEAD_LABELLED: f64 = 10.0;
-/// Outside a label at an end of the track.
+/// Around a label at an end of the track.
 const END_ROOM: f64 = 6.0;
 /// The arc's end nearest its stop's centre is this far from it, on its own side.
 const FOOT: f64 = 10.0;
 /// Between two arcs' ends on one side of a stop.
-const FOOT_STEP: f64 = 22.0;
+const FOOT_STEP: f64 = 17.0;
 /// Between the ends of arcs at two stops, which lean toward each other.
 const FEET_APART: f64 = 36.0;
 /// How long an arrowhead is, and how wide.
@@ -37,6 +37,8 @@ const ARC_CLEAR: f64 = HEAD + 1.0;
 const LEAN: f64 = 2.6;
 /// How far in from its foot an arc is level, at least.
 const MIN_LEAN: f64 = 24.0;
+/// How much less an arc leans in at each try to clear the arcs under it.
+const LEAN_LESS: f64 = 0.85;
 /// The lowest arc's height above its feet.
 const FIRST_RISE: f64 = 32.0;
 /// Between two arcs' tops, where no label needs more.
@@ -89,6 +91,7 @@ struct Stop {
 
 /// Up from one stop's label, leaning toward the other stop, level over the middle,
 /// and down to the other's label the same way.
+#[derive(Clone)]
 struct Arc {
     /// Where it leaves its first stop, and where it meets its second.
     from: f64,
@@ -147,7 +150,7 @@ impl Arc {
     fn clears(&self, inner: &Arc) -> bool {
         let points = self.points();
         let label = inner.label.as_ref().map(ArcLabel::rect);
-        gap(&points, &inner.points()) >= ARC_CLEAR && !label.is_some_and(|r| points.windows(2).any(|s| crosses(&r, s[0], s[1])))
+        gap(&points, &inner.points(), ARC_CLEAR) >= ARC_CLEAR && !label.is_some_and(|r| points.windows(2).any(|s| crosses(&r, s[0], s[1])))
     }
 }
 
@@ -159,12 +162,19 @@ fn distance(p: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
     (a.0 + t * dx - p.0).hypot(a.1 + t * dy - p.1)
 }
 
-/// How near two lines, each through its points, come to each other: 0 where they cross.
-fn gap(a: &[(f64, f64)], b: &[(f64, f64)]) -> f64 {
+/// How near two lines, each through its points, come to each other: 0 where they cross,
+/// and `far` where they are at least that far apart.
+fn gap(a: &[(f64, f64)], b: &[(f64, f64)], far: f64) -> f64 {
     let side = |p: (f64, f64), q: (f64, f64), r: (f64, f64)| (q.0 - p.0) * (r.1 - p.1) - (q.1 - p.1) * (r.0 - p.0);
-    let mut near = f64::MAX;
+    // How far apart two ranges are, each between two numbers in any order.
+    let apart = |a: f64, b: f64, c: f64, d: f64| (c.min(d) - a.max(b)).max(a.min(b) - c.max(d));
+    let mut near = far;
     for s in a.windows(2) {
         for t in b.windows(2) {
+            // Most are nowhere near each other, and this tells at little cost.
+            if apart(s[0].0, s[1].0, t[0].0, t[1].0).max(apart(s[0].1, s[1].1, t[0].1, t[1].1)) >= near {
+                continue;
+            }
             if side(s[0], s[1], t[0]) * side(s[0], s[1], t[1]) < 0.0 && side(t[0], t[1], s[0]) * side(t[0], t[1], s[1]) < 0.0 {
                 return 0.0;
             }
@@ -191,6 +201,7 @@ fn crosses(r: &Rect, a: (f64, f64), b: (f64, f64)) -> bool {
 }
 
 /// An arc's label, centred on (`cx`, `cy`) in a box of the background.
+#[derive(Clone)]
 struct ArcLabel {
     cx: f64,
     cy: f64,
@@ -240,7 +251,7 @@ fn past(stop: &model::Stop, label: Option<&str>) -> Past {
     };
     let lead = LEAD + LEAD_LABELLED;
     // A label too tall to stand between the stop's label and its note stands past them.
-    let tall = svg::block_height(label, LABEL) / 2.0 > R + LABEL_DROP.min(NOTE_DROP);
+    let tall = svg::block_height(label, LABEL) / 2.0 + END_ROOM > R + LABEL_DROP.min(NOTE_DROP);
     let lead = if tall { lead.max(half) } else { lead };
     Past { lead, room: half.max(lead + R + svg::block_width(label, LABEL, true) + END_ROOM) }
 }
@@ -273,7 +284,11 @@ fn centres(line: &model::Line, first: f64, order: &[usize], feet: &[Feet], reach
     let mut gaps: Vec<f64> = cols
         .windows(2)
         .zip(reach.windows(2))
-        .map(|(col, reach)| f64::midpoint(col[0], col[1]).max(reach[0].right + FEET_APART + reach[1].left))
+        .map(|(col, reach)| {
+            let (right, left) = (reach[0].right, reach[1].left);
+            // Each foot is nearer its own stop than the other.
+            f64::midpoint(col[0], col[1]).max(right + FEET_APART + left).max(2.0 * right.max(left) + FOOT)
+        })
         .collect();
     for &i in order {
         let link = &line.links[i];
@@ -382,7 +397,7 @@ pub fn layout(line: &model::Line) -> Laid {
         let span = |i: usize| (line.links[i].from.min(line.links[i].to), line.links[i].from.max(line.links[i].to));
         let under = |&(j, _): &(&usize, &Arc)| span(i).0 <= span(*j).0 && span(*j).1 <= span(i).1;
         while arc.lean > MIN_LEAN && order[..n].iter().zip(&arcs).filter(under).any(|(_, inner)| !arc.clears(inner)) {
-            arc.lean = (arc.lean * 0.85).max(MIN_LEAN);
+            arc.lean = (arc.lean * LEAN_LESS).max(MIN_LEAN);
         }
         arcs.push(arc);
     }
@@ -472,7 +487,16 @@ mod tests {
 
     fn random_line(seed: u64) -> String {
         let mut r = Rng::new(seed);
-        let words = ["db", "a much longer stop name", "x", "two\nlines", "build", "the final stop of all", "one\ntwo\nthree\nfour\nfive"];
+        let words = [
+            "db",
+            "a much longer stop name",
+            "x",
+            "two\nlines",
+            "build",
+            "the final stop of all",
+            "one\ntwo\nthree",
+            "one\ntwo\nthree\nfour\nfive",
+        ];
         let tones = ["plain", "accent", "good", "bad", "muted", "warn"];
         let mut src = format!("line\ntitle: t\ntone: {}\n", r.pick(&tones));
         for end in ["start", "end"] {
@@ -521,6 +545,29 @@ mod tests {
         let style = svg.split_once(".stop{").and_then(|(_, rest)| rest.split_once('}')).expect("a style for stops").0;
         assert!(style.contains(&format!("stroke-width:{RING}")), "the ring is not as wide as its ground takes it to be: {style}");
         assert_eq!(svg.matches("<circle class=\"ko\"").count(), 1, "only a muted stop needs one");
+    }
+
+    #[test]
+    fn a_gap_is_measured_up_to_how_far_matters() {
+        let flat = [(0.0, 0.0), (50.0, 0.0), (100.0, 0.0)];
+        assert_eq!(gap(&flat, &[(20.0, 10.0), (80.0, 10.0)], 15.0), 10.0, "beside it");
+        assert_eq!(gap(&flat, &[(103.0, 4.0), (200.0, 4.0)], 15.0), 5.0, "past its end");
+        assert_eq!(gap(&flat, &[(20.0, 10.0), (80.0, 10.0)], 5.0), 5.0, "farther than matters");
+        assert_eq!(gap(&flat, &[(60.0, -30.0), (70.0, 30.0)], 15.0), 0.0, "across it");
+    }
+
+    #[test]
+    fn an_arrowhead_is_as_long_as_the_layout_takes_it_to_be() {
+        let svg = parse("line\ntitle: t\na: A\nb: B\na -> b\n").unwrap().render();
+        let number = |after: &str, until: char| -> f64 {
+            let rest = svg.split_once(after).unwrap_or_else(|| panic!("no {after}")).1;
+            rest.split(until).next().and_then(|n| n.parse().ok()).unwrap_or_else(|| panic!("no number after {after}"))
+        };
+        let edge = svg.split_once(".edge{").and_then(|(_, rest)| rest.split_once('}')).expect("a style for edges").0;
+        let stroke: f64 =
+            edge.split_once("stroke-width:").and_then(|(_, n)| n.split(';').next()).and_then(|n| n.parse().ok()).expect("its width");
+        // A marker is measured in widths of its line.
+        assert_eq!((number("markerWidth=\"", '"') * stroke, number("markerHeight=\"", '"') * stroke), (HEAD, HEAD));
     }
 
     #[test]
@@ -576,12 +623,23 @@ mod tests {
                         fail(format!("arc {i} bends under its arrowhead"));
                     }
                 }
+                let nearest = |x: f64, own: usize| l.stops.iter().all(|s| (x - l.stops[own].cx).abs() <= (x - s.cx).abs());
+                if !nearest(lo, a) || !nearest(hi, b) {
+                    fail(format!("arc {i} from {lo} to {hi} ends nearer another stop than its own"));
+                }
+                // It leans in as far as it can: a little more, and it is too near one under it.
+                let more = Arc { lean: arc.lean / LEAN_LESS, ..arc.clone() };
+                let full = (LEAN * (arc.foot - arc.top)).min((hi - lo) / 2.0);
+                let under = |j: &usize| a <= spans[*j].0 && spans[*j].1 <= b;
+                if arc.lean < full - 0.01 && (0..i).filter(under).all(|j| more.clears(&l.arcs[j])) {
+                    fail(format!("arc {i} leans in {} where {} is clear too", arc.lean, more.lean));
+                }
                 let [tip, left, right] = head(arc);
                 if [left, right].iter().any(|c| c.1 > tip.1) {
                     fail(format!("arc {i}'s arrowhead reaches below its tip"));
                 }
                 for (j, other) in l.arcs.iter().enumerate().filter(|(j, _)| *j != i) {
-                    let near = gap(&[left, tip, right, left], &other.points());
+                    let near = gap(&[left, tip, right, left], &other.points(), f64::MAX);
                     if near < 1.0 {
                         fail(format!("arc {i} {:?}'s arrowhead is {near} from arc {j} {:?}", spans[i], spans[j]));
                     }
@@ -589,7 +647,7 @@ mod tests {
                         && !cross(spans[i], spans[j])
                         && spans[j].0 < spans[i].1
                         && spans[i].0 < spans[j].1
-                        && gap(&arc.points(), &other.points()) < ARC_CLEAR - 0.01
+                        && gap(&arc.points(), &other.points(), ARC_CLEAR) < ARC_CLEAR - 0.01
                     {
                         fail(format!("arc {i} {:?} runs into arc {j} {:?}", spans[i], spans[j]));
                     }
@@ -634,7 +692,13 @@ mod tests {
             }
             for label in l.start.iter().chain(&l.end) {
                 let r = label.rect();
-                if texts.iter().any(|t| r.intersects(t)) || (r.x < x1 && r.x + r.w > x0) {
+                let around = Rect {
+                    x: r.x - END_ROOM + 0.01,
+                    y: r.y - END_ROOM + 0.01,
+                    w: r.w + 2.0 * END_ROOM - 0.02,
+                    h: r.h + 2.0 * END_ROOM - 0.02,
+                };
+                if texts.iter().any(|t| around.intersects(t)) || (r.x < x1 && r.x + r.w > x0) {
                     fail(format!("the label {r:?} at an end of the track overlaps it or a stop's text"));
                 }
                 if (r.y + r.h / 2.0 - track).abs() > 0.01 {

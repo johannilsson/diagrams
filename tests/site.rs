@@ -129,7 +129,7 @@ fn the_highlighter_knows_every_word() {
         let list = js.split_once(start).and_then(|(_, rest)| rest.split_once('/')).expect(start).0;
         list.split(['|', '(', ')']).collect()
     };
-    let (words, holders) = (listed("const words = /^(?:"), listed("const holds = what => /^(?:"));
+    let (words, holders) = (listed("const words = /^(?:"), listed("const holds = (what, word) => /^(?:"));
     for word in RESERVED.iter().chain(&["start", "end"]) {
         assert!(words.contains(word), "it does not mark `{word}`");
     }

@@ -128,8 +128,9 @@ pub fn diagram(src: &str, written: Written) -> Result<Diagram, Error> {
     let body = match parts {
         Parts::Flow { flow, direction, routing } => Body::Flow(c.graph(flow, direction, routing)?),
         Parts::Compare { panels, direction, routing } => Body::Compare(c.panels(panels, direction, routing)?),
-        Parts::Line { stops, edges, start, end, tone } => {
-            let (stops, links) = c.line(&stops, edges, tone)?;
+        Parts::Line { stops: nodes, edges, start, end, tone } => {
+            let stops = c.stops(&nodes, &edges, tone)?;
+            let links = c.links(&nodes, edges)?;
             Body::Line(Line { stops, links, start, end })
         }
         Parts::Stack { layers, tone } => Body::Stack(Stack { layers: c.stops(&layers, &[], tone)? }),
@@ -293,18 +294,16 @@ impl Checker<'_> {
         Ok(out)
     }
 
-    /// A line's stops, and the links between them.
-    fn line(&self, nodes: &[NodeAt<Stop>], edges: Vec<EdgeAt>, tone: Tone) -> Result<(Vec<Stop>, Vec<Link>), Error> {
-        let stops = self.stops(nodes, &edges, tone)?;
+    /// The links between a line's stops, `nodes`, which `stops` has checked.
+    fn links(&self, nodes: &[NodeAt<Stop>], edges: Vec<EdgeAt>) -> Result<Vec<Link>, Error> {
         edges.iter().try_for_each(|e| self.plain(e, "line"))?;
         // If the check in `stops` ever changes, this panics rather than drawing a wrong line.
         let index: BTreeMap<&str, usize> = nodes.iter().enumerate().map(|(i, n)| (n.id.as_str(), i)).collect();
         let at = |id: &str| *index.get(id).expect("`stops` checked that every end names a stop");
-        let links = edges
+        Ok(edges
             .into_iter()
             .map(|e| Link { from: at(&e.edge.from), to: at(&e.edge.to), label: e.edge.label, tone: e.edge.tone, style: e.edge.style })
-            .collect();
-        Ok((stops, links))
+            .collect())
     }
 
     fn sequence(&self, nodes: Vec<NodeAt<Face>>, steps: Vec<StepAt>) -> Result<Sequence, Error> {
