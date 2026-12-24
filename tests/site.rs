@@ -130,7 +130,7 @@ fn the_highlighter_knows_every_word() {
         list.split(['|', '(', ')']).collect()
     };
     let (words, holders) = (listed("const words = /^(?:"), listed("const holds = what => /^(?:"));
-    for word in RESERVED.iter().chain(&["end"]) {
+    for word in RESERVED.iter().chain(&["start", "end"]) {
         assert!(words.contains(word), "it does not mark `{word}`");
     }
     for word in ["colors", "group", "panel", "loop", "opt", "alt", "else"] {
@@ -160,6 +160,8 @@ fn the_docs_list_the_words_that_are_no_ids() {
     }
     is_id("sequence", "end").expect_err("`end` closes nothing in a sequence");
     is_id("sequence", "ends").expect("a word that only starts as one of them is an id");
+    is_id("line", "start").expect_err("`start` is a line's label");
+    is_id("sequence", "start").expect("`start` is an id in a sequence");
     diagrams::parse("flow\ntitle: t\nend\n").expect("`end` is an id in a flow");
 }
 

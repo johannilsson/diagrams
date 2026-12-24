@@ -248,6 +248,7 @@ panel: After
 <pre data-parse>line
 title: A release goes from build to staging to production.
 tone: accent
+start: commit
 end: live
 
 build: Build
@@ -260,7 +261,7 @@ staging -&gt; build [bad]: failed checks</pre>
 <table>
   <tr><th>Line</th><th>Text</th><th>For</th></tr>
   <tr><td><code>tone</code></td><td>a <a href="#tones">tone</a></td><td>the track and the stops; a stop's own tone wins for it</td></tr>
-  <tr><td><code>end</code></td><td>text</td><td>a label at the end of the track</td></tr>
+  <tr><td><code>start</code>, <code>end</code></td><td>text</td><td>a label at that end of the track</td></tr>
 </table>
 
 <h2 id="stack">stack</h2>
@@ -314,7 +315,7 @@ something of their own, in every kind, so no node can have one as its id:
 <code>title</code>, <code>theme</code>, <code>colors</code>, <code>background</code>, <code>direction</code>, <code>routing</code>,
 <code>tone</code>, <code>panel</code>, <code>footer</code>, <code>group</code>, <code>label</code>,
 <code>tag</code>, <code>note</code>, <code>loop</code>, <code>opt</code>, <code>alt</code>,
-<code>else</code>, and in a <code>line</code> or a <code>sequence</code> also <code>end</code>. A label can be any
+<code>else</code>, and in a <code>line</code> or a <code>sequence</code> also <code>end</code>, and in a <code>line</code> also <code>start</code>. A label can be any
 of them.</p>
 
 <h2 id="commands">Commands</h2>

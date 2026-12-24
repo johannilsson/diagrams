@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 533 183" width="533" height="183" role="img" aria-label="A deploy runs in order: build, migrate, switch traffic. A failed step undoes the ones already done." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 568 195" width="568" height="195" role="img" aria-label="A deploy runs in order: build, migrate, switch traffic. A failed step undoes the ones already done." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
 <title>A deploy runs in order: build, migrate, switch traffic. A failed step undoes the ones already done.</title>
 <style>
 .diagrams-auto{--ink:var(--diagrams-ink,#16191d);--bg:var(--diagrams-bg,#ffffff);--accent:var(--diagrams-accent,#0a5cff);--good:var(--diagrams-good,#00a05a);--bad:var(--diagrams-bad,#e6261f);--warn:var(--diagrams-warn,#e09b00);}
@@ -55,21 +55,22 @@
 <defs>
 <marker id="diagrams-auto-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-bad" d="M0 0L10 5L0 10z"/></marker>
 </defs>
-<text class="title" x="486.9" y="116.6" font-size="13" text-anchor="start">live</text>
-<path class="track t-accent" d="M20 114 L473.9 114"/>
-<circle class="stop t-accent" cx="90.8" cy="114" r="13"/>
-<text class="title" x="90.8" y="84.4" font-size="13" text-anchor="middle">1 · Build</text>
-<text class="note" x="90.8" y="148.6" font-size="12" text-anchor="middle">tests and the image</text>
-<text class="note" x="90.8" y="164.6" font-size="12" text-anchor="middle">10 minute budget</text>
-<circle class="stop t-accent" cx="276" cy="114" r="13"/>
-<text class="title" x="276" y="84.4" font-size="13" text-anchor="middle">2 · Migrate</text>
-<text class="note" x="276" y="148.6" font-size="12" text-anchor="middle">schema changes,</text>
-<text class="note" x="276" y="164.6" font-size="12" text-anchor="middle">backward compatible</text>
-<circle class="stop t-accent" cx="433.9" cy="114" r="13"/>
-<text class="title" x="433.9" y="84.4" font-size="13" text-anchor="middle">3 · Switch traffic</text>
-<text class="note" x="433.9" y="148.6" font-size="12" text-anchor="middle">blue to green</text>
-<text class="note" x="433.9" y="164.6" font-size="12" text-anchor="middle">health checks gate it</text>
-<path class="edge t-bad" d="M266 70 C266 30 100.8 30 100.8 70" stroke-dasharray="6 5" marker-end="url(#diagrams-auto-bad)"/>
-<rect class="ko" x="104.8" y="21" width="157.3" height="16" rx="3"/>
-<text class="lbl t-bad" x="183.4" y="32.6" font-size="12" text-anchor="middle">failed step: undo what ran</text>
+<text class="title" x="72.4" y="129.9" font-size="13" text-anchor="end">commit</text>
+<text class="title" x="521.5" y="129.9" font-size="13" text-anchor="start">live</text>
+<path class="track t-accent" d="M85.4 126 L508.5 126"/>
+<circle class="stop t-accent" cx="125.4" cy="126" r="13"/>
+<text class="title" x="125.4" y="96.4" font-size="13" text-anchor="middle">1 · Build</text>
+<text class="note" x="125.4" y="160.6" font-size="12" text-anchor="middle">tests and the image</text>
+<text class="note" x="125.4" y="176.6" font-size="12" text-anchor="middle">10 minute budget</text>
+<circle class="stop t-accent" cx="310.6" cy="126" r="13"/>
+<text class="title" x="310.6" y="96.4" font-size="13" text-anchor="middle">2 · Migrate</text>
+<text class="note" x="310.6" y="160.6" font-size="12" text-anchor="middle">schema changes,</text>
+<text class="note" x="310.6" y="176.6" font-size="12" text-anchor="middle">backward compatible</text>
+<circle class="stop t-accent" cx="468.5" cy="126" r="13"/>
+<text class="title" x="468.5" y="96.4" font-size="13" text-anchor="middle">3 · Switch traffic</text>
+<text class="note" x="468.5" y="160.6" font-size="12" text-anchor="middle">blue to green</text>
+<text class="note" x="468.5" y="176.6" font-size="12" text-anchor="middle">health checks gate it</text>
+<path class="edge t-bad" d="M300.6 82 L300.6 64 A24 24 0 0 0 276.6 40 L159.4 40 A24 24 0 0 0 135.4 64 L135.4 82" stroke-dasharray="6 5" marker-end="url(#diagrams-auto-bad)"/>
+<rect class="ko" x="139.4" y="21" width="157.3" height="16" rx="3"/>
+<text class="lbl t-bad" x="218" y="32.6" font-size="12" text-anchor="middle">failed step: undo what ran</text>
 </svg>

@@ -172,7 +172,7 @@ An id is one word of letters, digits, `-`, `_` and `.`, without `--` or `..`, wh
 lines of arrows. It cannot be a word that means
 something of its own, in any kind: `title`, `theme`, `colors`, `background`, `direction`, `routing`,
 `tone`, `panel`, `footer`, `group`, `label`, `tag`, `note`, `loop`, `opt`, `alt`, `else`; and
-in a `line` or a `sequence` also `end`.
+in a `line` or a `sequence` also `end`, and in a `line` also `start`.
 
 Unknown words and values are errors, not ignored, so a typo shows up at once. So are an edge
 to a node that does not exist, an edge from a node to itself (except in a `sequence`), two
@@ -316,14 +316,17 @@ conclusion, and its own `direction` and `routing` where they differ from the one
 
 The nodes are the stops, in the order they are listed. `label` goes above a stop, `note`
 below it. Each edge is an arc above the labels, the narrowest lowest, so arcs never cross
-the notes. An arc's label sits just above it, between its feet: where a label is wider than
-its arc, the stops it spans move apart until it fits. `tone` at the top colours the track
+the notes. An arc goes straight up, level and straight down, with round corners, so its
+arrowhead is in line with it, and each arc has a place of its own at a stop: no arrowhead sits
+on another arc. An arc's label sits just above it, between its feet. Where the arcs or a label
+need more room, the stops move apart until they fit. `tone` at the top colours the track
 and the stops; a node's own `tone` overrides it for its stop.
 
 ```
 line
 title: Services start in order; a failed start stops the ones already started.
 tone: accent
+start: boot
 end: ready
 
 db: Database
@@ -332,7 +335,7 @@ api: API
 api ..> db [bad]: failed start
 ```
 
-`end` is a label at the end of the track.
+`start` and `end` are labels at the ends of the track. A stop cannot have either as its id.
 
 ### `stack`
 

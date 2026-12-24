@@ -52,7 +52,7 @@ pub struct Point {
 pub enum Role {
     /// A compare panel's title.
     Heading,
-    /// A line's stop's label, or the label at its end.
+    /// A line's stop's label, or the label at either end of its track.
     Stop,
     /// A stack layer's label.
     Layer,
