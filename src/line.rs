@@ -2,7 +2,7 @@
 //! metro line. Labels above the stops, notes below; each edge an arc above the
 //! labels, so it never crosses a note.
 
-use crate::geom::{Anchor, Picture, Role, Text};
+use crate::geom::{Anchor, Picture, Rect, Role, Text};
 use crate::model::{self, LineStyle, Marks, Tone};
 use crate::svg::{self, LABEL, NOTE, Svg};
 
@@ -23,13 +23,22 @@ const LEAD_LABELLED: f64 = 10.0;
 const END_ROOM: f64 = 6.0;
 /// The arc's end nearest its stop's centre is this far from it, on its own side.
 const FOOT: f64 = 10.0;
-/// Between two arcs' ends: an arrowhead is 14 wide.
-const FOOT_STEP: f64 = 18.0;
-/// An arc's leg runs straight at least this far, so its arrowhead, 14 long, is
-/// in line with it.
-const LEG: f64 = 18.0;
-/// The radius of an arc's two corners.
-const CORNER: f64 = 24.0;
+/// Between two arcs' ends on one side of a stop.
+const FOOT_STEP: f64 = 22.0;
+/// Between the ends of arcs at two stops, which lean toward each other.
+const FEET_APART: f64 = 36.0;
+/// How long an arrowhead is, and how wide.
+const HEAD: f64 = 14.0;
+/// An arc runs straight this far from each foot, so its arrowhead is in line with it.
+const LEG: f64 = HEAD + 1.0;
+/// Between two arcs, one inside the other: their arrowheads fit side by side.
+const ARC_CLEAR: f64 = HEAD + 1.0;
+/// How far in from its foot an arc is level, at most, for each unit it rises.
+const LEAN: f64 = 2.6;
+/// How far in from its foot an arc is level, at least.
+const MIN_LEAN: f64 = 24.0;
+/// The lowest arc's height above its feet.
+const FIRST_RISE: f64 = 32.0;
 /// Between two arcs' tops, where no label needs more.
 const ARC_STEP: f64 = 30.0;
 /// From an arc's top to the bottom of its label's box.
@@ -78,8 +87,8 @@ struct Stop {
     note: Option<Text>,
 }
 
-/// Straight up from one stop's label, level over the stops between, and straight
-/// down to the other's, with round corners.
+/// Up from one stop's label, leaning toward the other stop, level over the middle,
+/// and down to the other's label the same way.
 struct Arc {
     /// Where it leaves its first stop, and where it meets its second.
     from: f64,
@@ -87,9 +96,98 @@ struct Arc {
     /// The height of both feet, and of the level part.
     foot: f64,
     top: f64,
+    /// How far in from each foot it is level.
+    lean: f64,
     tone: Tone,
     style: LineStyle,
     label: Option<ArcLabel>,
+}
+
+/// One side of an arc: straight from its foot to `leg`, then a quadratic curve
+/// with the control point `bend` to `level`.
+struct Side {
+    foot: (f64, f64),
+    leg: (f64, f64),
+    bend: (f64, f64),
+    level: (f64, f64),
+}
+
+impl Arc {
+    /// Its side at `from`, and its side at `to`.
+    fn sides(&self) -> [Side; 2] {
+        let inward = self.lean * (self.to - self.from).signum();
+        [(self.from, inward), (self.to, -inward)].map(|(x, inward)| {
+            let rise = self.foot - self.top;
+            // On the line from the foot to `bend`, so the curve goes on from it smoothly.
+            let part = LEG / rise.hypot(inward / 2.0);
+            Side {
+                foot: (x, self.foot),
+                leg: (x + part * inward / 2.0, self.foot - part * rise),
+                bend: (x + inward / 2.0, self.top),
+                level: (x + inward, self.top),
+            }
+        })
+    }
+
+    /// Points along it, close enough that straight lines between them are the arc.
+    fn points(&self) -> Vec<(f64, f64)> {
+        const STEPS: i32 = 8;
+        let [a, b] = self.sides().map(|s| {
+            let curve = (0..=STEPS).map(move |k| {
+                let t = f64::from(k) / f64::from(STEPS);
+                let at = |p: f64, q: f64, r: f64| (1.0 - t).powi(2) * p + 2.0 * t * (1.0 - t) * q + t * t * r;
+                (at(s.leg.0, s.bend.0, s.level.0), at(s.leg.1, s.bend.1, s.level.1))
+            });
+            std::iter::once(s.foot).chain(curve).collect::<Vec<_>>()
+        });
+        a.into_iter().chain(b.into_iter().rev()).collect()
+    }
+
+    /// Whether it keeps clear of `inner`, an arc under it, and of that one's label.
+    fn clears(&self, inner: &Arc) -> bool {
+        let points = self.points();
+        let label = inner.label.as_ref().map(ArcLabel::rect);
+        gap(&points, &inner.points()) >= ARC_CLEAR && !label.is_some_and(|r| points.windows(2).any(|s| crosses(&r, s[0], s[1])))
+    }
+}
+
+/// How far `p` is from the line from `a` to `b`.
+fn distance(p: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let len = dx * dx + dy * dy;
+    let t = if len > 0.0 { (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / len).clamp(0.0, 1.0) } else { 0.0 };
+    (a.0 + t * dx - p.0).hypot(a.1 + t * dy - p.1)
+}
+
+/// How near two lines, each through its points, come to each other: 0 where they cross.
+fn gap(a: &[(f64, f64)], b: &[(f64, f64)]) -> f64 {
+    let side = |p: (f64, f64), q: (f64, f64), r: (f64, f64)| (q.0 - p.0) * (r.1 - p.1) - (q.1 - p.1) * (r.0 - p.0);
+    let mut near = f64::MAX;
+    for s in a.windows(2) {
+        for t in b.windows(2) {
+            if side(s[0], s[1], t[0]) * side(s[0], s[1], t[1]) < 0.0 && side(t[0], t[1], s[0]) * side(t[0], t[1], s[1]) < 0.0 {
+                return 0.0;
+            }
+            let ends = [distance(s[0], t[0], t[1]), distance(s[1], t[0], t[1]), distance(t[0], s[0], s[1]), distance(t[1], s[0], s[1])];
+            near = ends.into_iter().fold(near, f64::min);
+        }
+    }
+    near
+}
+
+/// Whether the line from `a` to `b` has a part inside `r`.
+fn crosses(r: &Rect, a: (f64, f64), b: (f64, f64)) -> bool {
+    // The part of the line, from 0 to 1, that is between two parallel sides.
+    let within = |a: f64, b: f64, lo: f64, hi: f64| {
+        let d = b - a;
+        if d == 0.0 {
+            return if lo < a && a < hi { (0.0, 1.0) } else { (1.0, 0.0) };
+        }
+        let (s, t) = ((lo - a) / d, (hi - a) / d);
+        (s.min(t).max(0.0), s.max(t).min(1.0))
+    };
+    let (x, y) = (within(a.0, b.0, r.x, r.x + r.w), within(a.1, b.1, r.y, r.y + r.h));
+    x.0.max(y.0) < x.1.min(y.1)
 }
 
 /// An arc's label, centred on (`cx`, `cy`) in a box of the background.
@@ -97,6 +195,14 @@ struct ArcLabel {
     cx: f64,
     cy: f64,
     text: String,
+}
+
+impl ArcLabel {
+    /// Its box, as `Svg::knockout_text` draws it.
+    fn rect(&self) -> Rect {
+        let (w, h) = svg::knockout_size(&self.text);
+        Rect { x: self.cx - w / 2.0, y: self.cy - h / 2.0, w, h }
+    }
 }
 
 /// How far a link's two feet are from their stops' centres, each toward the other stop.
@@ -167,12 +273,12 @@ fn centres(line: &model::Line, first: f64, order: &[usize], feet: &[Feet], reach
     let mut gaps: Vec<f64> = cols
         .windows(2)
         .zip(reach.windows(2))
-        .map(|(col, reach)| f64::midpoint(col[0], col[1]).max(reach[0].right + FOOT_STEP + reach[1].left))
+        .map(|(col, reach)| f64::midpoint(col[0], col[1]).max(reach[0].right + FEET_APART + reach[1].left))
         .collect();
     for &i in order {
         let link = &line.links[i];
         let label = link.label.as_deref().map_or(0.0, |l| svg::knockout_size(l).0 + 2.0 * LABEL_CLEAR);
-        let need = feet[i].from + feet[i].to + label.max(2.0 * CORNER);
+        let need = feet[i].from + feet[i].to + label.max(2.0 * MIN_LEAN);
         let under = &mut gaps[link.from.min(link.to)..link.from.max(link.to)];
         let short = need - under.iter().sum::<f64>();
         if short > 0.0 {
@@ -220,7 +326,7 @@ pub fn layout(line: &model::Line) -> Laid {
     // one below it, and higher where that one's label needs it.
     let label_box = |i: usize| line.links[i].label.as_deref().map(|l| svg::knockout_size(l).1);
     let mut rise = vec![0.0; line.links.len()];
-    let mut next = LEG + CORNER;
+    let mut next = FIRST_RISE;
     let mut arc_room = 0.0;
     for &i in &order {
         rise[i] = next;
@@ -258,23 +364,28 @@ pub fn layout(line: &model::Line) -> Laid {
             Stop { cx, tone: n.tone, label, note }
         })
         .collect();
-    let arcs = line
-        .links
-        .iter()
-        .enumerate()
-        .map(|(i, e)| {
-            let toward = if e.from < e.to { 1.0 } else { -1.0 };
-            let (from, to) = (cx[e.from] + toward * feet[i].from, cx[e.to] - toward * feet[i].to);
-            let foot = label_top - FOOT_LIFT;
-            let top = foot - rise[i];
-            let label = e.label.as_ref().zip(label_box(i)).map(|(l, h)| ArcLabel {
-                cx: f64::midpoint(from, to),
-                cy: top - h / 2.0 - LABEL_LIFT,
-                text: l.clone(),
-            });
-            Arc { from, to, foot, top, tone: e.tone, style: e.style, label }
-        })
-        .collect();
+    let mut arcs: Vec<Arc> = vec![];
+    for (n, &i) in order.iter().enumerate() {
+        let e = &line.links[i];
+        let toward = if e.from < e.to { 1.0 } else { -1.0 };
+        let (from, to) = (cx[e.from] + toward * feet[i].from, cx[e.to] - toward * feet[i].to);
+        let foot = label_top - FOOT_LIFT;
+        let top = foot - rise[i];
+        let label = e.label.as_ref().zip(label_box(i)).map(|(l, h)| ArcLabel {
+            cx: f64::midpoint(from, to),
+            cy: top - h / 2.0 - LABEL_LIFT,
+            text: l.clone(),
+        });
+        let lean = (LEAN * rise[i]).min((to - from).abs() / 2.0);
+        let mut arc = Arc { from, to, foot, top, lean, tone: e.tone, style: e.style, label };
+        // It leans in as far as it can over the arcs under it.
+        let span = |i: usize| (line.links[i].from.min(line.links[i].to), line.links[i].from.max(line.links[i].to));
+        let under = |&(j, _): &(&usize, &Arc)| span(i).0 <= span(*j).0 && span(*j).1 <= span(i).1;
+        while arc.lean > MIN_LEAN && order[..n].iter().zip(&arcs).filter(under).any(|(_, inner)| !arc.clears(inner)) {
+            arc.lean = (arc.lean * 0.85).max(MIN_LEAN);
+        }
+        arcs.push(arc);
+    }
     let w = cx[cx.len() - 1] + after.room;
     let notes = stops.iter().filter_map(|s| s.note.as_ref()).chain(&start).chain(&end).map(Text::rect);
     let h = notes.map(|r| r.y + r.h).fold(track + R, f64::max);
@@ -327,14 +438,18 @@ impl Picture for Laid {
             }
         }
         for arc in &l.arcs {
-            let toward = if arc.from < arc.to { CORNER } else { -CORNER };
-            // Clockwise when it runs to the right.
-            let sweep = i32::from(arc.from < arc.to);
-            let (x, y) = (|x: f64| svg::n(x + dx), |y: f64| svg::n(y + dy));
-            let (foot, top, turn, r) = (y(arc.foot), y(arc.top), y(arc.top + CORNER), svg::n(CORNER));
-            let (from, to, after, before) = (x(arc.from), x(arc.to), x(arc.from + toward), x(arc.to - toward));
+            let at = |(x, y): (f64, f64)| format!("{} {}", svg::n(x + dx), svg::n(y + dy));
+            let [a, b] = arc.sides();
             let path = format!(
-                "M{from} {foot} L{from} {turn} A{r} {r} 0 0 {sweep} {after} {top} L{before} {top} A{r} {r} 0 0 {sweep} {to} {turn} L{to} {foot}"
+                "M{} L{} Q{} {} L{} Q{} {} L{}",
+                at(a.foot),
+                at(a.leg),
+                at(a.bend),
+                at(a.level),
+                at(b.level),
+                at(b.bend),
+                at(b.leg),
+                at(b.foot)
             );
             s.arrow(&path, arc.tone, arc.style, Marks::default());
         }
@@ -375,9 +490,11 @@ mod tests {
         }
         // Now and then so many arcs that their feet need more room than the stops' texts do.
         let links = if r.below(4) == 0 { 4 * n + r.below(4 * n) } else { r.below(n + 3) };
+        // Without the short ones, only the feet hold two neighbours apart.
+        let nearest = 1 + r.below(2);
         for _ in 0..links {
             let (a, b) = (r.below(n), r.below(n));
-            if a != b {
+            if a.abs_diff(b) >= nearest {
                 let label = if r.below(2) == 0 { format!(": {}", r.pick(&words)) } else { String::new() };
                 src += &line(0, &format!("n{a} -> n{b}{label}"));
             }
@@ -385,28 +502,14 @@ mod tests {
         src
     }
 
-    fn knockout(a: &ArcLabel) -> Rect {
-        let (w, h) = svg::knockout_size(&a.text);
-        Rect { x: a.cx - w / 2.0, y: a.cy - h / 2.0, w, h }
-    }
-
-    /// Points along the arc, corners and all.
-    fn points(a: &Arc) -> Vec<(f64, f64)> {
-        let toward = (a.to - a.from).signum();
-        let leg = |x: f64| (0..=20).map(move |k| (x, a.foot + (a.top + CORNER - a.foot) * f64::from(k) / 20.0));
-        let corner = |x: f64, toward: f64| {
-            (0..=10).map(move |k| {
-                let (sin, cos) = (f64::from(k) / 10.0 * std::f64::consts::FRAC_PI_2).sin_cos();
-                (x + toward * CORNER * (1.0 - cos), a.top + CORNER * (1.0 - sin))
-            })
-        };
-        let (l, r) = (a.from + toward * CORNER, a.to - toward * CORNER);
-        let level = (0..=40).map(|k| (l + (r - l) * f64::from(k) / 40.0, a.top));
-        leg(a.from).chain(corner(a.from, toward)).chain(level).chain(corner(a.to, -toward)).chain(leg(a.to)).collect()
-    }
-
-    fn inside(r: &Rect, (x, y): (f64, f64)) -> bool {
-        x > r.x + 0.5 && x < r.x + r.w - 0.5 && y > r.y + 0.5 && y < r.y + r.h - 0.5
+    /// The arrowhead at the end of the arc, as its marker is drawn: its tip and its back's corners.
+    fn head(a: &Arc) -> [(f64, f64); 3] {
+        let [_, Side { foot, leg, .. }] = a.sides();
+        let len = (leg.0 - foot.0).hypot(leg.1 - foot.1);
+        let (ux, uy) = ((leg.0 - foot.0) / len, (leg.1 - foot.1) / len);
+        let back = (foot.0 + ux * HEAD, foot.1 + uy * HEAD);
+        let half = HEAD / 2.0;
+        [foot, (back.0 - uy * half, back.1 + ux * half), (back.0 + uy * half, back.1 - ux * half)]
     }
 
     #[test]
@@ -443,14 +546,15 @@ mod tests {
             let Track { y: track, ref runs } = l.track;
             let (x0, x1) = (runs[0].x0, runs[runs.len() - 1].x1);
             let texts: Vec<Rect> = l.stops.iter().flat_map(|s| std::iter::once(&s.label).chain(&s.note)).map(Text::rect).collect();
-            let labels: Vec<Rect> = l.arcs.iter().filter_map(|a| a.label.as_ref().map(knockout)).collect();
-            // Each arc's span, in stops.
-            let spans: Vec<(usize, usize)> = line.links.iter().map(|e| (e.from.min(e.to), e.from.max(e.to))).collect();
+            let labels: Vec<Rect> = l.arcs.iter().filter_map(|a| a.label.as_ref().map(ArcLabel::rect)).collect();
+            // Each arc's span, in stops: the arcs are drawn from the narrowest span to the widest.
+            let mut spans: Vec<(usize, usize)> = line.links.iter().map(|e| (e.from.min(e.to), e.from.max(e.to))).collect();
+            spans.sort_by_key(|(a, b)| b - a);
             // Two spans cross when each holds one end of the other inside it: then one
             // arc's leg must rise through the other's top, and its label's box covers it.
             let cross = |(a, b): (usize, usize), (c, d): (usize, usize)| (a < c && c < b && b < d) || (c < a && a < d && d < b);
             let labelled: Vec<(usize, Rect)> =
-                l.arcs.iter().enumerate().filter_map(|(i, a)| a.label.as_ref().map(|a| (i, knockout(a)))).collect();
+                l.arcs.iter().enumerate().filter_map(|(i, a)| a.label.as_ref().map(|a| (i, a.rect()))).collect();
             for (i, a) in texts.iter().enumerate() {
                 if texts[..i].iter().any(|b| a.intersects(b)) {
                     fail(format!("a stop's text overlaps another's: {a:?}"));
@@ -464,37 +568,51 @@ mod tests {
             for (i, arc) in l.arcs.iter().enumerate() {
                 let (lo, hi) = (arc.from.min(arc.to), arc.from.max(arc.to));
                 let (a, b) = spans[i];
-                if lo < l.stops[a].cx || hi > l.stops[b].cx || hi - lo < 2.0 * CORNER - 0.01 {
+                if lo < l.stops[a].cx || hi > l.stops[b].cx || hi - lo < 2.0 * MIN_LEAN - 0.01 {
                     fail(format!("arc {i} from {lo} to {hi} is not between its stops"));
                 }
-                // The arrowhead is 14 long.
-                if arc.foot - (arc.top + CORNER) < 14.0 {
-                    fail(format!("arc {i} bends under its arrowhead"));
+                for [foot, leg] in arc.sides().map(|s| [s.foot, s.leg]) {
+                    if (leg.0 - foot.0).hypot(leg.1 - foot.1) < HEAD {
+                        fail(format!("arc {i} bends under its arrowhead"));
+                    }
+                }
+                let [tip, left, right] = head(arc);
+                if [left, right].iter().any(|c| c.1 > tip.1) {
+                    fail(format!("arc {i}'s arrowhead reaches below its tip"));
+                }
+                for (j, other) in l.arcs.iter().enumerate().filter(|(j, _)| *j != i) {
+                    let near = gap(&[left, tip, right, left], &other.points());
+                    if near < 1.0 {
+                        fail(format!("arc {i} {:?}'s arrowhead is {near} from arc {j} {:?}", spans[i], spans[j]));
+                    }
+                    if j < i
+                        && !cross(spans[i], spans[j])
+                        && spans[j].0 < spans[i].1
+                        && spans[i].0 < spans[j].1
+                        && gap(&arc.points(), &other.points()) < ARC_CLEAR - 0.01
+                    {
+                        fail(format!("arc {i} {:?} runs into arc {j} {:?}", spans[i], spans[j]));
+                    }
                 }
                 if let Some(label) = &arc.label
-                    && let r = knockout(label)
+                    && let r = label.rect()
                     && (r.x < lo + LABEL_CLEAR - 0.01 || r.x + r.w > hi - LABEL_CLEAR + 0.01)
                 {
                     fail(format!("arc {i}'s label {r:?} is not between its feet {lo}..{hi}"));
                 }
-                for p in points(arc) {
-                    if texts.iter().any(|r| inside(r, p)) {
-                        fail(format!("arc {i} runs through a stop's text at {p:?}"));
+                let points = arc.points();
+                for s in points.windows(2) {
+                    if texts.iter().any(|r| crosses(r, s[0], s[1])) {
+                        fail(format!("arc {i} runs through a stop's text at {:?}", s[0]));
                     }
                     // Its own label too: that sits above the arc's top.
-                    if let Some((j, _)) = labelled.iter().find(|(j, r)| inside(r, p) && !cross(spans[i], spans[*j])) {
-                        fail(format!("arc {i} {:?} runs under the label of arc {j} {:?} at {p:?}", spans[i], spans[*j]));
-                    }
-                    if p.1 < 0.0 || p.1 > track - R {
-                        fail(format!("arc {i} leaves the room above the stops at {p:?}"));
+                    if let Some((j, _)) = labelled.iter().find(|(j, r)| crosses(r, s[0], s[1]) && !cross(spans[i], spans[*j])) {
+                        fail(format!("arc {i} {:?} runs under the label of arc {j} {:?} at {:?}", spans[i], spans[*j], s[0]));
                     }
                 }
-            }
-            // Each end has a foot of its own, with room for an arrowhead, 14 wide.
-            let mut feet: Vec<f64> = l.arcs.iter().flat_map(|a| [a.from, a.to]).collect();
-            feet.sort_by(f64::total_cmp);
-            if let Some(f) = feet.windows(2).find(|f| f[1] - f[0] < 16.0) {
-                fail(format!("two arcs' ends touch: {f:?}"));
+                if arc.top < 0.0 || arc.foot > track - R {
+                    fail(format!("arc {i} leaves the room above the stops"));
+                }
             }
             if runs.windows(2).any(|r| {
                 (r[0].x1 - r[1].x0).abs() > 0.01 || r[0].tone == r[1].tone || l.stops.iter().all(|s| (s.cx - r[0].x1).abs() > 0.01)

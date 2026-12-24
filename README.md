@@ -314,15 +314,15 @@ conclusion, and its own `direction` and `routing` where they differ from the one
 
 ### `line`
 
-The nodes are the stops, in the order they are listed. `label` goes above a stop, `note`
-below it. Each edge is an arc above the labels, the narrowest lowest, so arcs never cross
-the notes. An arc goes straight up, level and straight down, with round corners, so its
-arrowhead is in line with it, and each arc has a place of its own at a stop: no arrowhead sits
-on another arc. An arc's label sits just above it, between its feet. Where the arcs or a label
-need more room, the stops move apart until they fit. `tone` at the top is
-the default for stops that set none. A stop's tone also colours the track that leads up to it, so
-a line can show [how far things have come](examples/progress.diagram): `good` for what is done,
-`accent` for what is going on, `muted` for what is left.
+The nodes are the stops, in the order they are listed. `label` goes above a stop, `note` below
+it. Each edge is an arc above the labels, the narrowest lowest, so arcs never cross the notes.
+An arrowhead points the way its arc comes in, and each arc has a place of its own at a stop:
+no arrowhead sits on another arc. An arc leans in as far as the arcs under it and their labels
+leave room for. An arc's label sits just above it, between its feet. Where the arcs or a label
+need more room, the stops move apart until they fit. `tone` at the top is the default for
+stops that set none. A stop's tone also colours the track that leads up to it, so a line can
+show [how far things have come](examples/progress.diagram): `good` for what is done, `accent`
+for what is going on, `muted` for what is left.
 
 ```
 line
