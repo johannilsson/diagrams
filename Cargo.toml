@@ -1,6 +1,6 @@
 [package]
 name = "diagrams"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.88"
 description = "A small, fast diagramming tool written in Rust: a text file in, one self-contained SVG out. Flows, component diagrams, sequences, timelines and stacks, laid out the way you'd draw them."
