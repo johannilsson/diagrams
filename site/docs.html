@@ -202,10 +202,23 @@ shop -&gt; payments: charge</pre>
 <code>ink</code> and <code>bg</code> need both. With <code>theme: inherit</code> only a tone can be set, to one
 colour. Outside <code>colors</code> these words are free: a node can have <code>accent</code> as its id. A text
 that is itself a colour, such as <code>good: #123</code>, goes in a <code>label</code> under such a node.</p>
-<p>A page that has the SVG pasted into it can set the colours with CSS, and its own win:
-<code>:root { --diagrams-accent: #7a3cff }</code>, and so for each of the names above. An SVG in an
-<code>&lt;img&gt;</code> does not see them. What turns an SVG into an image, such as for a terminal, often draws
-only the light colours: <code>diagrams render --scheme dark</code> gives it one that has only the dark.</p>
+<h3 id="pages">In a page</h3>
+<p>By default (<code>theme: auto</code>) an SVG has light and dark colours and follows the viewer's setting, also
+in an <code>&lt;img&gt;</code> and on GitHub. A page that has the SVG pasted into it can set the colours itself, for all its
+diagrams or for those inside one element, and its own win over the source's:</p>
+<pre>:root { --diagrams-accent: #7a3cff; --diagrams-good: #2f8f6b; }
+@media (prefers-color-scheme: dark) {
+  :root { --diagrams-accent: #a98bff; }
+}</pre>
+<p>There is one for each of the names above: <code>--diagrams-ink</code>, <code>--diagrams-bg</code> and so on. One
+that is set once is for light and dark both. A page's colours do not reach an SVG in an <code>&lt;img&gt;</code>. With
+<code>theme: inherit</code> the text and lines take the colour of the text around the SVG.</p>
+<h3 id="terminal">In a terminal</h3>
+<p>What turns an SVG into an image, such as <code>rsvg-convert</code>, often knows no dark mode and draws the light
+colours. <code>--scheme</code> gives it one scheme's colours alone, whatever the <code>theme</code>:</p>
+<pre class="sh">diagrams render flow.diagram --scheme dark | rsvg-convert -o flow.png</pre>
+<p>The ground around the boxes stays see-through. <code>background: true</code> fills it, and <code>bg</code> under
+<code>colors</code> can be the terminal's own background. <code>build</code> and <code>check</code> take no scheme.</p>
 
 <h2 id="compare">compare</h2>
 <p>Two or more flows side by side, at one scale. Each is a <code>panel</code> with its title, and everything in

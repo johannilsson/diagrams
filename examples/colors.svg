@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto-f8408f63c805ec86" viewBox="0 0 670 84" width="670" height="84" role="img" aria-label="A photo is uploaded, queued, resized and published; one that fails goes back in the queue." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>A photo is uploaded, queued, resized and published; one that fails goes back in the queue.</title>
+<style>
+.diagrams-auto-f8408f63c805ec86{--ink:var(--diagrams-ink,#3b2f2f);--bg:var(--diagrams-bg,#fffaf0);--accent:var(--diagrams-accent,#7a3cff);--good:var(--diagrams-good,#23785a);--bad:var(--diagrams-bad,#e6261f);--warn:var(--diagrams-warn,#a85f00);}
+@media (prefers-color-scheme:dark){.diagrams-auto-f8408f63c805ec86{--ink:var(--diagrams-ink,#f0e6d8);--bg:var(--diagrams-bg,#1f1a17);--accent:var(--diagrams-accent,#b39bff);--good:var(--diagrams-good,#6fd3ad);--warn:var(--diagrams-warn,#ffb84d);}}
+.diagrams-auto-f8408f63c805ec86 .bg{fill:#fffaf0}
+.diagrams-auto-f8408f63c805ec86 text{fill:#3b2f2f}.diagrams-auto-f8408f63c805ec86 .note,.diagrams-auto-f8408f63c805ec86 .foot{fill-opacity:.72}.diagrams-auto-f8408f63c805ec86 .tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.diagrams-auto-f8408f63c805ec86 .title{font-weight:700}.diagrams-auto-f8408f63c805ec86 .label{font-weight:600}
+.diagrams-auto-f8408f63c805ec86 .box{fill:none;stroke:#3b2f2f;stroke-opacity:.38;stroke-width:1.5}
+.diagrams-auto-f8408f63c805ec86 .grp{fill:none;stroke:#3b2f2f;stroke-opacity:.3;stroke-width:2}
+.diagrams-auto-f8408f63c805ec86 .edge{fill:none;stroke:#3b2f2f;stroke-opacity:.6;stroke-width:2}
+.diagrams-auto-f8408f63c805ec86 .ko{fill:#fffaf0}.diagrams-auto-f8408f63c805ec86 .lbl{fill-opacity:.85}
+.diagrams-auto-f8408f63c805ec86 .rule{stroke:#3b2f2f;stroke-opacity:.2;stroke-width:2}
+.diagrams-auto-f8408f63c805ec86 .stop{fill:#fffaf0;stroke-width:7}.diagrams-auto-f8408f63c805ec86 .track{fill:none;stroke-width:10;stroke-linecap:round}
+.diagrams-auto-f8408f63c805ec86 .stop.t-plain,.diagrams-auto-f8408f63c805ec86 .track.t-plain{stroke:#3b2f2f}.diagrams-auto-f8408f63c805ec86 .stop.t-muted,.diagrams-auto-f8408f63c805ec86 .track.t-muted{stroke:#3b2f2f;stroke-opacity:.45}
+.diagrams-auto-f8408f63c805ec86 .head.t-plain,.diagrams-auto-f8408f63c805ec86 .head.t-muted{fill:#3b2f2f}
+.diagrams-auto-f8408f63c805ec86 .box.t-muted,.diagrams-auto-f8408f63c805ec86 .grp.t-muted{stroke-dasharray:5 4}.diagrams-auto-f8408f63c805ec86 .tint{fill:none}
+.diagrams-auto-f8408f63c805ec86 .box.t-accent,.diagrams-auto-f8408f63c805ec86 .grp.t-accent{stroke:#7a3cff;stroke-opacity:1;fill:#7a3cff;fill-opacity:.13}.diagrams-auto-f8408f63c805ec86 .edge.t-accent,.diagrams-auto-f8408f63c805ec86 .stop.t-accent,.diagrams-auto-f8408f63c805ec86 .track.t-accent{stroke:#7a3cff;stroke-opacity:1}.diagrams-auto-f8408f63c805ec86 .head.t-accent{fill:#7a3cff}.diagrams-auto-f8408f63c805ec86 .tint.t-accent{fill:#7a3cff;fill-opacity:.13}.diagrams-auto-f8408f63c805ec86 .lbl.t-accent,.diagrams-auto-f8408f63c805ec86 .foot.t-accent{fill:#7a3cff;fill-opacity:1;font-weight:600}
+.diagrams-auto-f8408f63c805ec86 .box.t-good,.diagrams-auto-f8408f63c805ec86 .grp.t-good{stroke:#23785a;stroke-opacity:1;fill:#23785a;fill-opacity:.13}.diagrams-auto-f8408f63c805ec86 .edge.t-good,.diagrams-auto-f8408f63c805ec86 .stop.t-good,.diagrams-auto-f8408f63c805ec86 .track.t-good{stroke:#23785a;stroke-opacity:1}.diagrams-auto-f8408f63c805ec86 .head.t-good{fill:#23785a}.diagrams-auto-f8408f63c805ec86 .tint.t-good{fill:#23785a;fill-opacity:.13}.diagrams-auto-f8408f63c805ec86 .lbl.t-good,.diagrams-auto-f8408f63c805ec86 .foot.t-good{fill:#23785a;fill-opacity:1;font-weight:600}
+.diagrams-auto-f8408f63c805ec86 .box.t-bad,.diagrams-auto-f8408f63c805ec86 .grp.t-bad{stroke:#e6261f;stroke-opacity:1;fill:#e6261f;fill-opacity:.13}.diagrams-auto-f8408f63c805ec86 .edge.t-bad,.diagrams-auto-f8408f63c805ec86 .stop.t-bad,.diagrams-auto-f8408f63c805ec86 .track.t-bad{stroke:#e6261f;stroke-opacity:1}.diagrams-auto-f8408f63c805ec86 .head.t-bad{fill:#e6261f}.diagrams-auto-f8408f63c805ec86 .tint.t-bad{fill:#e6261f;fill-opacity:.13}.diagrams-auto-f8408f63c805ec86 .lbl.t-bad,.diagrams-auto-f8408f63c805ec86 .foot.t-bad{fill:#e6261f;fill-opacity:1;font-weight:600}
+.diagrams-auto-f8408f63c805ec86 .box.t-warn,.diagrams-auto-f8408f63c805ec86 .grp.t-warn{stroke:#a85f00;stroke-opacity:1;fill:#a85f00;fill-opacity:.13}.diagrams-auto-f8408f63c805ec86 .edge.t-warn,.diagrams-auto-f8408f63c805ec86 .stop.t-warn,.diagrams-auto-f8408f63c805ec86 .track.t-warn{stroke:#a85f00;stroke-opacity:1}.diagrams-auto-f8408f63c805ec86 .head.t-warn{fill:#a85f00}.diagrams-auto-f8408f63c805ec86 .tint.t-warn{fill:#a85f00;fill-opacity:.13}.diagrams-auto-f8408f63c805ec86 .lbl.t-warn,.diagrams-auto-f8408f63c805ec86 .foot.t-warn{fill:#a85f00;fill-opacity:1;font-weight:600}
+@supports (fill:var(--ink)){
+.diagrams-auto-f8408f63c805ec86 .bg{fill:var(--bg)}
+.diagrams-auto-f8408f63c805ec86 text{fill:var(--ink)}
+.diagrams-auto-f8408f63c805ec86 .box{stroke:var(--ink)}
+.diagrams-auto-f8408f63c805ec86 .grp{stroke:var(--ink)}
+.diagrams-auto-f8408f63c805ec86 .edge{stroke:var(--ink)}
+.diagrams-auto-f8408f63c805ec86 .ko{fill:var(--bg)}
+.diagrams-auto-f8408f63c805ec86 .rule{stroke:var(--ink)}
+.diagrams-auto-f8408f63c805ec86 .stop{fill:var(--bg)}
+.diagrams-auto-f8408f63c805ec86 .stop.t-plain,.diagrams-auto-f8408f63c805ec86 .track.t-plain{stroke:var(--ink)}
+.diagrams-auto-f8408f63c805ec86 .stop.t-muted,.diagrams-auto-f8408f63c805ec86 .track.t-muted{stroke:var(--ink)}
+.diagrams-auto-f8408f63c805ec86 .head.t-plain,.diagrams-auto-f8408f63c805ec86 .head.t-muted{fill:var(--ink)}
+.diagrams-auto-f8408f63c805ec86 .box.t-accent,.diagrams-auto-f8408f63c805ec86 .grp.t-accent{stroke:var(--accent);fill:var(--accent)}
+.diagrams-auto-f8408f63c805ec86 .edge.t-accent,.diagrams-auto-f8408f63c805ec86 .stop.t-accent,.diagrams-auto-f8408f63c805ec86 .track.t-accent{stroke:var(--accent)}
+.diagrams-auto-f8408f63c805ec86 .head.t-accent{fill:var(--accent)}
+.diagrams-auto-f8408f63c805ec86 .tint.t-accent{fill:var(--accent)}
+.diagrams-auto-f8408f63c805ec86 .lbl.t-accent,.diagrams-auto-f8408f63c805ec86 .foot.t-accent{fill:var(--accent)}
+.diagrams-auto-f8408f63c805ec86 .box.t-good,.diagrams-auto-f8408f63c805ec86 .grp.t-good{stroke:var(--good);fill:var(--good)}
+.diagrams-auto-f8408f63c805ec86 .edge.t-good,.diagrams-auto-f8408f63c805ec86 .stop.t-good,.diagrams-auto-f8408f63c805ec86 .track.t-good{stroke:var(--good)}
+.diagrams-auto-f8408f63c805ec86 .head.t-good{fill:var(--good)}
+.diagrams-auto-f8408f63c805ec86 .tint.t-good{fill:var(--good)}
+.diagrams-auto-f8408f63c805ec86 .lbl.t-good,.diagrams-auto-f8408f63c805ec86 .foot.t-good{fill:var(--good)}
+.diagrams-auto-f8408f63c805ec86 .box.t-bad,.diagrams-auto-f8408f63c805ec86 .grp.t-bad{stroke:var(--bad);fill:var(--bad)}
+.diagrams-auto-f8408f63c805ec86 .edge.t-bad,.diagrams-auto-f8408f63c805ec86 .stop.t-bad,.diagrams-auto-f8408f63c805ec86 .track.t-bad{stroke:var(--bad)}
+.diagrams-auto-f8408f63c805ec86 .head.t-bad{fill:var(--bad)}
+.diagrams-auto-f8408f63c805ec86 .tint.t-bad{fill:var(--bad)}
+.diagrams-auto-f8408f63c805ec86 .lbl.t-bad,.diagrams-auto-f8408f63c805ec86 .foot.t-bad{fill:var(--bad)}
+.diagrams-auto-f8408f63c805ec86 .box.t-warn,.diagrams-auto-f8408f63c805ec86 .grp.t-warn{stroke:var(--warn);fill:var(--warn)}
+.diagrams-auto-f8408f63c805ec86 .edge.t-warn,.diagrams-auto-f8408f63c805ec86 .stop.t-warn,.diagrams-auto-f8408f63c805ec86 .track.t-warn{stroke:var(--warn)}
+.diagrams-auto-f8408f63c805ec86 .head.t-warn{fill:var(--warn)}
+.diagrams-auto-f8408f63c805ec86 .tint.t-warn{fill:var(--warn)}
+.diagrams-auto-f8408f63c805ec86 .lbl.t-warn,.diagrams-auto-f8408f63c805ec86 .foot.t-warn{fill:var(--warn)}
+}
+</style>
+<defs>
+<marker id="diagrams-auto-f8408f63c805ec86-plain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-plain" d="M0 0L10 5L0 10z"/></marker>
+<marker id="diagrams-auto-f8408f63c805ec86-good" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-good" d="M0 0L10 5L0 10z"/></marker>
+<marker id="diagrams-auto-f8408f63c805ec86-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-warn" d="M0 0L10 5L0 10z"/></marker>
+</defs>
+<rect class="bg" width="670" height="84"/>
+<path class="edge t-plain" d="M93.8 41.5 C97.1 41.5 100.5 41.5 103.8 41.5 C117.7 41.5 131.7 41.5 145.6 41.5 C158.9 41.5 172.2 41.5 185.5 41.5 C188.8 41.5 192.1 41.5 195.5 41.5" marker-end="url(#diagrams-auto-f8408f63c805ec86-plain)"/>
+<path class="edge t-plain" d="M266.1 26.7 C269.4 26.7 272.8 26.7 276.1 26.7 C290.1 26.7 304.1 28.5 318.2 28.5 C331.5 28.5 344.9 22.1 358.2 22.1 C361.6 22.1 364.9 22.1 368.2 22.1" marker-end="url(#diagrams-auto-f8408f63c805ec86-plain)"/>
+<path class="edge t-good" d="M462.1 41.5 C465.4 41.5 468.8 41.5 472.1 41.5 C485.2 41.5 498.4 41.5 511.5 41.5 C524 41.5 536.5 41.5 549 41.5 C552.3 41.5 555.6 41.5 559 41.5" marker-end="url(#diagrams-auto-f8408f63c805ec86-good)"/>
+<path class="edge t-warn" d="M370.2 60.9 C366.9 60.9 363.6 60.9 360.2 60.9 C346.2 60.9 332.2 54.5 318.2 54.5 C304.1 54.5 290.1 56.3 276.1 56.3 C273.4 56.3 270.8 56.3 268.1 56.3" marker-end="url(#diagrams-auto-f8408f63c805ec86-warn)"/>
+<rect class="ko ground" x="16" y="25" width="77.8" height="33" rx="16.5"/>
+<rect class="box t-plain" x="16" y="25" width="77.8" height="33" rx="16.5"/>
+<text class="label" x="54.9" y="45.4" font-size="13" text-anchor="middle">Upload</text>
+<path class="ko ground" d="M197.5 22A34.3 6 0 0 1 266.1 22V61A34.3 6 0 0 1 197.5 61Z"/>
+<path class="box t-plain" d="M197.5 22A34.3 6 0 0 1 266.1 22V61A34.3 6 0 0 1 197.5 61Z"/>
+<path class="box t-plain" d="M197.5 22A34.3 6 0 0 0 266.1 22" style="fill:none"/>
+<text class="label" x="231.8" y="48.4" font-size="13" text-anchor="middle">Queue</text>
+<rect class="ko ground" x="370.2" y="16" width="91.8" height="51" rx="6"/>
+<rect class="box t-accent" x="370.2" y="16" width="91.8" height="51" rx="6"/>
+<text class="label" x="416.2" y="36.4" font-size="13" text-anchor="middle">Resize</text>
+<text class="note" x="416.2" y="54.6" font-size="12" text-anchor="middle">three sizes</text>
+<rect class="ko ground" x="561" y="25" width="92.5" height="33" rx="6"/>
+<rect class="box t-good" x="561" y="25" width="92.5" height="33" rx="6"/>
+<text class="label" x="607.2" y="45.4" font-size="13" text-anchor="middle">Published</text>
+<rect class="ko" x="125.8" y="33.5" width="39.7" height="16" rx="3"/>
+<text class="lbl t-plain" x="145.6" y="45.1" font-size="12" text-anchor="middle">photo</text>
+<rect class="ko" x="494.1" y="33.5" width="34.9" height="16" rx="3"/>
+<text class="lbl t-good" x="511.5" y="45.1" font-size="12" text-anchor="middle">done</text>
+<rect class="ko" x="298.1" y="46.5" width="40.2" height="16" rx="3"/>
+<text class="lbl t-warn" x="318.2" y="58.1" font-size="12" text-anchor="middle">failed</text>
+</svg>

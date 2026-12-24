@@ -29,6 +29,7 @@
         <option value="../examples/components-orthogonal.diagram">Flow: components, orthogonal</option>
         <option value="../examples/classes.diagram">Flow: classes</option>
         <option value="../examples/notes.diagram">Flow: upload, with notes</option>
+        <option value="../examples/colors.diagram">Flow: photos, in its own colours</option>
         <option value="../examples/before-after.diagram">Compare: before and after</option>
         <option value="../examples/deploy.diagram">Line: deploy</option>
         <option value="../examples/layers.diagram">Stack: layers</option>
@@ -46,6 +47,11 @@
   </section>
   <section aria-label="Picture">
     <div class="bar">
+      <select id="scheme" aria-label="Colours of the SVG">
+        <option value="auto" selected>Light and dark</option>
+        <option value="light">Light alone</option>
+        <option value="dark">Dark alone</option>
+      </select>
       <button type="button" id="copy-svg" disabled>Copy SVG</button>
       <button type="button" id="save-svg" disabled>Download SVG</button>
     </div>

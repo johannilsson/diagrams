@@ -3,7 +3,7 @@
 import { load } from "./renderer.mjs";
 
 const $ = id => document.getElementById(id);
-const source = $("source"), paint = $("paint"), problem = $("problem"), examples = $("examples");
+const source = $("source"), paint = $("paint"), problem = $("problem"), examples = $("examples"), scheme = $("scheme");
 // The SVG's own <style> would reach the whole page; in a shadow root it styles only itself.
 const picture = $("picture").attachShadow({ mode: "open" });
 
@@ -49,7 +49,7 @@ function colour(text, wrong) {
 function show(text) {
   let answer;
   try {
-    answer = render(text);
+    answer = render(text, scheme.value);
   } catch (e) {
     // A crash leaves the instance's memory in any state: the next source gets a new one.
     answer = { error: `The renderer crashed on this source, which is a bug: ${e.message}` };
@@ -58,6 +58,8 @@ function show(text) {
   colour(text, answer.line);
   svg = answer.svg ?? null;
   problem.textContent = answer.error ?? "";
+  // One scheme's colours need its ground, whatever the page's own is.
+  $("picture").dataset.scheme = scheme.value;
   // While the source is wrong the last picture stays, faded.
   $("picture").classList.toggle("stale", svg === null);
   $("copy-svg").disabled = $("save-svg").disabled = svg === null;
@@ -123,6 +125,9 @@ source.addEventListener("input", () => {
   // Browsers limit how often the address may change, so not at every key.
   saving = setTimeout(save, 400);
 });
+
+// The colours are of the picture, not of the source: the address stays as it is.
+scheme.addEventListener("change", () => show(source.value));
 
 examples.addEventListener("change", async () => {
   const path = examples.value;

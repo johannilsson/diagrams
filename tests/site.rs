@@ -191,8 +191,9 @@ fn every_link_within_the_site_goes_somewhere() {
 #[test]
 fn the_editor_offers_every_example() {
     let html = read("site/editor.html");
+    let list = html.split("<select id=\"examples\"").nth(1).and_then(|s| s.split("</select>").next()).expect("the list of examples");
     // The first option is the prompt, with no value.
-    let mut offered = tagged(&html, "option", "value").into_iter().map(|(path, _)| path).filter(|p| !p.is_empty()).collect::<Vec<_>>();
+    let mut offered = tagged(list, "option", "value").into_iter().map(|(path, _)| path).filter(|p| !p.is_empty()).collect::<Vec<_>>();
     offered.sort();
     let mut examples = std::fs::read_dir("examples")
         .unwrap()
