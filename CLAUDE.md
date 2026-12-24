@@ -19,6 +19,8 @@ formatting, text width, the theme and tones · `src/geom.rs` `Rect`, placed `Tex
 
 ## Rules
 - All text from a source goes through `svg::esc`. A test feeds markup through every kind.
+- A picture must also read where CSS variables and dark mode are not known (`librsvg`,
+  `resvg`, and so a terminal): a style names its colour before `@supports` names the variable.
 - Output must stay deterministic (`diagrams check` depends on it): no hash-map iteration
   order, no floats formatted without `svg::n`.
 - An input the layout cannot draw well is an error with the ids in it, not a wrong picture.

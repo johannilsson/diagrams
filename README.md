@@ -16,7 +16,7 @@ Five kinds of diagram, each with a layout of its own rather than one general eng
 
 | Kind | Draws | Example |
 |---|---|---|
-| `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [request](examples/request.diagram), [components](examples/components.diagram), [orthogonal](examples/components-orthogonal.diagram), [decision](examples/decision.diagram), [terminal](examples/terminal.diagram), [notes](examples/notes.diagram), [classes](examples/classes.diagram) |
+| `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [request](examples/request.diagram), [components](examples/components.diagram), [orthogonal](examples/components-orthogonal.diagram), [decision](examples/decision.diagram), [terminal](examples/terminal.diagram), [notes](examples/notes.diagram), [classes](examples/classes.diagram), [colours](examples/colors.diagram) |
 | `compare` | two or more flows side by side, each under a title, a line under each | [before-after](examples/before-after.diagram) |
 | `line` | stops on one track in order, notes under them, arcs between them | [deploy](examples/deploy.diagram) |
 | `stack` | layers from top to bottom | [layers](examples/layers.diagram) |
@@ -52,6 +52,11 @@ A `sequence` shows who says what to whom, in order, frames around what repeats o
 go more than one way, and notes.
 
 ![A payment: the shop polls until it is settled or declined](examples/payment.svg)
+
+A picture follows its reader's light or dark setting. It can have [colours of its own](#colours)
+for both, set once at the top.
+
+![Photos are resized and published, drawn in colours of the picture's own](examples/colors.svg)
 
 ## Why it exists
 
@@ -107,7 +112,8 @@ docs/flow.diagram:7:6: edge "a" -> "zz": no node has the id "zz"
 As a library, `diagrams::render(&source)` gives the SVG, or a `diagrams::Error` with the
 message and, where the error is about one place, its `location()`; `e.in_file(path)`
 displays it as `file:line:column: message`, the way the CLI prints it. `diagrams::parse`
-gives a checked `Diagram` to `render()` later; it is the only way to make one.
+gives a checked `Diagram` to `render()` later, or to `render_in(Scheme::Dark)` for one
+scheme's colours alone; it is the only way to make one.
 
 ## The format
 
@@ -447,6 +453,8 @@ shop -> payments: charge
   that is itself a colour, such as `good: #123`, goes in a `label:` under such a node, since
   it is most often a line of `colors:` that lost its indent.
 
+### In a page
+
 A page that has the SVG pasted into it can set the colours too, in either theme, for all its
 diagrams or for those inside one element. The page's win over the source's:
 
@@ -462,11 +470,20 @@ They are `--diagrams-ink`, `--diagrams-bg`, `--diagrams-accent`, `--diagrams-goo
 once is for light and dark both, so set `ink` and `bg` for each. An SVG in an `<img>`, as on
 GitHub, does not see the page's colours.
 
+### In a terminal
+
 What turns an SVG into an image, for a terminal or a document, often knows neither CSS
 variables nor dark mode, as `librsvg` and `resvg` do not. It draws the light colours.
-`diagrams render --scheme dark` gives an SVG with the dark colours alone, whatever its
-`theme`, and `--scheme light` one with the light. Set `background: true` where the ground
-behind the picture may be another. In a library, that is `Diagram::render_in`.
+`--scheme dark` gives it the dark ones alone, whatever the `theme`, and `--scheme light` the
+light:
+
+```sh
+diagrams render flow.diagram --scheme dark | rsvg-convert -o flow.png
+```
+
+The ground around the boxes stays see-through. `background: true` fills it, and `bg` under
+`colors:` can be the terminal's own background. `build` and `check` take no scheme: the SVG
+beside a source has both.
 
 ## How it works, and its limits
 
@@ -506,7 +523,8 @@ as a file or served as it is. `tests/site.rs` fails if a source on it differs fr
 
 `site/editor.html` is the editor: it draws a source as it is typed, with this same renderer
 compiled to WebAssembly (`web/`), and keeps the source in the address, so a copied link opens
-the diagram; `editor.html#example=payment` opens that example. It has to be built and served over HTTP. `site/build.sh` puts the whole site in
+the diagram; `editor.html#example=payment` opens that example. It can show, copy and download
+the light or the dark colours alone. It has to be built and served over HTTP. `site/build.sh` puts the whole site in
 `_site/`, which any static host can serve:
 
 ```sh

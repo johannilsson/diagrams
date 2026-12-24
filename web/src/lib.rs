@@ -1,8 +1,9 @@
-//! `diagrams::render` as WebAssembly. Only numbers cross that boundary, so text goes
+//! `diagrams` as WebAssembly. Only numbers cross that boundary, so text goes
 //! through memory: the page asks for [`source_buffer`], writes the source there in
 //! UTF-8, calls [`render`], and reads the answer at [`answer`]. `site/renderer.mjs`
 //! is the other side of this.
 
+use diagrams::Scheme;
 use std::cell::{Cell, RefCell};
 
 thread_local! {
@@ -31,11 +32,17 @@ pub extern "C" fn source_buffer(len: usize) -> *mut u8 {
     })
 }
 
-/// Renders the source in the buffer.
+/// Renders the source in the buffer: in the light colours alone when `scheme` is 1, in the
+/// dark when it is 2, or else as its theme has it.
 #[unsafe(no_mangle)]
-pub extern "C" fn render() -> Outcome {
-    let (outcome, text, line) = SOURCE.with_borrow(|source| match std::str::from_utf8(source).map(diagrams::render) {
-        Ok(Ok(svg)) => (Outcome::Svg, svg, None),
+pub extern "C" fn render(scheme: u32) -> Outcome {
+    let drawn = |diagram: diagrams::Diagram| match scheme {
+        1 => diagram.render_in(Scheme::Light),
+        2 => diagram.render_in(Scheme::Dark),
+        _ => diagram.render(),
+    };
+    let (outcome, text, line) = SOURCE.with_borrow(|source| match std::str::from_utf8(source).map(diagrams::parse) {
+        Ok(Ok(diagram)) => (Outcome::Svg, drawn(diagram), None),
         Ok(Err(e)) => (Outcome::Error, e.to_string(), e.location().map(|at| at.line)),
         Err(e) => (Outcome::Error, e.to_string(), None),
     });

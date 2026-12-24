@@ -1,0 +1,52 @@
+# Changelog
+
+## 0.2.0
+
+A source is now text, no longer TOML, so every 0.1.0 source has to be rewritten: see
+[the format](README.md#the-format). The same picture in both:
+
+```toml
+kind = "flow"
+title = "A request goes through the cache."
+edges = ["client -> cache: GET"]
+
+[nodes]
+client = "Client"
+cache = { label = "Cache", tone = "accent" }
+```
+
+```text
+flow
+title: A request goes through the cache.
+
+client: Client
+cache [accent]: Cache
+
+client -> cache: GET
+```
+
+New:
+
+- `sequence`, a fifth kind: messages between participants, with loops, alternatives and notes.
+- Notes beside the nodes of a `flow` and a `compare`.
+- A class diagram's arrows, such as `<|--` and `*--`, and texts at an edge's ends.
+- `colors:` sets a picture's own colours, for light and dark. A page can set them too, with CSS
+  variables such as `--diagrams-accent`.
+- `diagrams render --scheme light|dark` draws one scheme's colours alone, for a terminal.
+- Errors show the line, and mark what is wrong in it.
+- [An editor](https://markupartist.com/diagrams/editor.html) that draws as you type.
+
+Fixed:
+
+- What knows no CSS variables, such as `librsvg` and `resvg`, no longer draws the boxes black,
+  and in `resvg` the arrows point the right way.
+
+In the library:
+
+- `parse` and `render` give a `diagrams::Error`, with its `location()`, in place of a `String`.
+- `Diagram::render` takes the place of `render_diagram`, and `Diagram::render_in(Scheme)` is new.
+- The `model` module is no longer public: `parse` is the only way to make a `Diagram`.
+
+## 0.1.0
+
+The first release.

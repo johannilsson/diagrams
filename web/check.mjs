@@ -19,6 +19,10 @@ for (const name of sources) {
   if (answer.error !== undefined) wrong.push(`${name}: ${answer.error}`);
   else if (answer.svg !== committed) wrong.push(`${name}: differs from its committed SVG`);
 }
+for (const scheme of ["light", "dark"]) {
+  const { svg } = render("stack\ntitle: t\na: A\n", scheme);
+  if (!svg?.includes(`class="diagrams-${scheme}"`)) wrong.push(`the ${scheme} colours alone gave: ${svg}`);
+}
 const { error, line } = render("flow\ntitle: é\na: é\na -> zz\n");
 if (!error?.startsWith("4:6: ")) wrong.push(`an edge to no node gave: ${error}`);
 if (line !== 4) wrong.push(`an edge to no node on line 4 gave line ${line}`);

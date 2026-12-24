@@ -59,12 +59,13 @@ spreads things out and its more compact style. Today I use both, and sometimes h
 directly. This explores what could come next: pictures that follow the reader's light or dark theme, and many
 other small things that make drawing a diagram easy, fast and fun.</p>
 <p>Mermaid, PlantUML and Graphviz still do far more than this does. The experiment asks a narrower question: how good can the picture and its source be, if the tool draws only a few
-kinds of diagram and takes no styling?</p>
+kinds of diagram and takes almost no styling?</p>
 <ul>
   <li><strong>A layout per kind.</strong> A comparison, a timeline and a sequence are different pictures, so
   each is laid out for what it shows.</li>
   <li><strong>Meaning instead of styling.</strong> You write that something is <code>good</code>,
-  <code>bad</code> or <code>muted</code>, not which colour it has.</li>
+  <code>bad</code> or <code>muted</code>, not which colour it has. What <code>good</code> looks like can be
+  <a href="#colours">set once for the picture</a>, never for one box.</li>
   <li><strong>A source worth reading.</strong> It is short plain text, so a change to a diagram can be reviewed
   like a change to code.</li>
   <li><strong>Mistakes that show.</strong> A misspelt name is an error with its line and column, not an extra
@@ -147,6 +148,42 @@ hit -&gt; done</pre>
   </figure>
 </div>
 
+<h2 id="colours">Light, dark and your own colours</h2>
+<p>A picture has light and dark colours and follows its reader's setting, also as an image on GitHub. It can have
+colours of its own, each with another for dark mode after <code>dark</code>. They are set once, at the top.</p>
+<div class="pair">
+  <pre data-source="examples/colors.diagram"># A picture in its own colours: each one, then what it is in dark mode.
+flow
+title: A photo is uploaded, queued, resized and published; one that fails goes back in the queue.
+background: true
+colors:
+  ink: #3b2f2f, dark #f0e6d8
+  bg: #fffaf0, dark #1f1a17
+  accent: #7a3cff, dark #b39bff
+  good: #23785a, dark #6fd3ad
+  warn: #a85f00, dark #ffb84d
+
+upload [round]: Upload
+queue [cylinder]: Queue
+resize [accent]: Resize
+  note: three sizes
+site [good]: Published
+
+upload -&gt; queue: photo
+queue -&gt; resize
+resize -&gt; site [good]: done
+resize -&gt; queue [warn]: failed</pre>
+  <figure>
+    <img src="../examples/colors.svg" width="670" height="84" alt="A photo is uploaded, queued, resized and published; one that fails goes back in the queue.">
+    <figcaption><a href="editor.html#example=colors" class="open">Open in the editor</a></figcaption>
+  </figure>
+</div>
+<div class="points">
+  <div><h3>In a page</h3><p>A page that has the SVG pasted into it can set the colours for all its diagrams, with CSS variables such as <code>--diagrams-accent</code>.</p></div>
+  <div><h3>In a terminal</h3><p>What shows images there often knows no dark mode. <code>diagrams render --scheme dark</code> gives it the dark colours alone.</p></div>
+  <div><h3>Never unreadable by mistake</h3><p>Text and background need a colour for both modes. Leaving one out is an error, not a picture nobody can read at night.</p></div>
+</div>
+
 <h2>What the layout promises</h2>
 <p>These hold for every graph, not only the examples: a test lays out hundreds of random graphs, with both
 routings, and checks each of them.</p>
@@ -162,6 +199,7 @@ routings, and checks each of them.</p>
 <h2>Use</h2>
 <pre class="sh">cargo install diagrams
 diagrams render flow.diagram -o flow.svg   # one diagram
+diagrams render flow.diagram --scheme dark # its dark colours alone, for a dark terminal
 diagrams build docs/*.diagram              # each as an SVG beside its source
 diagrams check docs/*.diagram              # exit 1 if an SVG is missing or out of date</pre>
 <p style="margin-top:16px">Every key, briefly, is in the <a href="docs.html">docs</a>; every detail of the layout in the <a href="https://github.com/johannilsson/diagrams#readme">README</a>.</p>

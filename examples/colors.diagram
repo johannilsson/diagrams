@@ -1,0 +1,21 @@
+# A picture in its own colours: each one, then what it is in dark mode.
+flow
+title: A photo is uploaded, queued, resized and published; one that fails goes back in the queue.
+background: true
+colors:
+  ink: #3b2f2f, dark #f0e6d8
+  bg: #fffaf0, dark #1f1a17
+  accent: #7a3cff, dark #b39bff
+  good: #23785a, dark #6fd3ad
+  warn: #a85f00, dark #ffb84d
+
+upload [round]: Upload
+queue [cylinder]: Queue
+resize [accent]: Resize
+  note: three sizes
+site [good]: Published
+
+upload -> queue: photo
+queue -> resize
+resize -> site [good]: done
+resize -> queue [warn]: failed
