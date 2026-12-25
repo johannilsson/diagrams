@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 130 453" width="130" height="453" role="img" aria-label="Something still can move; something moving can stop or crash." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>Something still can move; something moving can stop or crash.</title>
+<style>
+.diagrams-auto{--ink:var(--diagrams-ink,#16191d);--bg:var(--diagrams-bg,#ffffff);--accent:var(--diagrams-accent,#0a5cff);--good:var(--diagrams-good,#00a05a);--bad:var(--diagrams-bad,#e6261f);--warn:var(--diagrams-warn,#e09b00);}
+@media (prefers-color-scheme:dark){.diagrams-auto{--ink:var(--diagrams-ink,#e6e9ee);--bg:var(--diagrams-bg,#0d1117);}}
+.diagrams-auto .bg{fill:#ffffff}
+.diagrams-auto text{fill:#16191d}.diagrams-auto .note,.diagrams-auto .foot{fill-opacity:.72}.diagrams-auto .tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.diagrams-auto .title{font-weight:700}.diagrams-auto .label{font-weight:600}
+.diagrams-auto .box{fill:none;stroke:#16191d;stroke-opacity:.38;stroke-width:1.5}
+.diagrams-auto .grp{fill:none;stroke:#16191d;stroke-opacity:.3;stroke-width:2}
+.diagrams-auto .edge{fill:none;stroke:#16191d;stroke-opacity:.6;stroke-width:2}
+.diagrams-auto .ko{fill:#ffffff}.diagrams-auto .lbl{fill-opacity:.85}
+.diagrams-auto .rule{stroke:#16191d;stroke-opacity:.2;stroke-width:2}
+.diagrams-auto .stop{fill:#ffffff;stroke-width:7}.diagrams-auto .track{fill:none;stroke-width:10;stroke-linecap:round}
+.diagrams-auto .stop.t-plain,.diagrams-auto .track.t-plain{stroke:#16191d}.diagrams-auto .stop.t-muted,.diagrams-auto .track.t-muted{stroke:#16191d;stroke-opacity:.45}
+.diagrams-auto .head.t-plain,.diagrams-auto .head.t-muted{fill:#16191d}
+.diagrams-auto .box.t-muted,.diagrams-auto .grp.t-muted{stroke-dasharray:5 4}.diagrams-auto .tint{fill:none}
+.diagrams-auto .box.t-accent,.diagrams-auto .grp.t-accent{stroke:#0a5cff;stroke-opacity:1;fill:#0a5cff;fill-opacity:.13}.diagrams-auto .edge.t-accent,.diagrams-auto .stop.t-accent,.diagrams-auto .track.t-accent{stroke:#0a5cff;stroke-opacity:1}.diagrams-auto .head.t-accent{fill:#0a5cff}.diagrams-auto .tint.t-accent{fill:#0a5cff;fill-opacity:.13}.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:#0a5cff;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-good,.diagrams-auto .grp.t-good{stroke:#00a05a;stroke-opacity:1;fill:#00a05a;fill-opacity:.13}.diagrams-auto .edge.t-good,.diagrams-auto .stop.t-good,.diagrams-auto .track.t-good{stroke:#00a05a;stroke-opacity:1}.diagrams-auto .head.t-good{fill:#00a05a}.diagrams-auto .tint.t-good{fill:#00a05a;fill-opacity:.13}.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:#00a05a;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-bad,.diagrams-auto .grp.t-bad{stroke:#e6261f;stroke-opacity:1;fill:#e6261f;fill-opacity:.13}.diagrams-auto .edge.t-bad,.diagrams-auto .stop.t-bad,.diagrams-auto .track.t-bad{stroke:#e6261f;stroke-opacity:1}.diagrams-auto .head.t-bad{fill:#e6261f}.diagrams-auto .tint.t-bad{fill:#e6261f;fill-opacity:.13}.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:#e6261f;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-warn,.diagrams-auto .grp.t-warn{stroke:#e09b00;stroke-opacity:1;fill:#e09b00;fill-opacity:.13}.diagrams-auto .edge.t-warn,.diagrams-auto .stop.t-warn,.diagrams-auto .track.t-warn{stroke:#e09b00;stroke-opacity:1}.diagrams-auto .head.t-warn{fill:#e09b00}.diagrams-auto .tint.t-warn{fill:#e09b00;fill-opacity:.13}.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:#e09b00;fill-opacity:1;font-weight:600}
+@supports (fill:var(--ink)){
+.diagrams-auto .bg{fill:var(--bg)}
+.diagrams-auto text{fill:var(--ink)}
+.diagrams-auto .box{stroke:var(--ink)}
+.diagrams-auto .grp{stroke:var(--ink)}
+.diagrams-auto .edge{stroke:var(--ink)}
+.diagrams-auto .ko{fill:var(--bg)}
+.diagrams-auto .rule{stroke:var(--ink)}
+.diagrams-auto .stop{fill:var(--bg)}
+.diagrams-auto .stop.t-plain,.diagrams-auto .track.t-plain{stroke:var(--ink)}
+.diagrams-auto .stop.t-muted,.diagrams-auto .track.t-muted{stroke:var(--ink)}
+.diagrams-auto .head.t-plain,.diagrams-auto .head.t-muted{fill:var(--ink)}
+.diagrams-auto .box.t-accent,.diagrams-auto .grp.t-accent{stroke:var(--accent);fill:var(--accent)}
+.diagrams-auto .edge.t-accent,.diagrams-auto .stop.t-accent,.diagrams-auto .track.t-accent{stroke:var(--accent)}
+.diagrams-auto .head.t-accent{fill:var(--accent)}
+.diagrams-auto .tint.t-accent{fill:var(--accent)}
+.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:var(--accent)}
+.diagrams-auto .box.t-good,.diagrams-auto .grp.t-good{stroke:var(--good);fill:var(--good)}
+.diagrams-auto .edge.t-good,.diagrams-auto .stop.t-good,.diagrams-auto .track.t-good{stroke:var(--good)}
+.diagrams-auto .head.t-good{fill:var(--good)}
+.diagrams-auto .tint.t-good{fill:var(--good)}
+.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:var(--good)}
+.diagrams-auto .box.t-bad,.diagrams-auto .grp.t-bad{stroke:var(--bad);fill:var(--bad)}
+.diagrams-auto .edge.t-bad,.diagrams-auto .stop.t-bad,.diagrams-auto .track.t-bad{stroke:var(--bad)}
+.diagrams-auto .head.t-bad{fill:var(--bad)}
+.diagrams-auto .tint.t-bad{fill:var(--bad)}
+.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:var(--bad)}
+.diagrams-auto .box.t-warn,.diagrams-auto .grp.t-warn{stroke:var(--warn);fill:var(--warn)}
+.diagrams-auto .edge.t-warn,.diagrams-auto .stop.t-warn,.diagrams-auto .track.t-warn{stroke:var(--warn)}
+.diagrams-auto .head.t-warn{fill:var(--warn)}
+.diagrams-auto .tint.t-warn{fill:var(--warn)}
+.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:var(--warn)}
+}
+</style>
+<defs>
+<marker id="diagrams-auto-plain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-plain" d="M0 0L10 5L0 10z"/></marker>
+</defs>
+<path class="edge t-plain" d="M55 49 C55 52.3 55 55.7 55 59 C55 73 55 87 55 101 C55 104.3 55 107.7 55 111" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M33 146 C33 149.3 33 152.7 33 156 C33 174 20.1 192 20.1 210 C20.1 221 20.1 232 20.1 243 C20.1 264.3 20.1 285.7 20.1 307 C20.1 318 20.1 329 20.1 340 C20.1 357.3 48 374.7 48 392 C48 395.3 48 398.7 48 402" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M55 146 C55 149.3 55 152.7 55 156 C55 170 55 184 55 198 C55 201.3 55 204.7 55 208" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M77 210 C77 206.7 77 203.3 77 200 C77 185.3 77 170.7 77 156 C77 153.3 77 150.7 77 148" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M73.6 243 C73.6 246.3 73.6 249.7 73.6 253 C73.6 267 73.6 281 73.6 295 C73.6 298.3 73.6 301.7 73.6 305" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M73.6 340 C73.6 343.3 73.6 346.7 73.6 350 C73.6 364 48 378 48 392"/>
+<rect class="ko ground" x="21.6" y="16" width="66.9" height="33" rx="16.5"/>
+<rect class="box t-plain" x="21.6" y="16" width="66.9" height="33" rx="16.5"/>
+<text class="label" x="55" y="36.4" font-size="13" text-anchor="middle">Start</text>
+<rect class="ko ground" x="23" y="113" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="23" y="113" width="64" height="33" rx="6"/>
+<text class="label" x="55" y="133.4" font-size="13" text-anchor="middle">Still</text>
+<rect class="ko ground" x="38.1" y="210" width="75.9" height="33" rx="6"/>
+<rect class="box t-plain" x="38.1" y="210" width="75.9" height="33" rx="6"/>
+<text class="label" x="76" y="230.4" font-size="13" text-anchor="middle">Moving</text>
+<rect class="ko ground" x="40.4" y="307" width="66.4" height="33" rx="6"/>
+<rect class="box t-plain" x="40.4" y="307" width="66.4" height="33" rx="6"/>
+<text class="label" x="73.6" y="327.4" font-size="13" text-anchor="middle">Crash</text>
+<rect class="ko ground" x="16" y="404" width="64" height="33" rx="16.5"/>
+<rect class="box t-plain" x="16" y="404" width="64" height="33" rx="16.5"/>
+<text class="label" x="48" y="424.4" font-size="13" text-anchor="middle">End</text>
+</svg>

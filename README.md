@@ -16,7 +16,7 @@ Five kinds of diagram, each with a layout of its own rather than one general eng
 
 | Kind | Draws | Example |
 |---|---|---|
-| `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [request](examples/request.diagram), [components](examples/components.diagram), [orthogonal](examples/components-orthogonal.diagram), [decision](examples/decision.diagram), [terminal](examples/terminal.diagram), [notes](examples/notes.diagram), [classes](examples/classes.diagram), [colours](examples/colors.diagram) |
+| `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [request](examples/request.diagram), [components](examples/components.diagram), [orthogonal](examples/components-orthogonal.diagram), [decision](examples/decision.diagram), [states](examples/states.diagram), [terminal](examples/terminal.diagram), [notes](examples/notes.diagram), [classes](examples/classes.diagram), [colours](examples/colors.diagram) |
 | `compare` | two or more flows side by side, each under a title, a line under each | [before-after](examples/before-after.diagram) |
 | `line` | stops on one track in order, notes under them, arcs between them | [deploy](examples/deploy.diagram), [progress](examples/progress.diagram) |
 | `stack` | layers from top to bottom | [layers](examples/layers.diagram) |

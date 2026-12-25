@@ -46,6 +46,8 @@ Fixed:
 - In a `line`, an arrowhead points the way its arc comes in, two arcs at one stop no longer end on
   each other, an `end:` of several lines keeps clear of the last stop's note, and the track
   no longer shows through a `muted` stop.
+- In a `flow` and a `compare`, a curved edge runs straight where it can, and no longer wobbles by
+  a few pixels on its way.
 
 In the library:
 
