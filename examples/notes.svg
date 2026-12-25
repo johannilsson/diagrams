@@ -59,7 +59,7 @@
 </defs>
 <rect class="grp t-plain" x="202.7" y="16" width="430.3" height="204" rx="10"/>
 <path class="edge t-plain" d="M105.5 75.5 C108.8 75.5 112.1 75.5 115.5 75.5 C130.3 75.5 145.2 75.5 160.1 75.5 C178.3 75.5 196.5 75.5 214.7 75.5 C223.2 75.5 231.7 75.5 240.2 75.5" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M343.6 77.5 C352.8 77.5 362 77.5 371.2 77.5 C388.1 77.5 405.1 77.5 422 77.5 C439 77.5 456 77.5 472.9 77.5 C483.3 77.5 493.6 77.5 504 77.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M343.6 75.5 C352.8 75.5 362 75.5 371.2 75.5 C388.1 75.5 405.1 75.5 422 75.5 C439 75.5 456 75.5 472.9 75.5 C483.3 75.5 493.6 75.5 504 75.5" marker-end="url(#diagrams-auto-plain)"/>
 <path class="edge t-accent" d="M343.6 92 C352.8 92 362 92 371.2 92 C388.1 92 405.1 99.4 422 105.5 C439 111.6 456 133.5 472.9 133.5 C483.3 133.5 493.6 133.5 504 133.5" marker-end="url(#diagrams-auto-accent)"/>
 <path class="edge t-good" d="M587.9 133.5 C599 133.5 610 133.5 621 133.5 C638.1 133.5 655.2 133.5 672.2 133.5 C685.3 133.5 698.4 133.5 711.5 133.5 C714.8 133.5 718.1 133.5 721.5 133.5" marker-end="url(#diagrams-auto-good)"/>
 <rect class="ko ground" x="16" y="59" width="89.5" height="33" rx="16.5"/>
@@ -96,8 +96,8 @@
 <text class="title" x="214.7" y="34.4" font-size="13" text-anchor="start">Upload service</text>
 <rect class="ko" x="137.5" y="67.5" width="45.2" height="16" rx="3"/>
 <text class="lbl t-plain" x="160.1" y="79.1" font-size="12" text-anchor="middle">upload</text>
-<rect class="ko" x="403.2" y="69.5" width="37.8" height="16" rx="3"/>
-<text class="lbl t-plain" x="422" y="81.1" font-size="12" text-anchor="middle">store</text>
+<rect class="ko" x="403.2" y="67.5" width="37.8" height="16" rx="3"/>
+<text class="lbl t-plain" x="422" y="79.1" font-size="12" text-anchor="middle">store</text>
 <rect class="ko" x="404.6" y="97.5" width="34.9" height="16" rx="3"/>
 <text class="lbl t-accent" x="422" y="109.1" font-size="12" text-anchor="middle">scan</text>
 <rect class="ko" x="653" y="125.5" width="38.5" height="16" rx="3"/>

@@ -56,18 +56,19 @@ const STEEP: f64 = 1.2;
 /// The radius of a corner, routed orthogonally.
 const CORNER: f64 = 6.0;
 /// The least distance between two edge ends on one side of a box, routed
-/// orthogonally: an arrowhead's width and a little.
+/// orthogonally: a little less than an arrowhead's width, so more lines stay straight.
 const SLOT_GAP: f64 = 12.0;
+/// Curved, where the side has room: an arrowhead's width and a little.
+const CURVED_SLOT_GAP: f64 = 16.0;
 /// Routed orthogonally: the distance between two lanes of turns in one gap.
 const LANE: f64 = 8.0;
 /// Routed orthogonally: the least distance from a lane to the layer an arrowhead
 /// meets, room for the corner and the head; and to a layer an edge only leaves.
 const LANE_HEAD: f64 = 20.0;
 const LANE_END: f64 = 8.0;
-/// Routed orthogonally: an edge whose ends are off level by less is made level where it can be.
+/// An edge whose ends are off level by less is made level where it can be.
 const JOG: f64 = 4.0;
-/// Routed orthogonally: the least distance from an end to its box's corner, when
-/// it moves to stay level with what it heads for.
+/// The least distance from an end to its box's corner, when it moves to stay level with what it heads for.
 const CORNER_ROOM: f64 = 10.0;
 /// From an edge's line to the text beside its end, and from its marker to that text.
 const END_OFF: f64 = 4.0;
@@ -1370,7 +1371,11 @@ fn attach(g: &Graph, lays: &[Lay], rects: &[Rect], axes: Axes, routing: Routing)
         let (lo, len) = room(g.nodes[v].face.shape, &rects[v], axes);
         let k = slots.len();
         let span = crowd.map_or(len * 0.76, |c| (len * 0.76).min(len - 2.0 * c.margin).max((k - 1) as f64 * c.gap));
-        let gap = crowd.map_or(SLOT_GAP, |c| c.gap);
+        let gap = match crowd {
+            Some(c) => c.gap,
+            None if orth || k == 1 => SLOT_GAP,
+            None => CURVED_SLOT_GAP.min(span / (k - 1) as f64),
+        };
         // Each end sits level with the point it heads for where the side allows,
         // so a straight line stays straight; ends keep their order and `gap`
         // apart. Curved, an end alone on its side starts in the middle. Routed
@@ -1524,21 +1529,43 @@ fn level_ends(clear: &Clear, lays: &[Lay], ends: &mut Ends, rects: &mut [Rect]) 
     }
 }
 
-/// Curved: a label goes back to where it was `placed`, when that is still free
-/// and between the points before and after it, so the curve bends on both sides
-/// of it instead of all on one, and never swings out to it and back.
-fn labels_on_slopes(clear: &Clear, lays: &[Lay], ends: &Ends, placed: &[f64], rects: &mut [Rect]) {
+/// Curved: in a layer with a label in it, each point goes back to where it was
+/// `placed`, when that is still free and between the points before and after it.
+/// So a curve bends on both sides of its label instead of all on one, never
+/// swings out to it and back, and leaves the other labels there their places.
+fn points_on_slopes(clear: &Clear, lays: &[Lay], ends: &Ends, placed: &[f64], rects: &mut [Rect]) {
     let axes = clear.axes;
-    for (i, lay) in lays.iter().enumerate() {
-        let Some(u) = lay.label else { continue };
-        let k = lay.chain.iter().position(|&w| w == u).expect("a label is one of its edge's waypoints");
-        let before = if k == 0 { ends.get(i, End::Leaving) } else { axes.centre(&rects[lay.chain[k - 1]]) };
-        let after = lay.chain.get(k + 1).map_or(ends.get(i, End::Arriving), |&w| axes.centre(&rects[w]));
-        let between = before.min(after) <= placed[u] && placed[u] <= before.max(after);
-        if between && clear.free(rects, u, placed[u]) {
-            axes.set(&mut rects[u], placed[u]);
+    let labelled = labelled_layers(clear.v, lays);
+    // One point can be in the way of another until it has gone back itself.
+    for _ in 0..4 {
+        let mut moved = false;
+        for (i, lay) in lays.iter().enumerate() {
+            for (k, &u) in lay.chain.iter().enumerate() {
+                if !labelled[clear.v.layer[u]] || (axes.centre(&rects[u]) - placed[u]).abs() < 0.01 {
+                    continue;
+                }
+                let before = if k == 0 { ends.get(i, End::Leaving) } else { axes.centre(&rects[lay.chain[k - 1]]) };
+                let after = lay.chain.get(k + 1).map_or(ends.get(i, End::Arriving), |&w| axes.centre(&rects[w]));
+                let between = before.min(after) <= placed[u] && placed[u] <= before.max(after);
+                if between && clear.free(rects, u, placed[u]) {
+                    axes.set(&mut rects[u], placed[u]);
+                    moved = true;
+                }
+            }
+        }
+        if !moved {
+            break;
         }
     }
+}
+
+/// Whether each layer holds an edge's label.
+fn labelled_layers(v: &Verts, lays: &[Lay]) -> Vec<bool> {
+    let mut labelled = vec![false; v.count];
+    for u in lays.iter().filter_map(|lay| lay.label) {
+        labelled[v.layer[u]] = true;
+    }
+    labelled
 }
 
 /// What holds one of an edge's lines: one of its ends, or a waypoint.
@@ -1644,10 +1671,7 @@ fn points(g: &Graph, v: &Verts, lays: &[Lay], ends: &Ends, rects: &[Rect], gaps:
     let orth = g.routing == Some(Routing::Orthogonal);
     let pt = |m: f64, c: f64, flat: bool| Pt { m, c, flat };
     // A gap with no label in it has nothing to keep clear of: one curve crosses it.
-    let mut labelled = vec![false; gaps.lead.len()];
-    for u in lays.iter().filter_map(|lay| lay.label) {
-        labelled[v.layer[u]] = true;
-    }
+    let labelled = labelled_layers(v, lays);
     lays.iter()
         .enumerate()
         .map(|(i, lay)| {
@@ -2311,7 +2335,7 @@ fn layout_with(g: &Graph, room: &Room) -> (Laid, Vec<f64>) {
     if orth {
         untangle(&clear, &lays, &mut ends, &mut rects);
     } else {
-        labels_on_slopes(&clear, &lays, &ends, &placed, &mut rects);
+        points_on_slopes(&clear, &lays, &ends, &placed, &mut rects);
     }
     let paths = points(g, &v, &lays, &ends, &rects, &gaps, axes);
     let (polys, short) = if orth {
@@ -3614,7 +3638,9 @@ mod tests {
                 ends.dedup_by(|a, b| (*a - *b).abs() < 0.01);
                 let n = ends.len();
                 // Stated here, not read from SLOT_GAP and CORNER_ROOM, so a change to them shows.
-                let apart = if n > 1 { 12.0f64.min(len * 0.76 / (n - 1) as f64) } else { 0.0 };
+                // Curved, no arrowhead is on another: they are 14 wide.
+                let least = if routing == "curved" && show == Ends::Plain { 14.0f64 } else { 12.0 };
+                let apart = if n > 1 { least.min(len * 0.76 / (n - 1) as f64) } else { 0.0 };
                 let room = 10.0f64.min(len * 0.12);
                 if ends.windows(2).any(|w| w[1] - w[0] < apart - 0.01) {
                     fail(format!("ends on a side of {} closer than {apart}: {ends:?}", l.nodes[k].node.id));
@@ -3637,11 +3663,13 @@ mod tests {
             }
         }
         assert!(broken.is_empty(), "{} problems:\n{}", broken.len(), broken.join("\n"));
-        // Curved, plain and with shapes. Swings: 1785 without levelling, 1839 with
-        // labels put back anywhere. Crossings: 1312 when a point may pass another
-        // in its layer. Ratchets, as the steps below.
-        assert!(swings <= 1191, "{swings} times a curve goes one way across the arrows and then back");
-        assert!(crossings <= 1295, "{crossings} crossings of two curves");
+        // Curved, plain and with shapes. Swings: 1830 without levelling, 3281 with
+        // points put back anywhere. Crossings: 1317 before curves were levelled.
+        // Whether a point may pass another in its layer does not show in so few
+        // graphs, but over seeds 0..5000 it adds 4% to the crossings; the test of
+        // a curve beside a group guards it. Ratchets, as the steps below.
+        assert!(swings <= 1189, "{swings} times a curve goes one way across the arrows and then back");
+        assert!(crossings <= 1300, "{crossings} crossings of two curves");
         // Routed orthogonally, a step of a pixel or two is left only where both
         // ends and everything between are pinned: 40 of some 3,000 edges (26
         // before jammed nodes moved as blocks, which leaves layouts more even);
@@ -3890,12 +3918,43 @@ mod tests {
     }
 
     #[test]
+    fn a_levelled_curve_stays_on_its_side_of_a_group() {
+        let l = laid(
+            "direction: down\ngroup g0\n  n3: the gateway in front\ngroup g1\n  n0: x\n  n2: db\nn1: db\n\
+             n4: a rather long service name\nn5: a rather long service name\n\
+             n2 -> 'two lines' n4\nn4 '0..1' *--|> '1' n5: queue\nn2 'at least one of them' <-- n3: the gateway in front\n\
+             n1 '1' o--> '1..*' n4 [bad]: the gateway in front\nn1 'at least one of them' <--> '1' n2: queue\n\
+             n2 '1' o--|> 'two lines' n3\n",
+        );
+        assert_eq!(crossings_in(&l), 0);
+    }
+
+    #[test]
     fn a_curve_never_swings_out_to_its_label_and_back() {
         let l = laid(
             "direction: down\ngroup g0\n  n3: db\n    tag: service\nn0: queue\n  tag: service\nn1: cache\nn2: x\n\
              n3 -> n1: queue\nn2 -> n1: db\nn0 -> n2\n",
         );
         assert_eq!(l.edges.iter().map(|e| swings_back(e, true)).sum::<usize>(), 0);
+    }
+
+    #[test]
+    fn a_levelled_curve_leaves_a_label_its_place_on_the_slope() {
+        let l = laid(
+            "direction: down\na: a rather long service name\nb: a rather long service name\nc: down\n\
+             b -> c: the gateway in front\na -> c\n",
+        );
+        let c = &l.edges[0].curves;
+        let (from, label, to) = (c[0][0].0, l.edges[0].label.as_ref().expect("labelled").0, c[c.len() - 1][3].0);
+        assert!(to + 10.0 < label && label < from - 10.0, "from {from} by {label} to {to}");
+        assert!(l.h < 240.0, "{} high: the gap is widened for a bend on one side of the label", l.h);
+    }
+
+    #[test]
+    fn arrowheads_on_one_side_of_a_box_keep_a_heads_width_apart() {
+        let l = laid("group g\n  a: up\n  c: x\nb: up\nb ..> c\na -> c\n");
+        let y = |e: usize| l.edges[e].curves[l.edges[e].curves.len() - 1][3].1;
+        assert!((y(0) - y(1)).abs() >= svg::marker_size(Marker::Arrow).1, "{} and {}", y(0), y(1));
     }
 
     #[test]
