@@ -2,6 +2,7 @@
 line
 title: A deploy runs in order: build, migrate, switch traffic. A failed step undoes the ones already done.
 tone: accent
+start: commit
 end: live
 
 build: 1 · Build

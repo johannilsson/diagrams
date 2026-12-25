@@ -10,20 +10,26 @@ const highlight = (() => {
   // An edge's ends, with the texts in quotes there.
   const ends = s => s.split(/(?<=\s)('[^']*'|"[^"]*")(?=\s)/).map((part, i) => (i % 2 ? span("str", part) : arrows(part))).join("");
 
-  const words = /^(?:title|theme|colors|background|direction|routing|tone|end|footer|label|tag|panel|group|note(?: +(?:on|over))?|loop|opt|alt|else)(?![\w.-])/;
+  const words = /^(?:title|theme|colors|background|direction|routing|tone|start|end|footer|label|tag|panel|group|note(?: +(?:on|over))?|loop|opt|alt|else)(?![\w.-])/;
+  // The word a line starts with, if it is one in this kind: elsewhere, these are ids.
+  const only = { start: ["line"], end: ["line", "sequence"] };
+  const wordOf = (what, kind) => {
+    const word = what.match(words)?.[0] ?? "";
+    return only[word]?.includes(kind) === false ? "" : word;
+  };
   // What holds lines of its own. Under anything else, a line goes on with its text.
-  const holds = what => /^(?:colors|group|panel|loop|opt|alt|else)\b/.test(what) || !(words.test(what) || arrow.test(what));
+  const holds = (what, word) => /^(?:colors|group|panel|loop|opt|alt|else)\b/.test(what) || !(word || arrow.test(what));
   const source = text => {
-    let kind = false, within = Infinity;
+    let kind = "", within = Infinity;
     return text.split("\n").map(line => {
       const indent = line.search(/\S/);
       if (indent < 0) return esc(line);
       if (/^\s*#(\s|$)/.test(line)) return span("com", line);
-      if (!kind) { kind = true; return span("head", line); }
+      if (!kind) { kind = line.trim(); return span("head", line); }
       if (indent > within) return span("str", line);
       const [, space, what, marks = "", colon = "", rest] = line.match(/^(\s*)((?:(?<=\s)(?:'[^']*'|"[^"]*")(?=\s)|[^:[])*)(\[[^\]]*\]?\s*)?(:)?([^]*)$/);
-      within = holds(what.trim()) ? Infinity : indent;
-      const word = what.match(words)?.[0] ?? "";
+      const word = wordOf(what, kind);
+      within = holds(what.trim(), word) ? Infinity : indent;
       return space + span("key", word) + ends(what.slice(word.length)) + span("lit", marks) + colon + span("str", rest);
     }).join("\n");
   };

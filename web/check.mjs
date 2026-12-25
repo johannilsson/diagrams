@@ -35,6 +35,12 @@ for (const text of ["flow\ntitle: a\u2028b\u2029c\na: A\r\n  tag: x\r", "flow\n[
   const shown = highlight(text).replace(/<[^>]*>/g, "");
   if (shown !== text) wrong.push(`the highlighter turned ${JSON.stringify(text)} into ${JSON.stringify(shown)}`);
 }
+// `start` is a word only in a `line`: elsewhere it is an id, with lines of its own under it.
+for (const [kind, marked] of [["line", true], ["flow", false]]) {
+  const shown = highlight(`${kind}\ntitle: t\nstart: Go\n  note: x\n`);
+  if (shown.includes('<span class="tk-key">start</span>') !== marked) wrong.push(`in a ${kind}, the highlighter gave: ${shown}`);
+  if (shown.includes('<span class="tk-key">note</span>') === marked) wrong.push(`under \`start\` in a ${kind}, the highlighter gave: ${shown}`);
+}
 if (sources.length === 0) wrong.push("no examples found");
 if (wrong.length > 0) {
   console.error(wrong.join("\n"));

@@ -32,7 +32,7 @@ pub fn read(src: &str) -> Result<Written, Error> {
         }
         Kind::Line => {
             let (stops, edges) = r.stops(rest, Scope::Line, &mut set)?;
-            Parts::Line { stops, edges, end: set.end.take(), tone: set.tone.take().unwrap_or_default() }
+            Parts::Line { stops, edges, start: set.start.take(), end: set.end.take(), tone: set.tone.take().unwrap_or_default() }
         }
         Kind::Stack => {
             let (layers, _) = r.stops(rest, Scope::Stack, &mut set)?;
@@ -88,7 +88,7 @@ impl Scope {
             "title" | "theme" | "colors" | "background" => self != Scope::Panel,
             "direction" | "routing" => matches!(self, Scope::Flow | Scope::Compare | Scope::Panel),
             "tone" => matches!(self, Scope::Line | Scope::Stack),
-            "end" => self == Scope::Line,
+            "start" | "end" => self == Scope::Line,
             "footer" => self == Scope::Panel,
             _ => false,
         }
@@ -101,17 +101,18 @@ impl Scope {
 
     /// Whether `word` means something of its own, so that no node can have it as
     /// its id. It is one list for every kind, so that a word in the wrong place is
-    /// an error rather than a node; only `end`, a good id in a `flow`, is not in it
-    /// where nothing is written so.
+    /// an error rather than a node; only `start` and `end`, good ids in a `flow`,
+    /// are not in it where nothing is written so.
     fn reserves(self, word: &str) -> bool {
         match word {
+            "start" => self == Scope::Line,
             "end" => matches!(self, Scope::Line | Scope::Sequence),
             _ => SETTINGS.contains(&word) || ["panel", "group", "note", "tag", "label", "loop", "opt", "alt", "else"].contains(&word),
         }
     }
 }
 
-const SETTINGS: [&str; 9] = ["title", "theme", "colors", "background", "direction", "routing", "tone", "end", "footer"];
+const SETTINGS: [&str; 10] = ["title", "theme", "colors", "background", "direction", "routing", "tone", "start", "end", "footer"];
 
 /// Why `word`, one of `SETTINGS`, is no setting where the scope does not take it.
 fn refusal(word: &str) -> String {
@@ -137,6 +138,7 @@ struct Settings {
     direction: Option<Direction>,
     routing: Option<Routing>,
     tone: Option<Tone>,
+    start: Option<String>,
     end: Option<String>,
     footer: Option<String>,
     footer_tone: Tone,
@@ -437,6 +439,7 @@ impl<'a> Reader<'a> {
             "direction" => self.once(h, &mut set.direction, self.choice(h, under)?),
             "routing" => self.once(h, &mut set.routing, self.choice(h, under)?),
             "tone" => self.once(h, &mut set.tone, self.choice(h, under)?),
+            "start" => self.once(h, &mut set.start, said()?.value),
             "end" => self.once(h, &mut set.end, said()?.value),
             "footer" => self.once(h, &mut set.footer, said()?.value),
             _ => unreachable!("`Scope::takes` takes only these"),
@@ -1254,17 +1257,20 @@ note over b: done
 
     #[test]
     fn a_line_and_a_stack_take_what_they_draw() {
-        let line = "line\ntitle: t\ntone: accent\nend: live\na: A\n  note: x\nb [bad]: B\nb ..> a: undo\n";
+        let line = "line\ntitle: t\ntone: accent\nstart: commit\nend: live\na: A\n  note: x\nb [bad]: B\nb ..> a: undo\n";
         let d = parse(line).unwrap_or_else(|e| panic!("{e}"));
         let Body::Line(l) = &d.body else { panic!("not a line") };
-        assert_eq!((l.end.as_deref(), l.tone, l.links.len()), (Some("live"), Tone::Accent, 1));
+        assert_eq!((l.start.as_deref(), l.end.as_deref()), (Some("commit"), Some("live")));
+        assert_eq!(l.links.len(), 1);
         assert_eq!((l.links[0].from, l.links[0].to), (1, 0), "a link points at its stops");
         let stops: Vec<_> = l.stops.iter().map(|s| (s.label.as_str(), s.note.as_deref(), s.tone)).collect();
         assert_eq!(stops, [("A", Some("x"), Tone::Accent), ("B", None, Tone::Bad)]);
-        refused(&with(line, "  note: x", "  tag: x"), (6, 3), "`tag` is only for");
-        refused(&with(line, "a: A", "a [round]: A"), (5, 4), "a shape is only for");
-        refused(&with(line, "end: live", "end [good]: live"), (4, 6), "`end` takes no brackets");
-        let stack = line.replace("line\n", "stack\n").replace("end: live\n", "");
+        refused(&with(line, "  note: x", "  tag: x"), (7, 3), "`tag` is only for");
+        refused(&with(line, "a: A", "a [round]: A"), (6, 4), "a shape is only for");
+        refused(&with(line, "end: live", "end [good]: live"), (5, 6), "`end` takes no brackets");
+        refused(&with(line, "start: commit", "start [good]: commit"), (4, 8), "`start` takes no brackets");
+        refused(&with(line, "b ..> a", "start -> a"), (9, 1), "no node has the id \"start\"");
+        let stack = line.replace("line\n", "stack\n").replace("start: commit\nend: live\n", "");
         refused(&stack, (7, 1), "a `stack` draws no edges");
         let stack = with(&stack, "b ..> a: undo\n", "");
         let Body::Stack(s) = parse(&stack).unwrap().body else { panic!("not a stack") };
@@ -1272,7 +1278,7 @@ note over b: done
     }
 
     #[test]
-    fn end_is_a_node_where_it_is_nothing_else() {
+    fn start_and_end_are_nodes_where_they_are_nothing_else() {
         let d = parse("flow\ntitle: t\nstart\nend [round]: Done\nstart -> end\n").unwrap();
         assert_eq!(d.graph().nodes[1].face.label, "Done");
     }

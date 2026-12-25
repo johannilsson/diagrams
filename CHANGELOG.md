@@ -32,6 +32,9 @@ New:
 - A class diagram's arrows, such as `<|--` and `*--`, and texts at an edge's ends.
 - `colors:` sets a picture's own colours, for light and dark. A page can set them too, with CSS
   variables such as `--diagrams-accent`.
+- `start:` in a `line`, a label before the first stop, as `end:` is one after the last. Neither
+  can be a stop's id.
+- In a `line`, a stop's tone also colours the track up to it, to show how far things have come.
 - `diagrams render --scheme light|dark` draws one scheme's colours alone, for a terminal.
 - Errors show the line, and mark what is wrong in it.
 - [An editor](https://markupartist.com/diagrams/editor.html) that draws as you type.
@@ -40,6 +43,9 @@ Fixed:
 
 - What knows no CSS variables, such as `librsvg` and `resvg`, no longer draws the boxes black,
   and in `resvg` the arrows point the right way.
+- In a `line`, an arrowhead points the way its arc comes in, two arcs at one stop no longer end on
+  each other, an `end:` of several lines keeps clear of the last stop's note, and the track
+  no longer shows through a `muted` stop.
 
 In the library:
 
