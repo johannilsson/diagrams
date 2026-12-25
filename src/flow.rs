@@ -17,10 +17,11 @@
 //!    whole toward what it is joined to; a note comes right after its node in
 //!    the node's layer, and goes where it goes. Where that finds no rest, it goes
 //!    on from the shortest placement it passed, by slides that shorten the edges only;
-//! 5. edges: one smooth path through the waypoints, with monotone slopes,
-//!    straight out of and into the boxes. With `routing = "orthogonal"`, runs
-//!    along the axes instead: waypoints move level with their neighbours where
-//!    their layer allows, each turn takes a lane in the gap between
+//! 5. edges: waypoints and ends move level with their neighbours where their
+//!    layer and side allow, then one smooth path through them, with monotone
+//!    slopes, straight out of and into the boxes; it crosses a gap with no label
+//!    in it in one curve, and a label it bends at stays on the slope. With
+//!    `routing = "orthogonal"`, runs along the axes instead: each turn takes a lane in the gap between
 //!    two layers (shared by turns that could never touch, the outer of nested
 //!    turns first), and a gap too narrow for its lanes is widened in a second pass.
 //!    Two edges that trade lines in one gap first have one line moved a lane over.
@@ -1369,10 +1370,10 @@ fn attach(g: &Graph, lays: &[Lay], rects: &[Rect], axes: Axes, routing: Routing)
         let k = slots.len();
         let span = crowd.map_or(len * 0.76, |c| (len * 0.76).min(len - 2.0 * c.margin).max((k - 1) as f64 * c.gap));
         let gap = crowd.map_or(SLOT_GAP, |c| c.gap);
-        // Routed orthogonally, each end sits level with the point it heads for
-        // where the side allows, so a straight line stays straight; ends keep
-        // their order and `gap` apart. On a side that only arrowheads meet,
-        // they are centred instead: one in the middle, several spread evenly
+        // Each end sits level with the point it heads for where the side allows,
+        // so a straight line stays straight; ends keep their order and `gap`
+        // apart. Curved, an end alone on its side starts in the middle. Routed
+        // orthogonally, on a side that only arrowheads meet, they are centred instead: one in the middle, several spread evenly
         // about it; the line bends before it, not at the box.
         // Clear of the corners by a share of the side.
         let margin = crowd.map_or((len * 0.15).max(SLOT_GAP / 2.0), |c| c.margin);
@@ -1397,7 +1398,7 @@ fn attach(g: &Graph, lays: &[Lay], rects: &[Rect], axes: Axes, routing: Routing)
             (level, fits)
         };
         for (j, s) in slots.iter_mut().enumerate() {
-            s.at = if orth && fits {
+            s.at = if (orth || k > 1) && fits {
                 level[j]
             } else if k == 1 {
                 lo + len / 2.0
@@ -1416,7 +1417,7 @@ fn attach(g: &Graph, lays: &[Lay], rects: &[Rect], axes: Axes, routing: Routing)
     ends
 }
 
-/// Where a waypoint may go across the arrows, routed orthogonally.
+/// Where a waypoint may go across the arrows.
 struct Clear<'a> {
     g: &'a Graph,
     v: &'a Verts<'a>,
@@ -1452,7 +1453,7 @@ impl Clear<'_> {
     }
 }
 
-/// Routed orthogonally, a long edge runs level where it can: each point where
+/// A long edge runs level where it can: each point where
 /// it passes a layer moves level with the one before it, then with the one
 /// after, when nothing else in that layer is in the way, a label's point and
 /// its label too.
@@ -1514,6 +1515,22 @@ fn level_ends(clear: &Clear, lays: &[Lay], ends: &mut Ends, rects: &mut [Rect]) 
                 }
                 break;
             }
+        }
+    }
+}
+
+/// Curved: the label of an edge that is not straight goes back to where it was
+/// `placed`, when that is still free, so the curve bends evenly on both sides of
+/// it instead of all on one.
+fn labels_on_slopes(clear: &Clear, lays: &[Lay], ends: &Ends, placed: &[f64], rects: &mut [Rect]) {
+    let axes = clear.axes;
+    for (i, lay) in lays.iter().enumerate() {
+        let Some(u) = lay.label else { continue };
+        let c = axes.centre(&rects[u]);
+        let level = |x: f64| (x - c).abs() < 0.01;
+        let straight = End::BOTH.iter().all(|&end| level(ends.get(i, end))) && lay.chain.iter().all(|&w| level(axes.centre(&rects[w])));
+        if !straight && clear.free(rects, u, placed[u]) {
+            axes.set(&mut rects[u], placed[u]);
         }
     }
 }
@@ -1615,11 +1632,16 @@ struct Pt {
 /// Straight to the end of the source's layer, and from the start of the
 /// target's: a neighbour there may be wider than either end. A waypoint in a
 /// node layer is a straight run along the layer, clear of the nodes there; a
-/// label's waypoint is a point the curve passes with a slope, or, routed
-/// orthogonally, a straight run under the label.
+/// label layer's waypoint is a point the curve passes with a slope, left out where
+/// that layer holds no label, or, routed orthogonally, a straight run under the label.
 fn points(g: &Graph, v: &Verts, lays: &[Lay], ends: &Ends, rects: &[Rect], gaps: &Gaps, axes: Axes) -> Vec<Vec<Pt>> {
     let orth = g.routing == Some(Routing::Orthogonal);
     let pt = |m: f64, c: f64, flat: bool| Pt { m, c, flat };
+    // A gap with no label in it has nothing to keep clear of: one curve crosses it.
+    let mut labelled = vec![false; gaps.lead.len()];
+    for u in lays.iter().filter_map(|lay| lay.label) {
+        labelled[v.layer[u]] = true;
+    }
     lays.iter()
         .enumerate()
         .map(|(i, lay)| {
@@ -1640,6 +1662,9 @@ fn points(g: &Graph, v: &Verts, lays: &[Lay], ends: &Ends, rects: &[Rect], gaps:
             for &u in &lay.chain {
                 let r = &rects[u];
                 if v.layer[u] % 2 == 1 && !orth {
+                    if !labelled[v.layer[u]] {
+                        continue;
+                    }
                     pts.push(pt(f64::midpoint(axes.lead(r), axes.tail(r)), axes.centre(r), false));
                 } else {
                     pts.push(pt(axes.lead(r), axes.centre(r), true));
@@ -2273,11 +2298,14 @@ fn layout_with(g: &Graph, room: &Room) -> (Laid, Vec<f64>) {
     let gaps = Gaps::new(&depths, shift);
 
     let mut ends = attach(g, &lays, &rects, axes, routing);
+    let clear = Clear { g, v: &v, rows: &rows, groups: &groups, axes, title_room };
+    let placed: Vec<f64> = rects.iter().map(|r| axes.centre(r)).collect();
+    level_waypoints(&clear, &lays, &ends, &mut rects);
+    level_ends(&clear, &lays, &mut ends, &mut rects);
     if orth {
-        let clear = Clear { g, v: &v, rows: &rows, groups: &groups, axes, title_room };
-        level_waypoints(&clear, &lays, &ends, &mut rects);
-        level_ends(&clear, &lays, &mut ends, &mut rects);
         untangle(&clear, &lays, &mut ends, &mut rects);
+    } else {
+        labels_on_slopes(&clear, &lays, &ends, &placed, &mut rects);
     }
     let paths = points(g, &v, &lays, &ends, &rects, &gaps, axes);
     let (polys, short) = if orth {
@@ -3792,6 +3820,35 @@ mod tests {
         assert!(b.y > a.y && c.y + c.h < a.y + a.h, "the test needs b and c beside a: {a:?} {b:?} {c:?}");
         for e in &l.edges {
             assert!(e.curves.iter().all(|c| c[0].1 == c[3].1 && c[1].1 == c[0].1), "not straight: {:?}", e.curves);
+        }
+    }
+
+    #[test]
+    fn curves_run_straight_where_they_can_and_bend_once_where_not() {
+        let l = laid(
+            "direction: down\nstart [round]: Start\nstill: Still\nmoving: Moving\ncrash: Crash\nend [round]: End\n\
+             start -> still\nstill -> end\nstill -> moving\nmoving -> still\nmoving -> crash\ncrash -> end\n",
+        );
+        // Each piece of the edge that moves across the arrows, and by how much.
+        let steps = |e: usize| -> Vec<f64> { l.edges[e].curves.iter().map(|c| c[3].0 - c[0].0).filter(|d| d.abs() > 0.01).collect() };
+        for e in [0, 2, 3, 4] {
+            assert!(steps(e).is_empty(), "edge {e} is not straight: {:?}", steps(e));
+        }
+        assert_eq!(steps(1).len(), 2, "still -> end: one curve out to its line, one back");
+        assert_eq!(steps(5).len(), 1, "crash -> end: one curve");
+        for c in [1, 5].iter().flat_map(|&e| &l.edges[e].curves).filter(|c| (c[3].0 - c[0].0).abs() > 0.01) {
+            assert!(c[3].1 - c[0].1 > GAP_MAIN / 2.0, "a bend takes the whole gap, not half of it: {c:?}");
+        }
+    }
+
+    #[test]
+    fn a_label_on_a_bending_curve_sits_on_the_slope() {
+        let l = laid("a\nb\nc\na -> b: up\na -> c: down\n");
+        for e in &l.edges {
+            let (_, _, label) = e.label.as_ref().expect("labelled");
+            let (from, to) = (e.curves[0][0].1, e.curves[e.curves.len() - 1][3].1);
+            let (lo, hi) = (from.min(to), from.max(to));
+            assert!(e.curves.iter().any(|c| lo + 1.0 < c[3].1 && c[3].1 < hi - 1.0), "{label}: all of the bend is on one side");
         }
     }
 
