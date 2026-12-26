@@ -42,6 +42,7 @@ summary { display: none; }
 figcaption { color: var(--muted); font-size: 14px; margin-top: 10px; }
 .pair { display: grid; gap: 20px; margin-top: 28px; }
 .pair figure { border: 1px solid var(--line); border-radius: 8px; padding: 24px; }
+.after { margin-top: 24px; }
 .first { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
 .first figure { display: flex; flex-direction: column; }
 .first img { margin: auto; }

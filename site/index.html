@@ -55,13 +55,43 @@ api -&gt; db [warn]: miss</pre></details>
 version you install. <a href="#why">Why it exists</a> says what is being tried.</p>
 
 <div class="points">
-  <div><h3>Laid out the way you'd draw it</h3><p>Nodes in line, straight runs, no needless bends. Labels never sit on a box or on each other.</p></div>
+  <div><h3>Laid out the way you'd draw it</h3><p>You write no positions, sizes or spacing. Nodes stand in line, arrows take no needless bends, and labels never sit on a box or on each other.</p></div>
   <div><h3>Light and dark</h3><p>One SVG follows its reader's setting, also as an image on GitHub.</p></div>
   <div><h3>Nothing to load</h3><p>No browser, no JavaScript, no fonts. The SVG is the whole picture, drawn on your own machine in milliseconds.</p></div>
   <div><h3>Reviewed like code</h3><p>The source is short plain text, so a change to a diagram can be read in a diff.</p></div>
   <div><h3>Mistakes that show</h3><p>A misspelt name is an error with its line and column, not an extra box in the picture. That helps a person, and an AI that writes the source.</p></div>
   <div><h3>Checked in CI</h3><p>The same source always gives the same bytes, so <code>diagrams check</code> fails when a committed SVG is out of date.</p></div>
 </div>
+
+<h2>Show what changed</h2>
+<p>A <code>compare</code> draws two or more versions side by side, at one scale: for a proposal, or for the pull
+request that makes the change.</p>
+<div class="pair">
+  <figure>
+    <img src="../examples/queue.svg" class="own" width="682" height="220" alt="Checkout before and after a queue: the shop no longer waits for email and shipping.">
+    <figcaption><a href="editor.html#example=queue" class="open">Open in the editor</a></figcaption>
+  </figure>
+</div>
+
+<h2>What the layout promises</h2>
+<p>Eleven boxes, two groups, fourteen arrows and three of them going back. The source says what is connected to
+what, and nothing about where it goes.</p>
+<div class="pair">
+  <figure>
+    <img src="../examples/checkout.svg" class="own" width="1189" height="455" alt="A checkout: a risky payment is reviewed by hand, and an order is shipped through a queue.">
+    <figcaption><a href="editor.html#example=checkout" class="open">Open in the editor</a></figcaption>
+  </figure>
+</div>
+<p class="after">These hold for every graph, not only the examples: a test lays out hundreds of random graphs, with both
+routings, and checks each of them. Two edges can still cross.</p>
+<ul>
+  <li>An edge goes around the nodes it passes, never through them.</li>
+  <li>A label never sits on a node, a group's border or another label.</li>
+  <li>A group's box holds its own nodes and the labels of its own edges, and no others.</li>
+  <li>Arrows leave and meet boxes square; curves never overshoot.</li>
+  <li>Routed orthogonally, two edges never run along one line, and a fan never crosses itself.</li>
+  <li>A fan of three sits over its middle branch, which runs straight.</li>
+</ul>
 
 <h2>Five kinds</h2>
 <p>Each kind has a layout of its own, rather than one general engine. Open any of them in the editor to read its
@@ -190,18 +220,6 @@ kinds of diagram and takes almost no styling?</p>
   <a href="#colours">set once for the picture</a>, never for one box.</li>
 </ul>
 <p>For something settled, or a kind of diagram that is not here, use one of the others.</p>
-
-<h2>What the layout promises</h2>
-<p>These hold for every graph, not only the examples: a test lays out hundreds of random graphs, with both
-routings, and checks each of them.</p>
-<ul>
-  <li>An edge goes around the nodes it passes, never through them.</li>
-  <li>A label never sits on a node, a group's border or another label.</li>
-  <li>A group's box holds its own nodes and the labels of its own edges, and no others.</li>
-  <li>Arrows leave and meet boxes square; curves never overshoot.</li>
-  <li>Routed orthogonally, two edges never run along one line, and a fan never crosses itself.</li>
-  <li>A fan of three sits over its middle branch, which runs straight.</li>
-</ul>
 
 <h2>Use</h2>
 <pre class="sh">cargo install diagrams

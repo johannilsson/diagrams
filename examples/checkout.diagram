@@ -1,0 +1,33 @@
+# Eleven boxes, two groups, and three arrows that go back: nothing here says where anything goes.
+flow
+title: A checkout: a risky payment is reviewed by hand, and an order is shipped through a queue.
+routing: orthogonal
+
+web [round]: Web shop
+group core: Checkout
+  api [accent]: API
+  cart: Cart
+  pay: Payments
+  risk [diamond]: Risky?
+group async: Behind the queue
+  queue [cylinder]: Queue
+  mail: Email
+  ship: Shipping
+bank [muted]: Bank
+review [warn]: Manual review
+db [cylinder]: Orders
+
+web -> api: checkout
+api -> cart: read
+api -> pay: charge
+pay -> risk
+risk -> bank [good]: no
+risk -> review [warn]: yes
+review -> bank: approved
+review ..> web [bad]: refused
+bank ..> pay: settled
+api -> db: save
+db -> queue: order placed
+queue -> mail
+queue -> ship
+ship ..> db: tracking
