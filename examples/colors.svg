@@ -59,9 +59,9 @@
 </defs>
 <rect class="bg" width="670" height="84"/>
 <path class="edge t-plain" d="M93.8 41.5 C97.1 41.5 100.5 41.5 103.8 41.5 C117.7 41.5 131.7 41.5 145.6 41.5 C158.9 41.5 172.2 41.5 185.5 41.5 C188.8 41.5 192.1 41.5 195.5 41.5" marker-end="url(#diagrams-auto-f8408f63c805ec86-plain)"/>
-<path class="edge t-plain" d="M266.1 26.7 C269.4 26.7 272.8 26.7 276.1 26.7 C290.1 26.7 304.1 28.5 318.2 28.5 C331.5 28.5 344.9 22.1 358.2 22.1 C361.6 22.1 364.9 22.1 368.2 22.1" marker-end="url(#diagrams-auto-f8408f63c805ec86-plain)"/>
+<path class="edge t-plain" d="M266.1 28.5 C269.4 28.5 272.8 28.5 276.1 28.5 C290.1 28.5 304.1 28.5 318.2 28.5 C331.5 28.5 344.9 28.5 358.2 28.5 C361.6 28.5 364.9 28.5 368.2 28.5" marker-end="url(#diagrams-auto-f8408f63c805ec86-plain)"/>
 <path class="edge t-good" d="M462.1 41.5 C465.4 41.5 468.8 41.5 472.1 41.5 C485.2 41.5 498.4 41.5 511.5 41.5 C524 41.5 536.5 41.5 549 41.5 C552.3 41.5 555.6 41.5 559 41.5" marker-end="url(#diagrams-auto-f8408f63c805ec86-good)"/>
-<path class="edge t-warn" d="M370.2 60.9 C366.9 60.9 363.6 60.9 360.2 60.9 C346.2 60.9 332.2 54.5 318.2 54.5 C304.1 54.5 290.1 56.3 276.1 56.3 C273.4 56.3 270.8 56.3 268.1 56.3" marker-end="url(#diagrams-auto-f8408f63c805ec86-warn)"/>
+<path class="edge t-warn" d="M370.2 54.5 C366.9 54.5 363.6 54.5 360.2 54.5 C346.2 54.5 332.2 54.5 318.2 54.5 C304.1 54.5 290.1 54.5 276.1 54.5 C273.4 54.5 270.8 54.5 268.1 54.5" marker-end="url(#diagrams-auto-f8408f63c805ec86-warn)"/>
 <rect class="ko ground" x="16" y="25" width="77.8" height="33" rx="16.5"/>
 <rect class="box t-plain" x="16" y="25" width="77.8" height="33" rx="16.5"/>
 <text class="label" x="54.9" y="45.4" font-size="13" text-anchor="middle">Upload</text>

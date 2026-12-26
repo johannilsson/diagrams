@@ -16,7 +16,7 @@ Five kinds of diagram, each with a layout of its own rather than one general eng
 
 | Kind | Draws | Example |
 |---|---|---|
-| `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [request](examples/request.diagram), [components](examples/components.diagram), [orthogonal](examples/components-orthogonal.diagram), [decision](examples/decision.diagram), [terminal](examples/terminal.diagram), [notes](examples/notes.diagram), [classes](examples/classes.diagram), [colours](examples/colors.diagram) |
+| `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [request](examples/request.diagram), [components](examples/components.diagram), [orthogonal](examples/components-orthogonal.diagram), [decision](examples/decision.diagram), [states](examples/states.diagram), [terminal](examples/terminal.diagram), [notes](examples/notes.diagram), [classes](examples/classes.diagram), [colours](examples/colors.diagram) |
 | `compare` | two or more flows side by side, each under a title, a line under each | [before-after](examples/before-after.diagram) |
 | `line` | stops on one track in order, notes under them, arcs between them | [deploy](examples/deploy.diagram), [progress](examples/progress.diagram) |
 | `stack` | layers from top to bottom | [layers](examples/layers.diagram) |
@@ -214,21 +214,23 @@ and drawn back. Within a layer, nodes are ordered to keep edges short.
 - Arrows leave and meet boxes square, and curves never overshoot the points they pass.
   Routed curved, a gap is widened until no curve across it runs steeper than about 50°,
   so edges that meet at one arrowhead, or fan out of one box, spread out gently.
+- A long edge runs level wherever nothing in a layer is in the way, and ends move level
+  with what they head for where the side of the box allows. Routed curved, an edge keeps
+  its place among the others in a layer as it does. It crosses a gap that holds no labels
+  in one curve, and a label it bends at stays on the slope.
 - Edges that arrive at one node in the same tone and style meet just before it and share
   one arrowhead; an edge in another tone or style keeps its own, so colour keeps its meaning.
 - Routed orthogonally, edges run along the axes, and each turn in a gap between layers
   has a lane of its own, so two edges never run along one line; turns that could never
   touch share one, so a fan's outer branches turn level. Nested turns that head the same
   way take the outer one first, so a fan never crosses itself. A gap too narrow for its
-  lanes is widened. A long edge runs level wherever nothing in a layer is in the way, ends
-  move level with what they head for where the side of the box allows, and every
-  arrowhead has a straight run before it. Arrowheads that meet a side alone, with no
-  edge leaving from it, sit at its middle, spread evenly if there are several; one moves
-  off the middle by less than 4 px only where that saves its line a step. Edges that share an arrowhead join like
-  branches: one turns onto the other's line and stops there. Two edges that trade lines
-  in one gap, each turning onto the line the other leaves, would run together on one
-  of them in any order of lanes; one of the lines moves a lane over first, so they
-  cross once instead.
+  lanes is widened. Every arrowhead has a straight run before it. Arrowheads that meet
+  a side alone, with no edge leaving from it, sit at its middle, spread evenly if there
+  are several; one moves off the middle by less than 4 px only where that saves its line
+  a step. Edges that share an arrowhead join like branches: one turns onto the other's
+  line and stops there. Two edges that trade lines in one gap, each turning onto the line
+  the other leaves, would run together on one of them in any order of lanes; one of the
+  lines moves a lane over first, so they cross once instead.
 
 - A node's `shape` is its outline: `box`, `round` (a pill, for a start or an end),
   `diamond` (a decision) or `cylinder` (a store). The box around it is what the layout

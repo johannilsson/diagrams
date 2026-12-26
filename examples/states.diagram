@@ -1,0 +1,17 @@
+# A state machine: a pill for the start and the end, a box for each state.
+flow
+title: Something still can move; something moving can stop or crash.
+direction: down
+
+start [round]: Start
+still: Still
+moving: Moving
+crash: Crash
+end [round]: End
+
+start -> still
+still -> end
+still -> moving
+moving -> still
+moving -> crash
+crash -> end
