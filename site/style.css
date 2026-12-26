@@ -59,13 +59,14 @@ li { margin-bottom: 6px; }
 nav.top { display: flex; gap: 20px; align-items: baseline; margin-bottom: 40px; font-size: 15px; }
 nav.top a { color: var(--muted); text-decoration: none; }
 nav.top a:first-child { color: var(--ink); font-weight: 700; margin-right: auto; }
+nav.top a:first-child::before { content: ""; display: inline-block; width: 20px; height: 20px; margin-right: 6px; vertical-align: -4px; background: url(icon.svg) center / contain no-repeat; }
 nav.top a:hover, nav.top a[aria-current] { color: var(--ink); }
 a.open { font-size: 14px; width: max-content; }
 footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 20px; color: var(--muted); font-size: 14px; }
 @media (max-width: 760px) {
   main { padding: 32px 16px 48px; }
   h1 { font-size: 34px; }
-  nav.top { flex-wrap: wrap; gap: 4px 16px; }
+  nav.top { flex-wrap: wrap; gap: 4px 10px; }
   .kinds, .points, .side, .first { grid-template-columns: minmax(0, 1fr); }
   .side figure { justify-self: stretch; }
   .pair figure, .side figure, .kind { padding: 16px; }
