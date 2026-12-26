@@ -71,6 +71,24 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 20px;
 .doc td:first-child { white-space: nowrap; }
 .doc pre { max-width: 820px; margin: 12px 0 20px; }
 .doc .toc { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 15px; margin: 0 0 8px; padding: 0; list-style: none; }
+/* What each arrow draws: a picture's own shapes, in the page's colours. As src/svg.rs styles them. */
+.arrow { vertical-align: middle; margin-right: 16px; }
+.doc tr:has(.arrow) td { vertical-align: middle; }
+.arrow text { fill: var(--ink); font-weight: 600; }
+.arrow .ko { fill: none; }
+.arrow .box { fill: none; stroke: var(--ink); stroke-opacity: .38; stroke-width: 1.5; }
+.arrow .edge { fill: none; stroke: var(--ink); stroke-opacity: .6; stroke-width: 2; }
+.arrow .head { fill: var(--ink); }
+.arrow .hollow { fill: var(--bg); stroke: var(--ink); stroke-width: 1.5; }
+@media (max-width: 760px) {
+  /* What it draws goes under the arrow and its use, as wide as the page, so its ends are clear. */
+  .doc table:has(.arrow), .doc table:has(.arrow) tbody { display: block; }
+  .doc table:has(.arrow) tr { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); padding: 12px 0; }
+  .doc table:has(.arrow) :is(th, td) { border: 0; padding: 0; }
+  .doc table:has(.arrow) :is(th, td):nth-child(2) { grid-area: 2 / 1 / auto / -1; }
+  .doc table:has(.arrow) th:nth-child(2) { display: none; }
+  .arrow { display: block; width: 100%; max-width: 320px; height: auto; margin: 12px 0 8px; }
+}
 /* The editor page: two panes that fill the window, each scrolling in itself. */
 .editor { max-width: none; padding: 24px 24px 16px; min-height: 100vh; display: flex; flex-direction: column; }
 .editor nav.top { margin-bottom: 20px; }
