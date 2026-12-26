@@ -1,0 +1,28 @@
+compare
+title: Checkout before and after a queue: the shop no longer waits for email and shipping.
+
+panel: Before
+  footer [bad]: The customer waits for all three
+
+  shop: Shop
+  pay: Payments
+  mail [bad]: Email
+  ship [bad]: Shipping
+
+  shop -> pay
+  shop -> mail [bad]
+  shop -> ship [bad]
+
+panel: After
+  footer [good]: Email and shipping happen later
+
+  shop: Shop
+  pay: Payments
+  queue [cylinder, accent]: Queue
+  mail: Email
+  ship: Shipping
+
+  shop -> pay
+  shop -> queue [accent]
+  queue -> mail
+  queue -> ship
