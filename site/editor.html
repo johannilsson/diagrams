@@ -17,11 +17,20 @@
 <h1>Editor</h1>
 <p class="about">This is <code>diagrams</code> itself: the Rust source compiled to WebAssembly, drawing in your browser as you type. JavaScript only runs the page around it.</p>
 
-<div class="panes">
-  <section aria-label="Source">
+<!-- On a phone, which of the two panes is shown: a link most often brings a picture to look at. -->
+<div class="tabs" role="group" aria-label="Show">
+  <button type="button" id="show-source" aria-pressed="false">Source</button>
+  <button type="button" id="show-picture" aria-pressed="true">Picture</button>
+</div>
+<div class="panes" id="panes" data-show="picture">
+  <!-- Until the script runs, this says what is missing if it never does. -->
+  <pre id="problem" role="status">Loading the renderer. If this stays, the page needs JavaScript, and to be served
+over HTTP: see Development in the README.</pre>
+  <section class="writing" aria-label="Source">
     <div class="bar">
       <select id="examples" aria-label="Load an example">
         <option value="" selected>Examples…</option>
+        <option value="../examples/web.diagram">Flow: web request</option>
         <option value="../examples/terminal.diagram">Flow: terminal</option>
         <option value="../examples/request.diagram">Flow: request</option>
         <option value="../examples/decision.diagram">Flow: decision</option>
@@ -47,7 +56,7 @@
       <textarea id="source" aria-label="Source" aria-describedby="problem" rows="1" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
     </div>
   </section>
-  <section aria-label="Picture">
+  <section class="drawing" aria-label="Picture">
     <div class="bar">
       <select id="scheme" aria-label="Colours of the SVG">
         <option value="auto" selected>Light and dark</option>
@@ -56,15 +65,13 @@
       </select>
       <button type="button" id="copy-svg" disabled>Copy SVG</button>
       <button type="button" id="save-svg" disabled>Download SVG</button>
+      <button type="button" id="full-size" aria-pressed="false">Full size</button>
     </div>
     <div id="picture" tabindex="0" role="group" aria-label="The diagram"></div>
-    <!-- Until the script runs, this says what is missing if it never does. -->
-    <pre id="problem" role="status">Loading the renderer. If this stays, the page needs JavaScript, and to be served
-over HTTP: see Development in the README.</pre>
   </section>
 </div>
 
-<footer>Everything runs in this page: the source is not sent anywhere. A copied link holds all of it, after the #.</footer>
+<footer>The source stays in this page: it is not sent anywhere.<span> A copied link holds all of it, after the #.</span></footer>
 </main>
 <script src="highlight.js"></script>
 <script type="module" src="editor.mjs"></script>

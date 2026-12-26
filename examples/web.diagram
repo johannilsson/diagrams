@@ -1,0 +1,12 @@
+flow
+title: A web request, through a cache.
+
+client [round]: Client
+api [accent]: API
+cache [good]: Cache
+  note: 30 s TTL
+db [cylinder]: Database
+
+client -> api
+api -> cache [good]: hit
+api -> db [warn]: miss

@@ -14,9 +14,11 @@ h1 { font-size: 44px; line-height: 1.1; margin: 0 0 12px; letter-spacing: -0.02e
 h2 { font-size: 24px; margin: 72px 0 8px; letter-spacing: -0.01em; }
 h3 { font-size: 16px; margin: 0 0 4px; }
 p { margin: 0 0 16px; max-width: 68ch; }
-.lede { font-size: 20px; color: var(--muted); max-width: 52ch; }
-.lede strong { color: var(--ink); font-weight: 600; }
+.lede { font-size: 20px; color: var(--muted); max-width: 62ch; }
 a { color: var(--accent); }
+.start { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; max-width: none; }
+.button { background: var(--accent); color: var(--bg); font-weight: 600; text-decoration: none; padding: 8px 16px; border-radius: 6px; }
+.status { color: var(--muted); font-size: 14px; margin-top: 14px; max-width: none; }
 code, pre { font: 13.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 code { background: var(--code); padding: 1px 5px; border-radius: 4px; }
 pre { background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin: 0; overflow-x: auto; }
@@ -33,9 +35,14 @@ figure { overflow-x: auto; min-width: 0; max-width: 100%; }
 figure img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
 /* A wide diagram is never shrunk past legible: the card scrolls instead. */
 figure img.wide { min-width: 1080px; }
+/* On a phone the source folds away, under its picture; elsewhere it stands open beside it. */
+summary { display: none; }
 figcaption { color: var(--muted); font-size: 14px; margin-top: 10px; }
 .pair { display: grid; gap: 20px; margin-top: 28px; }
 .pair figure { border: 1px solid var(--line); border-radius: 8px; padding: 24px; }
+.first { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.first figure { display: flex; flex-direction: column; }
+.first img { margin: auto; }
 .side { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: start; margin-top: 24px; }
 .side figure { border: 1px solid var(--line); border-radius: 8px; padding: 20px 28px; }
 .kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 24px; }
@@ -43,7 +50,7 @@ figcaption { color: var(--muted); font-size: 14px; margin-top: 10px; }
 .kind.wide { grid-column: 1 / -1; }
 .kind p { color: var(--muted); font-size: 15px; margin: 0; }
 .kind figure { flex: 1; display: flex; align-items: center; }
-.points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 40px; }
+.points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 36px; }
 .points p { color: var(--muted); font-size: 15px; margin: 0; }
 ul { padding-left: 20px; max-width: 72ch; }
 li { margin-bottom: 6px; }
@@ -56,10 +63,16 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 20px;
 @media (max-width: 760px) {
   main { padding: 32px 16px 48px; }
   h1 { font-size: 34px; }
-  .kinds, .points, .side { grid-template-columns: 1fr; }
+  nav.top { flex-wrap: wrap; gap: 4px 16px; }
+  .kinds, .points, .side, .first { grid-template-columns: minmax(0, 1fr); }
   .side figure { justify-self: stretch; }
-  /* On a phone every diagram keeps its own size, and scrolls sideways. */
-  figure img, figure img.wide { max-width: none; min-width: 0; margin: 0; flex-shrink: 0; }
+  .pair figure, .side figure, .kind { padding: 16px; }
+  /* A diagram that would shrink past legible keeps its own size, and scrolls sideways. */
+  figure img.own, figure img.wide { max-width: none; min-width: 0; margin: 0; flex-shrink: 0; }
+  .source { order: 1; }
+  summary { display: list-item; width: max-content; padding: 4px 0; color: var(--accent); cursor: pointer; }
+  .source pre { margin-top: 8px; }
+  .pair, .side { gap: 10px; }
 }
 /* The docs page. */
 .doc h2 { margin-top: 56px; }
@@ -95,7 +108,11 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 20px;
 .editor h1 { font-size: 24px; margin-bottom: 4px; }
 .editor .about { color: var(--muted); font-size: 15px; max-width: none; }
 .editor footer { margin-top: 16px; padding-top: 12px; }
-.panes { flex: 1; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 20px; }
+.panes { flex: 1; display: grid; grid-template: 1fr auto / minmax(0, 2fr) minmax(0, 3fr); column-gap: 20px; }
+.writing { grid-area: 1 / 1 / 3 / 2; }
+.drawing { grid-area: 1 / 2; }
+#problem { grid-area: 2 / 2; margin-top: 10px; }
+.tabs, #full-size { display: none; }
 .panes section { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .bar { display: flex; flex-wrap: wrap; gap: 8px; }
 .bar select, .bar button { font: inherit; font-size: 14px; color: var(--ink); background: var(--code); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
@@ -131,9 +148,34 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 20px;
 #problem { white-space: pre-wrap; overflow-wrap: anywhere; }
 #problem:empty { display: none; }
 @media (max-width: 760px) {
-  .panes { grid-template-columns: minmax(0, 1fr); }
-  .code { flex: none; height: 50vh; }
-  #picture { flex: none; min-height: 0; max-height: 70vh; }
+  /* One pane at a time, in the height the keyboard leaves, with the error over either. */
+  .editor { height: var(--view, 100dvh); min-height: 0; padding: 16px 16px 8px; }
+  .editor nav.top { margin-bottom: 8px; }
+  .editor h1 { position: absolute; clip-path: inset(50%); }
+  .editor .about, .editor footer span { display: none; }
+  .editor footer { margin-top: 8px; padding: 0; border: 0; font-size: 13px; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
+  .tabs button { font: inherit; font-weight: 600; color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px; cursor: pointer; }
+  .tabs button[aria-pressed="true"] { color: var(--ink); border-color: var(--accent); }
+  #full-size { display: block; }
+  #full-size[aria-pressed="true"] { border-color: var(--accent); }
+  .panes { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; }
+  .writing, .drawing { grid-area: 2 / 1; min-height: 0; }
+  .panes[data-show="picture"] .writing, .panes[data-show="source"] .drawing { display: none; }
+  #problem { grid-area: 1 / 1; margin: 0 0 10px; padding: 8px 12px; max-height: 30vh; overflow-y: auto; border-color: var(--bad); font: 14px/20px system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  #problem span { display: none; }
+  /* Over the source it always has the same height: half a line is often an error, and the text
+     may not jump while it is typed. */
+  .panes[data-show="source"] #problem { display: block; height: 78px; }
+  .panes[data-show="source"] #problem:empty { border-color: var(--line); color: var(--muted); }
+  .panes[data-show="source"] #problem:empty::before { content: "No errors"; }
+  .code, #picture { min-height: 0; }
+  /* One row, which scrolls: the keyboard leaves the source little enough. */
+  .writing .bar { flex-wrap: nowrap; overflow-x: auto; }
+  .writing .bar > * { flex: none; }
+  /* Narrow enough that the last button is seen to go on. */
+  .writing .bar select { width: 116px; }
+  #picture { padding: 16px; }
   /* A phone zooms in on a text field smaller than this. */
   .code pre, .code textarea { font-size: 16px; }
 }
