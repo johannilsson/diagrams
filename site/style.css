@@ -81,7 +81,13 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 20px;
 .arrow .head { fill: var(--ink); }
 .arrow .hollow { fill: var(--bg); stroke: var(--ink); stroke-width: 1.5; }
 @media (max-width: 760px) {
-  .arrow { display: block; width: 150px; height: auto; margin: 0 0 4px; }
+  /* What it draws goes under the arrow and its use, as wide as the page, so its ends are clear. */
+  .doc table:has(.arrow), .doc table:has(.arrow) tbody { display: block; }
+  .doc table:has(.arrow) tr { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); padding: 12px 0; }
+  .doc table:has(.arrow) :is(th, td) { border: 0; padding: 0; }
+  .doc table:has(.arrow) :is(th, td):nth-child(2) { grid-area: 2 / 1 / auto / -1; }
+  .doc table:has(.arrow) th:nth-child(2) { display: none; }
+  .arrow { display: block; width: 100%; max-width: 320px; height: auto; margin: 12px 0 8px; }
 }
 /* The editor page: two panes that fill the window, each scrolling in itself. */
 .editor { max-width: none; padding: 24px 24px 16px; min-height: 100vh; display: flex; flex-direction: column; }
