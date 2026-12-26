@@ -82,6 +82,29 @@ fn every_snippet_in_the_docs_renders() {
     }
 }
 
+/// Each picture of an arrow in the docs is what the edge written beside it draws. A marker
+/// two of them use is defined in the first alone, as an id is in a page once.
+#[test]
+fn every_arrow_in_the_docs_looks_as_it_is_drawn() {
+    let docs = read("site/docs.html");
+    let mut shown = vec![];
+    for (i, _) in docs.match_indices("<svg class=\"arrow\"") {
+        let edge = docs[..i].rsplit_once("<code>").and_then(|(_, code)| code.split_once("</code>")).expect("an edge before its picture").0;
+        let edge = unescape(edge);
+        let picture = docs[i..].split_once('\n').and_then(|(_, rest)| rest.split_once("</svg>")).expect("a closed picture").0;
+        let svg = diagrams::render(&format!("flow\ntitle: t\ntheme: inherit\na\nb\n{edge}\n")).unwrap();
+        let drawn = svg.split_once("</style>\n").and_then(|(_, rest)| rest.split_once("</svg>")).expect("what is drawn").0;
+        let shapes =
+            |s: &str| s.lines().filter(|l| !l.contains("defs>") && !l.starts_with("<marker")).map(str::to_string).collect::<Vec<_>>();
+        assert_eq!(shapes(picture), shapes(drawn), "`{edge}`");
+        for marker in drawn.lines().filter(|l| l.starts_with("<marker")) {
+            assert_eq!(docs.matches(marker).count(), 1, "`{edge}`: {marker}");
+        }
+        shown.push(edge);
+    }
+    assert_eq!(shown, ["a -> b", "a ..> b", "a <|-- b", "a ..|> b", "a *-- b", "a o-- b", "a -- b", "a .. b"]);
+}
+
 /// Every word an error lists as one the format takes is in the docs.
 #[test]
 fn the_docs_name_every_value() {
