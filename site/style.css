@@ -112,7 +112,7 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 20px;
 .writing { grid-area: 1 / 1 / 3 / 2; }
 .drawing { grid-area: 1 / 2; }
 #problem { grid-area: 2 / 2; margin-top: 10px; }
-.tabs, #full-size { display: none; }
+.tabs { display: none; }
 .panes section { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .bar { display: flex; flex-wrap: wrap; gap: 8px; }
 .bar select, .bar button { font: inherit; font-size: 14px; color: var(--ink); background: var(--code); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
@@ -157,8 +157,6 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 20px;
   .tabs { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
   .tabs button { font: inherit; font-weight: 600; color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px; cursor: pointer; }
   .tabs button[aria-pressed="true"] { color: var(--ink); border-color: var(--accent); }
-  #full-size { display: block; }
-  #full-size[aria-pressed="true"] { border-color: var(--accent); }
   .panes { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; }
   .writing, .drawing { grid-area: 2 / 1; min-height: 0; }
   .panes[data-show="picture"] .writing, .panes[data-show="source"] .drawing { display: none; }

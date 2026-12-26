@@ -76,13 +76,10 @@ function show(text) {
   $("copy-svg").disabled = $("save-svg").disabled = svg === null;
   if (svg === null) return;
   const drawing = document.importNode(new DOMParser().parseFromString(svg, "image/svg+xml").documentElement, true);
-  // It shrinks to fit, but never past legible: then the pane scrolls. A phone shows the whole
-  // picture first, however small, and its own size when asked.
+  // It shrinks to fit, but never past legible: then the pane scrolls.
   const style = document.createElement("style");
-  style.textContent = `svg { display: block; margin: 0 auto; height: auto; max-width: 100%; min-width: ${0.65 * drawing.width.baseVal.value}px }
-    @media (max-width: 760px) { svg { min-width: 0 } :host(.full) svg { max-width: none } }`;
+  style.textContent = `svg { display: block; margin: 0 auto; height: auto; max-width: 100%; min-width: ${0.65 * drawing.width.baseVal.value}px }`;
   picture.replaceChildren(style, drawing);
-  offerFullSize();
 }
 
 // ---- One pane at a time, on a phone. ----
@@ -95,29 +92,6 @@ function turnTo(pane) {
 
 $("show-source").addEventListener("click", () => turnTo("source"));
 $("show-picture").addEventListener("click", () => turnTo("picture"));
-
-// Its own size is offered where the picture was shrunk to fit.
-function offerFullSize() {
-  const drawing = picture.querySelector("svg");
-  const shrunk = drawing !== null && drawing.getBoundingClientRect().width < drawing.width.baseVal.value - 1;
-  $("full-size").disabled = !shrunk && !$("picture").classList.contains("full");
-}
-new ResizeObserver(offerFullSize).observe($("picture"));
-
-// Changes between the whole picture and its own size, which keeps the point `x` of the window in view.
-function resize(x) {
-  if (!phone.matches || $("full-size").disabled) return;
-  const pane = $("picture"), drawing = picture.querySelector("svg");
-  const before = drawing.getBoundingClientRect();
-  const across = (x - before.left) / before.width;
-  const full = pane.classList.toggle("full");
-  $("full-size").setAttribute("aria-pressed", full);
-  const after = drawing.getBoundingClientRect(), middle = pane.getBoundingClientRect().left + pane.clientWidth / 2;
-  pane.scrollLeft += after.left + across * after.width - middle;
-}
-
-$("full-size").addEventListener("click", () => resize(picture.querySelector("svg").getBoundingClientRect().left));
-$("picture").addEventListener("click", event => resize(event.clientX));
 
 // A phone's keyboard covers the page without making it smaller. The page takes the height that is
 // left, so the error stays in view above the source, and the line being written is scrolled to.
