@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>diagrams</title>
-<meta name="description" content="A small, fast diagramming tool written in Rust: a text file in, one self-contained SVG out.">
+<title>diagrams: beautiful diagrams from plain text</title>
+<meta name="description" content="Write a few lines of text and get one self-contained SVG, for a README, documentation or a proposal, in light and in dark.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -13,66 +13,42 @@
 <nav class="top"><a href="./" aria-current="page">diagrams</a><a href="editor.html">Editor</a><a href="docs.html">Docs</a><a href="https://crates.io/crates/diagrams">crates.io</a><a href="https://github.com/johannilsson/diagrams">GitHub</a></nav>
 
 <header>
-  <h1>diagrams</h1>
-  <p class="lede"><strong>A small, fast diagramming tool written in Rust.</strong> A text file describes the boxes, groups and labelled
-  arrows; <code>diagrams</code> lays them out and writes one self-contained SVG. Commit it next to its source,
-  and GitHub, a docs site or a page shows it as an image.</p>
-  <p><a href="editor.html">Try it in the editor</a>, which draws as you type: the same Rust, compiled to WebAssembly.</p>
-  <p><strong>This is an experiment.</strong> The format and the pictures can still change between versions.
-  <a href="#why">Why it exists</a> says what is being tried.</p>
+  <h1>Beautiful diagrams from plain text.</h1>
+  <p class="lede">Write a few lines of text. Get one self-contained SVG that looks right in a README, in documentation
+  and in a proposal, in light and in dark.</p>
+  <p class="start"><a href="editor.html" class="button">Try the editor</a><a href="docs.html">Read the docs</a><code>cargo install diagrams</code></p>
 </header>
 
-<div class="pair">
-  <pre data-source="examples/terminal.diagram"># The terminal is the decision, so a diamond.
-flow
-title: A renderer turns Markdown into terminal output, in the best image format the terminal supports.
-routing: orthogonal
+<div class="pair first">
+  <details class="source" open><summary>Source</summary>
+  <pre data-source="examples/web.diagram">flow
+title: A web request, through a cache.
 
-md [round]: Markdown
-renderer [accent]: Renderer
-term [diamond]: Terminal
-  tag: which one?
-kitty: Kitty graphics
-inline: Inline images
-blocks: Unicode blocks
+client [round]: Client
+api [accent]: API
+cache [good]: Cache
+  note: 30 s TTL
+db [cylinder]: Database
 
-md -&gt; renderer
-renderer -&gt; term
-term -&gt; kitty: Kitty / Ghostty
-term -&gt; inline: iTerm2 / WezTerm
-term -&gt; blocks: Anything else</pre>
+client -&gt; api
+api -&gt; cache [good]: hit
+api -&gt; db [warn]: miss</pre></details>
   <figure>
-    <img src="../examples/terminal.svg" width="793" height="159" alt="A renderer turns Markdown into terminal output, in the best image format the terminal supports.">
-    <figcaption><a href="editor.html#example=terminal" class="open">Open in the editor</a></figcaption>
+    <img src="../examples/web.svg" width="422" height="152" alt="A web request, through a cache.">
+    <figcaption><a href="editor.html#example=web" class="open">Open in the editor</a></figcaption>
   </figure>
 </div>
+<p class="status"><strong>Experimental.</strong> The format and the pictures can still change between versions, so pin the
+version you install. <a href="#why">Why it exists</a> says what is being tried.</p>
 
 <div class="points">
-  <div><h3>Nothing to load</h3><p>No browser, no JavaScript, no fonts. The SVG is the whole picture, and it renders in milliseconds.</p></div>
   <div><h3>Laid out the way you'd draw it</h3><p>Nodes in line, straight runs, no needless bends. Labels never sit on a box or on each other.</p></div>
+  <div><h3>Light and dark</h3><p>One SVG follows its reader's setting, also as an image on GitHub.</p></div>
+  <div><h3>Nothing to load</h3><p>No browser, no JavaScript, no fonts. The SVG is the whole picture, drawn on your own machine in milliseconds.</p></div>
+  <div><h3>Reviewed like code</h3><p>The source is short plain text, so a change to a diagram can be read in a diff.</p></div>
+  <div><h3>Mistakes that show</h3><p>A misspelt name is an error with its line and column, not an extra box in the picture. That helps a person, and an AI that writes the source.</p></div>
   <div><h3>Checked in CI</h3><p>The same source always gives the same bytes, so <code>diagrams check</code> fails when a committed SVG is out of date.</p></div>
 </div>
-
-<h2 id="why">Why it exists</h2>
-<p>I used to draw my diagrams by hand. Then I moved to Mermaid, and later to PlantUML, because I liked how it
-spreads things out and its more compact style. Today I use both, and sometimes have an agent write the SVG
-directly. This explores what could come next: pictures that follow the reader's light or dark theme, and many
-other small things that make drawing a diagram easy, fast and fun.</p>
-<p>Mermaid, PlantUML and Graphviz still do far more than this does. The experiment asks a narrower question: how good can the picture and its source be, if the tool draws only a few
-kinds of diagram and takes almost no styling?</p>
-<ul>
-  <li><strong>A layout per kind.</strong> A comparison, a timeline and a sequence are different pictures, so
-  each is laid out for what it shows.</li>
-  <li><strong>Meaning instead of styling.</strong> You write that something is <code>good</code>,
-  <code>bad</code> or <code>muted</code>, not which colour it has. What <code>good</code> looks like can be
-  <a href="#colours">set once for the picture</a>, never for one box.</li>
-  <li><strong>A source worth reading.</strong> It is short plain text, so a change to a diagram can be reviewed
-  like a change to code.</li>
-  <li><strong>Mistakes that show.</strong> A misspelt name is an error with its line and column, not an extra
-  box in the picture. That helps a person, and an AI that writes the source.</li>
-  <li><strong>A file that lasts.</strong> One SVG that needs no script, font or service to be shown.</li>
-</ul>
-<p>For something settled, or a kind of diagram that is not here, use one of the others.</p>
 
 <h2>Five kinds</h2>
 <p>Each kind has a layout of its own, rather than one general engine. Open any of them in the editor to read its
@@ -87,13 +63,13 @@ source and change it.</p>
   <section class="kind wide">
     <h3><code>compare</code></h3>
     <p>Two or more flows side by side, at one scale, each under a title with a line under it.</p>
-    <figure><img src="../examples/before-after.svg" width="1002" height="499" alt="Before: five modules call the payment provider&#x27;s SDK. After: only the payments module does, and amounts come from a shared money module."></figure>
+    <figure><img src="../examples/before-after.svg" class="own" width="1002" height="499" alt="Before: five modules call the payment provider&#x27;s SDK. After: only the payments module does, and amounts come from a shared money module."></figure>
     <a href="editor.html#example=before-after" class="open">Open in the editor</a>
   </section>
   <section class="kind">
     <h3><code>line</code></h3>
     <p>Stops on one track in order, notes under them, arcs between them.</p>
-    <figure><img src="../examples/deploy.svg" width="568" height="185" alt="A deploy runs in order: build, migrate, switch traffic. A failed step undoes the ones already done."></figure>
+    <figure><img src="../examples/deploy.svg" class="own" width="568" height="185" alt="A deploy runs in order: build, migrate, switch traffic. A failed step undoes the ones already done."></figure>
     <a href="editor.html#example=deploy" class="open">Open in the editor</a>
   </section>
   <section class="kind">
@@ -121,6 +97,7 @@ source and change it.</p>
 for a store. A <code>tone</code> says what a mark means (accent, good, bad, warn, muted) and keeps one hue in
 light and dark.</p>
 <div class="side">
+  <details class="source" open><summary>Source</summary>
   <pre data-source="examples/decision.diagram"># A flowchart: a pill for the start and the end, a diamond for the decision,
 # a cylinder for the store.
 flow
@@ -141,7 +118,7 @@ cached -&gt; hit [good]: yes
 cached -&gt; db [accent]: no
 db -&gt; fill
 fill -&gt; hit
-hit -&gt; done</pre>
+hit -&gt; done</pre></details>
   <figure>
     <img src="../examples/decision.svg" width="212" height="641" alt="A request is checked against the cache; a miss reads the database and fills the cache.">
     <figcaption><a href="editor.html#example=decision" class="open">Open in the editor</a></figcaption>
@@ -152,6 +129,7 @@ hit -&gt; done</pre>
 <p>A picture has light and dark colours and follows its reader's setting, also as an image on GitHub. It can have
 colours of its own, each with another for dark mode after <code>dark</code>. They are set once, at the top.</p>
 <div class="pair">
+  <details class="source" open><summary>Source</summary>
   <pre data-source="examples/colors.diagram"># A picture in its own colours: each one, then what it is in dark mode.
 flow
 title: A photo is uploaded, queued, resized and published; one that fails goes back in the queue.
@@ -172,9 +150,9 @@ site [good]: Published
 upload -&gt; queue: photo
 queue -&gt; resize
 resize -&gt; site [good]: done
-resize -&gt; queue [warn]: failed</pre>
+resize -&gt; queue [warn]: failed</pre></details>
   <figure>
-    <img src="../examples/colors.svg" width="670" height="84" alt="A photo is uploaded, queued, resized and published; one that fails goes back in the queue.">
+    <img src="../examples/colors.svg" class="own" width="670" height="84" alt="A photo is uploaded, queued, resized and published; one that fails goes back in the queue.">
     <figcaption><a href="editor.html#example=colors" class="open">Open in the editor</a></figcaption>
   </figure>
 </div>
@@ -183,6 +161,22 @@ resize -&gt; queue [warn]: failed</pre>
   <div><h3>In a terminal</h3><p>What shows images there often knows no dark mode. <code>diagrams render --scheme dark</code> gives it the dark colours alone.</p></div>
   <div><h3>Never unreadable by mistake</h3><p>Text and background need a colour for both modes. Leaving one out is an error, not a picture nobody can read at night.</p></div>
 </div>
+
+<h2 id="why">Why it exists</h2>
+<p>I used to draw my diagrams by hand. Then I moved to Mermaid, and later to PlantUML, because I liked how it
+spreads things out and its more compact style. Today I use both, and sometimes have an agent write the SVG
+directly. This explores what could come next: pictures that follow the reader's light or dark theme, and many
+other small things that make drawing a diagram easy, fast and fun.</p>
+<p>Mermaid, PlantUML and Graphviz still do far more than this does. The experiment asks a narrower question: how good can the picture and its source be, if the tool draws only a few
+kinds of diagram and takes almost no styling?</p>
+<ul>
+  <li><strong>A layout per kind.</strong> A comparison, a timeline and a sequence are different pictures, so
+  each is laid out for what it shows.</li>
+  <li><strong>Meaning instead of styling.</strong> You write that something is <code>good</code>,
+  <code>bad</code> or <code>muted</code>, not which colour it has. What <code>good</code> looks like can be
+  <a href="#colours">set once for the picture</a>, never for one box.</li>
+</ul>
+<p>For something settled, or a kind of diagram that is not here, use one of the others.</p>
 
 <h2>What the layout promises</h2>
 <p>These hold for every graph, not only the examples: a test lays out hundreds of random graphs, with both
@@ -202,10 +196,17 @@ diagrams render flow.diagram -o flow.svg   # one diagram
 diagrams render flow.diagram --scheme dark # its dark colours alone, for a dark terminal
 diagrams build docs/*.diagram              # each as an SVG beside its source
 diagrams check docs/*.diagram              # exit 1 if an SVG is missing or out of date</pre>
-<p style="margin-top:16px">Every key, briefly, is in the <a href="docs.html">docs</a>; every detail of the layout in the <a href="https://github.com/johannilsson/diagrams#readme">README</a>.</p>
+<p style="margin-top:16px">It is one small program, written in Rust. Every key, briefly, is in the <a href="docs.html">docs</a>; every detail of the layout in the <a href="https://github.com/johannilsson/diagrams#readme">README</a>.</p>
 
 <footer>diagrams · text in, one SVG out.</footer>
 </main>
+<script>
+  // On a phone a picture comes before its source, which opens under it.
+  const phone = matchMedia("(max-width: 760px)");
+  const fold = () => { for (const source of document.querySelectorAll("details.source")) source.open = !phone.matches; };
+  phone.addEventListener("change", fold);
+  fold();
+</script>
 <script src="highlight.js"></script>
 </body>
 </html>

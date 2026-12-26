@@ -244,6 +244,14 @@ fn the_editor_script_finds_every_element_it_asks_for() {
     assert!(seen >= 9, "only {seen} elements found in the script");
 }
 
+#[test]
+fn the_readme_opens_with_a_picture_and_its_source() {
+    let readme = read("README.md");
+    let (picture, rest) = readme.split_once("](").and_then(|(_, r)| r.split_once(".svg)")).expect("a picture");
+    let source = rest.split("```\n").nth(1).expect("a source after the picture");
+    assert_eq!(source, read(&format!("{picture}.diagram")), "the README's first source is not that of its first picture");
+}
+
 /// Each block in the README that is a whole source.
 #[test]
 fn every_source_in_the_readme_renders() {

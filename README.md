@@ -1,26 +1,45 @@
 # diagrams
 
-A small, fast diagramming tool written in Rust. A text file describes the boxes, groups and
-labelled arrows, and `diagrams` lays them out and writes one self-contained SVG. No browser,
-no JavaScript, and nothing to load where the picture is shown: commit the SVG next to its
-source, and GitHub, a docs site or a page shows it as an image.
+**Beautiful diagrams from plain text.** Write a few lines of text, and get one self-contained
+SVG that looks right in a README, in documentation and in a proposal, in light and in dark.
 
-> **This is an experiment.** It explores what a small diagram tool could be, and the format
-> and the pictures can still change between versions. For something settled, use
-> [Mermaid](https://mermaid.js.org) or [PlantUML](https://plantuml.com). [Why it exists](#why-it-exists)
-> says what is being tried.
+![A web request, through a cache](examples/web.svg)
 
-![Before and after: who calls the payment SDK](examples/before-after.svg)
+```
+flow
+title: A web request, through a cache.
+
+client [round]: Client
+api [accent]: API
+cache [good]: Cache
+  note: 30 s TTL
+db [cylinder]: Database
+
+client -> api
+api -> cache [good]: hit
+api -> db [warn]: miss
+```
+
+[Try it in the editor](https://markupartist.com/diagrams/editor.html), or `cargo install diagrams`.
+
+It is one small, fast program written in Rust. No browser, no JavaScript, and nothing to load
+where the picture is shown: commit the SVG next to its source, and GitHub, a docs site or a page
+shows it as an image.
+
+> **Experimental.** The format and the pictures can still change between versions, so pin the
+> version you install. [Why it exists](#why-it-exists) says what is being tried.
 
 Five kinds of diagram, each with a layout of its own rather than one general engine:
 
 | Kind | Draws | Example |
 |---|---|---|
-| `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [request](examples/request.diagram), [components](examples/components.diagram), [orthogonal](examples/components-orthogonal.diagram), [decision](examples/decision.diagram), [states](examples/states.diagram), [terminal](examples/terminal.diagram), [notes](examples/notes.diagram), [classes](examples/classes.diagram), [colours](examples/colors.diagram) |
+| `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [web](examples/web.diagram), [request](examples/request.diagram), [components](examples/components.diagram), [orthogonal](examples/components-orthogonal.diagram), [decision](examples/decision.diagram), [states](examples/states.diagram), [terminal](examples/terminal.diagram), [notes](examples/notes.diagram), [classes](examples/classes.diagram), [colours](examples/colors.diagram) |
 | `compare` | two or more flows side by side, each under a title, a line under each | [before-after](examples/before-after.diagram) |
 | `line` | stops on one track in order, notes under them, arcs between them | [deploy](examples/deploy.diagram), [progress](examples/progress.diagram) |
 | `stack` | layers from top to bottom | [layers](examples/layers.diagram) |
 | `sequence` | participants side by side, and the messages between them in order, with loops and alternatives | [order](examples/order.diagram), [payment](examples/payment.diagram) |
+
+![Before and after: who calls the payment SDK](examples/before-after.svg)
 
 `flow` with groups and tags makes a component diagram in the spirit of C4: boundaries,
 what each part is, what it does, and what the parts say to each other, without C4's
@@ -86,7 +105,8 @@ What it tries out:
   and the same source gives the same bytes, so CI can tell when a picture is out of date.
 
 What it gives up: the other tools' many diagram types, their fine control, and GitHub drawing
-the source for you, as it does with Mermaid.
+the source for you, as it does with Mermaid. For something settled, or a kind of diagram that
+is not here, use [Mermaid](https://mermaid.js.org) or [PlantUML](https://plantuml.com).
 
 ## Use
 

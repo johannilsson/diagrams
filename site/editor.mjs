@@ -34,6 +34,8 @@ const wasm = await fetch("diagrams.wasm").then(answer => {
   throw e;
 });
 let render = await load(wasm);
+// Where the page shows one pane at a time, as style.css has it.
+const phone = matchMedia("(max-width: 760px)");
 // The SVG of the source as it is now, or null while the source is wrong.
 let svg = null;
 
@@ -44,6 +46,15 @@ function colour(text, wrong) {
   // The newline gives an empty line its height.
   paint.innerHTML = lines.map((line, i) => `<span class="line${i + 1 === wrong ? " wrong" : ""}">${line}\n</span>`).join("");
   paint.parentElement.style.setProperty("--digits", Math.max(2, String(lines.length).length));
+}
+
+// An error is its message, then the line it is on with the wrong part marked, which a phone
+// leaves out: there the source marks the line too, and has little room.
+function complain(error) {
+  const [message, ...excerpt] = error.split("\n");
+  const rest = document.createElement("span");
+  rest.textContent = excerpt.map(line => `\n${line}`).join("");
+  problem.replaceChildren(message, ...(excerpt.length > 0 ? [rest] : []));
 }
 
 function show(text) {
@@ -57,7 +68,7 @@ function show(text) {
   }
   colour(text, answer.line);
   svg = answer.svg ?? null;
-  problem.textContent = answer.error ?? "";
+  complain(answer.error ?? "");
   // One scheme's colours need its ground, whatever the page's own is.
   $("picture").dataset.scheme = scheme.value;
   // While the source is wrong the last picture stays, faded.
@@ -70,6 +81,28 @@ function show(text) {
   style.textContent = `svg { display: block; margin: 0 auto; height: auto; max-width: 100%; min-width: ${0.65 * drawing.width.baseVal.value}px }`;
   picture.replaceChildren(style, drawing);
 }
+
+// ---- One pane at a time, on a phone. ----
+
+function turnTo(pane) {
+  $("panes").dataset.show = pane;
+  $("show-source").setAttribute("aria-pressed", pane === "source");
+  $("show-picture").setAttribute("aria-pressed", pane === "picture");
+}
+
+$("show-source").addEventListener("click", () => turnTo("source"));
+$("show-picture").addEventListener("click", () => turnTo("picture"));
+
+// A phone's keyboard covers the page without making it smaller. The page takes the height that is
+// left, so the error stays in view above the source, and the line being written is scrolled to.
+visualViewport.addEventListener("resize", () => {
+  if (!phone.matches || visualViewport.scale > 1.01) return;
+  document.documentElement.style.setProperty("--view", `${visualViewport.height}px`);
+  scrollTo(0, 0);
+  if (document.activeElement !== source) return;
+  const line = source.value.slice(0, source.selectionStart).split("\n").length - 1;
+  paint.children[line].scrollIntoView({ block: "nearest" });
+});
 
 // ---- The source, and keeping the address in step with it. ----
 
