@@ -213,6 +213,31 @@ fn every_link_within_the_site_goes_somewhere() {
     }
 }
 
+/// What a shared link shows: the page's own title and description, and a picture of the size it says.
+#[test]
+fn every_page_can_be_shared() {
+    const SITE: &str = "https://markupartist.com/diagrams/";
+    let between = |html: &str, start: &str, end: &str| {
+        html.split_once(start).and_then(|(_, rest)| rest.split_once(end)).unwrap_or_else(|| panic!("no {start}")).0.to_string()
+    };
+    for page in PAGES {
+        let html = read(page);
+        let property = |name: &str| between(&html, &format!("<meta property=\"og:{name}\" content=\""), "\"");
+        assert_eq!(property("title"), between(&html, "<title>", "</title>"), "{page}");
+        assert_eq!(property("description"), between(&html, "<meta name=\"description\" content=\"", "\""), "{page}");
+        let own = page.strip_prefix("site/").expect("a page of the site");
+        assert_eq!(property("url"), format!("{SITE}{}", if own == "index.html" { "" } else { own }), "{page}");
+        let image = property("image");
+        let png = std::fs::read(Path::new("site").join(image.strip_prefix(SITE).expect("a picture of the site"))).unwrap();
+        // A PNG's width and height are the two numbers after its signature and its first chunk's head.
+        let number = |at: usize| u32::from_be_bytes(png[at..at + 4].try_into().expect("four bytes")).to_string();
+        assert_eq!((number(16), number(20)), (property("image:width"), property("image:height")), "{page}");
+        for (href, _) in tagged(&html, "link rel=\"icon\"", "href") {
+            assert!(Path::new("site").join(&href).exists(), "{page}: no {href}");
+        }
+    }
+}
+
 #[test]
 fn the_editor_offers_every_example() {
     let html = read("site/editor.html");
