@@ -143,6 +143,9 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 20px;
   .code textarea { padding-left: calc(var(--gutter) - 3px); padding-right: 15px; }
 }
 #picture { padding: 24px; }
+/* Most often there is a picture before this is needed, and it never shows. */
+.loading { color: var(--muted); animation: 1s 1s backwards appear; }
+@keyframes appear { from { opacity: 0; } }
 /* The grounds of src/svg.rs: what `light` and `dark` alone are drawn for. */
 #picture[data-scheme="light"] { background: #ffffff; color-scheme: light; }
 #picture[data-scheme="dark"] { background: #0d1117; color-scheme: dark; }
