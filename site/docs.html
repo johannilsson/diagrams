@@ -120,11 +120,93 @@ order ..|&gt; printable
 line -- product</pre>
 <table>
   <tr><th>Arrow</th><th>Draws</th><th>In a class diagram</th></tr>
-  <tr><td><code>a &lt;|-- b</code></td><td>a hollow triangle at <code>a</code></td><td>b extends a</td></tr>
-  <tr><td><code>a ..|&gt; b</code></td><td>dashed, a hollow triangle at <code>b</code></td><td>a implements b</td></tr>
-  <tr><td><code>a *-- b</code></td><td>a filled diamond at <code>a</code></td><td>a owns b</td></tr>
-  <tr><td><code>a o-- b</code></td><td>a hollow diamond at <code>a</code></td><td>a holds b</td></tr>
-  <tr><td><code>a -- b</code>, <code>a .. b</code></td><td>only the line, solid or dashed</td><td>a goes with b</td></tr>
+  <tr><td><code>a -&gt; b</code></td><td><svg class="arrow" viewBox="14 14 196 37" width="196" height="37" aria-hidden="true">
+<defs>
+<marker id="diagrams-inherit-plain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-plain" d="M0 0L10 5L0 10z"/></marker>
+</defs>
+<path class="edge t-plain" d="M80 32.5 C83.3 32.5 86.7 32.5 90 32.5 C104 32.5 118 32.5 132 32.5 C135.3 32.5 138.7 32.5 142 32.5" marker-end="url(#diagrams-inherit-plain)"/>
+<rect class="ko ground" x="16" y="16" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="16" y="16" width="64" height="33" rx="6"/>
+<text class="label" x="48" y="36.4" font-size="13" text-anchor="middle">a</text>
+<rect class="ko ground" x="144" y="16" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="144" y="16" width="64" height="33" rx="6"/>
+<text class="label" x="176" y="36.4" font-size="13" text-anchor="middle">b</text>
+</svg> an arrowhead at <code>b</code></td><td>a uses b</td></tr>
+  <tr><td><code>a ..&gt; b</code></td><td><svg class="arrow" viewBox="14 14 196 37" width="196" height="37" aria-hidden="true">
+<path class="edge t-plain" d="M80 32.5 C83.3 32.5 86.7 32.5 90 32.5 C104 32.5 118 32.5 132 32.5 C135.3 32.5 138.7 32.5 142 32.5" stroke-dasharray="6 5" marker-end="url(#diagrams-inherit-plain)"/>
+<rect class="ko ground" x="16" y="16" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="16" y="16" width="64" height="33" rx="6"/>
+<text class="label" x="48" y="36.4" font-size="13" text-anchor="middle">a</text>
+<rect class="ko ground" x="144" y="16" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="144" y="16" width="64" height="33" rx="6"/>
+<text class="label" x="176" y="36.4" font-size="13" text-anchor="middle">b</text>
+</svg> dashed, an arrowhead at <code>b</code></td><td>a depends on b</td></tr>
+  <tr><td><code>a &lt;|-- b</code></td><td><svg class="arrow" viewBox="14 14 196 37" width="196" height="37" aria-hidden="true">
+<defs>
+<marker id="diagrams-inherit-tri-s-plain" viewBox="-1 -1 15 15" refX="0.8" refY="6.5" markerWidth="15" markerHeight="15" markerUnits="userSpaceOnUse" orient="auto"><path class="hollow t-plain" d="M0 0L13 6.5L0 13z" transform="rotate(180 6.5 6.5)"/></marker>
+</defs>
+<path class="edge t-plain" d="M80 32.5 C84.3 32.5 88.7 32.5 93 32.5 C106 32.5 119 32.5 132 32.5 C135.3 32.5 138.7 32.5 142 32.5 C142 32.5 144 32.5 144 32.5" marker-start="url(#diagrams-inherit-tri-s-plain)"/>
+<rect class="ko ground" x="16" y="16" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="16" y="16" width="64" height="33" rx="6"/>
+<text class="label" x="48" y="36.4" font-size="13" text-anchor="middle">a</text>
+<rect class="ko ground" x="144" y="16" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="144" y="16" width="64" height="33" rx="6"/>
+<text class="label" x="176" y="36.4" font-size="13" text-anchor="middle">b</text>
+</svg> a hollow triangle at <code>a</code></td><td>b extends a</td></tr>
+  <tr><td><code>a ..|&gt; b</code></td><td><svg class="arrow" viewBox="14 14 196 37" width="196" height="37" aria-hidden="true">
+<defs>
+<marker id="diagrams-inherit-tri-plain" viewBox="-1 -1 15 15" refX="10.3" refY="6.5" markerWidth="15" markerHeight="15" markerUnits="userSpaceOnUse" orient="auto"><path class="hollow t-plain" d="M0 0L13 6.5L0 13z"/></marker>
+</defs>
+<path class="edge t-plain" d="M80 32.5 C83.3 32.5 86.7 32.5 90 32.5 C103 32.5 116 32.5 129 32.5 C133.3 32.5 137.7 32.5 142 32.5" stroke-dasharray="6 5" marker-end="url(#diagrams-inherit-tri-plain)"/>
+<rect class="ko ground" x="16" y="16" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="16" y="16" width="64" height="33" rx="6"/>
+<text class="label" x="48" y="36.4" font-size="13" text-anchor="middle">a</text>
+<rect class="ko ground" x="144" y="16" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="144" y="16" width="64" height="33" rx="6"/>
+<text class="label" x="176" y="36.4" font-size="13" text-anchor="middle">b</text>
+</svg> dashed, a hollow triangle at <code>b</code></td><td>a implements b</td></tr>
+  <tr><td><code>a *-- b</code></td><td><svg class="arrow" viewBox="14 14 196 37" width="196" height="37" aria-hidden="true">
+<defs>
+<marker id="diagrams-inherit-fdia-s-plain" viewBox="-1 -1 17 11" refX="0" refY="4.5" markerWidth="17" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path class="head t-plain" d="M0 4.5L7.5 0L15 4.5L7.5 9z" transform="rotate(180 7.5 4.5)"/></marker>
+</defs>
+<path class="edge t-plain" d="M80 32.5 C85 32.5 90 32.5 95 32.5 C107.3 32.5 119.7 32.5 132 32.5 C135.3 32.5 138.7 32.5 142 32.5 C142 32.5 144 32.5 144 32.5" marker-start="url(#diagrams-inherit-fdia-s-plain)"/>
+<rect class="ko ground" x="16" y="16" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="16" y="16" width="64" height="33" rx="6"/>
+<text class="label" x="48" y="36.4" font-size="13" text-anchor="middle">a</text>
+<rect class="ko ground" x="144" y="16" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="144" y="16" width="64" height="33" rx="6"/>
+<text class="label" x="176" y="36.4" font-size="13" text-anchor="middle">b</text>
+</svg> a filled diamond at <code>a</code></td><td>a owns b</td></tr>
+  <tr><td><code>a o-- b</code></td><td><svg class="arrow" viewBox="14 14 196 37" width="196" height="37" aria-hidden="true">
+<defs>
+<marker id="diagrams-inherit-dia-s-plain" viewBox="-1 -1 17 11" refX="0.8" refY="4.5" markerWidth="17" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path class="hollow t-plain" d="M0 4.5L7.5 0L15 4.5L7.5 9z" transform="rotate(180 7.5 4.5)"/></marker>
+</defs>
+<path class="edge t-plain" d="M80 32.5 C85 32.5 90 32.5 95 32.5 C107.3 32.5 119.7 32.5 132 32.5 C135.3 32.5 138.7 32.5 142 32.5 C142 32.5 144 32.5 144 32.5" marker-start="url(#diagrams-inherit-dia-s-plain)"/>
+<rect class="ko ground" x="16" y="16" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="16" y="16" width="64" height="33" rx="6"/>
+<text class="label" x="48" y="36.4" font-size="13" text-anchor="middle">a</text>
+<rect class="ko ground" x="144" y="16" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="144" y="16" width="64" height="33" rx="6"/>
+<text class="label" x="176" y="36.4" font-size="13" text-anchor="middle">b</text>
+</svg> a hollow diamond at <code>a</code></td><td>a holds b</td></tr>
+  <tr><td><code>a -- b</code></td><td><svg class="arrow" viewBox="14 14 196 37" width="196" height="37" aria-hidden="true">
+<path class="edge t-plain" d="M80 32.5 C83.3 32.5 86.7 32.5 90 32.5 C104 32.5 118 32.5 132 32.5 C135.3 32.5 138.7 32.5 142 32.5 C142 32.5 144 32.5 144 32.5"/>
+<rect class="ko ground" x="16" y="16" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="16" y="16" width="64" height="33" rx="6"/>
+<text class="label" x="48" y="36.4" font-size="13" text-anchor="middle">a</text>
+<rect class="ko ground" x="144" y="16" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="144" y="16" width="64" height="33" rx="6"/>
+<text class="label" x="176" y="36.4" font-size="13" text-anchor="middle">b</text>
+</svg> only the line</td><td>a goes with b</td></tr>
+  <tr><td><code>a .. b</code></td><td><svg class="arrow" viewBox="14 14 196 37" width="196" height="37" aria-hidden="true">
+<path class="edge t-plain" d="M80 32.5 C83.3 32.5 86.7 32.5 90 32.5 C104 32.5 118 32.5 132 32.5 C135.3 32.5 138.7 32.5 142 32.5 C142 32.5 144 32.5 144 32.5" stroke-dasharray="6 5"/>
+<rect class="ko ground" x="16" y="16" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="16" y="16" width="64" height="33" rx="6"/>
+<text class="label" x="48" y="36.4" font-size="13" text-anchor="middle">a</text>
+<rect class="ko ground" x="144" y="16" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="144" y="16" width="64" height="33" rx="6"/>
+<text class="label" x="176" y="36.4" font-size="13" text-anchor="middle">b</text>
+</svg> only the line, dashed</td><td>a goes with b</td></tr>
 </table>
 <p>Edges out of one node share a triangle or a diamond, as edges into one share an arrowhead, unless there
 is text at that end.</p>
