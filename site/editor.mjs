@@ -6,6 +6,9 @@ const $ = id => document.getElementById(id);
 const source = $("source"), paint = $("paint"), problem = $("problem"), examples = $("examples"), scheme = $("scheme");
 // The SVG's own <style> would reach the whole page; in a shadow root it styles only itself.
 const picture = $("picture").attachShadow({ mode: "open" });
+// The page's own text shows through until there is something to say or draw.
+const loading = document.createElement("slot");
+picture.append(loading);
 
 // ---- The address: the source, deflated, in base64url. ----
 
@@ -30,6 +33,7 @@ const wasm = await fetch("diagrams.wasm").then(answer => {
   if (!answer.ok) throw new Error(`diagrams.wasm: ${answer.status}`);
   return answer.arrayBuffer();
 }).catch(e => {
+  loading.remove();
   problem.textContent = `The renderer did not load. ${e.message}`;
   throw e;
 });
@@ -66,6 +70,7 @@ function show(text) {
     answer = { error: `The renderer crashed on this source, which is a bug: ${e.message}` };
     load(wasm).then(fresh => { render = fresh; });
   }
+  loading.remove();
   colour(text, answer.line);
   svg = answer.svg ?? null;
   complain(answer.error ?? "");

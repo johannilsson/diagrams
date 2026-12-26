@@ -23,9 +23,7 @@
   <button type="button" id="show-picture" aria-pressed="true">Picture</button>
 </div>
 <div class="panes" id="panes" data-show="picture">
-  <!-- Until the script runs, this says what is missing if it never does. -->
-  <pre id="problem" role="status">Loading the renderer. If this stays, the page needs JavaScript, and to be served
-over HTTP: see Development in the README.</pre>
+  <pre id="problem" role="status"></pre>
   <section class="writing" aria-label="Source">
     <div class="bar">
       <select id="examples" aria-label="Load an example">
@@ -66,7 +64,10 @@ over HTTP: see Development in the README.</pre>
       <button type="button" id="copy-svg" disabled>Copy SVG</button>
       <button type="button" id="save-svg" disabled>Download SVG</button>
     </div>
-    <div id="picture" tabindex="0" role="group" aria-label="The diagram"></div>
+    <div id="picture" tabindex="0" role="group" aria-label="The diagram">
+      <!-- Until the first picture this is in its place, and says what is missing if none ever comes. -->
+      <p class="loading">Loading the renderer. If this stays, the page needs JavaScript, and to be served over HTTP: see Development in the README.</p>
+    </div>
   </section>
 </div>
 
