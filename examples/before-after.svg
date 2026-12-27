@@ -53,9 +53,9 @@
 }
 </style>
 <defs>
-<marker id="diagrams-auto-accent" viewBox="0 0 11 8" refX="7" refY="4" markerWidth="5.5" markerHeight="4" orient="auto"><path class="head t-accent" d="M0 0L11 4L0 8L2 4z"/></marker>
-<marker id="diagrams-auto-good" viewBox="0 0 11 8" refX="7" refY="4" markerWidth="5.5" markerHeight="4" orient="auto"><path class="head t-good" d="M0 0L11 4L0 8L2 4z"/></marker>
-<marker id="diagrams-auto-bad" viewBox="0 0 11 8" refX="7" refY="4" markerWidth="5.5" markerHeight="4" orient="auto"><path class="head t-bad" d="M0 0L11 4L0 8L2 4z"/></marker>
+<marker id="diagrams-auto-accent" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-accent" d="M0 0L13 5L0 10L2 5z"/></marker>
+<marker id="diagrams-auto-good" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-good" d="M0 0L13 5L0 10L2 5z"/></marker>
+<marker id="diagrams-auto-bad" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-bad" d="M0 0L13 5L0 10L2 5z"/></marker>
 </defs>
 <text class="title" x="16" y="28" font-size="15" text-anchor="start">Before</text>
 <rect class="grp t-plain" x="16" y="47" width="206.4" height="406" rx="10"/>

@@ -53,9 +53,9 @@
 }
 </style>
 <defs>
-<marker id="diagrams-auto-plain" viewBox="0 0 11 8" refX="7" refY="4" markerWidth="5.5" markerHeight="4" orient="auto"><path class="head t-plain" d="M0 0L11 4L0 8L2 4z"/></marker>
-<marker id="diagrams-auto-good" viewBox="0 0 11 8" refX="7" refY="4" markerWidth="5.5" markerHeight="4" orient="auto"><path class="head t-good" d="M0 0L11 4L0 8L2 4z"/></marker>
-<marker id="diagrams-auto-warn" viewBox="0 0 11 8" refX="7" refY="4" markerWidth="5.5" markerHeight="4" orient="auto"><path class="head t-warn" d="M0 0L11 4L0 8L2 4z"/></marker>
+<marker id="diagrams-auto-plain" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-plain" d="M0 0L13 5L0 10L2 5z"/></marker>
+<marker id="diagrams-auto-good" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-good" d="M0 0L13 5L0 10L2 5z"/></marker>
+<marker id="diagrams-auto-warn" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-warn" d="M0 0L13 5L0 10L2 5z"/></marker>
 </defs>
 <path class="edge t-plain" d="M87.9 74.9 C91.3 74.9 94.6 74.9 97.9 74.9 C111.9 74.9 125.9 74.9 139.9 74.9 C141.9 74.9 143.9 74.9 145.9 74.9" marker-end="url(#diagrams-auto-plain)"/>
 <path class="edge t-good" d="M215.9 64.4 C219.3 64.4 222.6 64.4 225.9 64.4 C239.3 64.4 252.6 61.2 265.9 58.2 C278.5 55.3 291.1 41.5 303.8 41.5 C305.8 41.5 307.8 41.5 309.8 41.5" marker-end="url(#diagrams-auto-good)"/>

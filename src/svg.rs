@@ -17,8 +17,8 @@ pub const LINE_GAP: f64 = 4.0;
 /// How wide an edge's line is: the `.edge` style's stroke. The arrowhead is measured in it.
 const EDGE: f64 = 2.0;
 /// The arrowhead: how long it is, notch and all, and how wide.
-const HEAD_LONG: f64 = 5.5 * EDGE;
-const HEAD_WIDE: f64 = 4.0 * EDGE;
+const HEAD_LONG: f64 = 6.5 * EDGE;
+const HEAD_WIDE: f64 = 5.0 * EDGE;
 /// How deep its back is notched, where the line enters it.
 const HEAD_NOTCH: f64 = EDGE;
 /// How far its tip is past the end of its line, which would blunt a tip nearer.
@@ -602,14 +602,14 @@ mod tests {
         let def = |at| MarkerUse { marker: Marker::Arrow, at, tone: Tone::Plain }.def("s");
         assert_eq!(
             def(PathEnd::End),
-            r#"<marker id="s-plain" viewBox="0 0 11 8" refX="7" refY="4" markerWidth="5.5" markerHeight="4" orient="auto"><path class="head t-plain" d="M0 0L11 4L0 8L2 4z"/></marker>"#
+            r#"<marker id="s-plain" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-plain" d="M0 0L13 5L0 10L2 5z"/></marker>"#
         );
         // The same, turned round about its middle.
         assert_eq!(
             def(PathEnd::Start),
-            r#"<marker id="s-s-plain" viewBox="0 0 11 8" refX="4" refY="4" markerWidth="5.5" markerHeight="4" orient="auto"><path class="head t-plain" d="M0 0L11 4L0 8L2 4z" transform="rotate(180 5.5 4)"/></marker>"#
+            r#"<marker id="s-s-plain" viewBox="0 0 13 10" refX="4" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-plain" d="M0 0L13 5L0 10L2 5z" transform="rotate(180 6.5 5)"/></marker>"#
         );
-        assert_eq!(HEAD_UNDER, 5.0, "from the notch to the end of the line");
+        assert_eq!(HEAD_UNDER, 7.0, "from the notch to the end of the line");
         // A marker's size is in widths of its line, and so is what the layouts take it to be.
         assert!(
             STYLES.iter().any(|s| s.starts_with(".edge{") && s.contains(&format!("stroke-width:{EDGE}}}"))),

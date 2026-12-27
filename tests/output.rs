@@ -510,8 +510,8 @@ fn a_dashed_line_joins_its_arrowheads() {
     }
     let (mut heads, mut tails) = (0, 0);
     for e in pictures.iter().flat_map(|svg| edges(svg)).filter(|e| e.dashes.is_some()) {
-        // The notch is 5 from the line's end. From just inside it to 2 out, the line is there.
-        for out in [4.5, 5.0, 6.0, 7.0] {
+        // The notch is 7 from the line's end. From just inside it to 2 out, the line is there.
+        for out in [6.5, 7.0, 8.0, 9.0] {
             let what = || format!("a gap {out} from the end of a line {} long, dashed {:?}", e.length, e.dashes);
             assert!(!e.arrow_at_end || e.drawn(e.length - out), "at its head: {}", what());
             assert!(!e.arrow_at_start || e.drawn(out), "at its tail: {}", what());

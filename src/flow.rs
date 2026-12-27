@@ -4122,7 +4122,7 @@ mod tests {
                             fail(format!("{}->{} runs {shared} along the shared line at its tail", ge.from, ge.to));
                         }
                     }
-                    // An arrowhead has a straight run before it, longer than the head.
+                    // An arrowhead has a straight run before it, longer than the head from its tip to its notch.
                     if draws_head(&(e, ge)) {
                         let mut run = 0.0;
                         for c in e.curves.iter().rev() {

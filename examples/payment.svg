@@ -53,9 +53,9 @@
 }
 </style>
 <defs>
-<marker id="diagrams-auto-plain" viewBox="0 0 11 8" refX="7" refY="4" markerWidth="5.5" markerHeight="4" orient="auto"><path class="head t-plain" d="M0 0L11 4L0 8L2 4z"/></marker>
-<marker id="diagrams-auto-good" viewBox="0 0 11 8" refX="7" refY="4" markerWidth="5.5" markerHeight="4" orient="auto"><path class="head t-good" d="M0 0L11 4L0 8L2 4z"/></marker>
-<marker id="diagrams-auto-bad" viewBox="0 0 11 8" refX="7" refY="4" markerWidth="5.5" markerHeight="4" orient="auto"><path class="head t-bad" d="M0 0L11 4L0 8L2 4z"/></marker>
+<marker id="diagrams-auto-plain" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-plain" d="M0 0L13 5L0 10L2 5z"/></marker>
+<marker id="diagrams-auto-good" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-good" d="M0 0L13 5L0 10L2 5z"/></marker>
+<marker id="diagrams-auto-bad" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-bad" d="M0 0L13 5L0 10L2 5z"/></marker>
 </defs>
 <rect class="ko ground" x="16" y="251" width="338.9" height="337" rx="8"/>
 <rect class="ko ground" x="84.5" y="79" width="97.3" height="16" rx="3"/>
@@ -70,14 +70,14 @@
 <path class="rule" d="M218.3 63V152M218.3 174V599"/>
 <path class="rule" d="M338.9 63V195M338.9 239V599"/>
 <path class="edge t-plain" d="M48 100H214.3" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M218.3 138H52" stroke-dasharray="6 5" stroke-dashoffset="8.7" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M218.3 138H52" stroke-dasharray="6 5" stroke-dashoffset="10.7" marker-end="url(#diagrams-auto-plain)"/>
 <path class="edge t-plain" d="M48 176H334.9" marker-end="url(#diagrams-auto-plain)"/>
 <path class="edge t-plain" d="M48 305H214.3" marker-end="url(#diagrams-auto-plain)"/>
 <path class="edge t-plain" d="M218.3 343H334.9" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M338.9 381H222.3" stroke-dasharray="6 5" stroke-dashoffset="3.3" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-good" d="M218.3 454H52" stroke-dasharray="6 5" stroke-dashoffset="8.7" marker-end="url(#diagrams-auto-good)"/>
+<path class="edge t-plain" d="M338.9 381H222.3" stroke-dasharray="6 5" stroke-dashoffset="5.3" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-good" d="M218.3 454H52" stroke-dasharray="6 5" stroke-dashoffset="10.7" marker-end="url(#diagrams-auto-good)"/>
 <path class="edge t-plain" d="M48 473H70A6 6 0 0 1 76 479V487A6 6 0 0 1 70 493H52" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-bad" d="M218.3 563H52" stroke-dasharray="6 5" stroke-dashoffset="8.7" marker-end="url(#diagrams-auto-bad)"/>
+<path class="edge t-bad" d="M218.3 563H52" stroke-dasharray="6 5" stroke-dashoffset="10.7" marker-end="url(#diagrams-auto-bad)"/>
 <rect class="ko ground" x="16" y="16" width="64" height="47" rx="6"/>
 <rect class="box t-plain" x="16" y="16" width="64" height="47" rx="6"/>
 <text class="label" x="48" y="43.4" font-size="13" text-anchor="middle">Shop</text>
