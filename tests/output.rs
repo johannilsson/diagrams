@@ -493,7 +493,7 @@ fn an_arrowheads_tip_is_where_the_edge_ends() {
 }
 
 #[test]
-fn a_dashed_line_joins_its_arrowheads() {
+fn a_dashed_arrow_has_a_dash_at_both_ends() {
     let mut pictures: Vec<String> =
         examples().iter().map(|src| diagrams::render(&std::fs::read_to_string(src).unwrap()).unwrap()).collect();
     // Lines of many lengths, of every shape a layout draws.
@@ -509,12 +509,17 @@ fn a_dashed_line_joins_its_arrowheads() {
         }
     }
     let (mut heads, mut tails) = (0, 0);
-    for e in pictures.iter().flat_map(|svg| edges(svg)).filter(|e| e.dashes.is_some()) {
-        // The notch is 7 from the line's end. From just inside it to 2 out, the line is there.
-        for out in [6.5, 7.0, 8.0, 9.0] {
-            let what = || format!("a gap {out} from the end of a line {} long, dashed {:?}", e.length, e.dashes);
-            assert!(!e.arrow_at_end || e.drawn(e.length - out), "at its head: {}", what());
-            assert!(!e.arrow_at_start || e.drawn(out), "at its tail: {}", what());
+    let arrows = |e: &Line| e.arrow_at_start || e.arrow_at_end;
+    for e in pictures.iter().flat_map(|svg| edges(svg)).filter(arrows) {
+        let Some([_, gap, _]) = e.dashes else { continue };
+        let what = || format!("a line {} long, dashed {:?}", e.length, e.dashes);
+        assert!((3.5..=7.0).contains(&gap), "uneven: {}", what());
+        // The notch is 7 from the line's end. From just inside it to 2 out, the line is there;
+        // and with no arrowhead, from the end itself.
+        let from = |arrow: bool| if arrow { 6.5 } else { 0.3 };
+        for on in [0.0, 0.5, 1.5, 2.5] {
+            assert!(e.drawn(e.length - from(e.arrow_at_end) - on), "a gap at the end of {}", what());
+            assert!(e.drawn(from(e.arrow_at_start) + on), "a gap at the start of {}", what());
         }
         (heads, tails) = (heads + usize::from(e.arrow_at_end), tails + usize::from(e.arrow_at_start));
     }

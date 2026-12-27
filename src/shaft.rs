@@ -128,26 +128,20 @@ const INTO: f64 = 1.0;
 const UNDER: f64 = HEAD_UNDER - INTO;
 
 impl Dashes {
-    /// The dashes of a line of this length, one of them ending inside each arrowhead: a gap
-    /// there would cut the head off its line. With a head at one end the dashes move
-    /// along; with one at both, the gaps are also a little wider or narrower. Dashes at an end
-    /// with no arrowhead fall as they may.
+    /// The dashes of a line of this length. One with an arrowhead has a dash at each end,
+    /// inside the head or at the box: a gap there would cut the line off. For that its
+    /// gaps are a little wider or narrower than `GAP`, all alike.
     pub fn new(length: f64, marks: Marks) -> Dashes {
-        let arrow = |m: Option<Marker>| m == Some(Marker::Arrow);
-        // Where the first dash starts, and the gap.
-        let (first, gap) = match (arrow(marks.tail), arrow(marks.head)) {
-            (false, false) => (0.0, GAP),
-            (true, false) => (UNDER, GAP),
-            (false, true) => (length - UNDER - DASH, GAP),
-            (true, true) => {
-                let shown = length - 2.0 * UNDER;
-                let count = ((shown + GAP) / (DASH + GAP)).round().max(2.0);
-                (UNDER, ((shown - count * DASH) / (count - 1.0)).max(0.0))
-            }
-        };
-        // As it is written, to a tenth: a whole round of dash and gap is none.
-        let offset = ((-first).rem_euclid(DASH + gap) * 10.0).round() / 10.0;
-        Dashes { dash: DASH, gap, offset: if offset < DASH + gap { offset } else { 0.0 } }
+        let [tail, head] = [marks.tail, marks.head].map(|m| m == Some(Marker::Arrow));
+        if !tail && !head {
+            return Dashes { dash: DASH, gap: GAP, offset: 0.0 };
+        }
+        let under = |arrow: bool| if arrow { UNDER } else { 0.0 };
+        // From where the first dash starts to where the last one ends.
+        let shown = length - under(tail) - under(head);
+        let count = ((shown + GAP) / (DASH + GAP)).round().max(2.0);
+        let gap = ((shown - count * DASH) / (count - 1.0)).max(0.0);
+        Dashes { dash: DASH, gap, offset: (-under(tail)).rem_euclid(DASH + gap) }
     }
 }
 
@@ -227,28 +221,21 @@ mod tests {
     }
 
     #[test]
-    fn a_dash_runs_into_every_arrowhead() {
+    fn a_line_with_an_arrowhead_has_a_dash_at_both_ends() {
         let marks = |tail: bool, head: bool| Marks { head: head.then_some(Marker::Arrow), tail: tail.then_some(Marker::Arrow) };
-        // A tenth at a time, so in every phase the dashes can end in, from the shortest line there
-        // is: a message's between two lifelines, and between two boxes one with a head at both ends.
-        for length in (240..6000).map(|l| f64::from(l) / 10.0) {
+        // A tenth at a time, from about the shortest line between two boxes or lifelines.
+        for length in (480..6000).map(|l| f64::from(l) / 10.0) {
             for (tail, head) in [(false, true), (true, false), (true, true)] {
-                if tail && head && length < 50.0 {
-                    continue;
-                }
                 let d = Dashes::new(length, marks(tail, head));
                 assert!((3.5..=7.0).contains(&d.gap), "{length}: a gap of {}", d.gap);
-                let written = Dashes { gap: (d.gap * 1000.0).round() / 1000.0, ..d };
-                // Under the notch, and 2 out from it: enough of a dash to see that it joins.
-                for out in [0.0, 1.0, 2.0] {
-                    assert!(!head || drawn(written, length - HEAD_UNDER - out), "{length}: a gap {out} before the head: {d:?}");
-                    assert!(!tail || drawn(written, HEAD_UNDER + out), "{length}: a gap {out} after the tail's head: {d:?}");
+                let written = Dashes { offset: (d.offset * 10.0).round() / 10.0, gap: (d.gap * 1000.0).round() / 1000.0, ..d };
+                // From the notch, or from the end where there is none, and 2 on: enough of a dash to see that it joins.
+                let from = |arrow: bool| if arrow { HEAD_UNDER } else { 0.2 };
+                for on in [0.0, 1.0, 2.0] {
+                    assert!(drawn(written, length - from(head) - on), "{length}: a gap {on} from its end: {d:?}");
+                    assert!(drawn(written, from(tail) + on), "{length}: a gap {on} from its start: {d:?}");
                 }
             }
-        }
-        // Lengths a hair off a whole round, either way, have no offset rather than all but a round.
-        for length in [122.0 - 1e-9, 122.0, 122.0 + 1e-9] {
-            assert_eq!(Dashes::new(length, marks(false, true)).offset, 0.0, "{length}");
         }
         assert_eq!(Dashes::new(100.0, marks(false, false)), Dashes { dash: DASH, gap: GAP, offset: 0.0 });
     }

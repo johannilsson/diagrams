@@ -70,14 +70,14 @@
 <path class="rule" d="M218.3 63V152M218.3 174V599"/>
 <path class="rule" d="M338.9 63V195M338.9 239V599"/>
 <path class="edge t-plain" d="M48 100H214.3" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M218.3 138H52" stroke-dasharray="6 5" stroke-dashoffset="10.7" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M218.3 138H52" stroke-dasharray="6 5.019" marker-end="url(#diagrams-auto-plain)"/>
 <path class="edge t-plain" d="M48 176H334.9" marker-end="url(#diagrams-auto-plain)"/>
 <path class="edge t-plain" d="M48 305H214.3" marker-end="url(#diagrams-auto-plain)"/>
 <path class="edge t-plain" d="M218.3 343H334.9" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M338.9 381H222.3" stroke-dasharray="6 5" stroke-dashoffset="5.3" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-good" d="M218.3 454H52" stroke-dasharray="6 5" stroke-dashoffset="10.7" marker-end="url(#diagrams-auto-good)"/>
+<path class="edge t-plain" d="M338.9 381H222.3" stroke-dasharray="6 4.468" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-good" d="M218.3 454H52" stroke-dasharray="6 5.019" marker-end="url(#diagrams-auto-good)"/>
 <path class="edge t-plain" d="M48 473H70A6 6 0 0 1 76 479V487A6 6 0 0 1 70 493H52" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-bad" d="M218.3 563H52" stroke-dasharray="6 5" stroke-dashoffset="10.7" marker-end="url(#diagrams-auto-bad)"/>
+<path class="edge t-bad" d="M218.3 563H52" stroke-dasharray="6 5.019" marker-end="url(#diagrams-auto-bad)"/>
 <rect class="ko ground" x="16" y="16" width="64" height="47" rx="6"/>
 <rect class="box t-plain" x="16" y="16" width="64" height="47" rx="6"/>
 <text class="label" x="48" y="43.4" font-size="13" text-anchor="middle">Shop</text>
