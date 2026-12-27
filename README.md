@@ -207,6 +207,11 @@ An edge that closes a cycle does not count for layering; it is routed like any o
 and drawn back. Within a layer, nodes are ordered to keep edges short.
 
 - An edge that passes a layer goes around the nodes in it, never through them.
+- An edge stays out of the box of a group that holds neither of its ends: where the first
+  layout takes one through, everything is placed again with each edge kept on one side of
+  the groups it runs beside. With one group or two that always works. With more, a group
+  can lie between two others that are joined, with no way around it in these layers, and
+  the edge then goes through.
 - Labels have layers of their own between the node layers, and are placed like small
   nodes, so a label never sits on a node, a group's border or another label.
 - Each group is one band across the layers it spans, so its box holds its own nodes and
