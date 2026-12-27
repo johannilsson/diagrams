@@ -1369,13 +1369,22 @@ fn slide(v: &Verts, rows: &[Vec<usize>], bands: &[Band], title_room: f64, cross:
         }
         for (k, h) in held.iter().enumerate() {
             // The shift that brings the group's edges to the outside straightest, on average.
-            if h.out.is_empty() {
+            let Span { lo, hi, l0, l1 } = h.span(v, cross, title_room);
+            // What rests against the box goes where the group goes: no slide brings it nearer.
+            let rests = |o: usize| {
+                let (a, b) = (cross[o], cross[o] + size[o].1);
+                (l0..=l1).contains(&v.layer[o]) && a <= hi + GAP_CROSS + 0.01 && lo - GAP_CROSS - 0.01 <= b
+            };
+            let pulls: Vec<f64> = h
+                .out
+                .iter()
+                .filter(|&&(_, other)| !rests(other))
+                .map(|&(inside, other)| cross[other] + size[other].1 / 2.0 - cross[inside] - size[inside].1 / 2.0)
+                .collect();
+            if pulls.is_empty() {
                 continue;
             }
-            let want =
-                h.out.iter().map(|&(inside, other)| cross[other] + size[other].1 / 2.0 - cross[inside] - size[inside].1 / 2.0).sum::<f64>()
-                    / h.out.len() as f64;
-            let Span { lo, hi, l0, l1 } = h.span(v, cross, title_room);
+            let want = pulls.iter().sum::<f64>() / pulls.len() as f64;
             let (mut least, mut most) = (f64::NEG_INFINITY, f64::INFINITY);
             // What shares its layers stays on its side: nodes in no group, and other groups' boxes.
             let mut keep_clear =
@@ -3540,6 +3549,17 @@ mod tests {
     }
 
     #[test]
+    fn a_line_along_a_groups_box_does_not_push_it_away() {
+        // "tracking" runs along the lower side of the queue's box, and goes where the box goes:
+        // as a pull on it, it left 128 between the two groups.
+        let src = include_str!("../examples/checkout.diagram").replace("routing: orthogonal\n", "");
+        let l = layout(&parse(&src).unwrap().into_graph());
+        let (core, queue) = (&l.groups[0].rect, &l.groups[1].rect);
+        let between = queue.y - core.y - core.h;
+        assert!(between < 50.0, "{between} between the groups");
+    }
+
+    #[test]
     fn an_edge_past_a_group_of_three_goes_around_it_where_there_is_a_way() {
         // Three or four groups, where it can take a group in the middle: of three all joined
         // to each other in the same layers, one is between the other two. Of these 300
@@ -4053,8 +4073,10 @@ mod tests {
         assert!(titled_steps <= 10, "{titled_steps} small steps across, with tall titles");
         // And with wide ones: 9.
         assert!(wide_steps <= 9, "{wide_steps} small steps across, with wide titles");
-        // The same graphs with shapes: 37.
-        assert!(shaped_steps <= 37, "{shaped_steps} small steps across, with shapes");
+        // The same graphs with shapes: 38. It was 37 before a group stopped following what
+        // rests against its box; over seeds 0..5000 that took it from 452 to 455, and from
+        // 422 to 426 without shapes, for smaller pictures and shorter edges.
+        assert!(shaped_steps <= 38, "{shaped_steps} small steps across, with shapes");
         // And with notes on them: 41. It was 39 before edges kept to one side of a group,
         // but over seeds 0..5000 that took it from 414 to 405.
         assert!(noted_steps <= 41, "{noted_steps} small steps across, with notes");

@@ -223,7 +223,8 @@ and drawn back. Within a layer, nodes are ordered to keep edges short.
   title, there is room under it to see the arrow go on.
   Routed orthogonally, it turns above the box, not behind the title.
 - Groups then close up: each slides whole toward what it is joined to, as far as the
-  nodes, labels and boxes that share its layers allow.
+  nodes, labels and boxes that share its layers allow. A line that runs along its box
+  does not pull it: the line goes where the box goes.
 - A note sits right beside its node, below it or, with `direction: down`, to its right,
   tied to it by a dotted line. It goes where its node goes, inside the same group's box, and
   edges go around it as they go around nodes.
