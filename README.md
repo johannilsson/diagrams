@@ -207,8 +207,15 @@ An edge that closes a cycle does not count for layering; it is routed like any o
 and drawn back. Within a layer, nodes are ordered to keep edges short.
 
 - An edge that passes a layer goes around the nodes in it, never through them.
+- An edge stays out of the box of a group that holds neither of its ends: where the first
+  layout takes one through, everything is placed again with each edge kept on one side of
+  the groups it runs beside. With one group or two that always works. With more, a group
+  can lie between two others that are joined, with no way around it in these layers, and
+  the edge then goes through; so may a few more where there are many groups and edges.
 - Labels have layers of their own between the node layers, and are placed like small
-  nodes, so a label never sits on a node, a group's border or another label.
+  nodes, so a label never sits on a node, a group's border or another label. A curve may
+  cross the place of another edge's label: the label then slides along its own edge to the
+  nearest clear place, if there is one.
 - Each group is one band across the layers it spans, so its box holds its own nodes and
   the labels of its own edges, and no others, even when other nodes share its layers. A
   node joined to a group sits beside it, and the label of an edge between two groups sits
@@ -218,7 +225,8 @@ and drawn back. Within a layer, nodes are ordered to keep edges short.
   title, there is room under it to see the arrow go on.
   Routed orthogonally, it turns above the box, not behind the title.
 - Groups then close up: each slides whole toward what it is joined to, as far as the
-  nodes, labels and boxes that share its layers allow.
+  nodes, labels and boxes that share its layers allow. A line that runs along its box
+  does not pull it: the line goes where the box goes.
 - A note sits right beside its node, below it or, with `direction: down`, to its right,
   tied to it by a dotted line. It goes where its node goes, inside the same group's box, and
   edges go around it as they go around nodes.
