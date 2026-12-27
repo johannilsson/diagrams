@@ -24,7 +24,7 @@
 //!    slopes, straight out of and into the boxes. A curve keeps its place among
 //!    the others in a layer, crosses a gap with no label in it in one go, and
 //!    keeps a label it bends at on the slope. An edge turns past a group's box, not at
-//!    its corner. With `routing = "orthogonal"`, runs
+//!    its corner. A label that another edge runs behind slides along its own. With `routing = "orthogonal"`, runs
 //!    along the axes instead: each turn takes a lane in the gap between two
 //!    layers (shared by turns that could never touch, the outer of nested turns
 //!    first), and a gap too narrow for its lanes is widened in a second pass.
@@ -75,6 +75,11 @@ const JOG: f64 = 4.0;
 const CORNER_ROOM: f64 = 10.0;
 /// From an edge's line to the text beside its end, and from its marker to that text.
 const END_OFF: f64 = 4.0;
+/// The least distance from a label that moves along its edge to all else, to the ends
+/// of its edge, and between the places tried.
+const LABEL_AIR: f64 = 4.0;
+const LABEL_FROM_END: f64 = 24.0;
+const LABEL_STEP: f64 = 4.0;
 /// The rounds in which nodes and groups slide freely toward what they are joined
 /// to: enough for every placement that comes to rest that way.
 const FREE_ROUNDS: usize = 200;
@@ -192,6 +197,12 @@ fn marker_at(e: &Edge, at: DrawnEnd) -> (f64, f64) {
 
 fn label_size(s: &str) -> (f64, f64) {
     (svg::block_width(s, NOTE, false) + 8.0, svg::block_height(s, NOTE) + 4.0)
+}
+
+/// The box of a label centred at a point.
+fn label_rect(x: f64, y: f64, s: &str) -> Rect {
+    let (w, h) = label_size(s);
+    Rect { x: x - w / 2.0, y: y - h / 2.0, w, h }
 }
 
 /// The two axes: "main" along the arrows, "cross" across them.
@@ -2492,6 +2503,60 @@ fn laid_edges(
         .collect()
 }
 
+/// Where a curve is at `t`, from 0 to 1.
+fn on_curve(c: &[(f64, f64); 4], t: f64) -> (f64, f64) {
+    let u = 1.0 - t;
+    let f = |i: usize| if i == 0 { |p: (f64, f64)| p.0 } else { |p: (f64, f64)| p.1 };
+    let at = |k: usize| u * u * u * f(k)(c[0]) + 3.0 * u * u * t * f(k)(c[1]) + 3.0 * u * t * t * f(k)(c[2]) + t * t * t * f(k)(c[3]);
+    (at(0), at(1))
+}
+
+/// Curved, another edge may cross the place a label was given, and the label would hide
+/// it, or sit so close that it seems to be that edge's. Such a label slides along its own
+/// edge, to the nearest place well clear of the other edges, or else just clear of them,
+/// and clear of all else; where there is none, it stays.
+fn clear_labels(g: &Graph, edges: &mut [LaidEdge], boxes: &[Rect], groups: &[LaidGroup]) {
+    let group_of: BTreeMap<&str, Option<&str>> = g.nodes.iter().map(|n| (n.id.as_str(), n.group.as_deref())).collect();
+    for i in 0..edges.len() {
+        let Some((x, y, text)) = &edges[i].label else { continue };
+        let others = || edges.iter().enumerate().filter(|(k, _)| *k != i).map(|(_, e)| e);
+        let crossed = |r: &Rect, air: f64| others().flat_map(|e| &e.curves).any(|c| meets(c, &r.grown(air)));
+        if !crossed(&label_rect(*x, *y, text), LABEL_AIR) {
+            continue;
+        }
+        let curves = &edges[i].curves;
+        let ends = [curves[0][0], curves[curves.len() - 1][3]];
+        let free = |r: &Rect| {
+            let around = r.grown(LABEL_AIR);
+            let in_groups = g.groups.iter().zip(groups).all(|(gr, l)| {
+                let own = [&g.edges[i].from, &g.edges[i].to].iter().all(|id| group_of[id.as_str()] == Some(gr.id.as_str()));
+                if own { l.rect.contains(&around) && !l.title_patch().intersects(&around) } else { !l.rect.intersects(&around) }
+            });
+            // Line to see between the label and each end.
+            let with_line = r.grown(LABEL_FROM_END);
+            in_groups
+                && !ends.iter().any(|&(x, y)| with_line.contains(&Rect { x, y, w: 0.0, h: 0.0 }))
+                && !boxes.iter().any(|b| b.intersects(&around))
+                && !edges.iter().flat_map(|e| &e.end_labels).any(|t| t.rect().intersects(&around))
+                && !others().filter_map(|e| e.label.as_ref()).any(|(x, y, t)| label_rect(*x, *y, t).intersects(&around))
+        };
+        let mut places: Vec<(f64, f64)> = vec![];
+        for c in curves {
+            let long = (c[3].0 - c[0].0).hypot(c[3].1 - c[0].1);
+            let n = (long / LABEL_STEP).ceil().max(1.0) as usize;
+            places.extend((0..=n).map(|k| on_curve(c, k as f64 / n as f64)));
+        }
+        let far = |p: &(f64, f64)| (p.0 - x).hypot(p.1 - y);
+        places.sort_by(|a, b| far(a).total_cmp(&far(b)));
+        places.retain(|p| free(&label_rect(p.0, p.1, text)));
+        let clear_by = |air: f64| places.iter().copied().find(|p| !crossed(&label_rect(p.0, p.1, text), air));
+        let place = clear_by(GAP_CROSS).or_else(|| clear_by(LABEL_AIR));
+        if let (Some(p), Some(label)) = (place, &mut edges[i].label) {
+            (label.0, label.1) = p;
+        }
+    }
+}
+
 /// The extent of the boxes, which are the nodes and the notes, and of all the rest.
 fn extent<'a>(boxes: impl Iterator<Item = &'a Rect> + Clone, groups: &[LaidGroup], edges: &[LaidEdge]) -> (f64, f64) {
     let mut w = boxes.clone().map(|r| r.x + r.w).chain(groups.iter().map(|g| g.rect.x + g.rect.w)).fold(0.0, f64::max);
@@ -2642,7 +2707,7 @@ fn layout_with(g: &Graph, room: &Room) -> (Laid, Vec<f64>) {
     } else {
         (None, steepness(&paths, &gaps))
     };
-    let edges = laid_edges(g, &lays, &ends, &rects, &paths, polys.as_deref(), axes);
+    let mut edges = laid_edges(g, &lays, &ends, &rects, &paths, polys.as_deref(), axes);
 
     let notes: Vec<LaidNote> = v
         .notes()
@@ -2654,6 +2719,10 @@ fn layout_with(g: &Graph, room: &Room) -> (Laid, Vec<f64>) {
         })
         .collect();
     rects.truncate(v.real);
+    let boxes: Vec<Rect> = rects.iter().chain(notes.iter().map(|n| &n.sheet.rect)).copied().collect();
+    if !orth {
+        clear_labels(g, &mut edges, &boxes, &groups);
+    }
     let (w, h) = extent(rects.iter().chain(notes.iter().map(|n| &n.sheet.rect)), &groups, &edges);
     let nodes = g.nodes.iter().cloned().zip(rects).map(|(node, rect)| LaidNode { rect, node }).collect();
     (Laid { w, h, nodes, groups, edges, notes }, short)
@@ -2827,18 +2896,6 @@ mod tests {
     }
 
     type Curve = [(f64, f64); 4];
-
-    fn label_rect(x: f64, y: f64, t: &str) -> Rect {
-        let (w, h) = label_size(t);
-        Rect { x: x - w / 2.0, y: y - h / 2.0, w, h }
-    }
-
-    fn on_curve(c: &[(f64, f64); 4], t: f64) -> (f64, f64) {
-        let u = 1.0 - t;
-        let f = |i: usize| if i == 0 { |p: (f64, f64)| p.0 } else { |p: (f64, f64)| p.1 };
-        let at = |k: usize| u * u * u * f(k)(c[0]) + 3.0 * u * u * t * f(k)(c[1]) + 3.0 * u * t * t * f(k)(c[2]) + t * t * t * f(k)(c[3]);
-        (at(0), at(1))
-    }
 
     #[test]
     fn groups_hold_only_their_own_nodes_when_they_share_layers_with_others() {
@@ -3548,6 +3605,28 @@ mod tests {
         }
     }
 
+    /// How many labels have another edge's line behind them.
+    fn labels_on_lines(l: &Laid) -> usize {
+        let on_line = |(i, e): (usize, &LaidEdge)| {
+            let (x, y, t) = e.label.as_ref()?;
+            let r = label_rect(*x, *y, t);
+            l.edges.iter().enumerate().find(|(k, o)| *k != i && line_meets(o, &r)).map(|_| ())
+        };
+        l.edges.iter().enumerate().filter_map(on_line).count()
+    }
+
+    #[test]
+    fn a_label_moves_off_the_line_of_another_edge() {
+        // "save" crossed "refused" at the place its label has among the layers.
+        let src = include_str!("../examples/checkout.diagram").replace("routing: orthogonal\n", "");
+        let l = layout(&parse(&src).unwrap().into_graph());
+        assert_eq!(labels_on_lines(&l), 0);
+        let label = |text: &str| l.edges.iter().position(|e| e.label.as_ref().is_some_and(|(_, _, t)| t == text)).unwrap();
+        let (x, y, t) = l.edges[label("refused")].label.as_ref().unwrap();
+        assert!(!line_meets(&l.edges[label("save")], &label_rect(*x, *y, t).grown(GAP_CROSS - 1.0)), "\"save\" runs close to \"refused\"");
+        assert!(near_curves(&l.edges[label("refused")], (*x, *y)), "the label is off its edge");
+    }
+
     #[test]
     fn a_line_along_a_groups_box_does_not_push_it_away() {
         // "tracking" runs along the lower side of the queue's box, and goes where the box goes:
@@ -3579,7 +3658,7 @@ mod tests {
     fn random_graphs_keep_every_invariant() {
         let mut broken = vec![];
         let (mut steps, mut titled_steps, mut wide_steps, mut shaped_steps, mut noted_steps) = (0, 0, 0, 0, 0);
-        let (mut swings, mut crossings) = (0, 0);
+        let (mut swings, mut crossings, mut on_lines) = (0, 0, 0);
         let mut uncounted = 0;
         let looks = [With::Nothing, With::Shapes, With::ShapesAndNotes].map(|with| [("curved", with), ("orthogonal", with)]);
         let shows = [Ends::Plain, Ends::Marked, Ends::Texted];
@@ -3693,6 +3772,9 @@ mod tests {
             for what in wrong_notes(&l, &g, &labels) {
                 fail(what);
             }
+            if routing == "orthogonal" && labels_on_lines(&l) > 0 {
+                fail("a label has another edge's line behind it".into());
+            }
             for (i, lr) in labels.iter().enumerate() {
                 for LaidNode { rect: r, node: n } in &l.nodes {
                     if lr.intersects(r) {
@@ -3714,6 +3796,7 @@ mod tests {
             if routing == "curved" && show == Ends::Plain && matches!(with, With::Nothing | With::Shapes) {
                 swings += l.edges.iter().map(|e| swings_back(e, down)).sum::<usize>();
                 crossings += crossings_in(&l);
+                on_lines += labels_on_lines(&l);
             }
             let draws_tail = |(e, ge): &(&LaidEdge, &crate::model::Edge)| e.marks.tail == ge.marks.tail;
             for (i, &(e, ge)) in pairs.iter().enumerate() {
@@ -4060,6 +4143,8 @@ mod tests {
         // a curve beside a group guards it. Ratchets, as the steps below.
         assert!(swings <= 1189, "{swings} times a curve goes one way across the arrows and then back");
         assert!(crossings <= 1300, "{crossings} crossings of two curves");
+        // Labels that found no clear place on their edge, mostly short ones: 215 before labels moved. A ratchet too.
+        assert!(on_lines <= 136, "{on_lines} labels with another edge's line behind them");
         // Routed orthogonally, a step of a pixel or two is left only where both
         // ends and everything between are pinned: 40 of some 3,000 edges (26
         // before jammed nodes moved as blocks, which leaves layouts more even);
