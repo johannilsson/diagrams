@@ -211,7 +211,7 @@ and drawn back. Within a layer, nodes are ordered to keep edges short.
   layout takes one through, everything is placed again with each edge kept on one side of
   the groups it runs beside. With one group or two that always works. With more, a group
   can lie between two others that are joined, with no way around it in these layers, and
-  the edge then goes through.
+  the edge then goes through; so may a few more where there are many groups and edges.
 - Labels have layers of their own between the node layers, and are placed like small
   nodes, so a label never sits on a node, a group's border or another label. A curve may
   cross the place of another edge's label: the label then slides along its own edge to the
