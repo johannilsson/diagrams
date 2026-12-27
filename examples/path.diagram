@@ -1,0 +1,22 @@
+# The main path runs straight; what goes on beside it is placed around it.
+flow
+title: From the cart to a confirmed order in one line, with stock, messages and refunds beside it.
+path: cart -> checkout -> payment -> confirmation
+
+cart: Cart
+checkout: Checkout
+payment [accent]: Payment
+confirmation [good]: Confirmation
+inventory [cylinder]: Inventory
+analytics [muted]: Analytics
+notifications: Notifications
+refund [bad]: Refund
+
+cart -> checkout
+checkout -> payment: pay
+payment -> confirmation: paid
+checkout ..> inventory: reserve
+checkout ..> analytics
+payment ..> analytics
+payment ..> notifications
+payment -> refund [bad]: failed

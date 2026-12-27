@@ -10,7 +10,7 @@ const highlight = (() => {
   // An edge's ends, with the texts in quotes there.
   const ends = s => s.split(/(?<=\s)('[^']*'|"[^"]*")(?=\s)/).map((part, i) => (i % 2 ? span("str", part) : arrows(part))).join("");
 
-  const words = /^(?:title|theme|colors|background|direction|routing|tone|start|end|footer|label|tag|panel|group|note(?: +(?:on|over))?|loop|opt|alt|else)(?![\w.-])/;
+  const words = /^(?:title|theme|colors|background|direction|routing|path|tone|start|end|footer|label|tag|panel|group|note(?: +(?:on|over))?|loop|opt|alt|else)(?![\w.-])/;
   // The word a line starts with, if it is one in this kind: elsewhere, these are ids.
   const only = { start: ["line"], end: ["line", "sequence"] };
   const wordOf = (what, kind) => {

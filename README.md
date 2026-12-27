@@ -33,7 +33,7 @@ Five kinds of diagram, each with a layout of its own rather than one general eng
 
 | Kind | Draws | Example |
 |---|---|---|
-| `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [web](examples/web.diagram), [request](examples/request.diagram), [components](examples/components.diagram), [orthogonal](examples/components-orthogonal.diagram), [decision](examples/decision.diagram), [checkout](examples/checkout.diagram), [states](examples/states.diagram), [terminal](examples/terminal.diagram), [notes](examples/notes.diagram), [classes](examples/classes.diagram), [colours](examples/colors.diagram) |
+| `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [web](examples/web.diagram), [request](examples/request.diagram), [components](examples/components.diagram), [orthogonal](examples/components-orthogonal.diagram), [decision](examples/decision.diagram), [checkout](examples/checkout.diagram), [path](examples/path.diagram), [states](examples/states.diagram), [terminal](examples/terminal.diagram), [notes](examples/notes.diagram), [classes](examples/classes.diagram), [colours](examples/colors.diagram) |
 | `compare` | two or more flows side by side, each under a title, a line under each | [queue](examples/queue.diagram), [before-after](examples/before-after.diagram) |
 | `line` | stops on one track in order, notes under them, arcs between them | [deploy](examples/deploy.diagram), [progress](examples/progress.diagram) |
 | `stack` | layers from top to bottom | [layers](examples/layers.diagram) |
@@ -62,6 +62,11 @@ is extended or implemented, a filled diamond for the owner, written with the arr
 Mermaid uses (`<|--`, `*--`, `..|>`).
 
 ![A class diagram: an order, its lines, its customer and what it extends and implements](examples/classes.svg)
+
+Most pictures have a main story and some things beside it. `path:` says which it is, and it
+runs straight, with the rest placed around it.
+
+![A checkout: the main path in one line, stock, messages and refunds beside it](examples/path.svg)
 
 A note is a remark on a sheet of its own, beside the node it is on.
 
@@ -178,6 +183,7 @@ note on cache [warn]: Misses are about 2 %
 | `title: ...` | one sentence saying what the picture shows: the SVG's `<title>` and `aria-label`, so screen readers and search see it. The only line a source must have |
 | `direction: right` | `flow` and `compare`: `right` (default) or `down` |
 | `routing: curved` | `flow` and `compare`: `curved` (default) or `orthogonal` |
+| `path: a -> b -> c` | `flow`, and a panel of a `compare`: the main path, which runs straight; see [The main path](#the-main-path) |
 | `theme: auto` | `auto` (default) or `inherit`; see [Themes](#themes) |
 | `colors:` | under it, the picture's own colours, such as `accent: #7a3cff`; see [Colours](#colours) |
 | `background: true` | fill the picture with the theme's background |
@@ -190,7 +196,7 @@ note on cache [warn]: Misses are about 2 %
 
 An id is one word of letters, digits, `-`, `_` and `.`, without `--` or `..`, which are the
 lines of arrows. It cannot be a word that means
-something of its own, in any kind: `title`, `theme`, `colors`, `background`, `direction`, `routing`,
+something of its own, in any kind: `title`, `theme`, `colors`, `background`, `direction`, `routing`, `path`,
 `tone`, `panel`, `footer`, `group`, `label`, `tag`, `note`, `loop`, `opt`, `alt`, `else`; and
 in a `line` or a `sequence` also `end`, and in a `line` also `start`.
 
@@ -267,7 +273,40 @@ and drawn back. Within a layer, nodes are ordered to keep edges short.
   so no line meets an outline nearly along it.
 
 These hold for every graph, not only the examples: a test lays out hundreds of random
-graphs, each with both routings, with and without shapes, notes and markers, and checks each of them.
+graphs, each with both routings, with and without a path, shapes, notes and markers, and checks each of them.
+
+### The main path
+
+`path:` names the nodes the main story goes by, two or more, each joined to the next by an
+edge written that way round:
+
+```
+flow
+title: The order goes straight on; the stock is beside it.
+path: cart -> checkout -> payment
+
+cart
+checkout
+stock
+payment
+
+cart -> checkout
+checkout ..> stock
+checkout -> payment
+```
+
+It says what matters most, not where anything goes. It draws no edges of its own, so a step that
+has no edge is an error, as is a node it comes to twice.
+
+- Its boxes are centred on one line, and its edges run straight along it, with their labels.
+- What is joined without the path stays on one side of it. Each such part goes to the side
+  with less on it there, or, where that is all the same, before the path if it is written before the
+  path's own node there and after it if not.
+- In a cycle, the path's edges run forward and another one goes back.
+- A group is one box across the layers it spans, so the path cannot leave it and run straight on
+  beside what is still in it. Where a group is in the way like that, the longest stretch that can
+  be straight is, and the path bends before or after it. It also bends where only that keeps
+  another edge out of a group it has nothing to do with.
 
 ### Markers
 

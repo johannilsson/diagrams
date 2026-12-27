@@ -68,6 +68,7 @@ shows. It becomes the SVG's title, for screen readers and search.</p>
   <tr><td><code>title</code></td><td>a sentence</td><td>the SVG's title and its <code>aria-label</code></td></tr>
   <tr><td><code>direction</code></td><td><code>right</code> (default) or <code>down</code></td><td><code>flow</code> and <code>compare</code>: which way the arrows run</td></tr>
   <tr><td><code>routing</code></td><td><code>curved</code> (default) or <code>orthogonal</code></td><td><code>flow</code> and <code>compare</code>: smooth curves, or straight runs with rounded corners</td></tr>
+  <tr><td><code>path</code></td><td>ids with <code>-&gt;</code> between them</td><td><code>flow</code>, and a panel of a <code>compare</code>: the <a href="#path">main path</a>, which runs straight</td></tr>
   <tr><td><code>theme</code></td><td><code>auto</code> (default) or <code>inherit</code></td><td>its own light and dark colours, or the page's text colour, for SVG pasted into HTML</td></tr>
   <tr><td><code>colors</code></td><td>nothing, and a colour on each line under it</td><td>the picture's own <a href="#colours">colours</a></td></tr>
   <tr><td><code>background</code></td><td><code>true</code> or <code>false</code> (default)</td><td>fill the picture with the theme's background</td></tr>
@@ -223,6 +224,23 @@ line -- product</pre>
 </table>
 <p>Edges out of one node share a triangle or a diamond, as edges into one share an arrowhead, unless there
 is text at that end.</p>
+
+<h2 id="path">The main path</h2>
+<pre data-parse>flow
+title: The order goes straight on; the stock is beside it.
+path: cart -&gt; checkout -&gt; payment
+
+cart
+checkout
+stock
+payment
+
+cart -&gt; checkout
+checkout ..&gt; stock
+checkout -&gt; payment</pre>
+<p><code>path</code> names the nodes the main story goes by. Their boxes and the edges between them are drawn on one
+straight line, and everything else is placed around it. It draws no edges of its own: each step needs an edge
+written that way round. Where a group is in the way, the longest stretch that can be straight is.</p>
 
 <h2 id="notes">Notes</h2>
 <p>In a <code>flow</code> or a <code>compare</code>, <code>note on id</code> is a remark on a sheet of its own,
@@ -407,7 +425,7 @@ opt: the user asked for it
 <h2 id="ids">Ids</h2>
 <p>An id is one word of letters, digits, <code>-</code>, <code>_</code> and <code>.</code>, without <code>--</code> or <code>..</code>. These words mean
 something of their own, in every kind, so no node can have one as its id:
-<code>title</code>, <code>theme</code>, <code>colors</code>, <code>background</code>, <code>direction</code>, <code>routing</code>,
+<code>title</code>, <code>theme</code>, <code>colors</code>, <code>background</code>, <code>direction</code>, <code>routing</code>, <code>path</code>,
 <code>tone</code>, <code>panel</code>, <code>footer</code>, <code>group</code>, <code>label</code>,
 <code>tag</code>, <code>note</code>, <code>loop</code>, <code>opt</code>, <code>alt</code>,
 <code>else</code>, and in a <code>line</code> or a <code>sequence</code> also <code>end</code>, and in a <code>line</code> also <code>start</code>. A label can be any

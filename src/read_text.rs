@@ -87,6 +87,7 @@ impl Scope {
         match word {
             "title" | "theme" | "colors" | "background" => self != Scope::Panel,
             "direction" | "routing" => matches!(self, Scope::Flow | Scope::Compare | Scope::Panel),
+            "path" => matches!(self, Scope::Flow | Scope::Panel),
             "tone" => matches!(self, Scope::Line | Scope::Stack),
             "start" | "end" => self == Scope::Line,
             "footer" => self == Scope::Panel,
@@ -112,12 +113,13 @@ impl Scope {
     }
 }
 
-const SETTINGS: [&str; 10] = ["title", "theme", "colors", "background", "direction", "routing", "tone", "start", "end", "footer"];
+const SETTINGS: [&str; 11] = ["title", "theme", "colors", "background", "direction", "routing", "path", "tone", "start", "end", "footer"];
 
 /// Why `word`, one of `SETTINGS`, is no setting where the scope does not take it.
 fn refusal(word: &str) -> String {
     let why = match word {
         "direction" | "routing" => "is only for `flow` and `compare`",
+        "path" => "is for a `flow`, or a panel of a `compare`: it names nodes there",
         "tone" => "for the whole diagram is only for `line` and `stack`; give each node its own: `id [good]: Label`",
         "footer" => "belongs in a panel of a `compare`, indented under its `panel: ...`",
         "end" => "closes nothing here: a frame ends where the indentation does",
@@ -137,6 +139,7 @@ struct Settings {
     background: Option<bool>,
     direction: Option<Direction>,
     routing: Option<Routing>,
+    path: Option<Vec<Placed<String>>>,
     tone: Option<Tone>,
     start: Option<String>,
     end: Option<String>,
@@ -438,6 +441,7 @@ impl<'a> Reader<'a> {
             }
             "direction" => self.once(h, &mut set.direction, self.choice(h, under)?),
             "routing" => self.once(h, &mut set.routing, self.choice(h, under)?),
+            "path" => self.once(h, &mut set.path, self.path(h, under)?),
             "tone" => self.once(h, &mut set.tone, self.choice(h, under)?),
             "start" => self.once(h, &mut set.start, said()?.value),
             "end" => self.once(h, &mut set.end, said()?.value),
@@ -445,6 +449,27 @@ impl<'a> Reader<'a> {
             _ => unreachable!("`Scope::takes` takes only these"),
         }?;
         Ok(true)
+    }
+
+    /// The ids of `path: a -> b -> c`, two or more.
+    fn path(&self, h: &Head<'a>, under: &[Item<'a>]) -> Result<Vec<Placed<String>>, Error> {
+        const HOW: &str = "a path is the ids it goes by, two or more, with `->` between them: `path: a -> b -> c`";
+        if let Some(more) = under.first() {
+            return Err(self.err(&more.span, "a path is one line"));
+        }
+        let text = h.text.as_ref().filter(|t| !t.value.is_empty()).ok_or_else(|| self.err(&h.span, HOW))?;
+        let mut ids = vec![];
+        let mut at = text.span.start;
+        for part in text.value.split("->") {
+            let (id, span) = trimmed(part, at);
+            at += part.len() + "->".len();
+            if !is_id(id) {
+                // Of `a ->` and `a -> -> b`, what is wrong is that something is missing.
+                return Err(self.err(if id.is_empty() { &text.span } else { &span }, HOW));
+            }
+            ids.push(Placed { value: id.to_string(), span });
+        }
+        if ids.len() < 2 { Err(self.err(&text.span, HOW)) } else { Ok(ids) }
     }
 
     /// The lines under `colors:`.
@@ -622,6 +647,7 @@ impl<'a> Reader<'a> {
                 out.nodes.push(in_group(self.node(scope, &h, &item.under, Shows::Face)?, None));
             }
         }
+        out.path = set.path.take();
         Ok(out)
     }
 
@@ -961,6 +987,16 @@ note on b [warn]: slow
     }
 
     #[test]
+    fn a_path_is_the_edges_it_takes_and_a_panels_own() {
+        let g = parse("flow\ntitle: t\npath: a->b -> c\na\nb\nc\nb -> c\nb -> a\na ..> b: x\na -> b\n").expect("a path").into_graph();
+        assert_eq!(g.path, [2, 0], "of two edges, the first");
+        let panels = "panel: A\n  path: a -> b\n  a\n  b\n  a -> b\npanel: B\n  b\n";
+        let p = parse(&format!("compare\ntitle: t\n{panels}")).expect("a panel's path").into_panels();
+        assert_eq!((p[0].graph.path.as_slice(), p[1].graph.path.as_slice()), ([0].as_slice(), [].as_slice()));
+        refused(&format!("compare\ntitle: t\npath: a -> b\n{panels}"), (3, 1), "`path` is for a `flow`, or a panel");
+    }
+
+    #[test]
     fn a_wrong_flow_says_what_is_wrong_and_where() {
         let cases = [
             ("flow\n", "flows\n", (2, 1), "the first line is the kind alone"),
@@ -973,6 +1009,16 @@ note on b [warn]: slow
             ("direction: down", "direction down", (4, 1), "`direction` takes its text after a colon"),
             ("direction: down", "direction", (4, 1), "`direction` needs a text"),
             ("direction: down", "direction:\n  up", (5, 3), "not \"up\""),
+            ("direction: down", "path: a -> zz", (4, 12), "the path goes to \"zz\": no node has that id"),
+            ("direction: down", "path: a -> b -> a", (4, 17), "the path goes to \"a\" twice"),
+            ("direction: down", "path: a -> c-1.x_y", (4, 7), "goes a -> c-1.x_y, and no edge does: write one"),
+            ("direction: down", "path: b -> a", (4, 7), "goes b -> a, and no edge does: only one the other way"),
+            ("direction: down", "path: a", (4, 7), "a path is the ids it goes by"),
+            ("direction: down", "path: a ->", (4, 7), "a path is the ids it goes by"),
+            ("direction: down", "path: a ..> b", (4, 7), "a path is the ids it goes by"),
+            ("direction: down", "path:", (4, 1), "a path is the ids it goes by"),
+            ("direction: down", "path: a ->\n  b", (5, 3), "a path is one line"),
+            ("direction: down", "path: a -> b\npath: a -> b", (5, 1), "a second `path`"),
             ("direction: down", "background: yes", (4, 13), "`background` is `true` or `false`"),
             ("direction: down", "tone: good", (4, 1), "`tone` for the whole diagram is only for `line` and `stack`"),
             ("direction: down", "footer: x", (4, 1), "belongs in a panel"),

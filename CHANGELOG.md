@@ -36,6 +36,8 @@ New:
   can be a stop's id.
 - In a `line`, a stop's tone also colours the track up to it, to show how far things have come.
 - `diagrams render --scheme light|dark` draws one scheme's colours alone, for a terminal.
+- `path: a -> b -> c` in a `flow` or a panel: the main path runs straight, and the rest is placed
+  around it. `path` can no longer be a node's id.
 - Errors show the line, and mark what is wrong in it.
 - [An editor](https://markupartist.com/diagrams/editor.html) that draws as you type.
 

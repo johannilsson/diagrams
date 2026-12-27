@@ -123,13 +123,14 @@ fn the_docs_name_every_value() {
 }
 
 /// The words that are no node's id in any kind.
-const RESERVED: [&str; 17] = [
+const RESERVED: [&str; 18] = [
     "title",
     "theme",
     "colors",
     "background",
     "direction",
     "routing",
+    "path",
     "tone",
     "panel",
     "footer",

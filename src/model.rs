@@ -279,6 +279,9 @@ pub struct Graph {
     pub edges: Vec<Edge>,
     pub groups: Vec<Group>,
     pub notes: Vec<Aside>,
+    /// The main path, which runs straight: its edges by index, each from the node the one
+    /// before it goes to, and no node twice. Empty for none.
+    pub path: Vec<usize>,
     pub direction: Direction,
     /// `curved` when not given; a `compare` panel's is already its own or the top's.
     pub routing: Option<Routing>,

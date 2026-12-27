@@ -52,6 +52,8 @@ pub struct FlowParts {
     pub edges: Vec<EdgeAt>,
     pub notes: Vec<NoteAt>,
     pub groups: Vec<GroupAt>,
+    /// The ids of its `path`, two or more, where it has one.
+    pub path: Option<Vec<Placed<String>>>,
 }
 
 pub struct PanelParts {
@@ -235,17 +237,43 @@ impl Checker<'_> {
     }
 
     fn graph(&self, f: FlowParts, direction: Direction, routing: Option<Routing>) -> Result<Graph, Error> {
-        let FlowParts { nodes, edges, notes, groups } = f;
+        let FlowParts { nodes, edges, notes, groups, path } = f;
         self.check(&nodes, &edges, &groups)?;
         let notes = self.asides(notes, &nodes)?;
+        let path = path.map_or(Ok(vec![]), |ids| self.path(&ids, &nodes, &edges))?;
         Ok(Graph {
             nodes: nodes.into_iter().map(|n| n.node).collect(),
             edges: edges.into_iter().map(|e| e.edge).collect(),
             groups: groups.into_iter().map(|g| g.group).collect(),
             notes,
+            path,
             direction,
             routing,
         })
+    }
+
+    /// The edges a `path` takes from each of its ids to the next: of several, the first.
+    fn path(&self, ids: &[Placed<String>], nodes: &[NodeAt<Node>], edges: &[EdgeAt]) -> Result<Vec<usize>, Error> {
+        let mut seen = BTreeSet::new();
+        for id in ids {
+            if !nodes.iter().any(|n| n.id == id.value) {
+                return Err(self.err(id.span.clone(), format!("the path goes to {:?}: no node has that id", id.value)));
+            }
+            if !seen.insert(&id.value) {
+                return Err(
+                    self.err(id.span.clone(), format!("the path goes to {:?} twice: it runs one way, so leave out the way back", id.value))
+                );
+            }
+        }
+        let step = |w: &[Placed<String>]| {
+            let (from, to) = (&w[0].value, &w[1].value);
+            let edge = |a: &str, b: &str| edges.iter().position(|e| e.edge.from == a && e.edge.to == b);
+            edge(from, to).ok_or_else(|| {
+                let how = if edge(to, from).is_some() { "only one the other way" } else { "write one, or take the path another way" };
+                self.err(w[0].span.start..w[1].span.end, format!("the path goes {from} -> {to}, and no edge does: {how}"))
+            })
+        };
+        ids.windows(2).map(step).collect()
     }
 
     /// What a note says, which must be something.

@@ -31,7 +31,7 @@ formatting, text width, the theme and tones · `src/geom.rs` `Rect`, placed `Tex
   in `layout`, and `draw` only writes it.
 - Each kind's geometry promises are checked on random input: `flow` in
   `random_graphs_keep_every_invariant` (no edge through a node, or, with up to two groups, through one that holds neither of its ends, labels clear, no marker on another, each end's text by its own node, groups hold
-  only their own nodes, square arrowheads, no overshoot), and `random_lines_…`,
+  only their own nodes, square arrowheads, no overshoot; with a `path`, in `random_graphs_with_a_path_…`, also its boxes and edges on one line), and `random_lines_…`,
   `random_stacks_…`, `random_sequences_…`, `random_compares_keep_every_invariant`. A layout
   change keeps them passing; a new promise goes into them.
 - A passing new test proves nothing until the code it guards has been broken and the test
