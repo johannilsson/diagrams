@@ -39,6 +39,8 @@ New:
 - Errors show the line, and mark what is wrong in it.
 - A smaller arrowhead, with a sharp tip and a notched back. Its tip stops just short of a box and lands
   on a lifeline, and a dashed arrow starts and ends with a dash, not a gap.
+- A text in a tone, such as an edge's label, has some of the ink mixed in: it is easier to read on
+  light, on dark and on a tint. Lines, boxes and arrowheads keep the tone itself.
 - [An editor](https://markupartist.com/diagrams/editor.html) that draws as you type.
 
 Fixed:

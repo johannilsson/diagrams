@@ -256,7 +256,8 @@ browser -&gt; web
 web -&gt; db</pre>
 
 <h2 id="tones">Tones and shapes</h2>
-<p>A tone says what a mark means, and keeps one hue in light and dark. Use one or two per picture.</p>
+<p>A tone says what a mark means, and keeps one hue in light and dark. A text in a tone has some of the
+ink mixed in, so that it can be read. Use one or two per picture.</p>
 <table>
   <tr><th>Tone</th><th>For</th></tr>
   <tr><td><code>plain</code></td><td>the default: the ink colour</td></tr>
@@ -291,7 +292,7 @@ shop -&gt; payments: charge</pre>
   <tr><th>Colour</th><th>For</th></tr>
   <tr><td><code>ink</code></td><td>text and lines, and the tones <code>plain</code> and <code>muted</code></td></tr>
   <tr><td><code>bg</code></td><td>the background, under text and in boxes</td></tr>
-  <tr><td><code>accent</code>, <code>good</code>, <code>bad</code>, <code>warn</code></td><td>the tone of that name</td></tr>
+  <tr><td><code>accent</code>, <code>good</code>, <code>bad</code>, <code>warn</code></td><td>the tone of that name; a text in it is part <code>ink</code></td></tr>
 </table>
 <p>A colour is <code>#rrggbb</code> or <code>#rgb</code>, and <code>dark</code> gives another for dark mode.
 <code>ink</code> and <code>bg</code> need both. With <code>theme: inherit</code> only a tone can be set, to one

@@ -181,32 +181,38 @@ fn declarations(css: &str) -> Vec<(&str, &str)> {
     css.split(['{', '}', ';', '\n']).filter_map(|d| d.split_once(':')).filter(|(k, _)| !k.starts_with('@')).collect()
 }
 
+/// Every fill and stroke `css` sets, but those of a toned text.
+fn painted(css: &str) -> Vec<(&str, &str)> {
+    let rules = css.split('}').filter(|rule| !rule.contains(".lbl.t-"));
+    rules.flat_map(declarations).filter(|(k, v)| ["fill", "stroke"].contains(k) && *v != "none").collect()
+}
+
 /// A page sets `--diagrams-accent` and its like, and the SVGs in it follow. What knows no
 /// variables, as what makes images for a terminal, finds each colour itself.
 #[test]
 fn a_page_can_set_every_colour_and_no_colour_needs_a_variable() {
     for theme in ["auto", "inherit"] {
         // Every tone, and a hollow marker in each.
-        let tones = ["accent", "good", "bad", "warn"];
-        let nodes = tones.map(|t| format!("{t}1 [{t}]: {t}")).join("\n");
-        let edges = tones.map(|t| format!("a <|-- {t}1 [{t}]")).join("\n");
+        let nodes = TONES.map(|t| format!("{t}1 [{t}]: {t}")).join("\n");
+        let edges = TONES.map(|t| format!("a <|-- {t}1 [{t}]")).join("\n");
         let svg = diagrams::render(&format!("flow\ntitle: t\ntheme: {theme}\na: A\n{nodes}\n{edges}\n")).unwrap();
         let doc = roxmltree::Document::parse(&svg).unwrap();
         let css = doc.descendants().find(|n| n.has_tag_name("style")).and_then(|n| n.text()).unwrap();
         let (plain, live) = css.split_once("@supports (fill:var(--ink)){").expect("the variables, apart");
-        // The light colours come first, then `auto`'s two for dark.
+        // The light colours come first, then `auto`'s two for dark. A tone's shade for text is
+        // made of two of them, which has a test of its own.
         let mut colours: Vec<(&str, &str)> = vec![];
         for (property, value) in declarations(plain) {
             let Some(name) = property.strip_prefix("--") else { continue };
+            if name.ends_with("-text") {
+                continue;
+            }
             let default = value.strip_prefix(&format!("var(--diagrams-{name},")).and_then(|v| v.strip_suffix(')'));
             colours.push((name, default.unwrap_or_else(|| panic!("{theme}: a page cannot set {property}: {value}"))));
         }
-        for name in ["ink", "bg"].iter().chain(&tones) {
+        for name in ["ink", "bg"].iter().chain(&TONES) {
             assert!(colours.iter().any(|(n, _)| n == name), "{theme}: no colour {name}");
         }
-        let painted = |css| -> Vec<(&str, &str)> {
-            declarations(css).into_iter().filter(|(k, v)| ["fill", "stroke"].contains(k) && *v != "none").collect()
-        };
         let themselves: Vec<(&str, &str)> = painted(live)
             .into_iter()
             .map(|(property, value)| {
@@ -221,6 +227,72 @@ fn a_page_can_set_every_colour_and_no_colour_needs_a_variable() {
         assert!(themselves.iter().all(|(_, v)| v.starts_with('#') || *v == "currentColor"), "{themselves:?}");
         assert_eq!(painted(plain), themselves, "{theme}: each colour, in light, where there are no variables");
     }
+}
+
+/// The colour the rule for `class` fills with, where there are no variables.
+fn plain_fill<'a>(svg: &'a str, class: &str) -> &'a str {
+    let css = svg.split_once("@supports").expect("the variables, apart").0;
+    let rules = css.split('}').filter_map(|rule| rule.split_once('{'));
+    let (_, body) = rules.into_iter().find(|(s, _)| s.split(',').any(|one| one.ends_with(class))).unwrap_or_else(|| panic!("no {class}"));
+    body.split(';').find_map(|d| d.strip_prefix("fill:")).expect("a fill")
+}
+
+/// Red, green and blue of `#rrggbb`, each from 0 to 1.
+fn channels(hex: &str) -> [f64; 3] {
+    [1, 3, 5].map(|i| f64::from(u8::from_str_radix(&hex[i..i + 2], 16).unwrap()) / 255.0)
+}
+
+/// WCAG's contrast ratio.
+fn contrast(a: [f64; 3], b: [f64; 3]) -> f64 {
+    let luminance = |c: [f64; 3]| {
+        let [r, g, b] = c.map(|v| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) });
+        0.2126 * r + 0.7152 * g + 0.0722 * b
+    };
+    let (a, b) = (luminance(a) + 0.05, luminance(b) + 0.05);
+    a.max(b) / a.min(b)
+}
+
+const TONES: [&str; 4] = ["accent", "good", "bad", "warn"];
+
+/// A label in a tone reads on the ground and on that tone's tint, in light and in dark.
+#[test]
+fn a_toned_text_reads_on_the_ground_and_on_its_tint() {
+    let d = diagrams::parse("flow\ntitle: t\nbackground: true\na: A\n").unwrap();
+    for scheme in [diagrams::Scheme::Light, diagrams::Scheme::Dark] {
+        let svg = d.render_in(scheme);
+        let ground = channels(plain_fill(&svg, ".bg"));
+        for tone in TONES {
+            let hue = channels(plain_fill(&svg, &format!(".head.t-{tone}")));
+            // As opaque as the style has it.
+            assert!(svg.contains(&format!(".tint.t-{tone}{{fill:{};fill-opacity:.13}}", plain_fill(&svg, &format!(".head.t-{tone}")))));
+            let tint: [f64; 3] = std::array::from_fn(|i| hue[i] * 0.13 + ground[i] * 0.87);
+            for text in [".lbl", ".foot"] {
+                let text = channels(plain_fill(&svg, &format!("{text}.t-{tone}")));
+                for (on, behind) in [("the ground", ground), ("its tint", tint)] {
+                    let ratio = contrast(text, behind);
+                    assert!(ratio >= 4.5, "{scheme:?}: {tone} on {on} is {ratio:.2}:1");
+                }
+            }
+        }
+    }
+}
+
+/// A toned text is mixed from the tone and the ink that the page or the source gives it, so
+/// that it reads where a page sets its ground and ink and no tone.
+#[test]
+fn a_toned_text_is_mixed_from_the_tone_and_the_ink_in_use() {
+    let source = |top: &str| diagrams::render(&format!("flow\ntitle: t\n{top}a: A\nb: B\na -> b [good]: yes\n")).unwrap();
+    let auto = source("");
+    for tone in TONES {
+        let mix = format!("--{tone}-text:color-mix(in srgb,var(--{tone}) 60%,var(--ink));");
+        let (before, mixing) = auto.split_once("@supports (fill:color-mix(in srgb,red,red)){").expect("where a browser can mix");
+        assert!(mixing.contains(&mix) && !before.contains("color-mix"), "{tone}");
+        assert!(before.contains(&format!("--{tone}-text:var(--{tone});")), "{tone}: a browser that cannot mix has no colour");
+    }
+    let own = "colors:\n  ink: #000000, dark #ffffff\n  good: #64c832\n";
+    assert_eq!(plain_fill(&source(own), ".foot.t-good"), "#3c781e");
+    // The ink is the page's, and not known where there are no variables.
+    assert_eq!(plain_fill(&source("theme: inherit\n"), ".foot.t-good"), "#00a05a");
 }
 
 /// A source's own colours take the place of the defaults, under a class of their own:
@@ -305,6 +377,7 @@ fn nothing_an_svg_brings_reaches_the_page_around_it() {
         assert!(scope.starts_with("diagrams-") && !diagrams::render(&source.replace(theme, other)).unwrap().contains(scope));
         let css = doc.descendants().find(|n| n.has_tag_name("style")).and_then(|n| n.text()).unwrap();
         let css = css.replace("@media (prefers-color-scheme:dark){", "").replace("@supports (fill:var(--ink)){", "");
+        let css = css.replace("@supports (fill:color-mix(in srgb,red,red)){", "");
         let selectors: Vec<&str> = css
             .split('}')
             .filter_map(|rule| rule.split('{').next())

@@ -1,7 +1,7 @@
 //! Writing SVG: escaped text, stable number formatting, the theme, and a rough
 //! measure of text width (no font is loaded, so widths are estimates).
 
-use crate::model::{LineStyle, Look, Marker, Marks, Paint, Palette, Scheme, Theme, Tone, Word};
+use crate::model::{LineStyle, Look, Marker, Marks, Paint, Palette, Rgb, Scheme, Theme, Tone, Word};
 use crate::shaft::{Dashes, Shaft};
 use std::collections::BTreeSet;
 use std::fmt::Write;
@@ -158,12 +158,28 @@ fn default(paint: Paint, theme: Theme) -> (&'static str, Option<&'static str>) {
     }
 }
 
+/// How much of a toned text's colour is the tone's, in percent; the rest is ink. The tone
+/// alone is too pale to read at the size of a label, on light or on dark.
+const TONE_IN_TEXT: u8 = 60;
+
+/// The colour `value` is mixed with `ink` for text, or `value` where the ink is the page's
+/// and so not known here.
+fn text_shade(value: &str, ink: &str) -> String {
+    match (Rgb::from_hex(value), Rgb::from_hex(ink)) {
+        (Some(tone), Some(ink)) => tone.mixed(TONE_IN_TEXT, ink).to_string(),
+        _ => value.to_string(),
+    }
+}
+
 /// A colour every style reads as `var(--name)`.
 struct Colour {
     name: &'static str,
     value: String,
     /// In dark mode, where it is another there.
     dark: Option<String>,
+    /// A tone's shade for text, which reads it as `var(--name-text)`, for what knows no
+    /// variables. The ink and the ground have none.
+    text: Option<String>,
 }
 
 impl Colour {
@@ -177,6 +193,11 @@ impl Colour {
     /// it would paint `Canvas` black.
     fn plain(&self) -> &str {
         if self.value == CANVAS { "#ffffff" } else { &self.value }
+    }
+
+    /// Declares a tone's shade for text as `value`.
+    fn text_declared(&self, value: &str) -> Option<String> {
+        self.text.as_ref().map(|_| format!("--{}-text:{value};", self.name))
     }
 }
 
@@ -197,25 +218,41 @@ fn colours(look: Look, palette: &Palette) -> Vec<Colour> {
             Look::Only(Scheme::Light) => (light, None),
             Look::Only(Scheme::Dark) => (dark.unwrap_or(light), None),
         };
-        Colour { name: paint.word(), value, dark }
+        Colour { name: paint.word(), value, dark, text: None }
     };
-    [Paint::Ink, Paint::Bg].into_iter().chain(tones).map(colour).collect()
+    let ink = colour(Paint::Ink);
+    let toned = |paint: Paint| {
+        let tone = colour(paint);
+        Colour { text: Some(text_shade(&tone.value, &ink.value)), ..tone }
+    };
+    let tones: Vec<Colour> = tones.map(toned).collect();
+    [ink, colour(Paint::Bg)].into_iter().chain(tones).collect()
 }
 
 /// The style sheet of `rules`, which name their colours as `var(--name)`. Browsers read
 /// variables. What turns an SVG into an image for a terminal or a document often does not,
 /// and would paint every box black: for that each rule is first written with the colour
 /// itself, the light one if there are two, and the variables come after, where only what
-/// knows them looks.
+/// knows them looks. The shade of a toned text is mixed there from the tone and the ink as
+/// they are in the page, or is the tone itself in a browser that cannot mix.
 fn sheet(rules: &str, colours: &[Colour], scope: &str) -> String {
     let values: String = colours.iter().map(|c| c.declared(&c.value)).collect();
+    let unmixed: String = colours.iter().filter_map(|c| c.text_declared(&format!("var(--{})", c.name))).collect();
+    let mixed: String = colours
+        .iter()
+        .filter_map(|c| c.text_declared(&format!("color-mix(in srgb,var(--{}) {TONE_IN_TEXT}%,var(--ink))", c.name)))
+        .collect();
     let dark: String = colours.iter().filter_map(|c| Some(c.declared(c.dark.as_ref()?))).collect();
-    let mut out = format!(".{scope}{{{values}}}\n");
+    let mut out = format!(".{scope}{{{values}{unmixed}}}\n");
     if !dark.is_empty() {
         let _ = writeln!(out, "@media (prefers-color-scheme:dark){{.{scope}{{{dark}}}}}");
     }
-    out += &colours.iter().fold(rules.to_string(), |rules, c| rules.replace(&format!("var(--{})", c.name), c.plain()));
+    out += &colours.iter().fold(rules.to_string(), |rules, c| {
+        let rules = rules.replace(&format!("var(--{})", c.name), c.plain());
+        c.text.iter().fold(rules, |rules, text| rules.replace(&format!("var(--{}-text)", c.name), text))
+    });
     let _ = writeln!(out, "@supports (fill:var(--ink)){{\n{}}}", only_variables(rules));
+    let _ = writeln!(out, "@supports (fill:color-mix(in srgb,red,red)){{.{scope}{{{mixed}}}}}");
     out
 }
 
@@ -453,7 +490,7 @@ impl Svg {
             if paint(t).is_some() {
                 let k = tone_class(t);
                 let toned = format!(
-                    ".box.t-{k},.grp.t-{k}{{stroke:var(--{k});stroke-opacity:1;fill:var(--{k});fill-opacity:.13}}.edge.t-{k},.stop.t-{k},.track.t-{k}{{stroke:var(--{k});stroke-opacity:1}}.head.t-{k}{{fill:var(--{k})}}.tint.t-{k}{{fill:var(--{k});fill-opacity:.13}}.lbl.t-{k},.foot.t-{k}{{fill:var(--{k});fill-opacity:1;font-weight:600}}"
+                    ".box.t-{k},.grp.t-{k}{{stroke:var(--{k});stroke-opacity:1;fill:var(--{k});fill-opacity:.13}}.edge.t-{k},.stop.t-{k},.track.t-{k}{{stroke:var(--{k});stroke-opacity:1}}.head.t-{k}{{fill:var(--{k})}}.tint.t-{k}{{fill:var(--{k});fill-opacity:.13}}.lbl.t-{k},.foot.t-{k}{{fill:var(--{k}-text);fill-opacity:1;font-weight:600}}"
                 );
                 let _ = writeln!(rules, "{}", scoped(&toned, scope));
             }

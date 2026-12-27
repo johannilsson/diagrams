@@ -430,7 +430,8 @@ A test lays out hundreds of random sequences and checks each of these.
 ## Tones
 
 A tone says what a mark means. Each has one hue that reads on light and dark grounds;
-boxes get a tinted fill and a stroke in it, edges and their labels the colour itself.
+boxes get a tinted fill and a stroke in it, edges the colour itself. A text in a tone, such as
+an edge's label or a panel's footer, has some of the ink mixed in, so that it can be read.
 
 | Tone | For |
 |---|---|
@@ -501,8 +502,9 @@ diagrams or for those inside one element. The page's win over the source's:
 ```
 
 They are `--diagrams-ink`, `--diagrams-bg`, `--diagrams-accent`, `--diagrams-good`,
-`--diagrams-bad` and `--diagrams-warn`; one that is not set stays as it was. A colour set
-once is for light and dark both, so set `ink` and `bg` for each. An SVG in an `<img>`, as on
+`--diagrams-bad` and `--diagrams-warn`; one that is not set stays as it was. A text in a
+tone is mixed from that tone and the ink, also when the page sets them. A colour set once
+is for light and dark both, so set `ink` and `bg` for each. An SVG in an `<img>`, as on
 GitHub, does not see the page's colours.
 
 ### In a terminal
