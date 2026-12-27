@@ -9,6 +9,7 @@
 use crate::geom::{Anchor, Picture, Rect, Role, Text};
 use crate::model::{self, Face, Frame, LineStyle, Marks, Message, Remark, Shape, Step, Tone};
 use crate::node;
+use crate::shaft::{self, Shaft};
 use crate::sheet::{self, Sheet};
 use crate::svg::{self, Svg};
 
@@ -18,7 +19,7 @@ const BOX_GAP: f64 = 28.0;
 const CLEAR: f64 = 14.0;
 /// Between two rows.
 const ROW_GAP: f64 = 12.0;
-/// Half an arrowhead's width: the room an arrow needs above and below.
+/// The room an arrow needs above and below, its head included.
 const HEAD: f64 = 7.0;
 /// From the bottom of a message's label to its arrow.
 const LABEL_LIFT: f64 = 7.0;
@@ -437,22 +438,30 @@ impl LaidFrame {
 }
 
 impl Way {
-    /// Its path, moved by (dx, dy).
-    fn path(self, dx: f64, dy: f64) -> String {
+    /// Its line, moved by (dx, dy): the head's tip is on the lifeline.
+    fn shaft(self, dx: f64, dy: f64) -> Shaft {
         let (px, py) = (|v: f64| svg::n(v + dx), |v: f64| svg::n(v + dy));
         match self {
-            Way::Across { from, to, y } => format!("M{} {}H{}", px(from), py(y), px(to)),
+            Way::Across { from, to, y } => {
+                let end = shaft::line_end((to, y), (from, y));
+                Shaft { d: format!("M{} {}H{}", px(from), py(y), px(end.0)), length: shaft::apart((from, y), end), joins: Marks::NONE }
+            }
             Way::Back { x, top, bottom } => {
+                let last = (x + BACK_W - CORNER, bottom);
+                let end = shaft::line_end((x, bottom), last);
                 let (out, turn, r) = (px(x + BACK_W), px(x + BACK_W - CORNER), svg::n(CORNER));
-                format!(
+                let d = format!(
                     "M{} {}H{turn}A{r} {r} 0 0 1 {out} {}V{}A{r} {r} 0 0 1 {turn} {}H{}",
                     px(x),
                     py(top),
                     py(top + CORNER),
                     py(bottom - CORNER),
                     py(bottom),
-                    px(x)
-                )
+                    px(end.0)
+                );
+                let down = bottom - top - 2.0 * CORNER;
+                let length = (BACK_W - CORNER) + 2.0 * shaft::corner_length(CORNER) + down + shaft::apart(last, end);
+                Shaft { d, length, joins: Marks::NONE }
             }
         }
     }
@@ -498,7 +507,7 @@ impl Picture for Laid {
             s.raw(&format!(r#"<path class="rule" d="{}"/>"#, runs.join("")));
         }
         for a in &l.arrows {
-            s.arrow(&a.way.path(dx, dy), a.tone, a.style, Marks::default());
+            s.arrow(&a.way.shaft(dx, dy), a.tone, a.style, Marks::default());
         }
         for p in &l.participants {
             node::draw(&p.face, &p.rect, s, dx, dy);

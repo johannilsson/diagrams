@@ -4,6 +4,7 @@
 
 use crate::geom::{Anchor, Picture, Rect, Role, Text};
 use crate::model::{self, LineStyle, Marks, Tone};
+use crate::shaft::{self, Shaft};
 use crate::svg::{self, LABEL, NOTE, Svg};
 
 const R: f64 = 13.0;
@@ -27,7 +28,7 @@ const FOOT: f64 = 10.0;
 const FOOT_STEP: f64 = 17.0;
 /// Between the ends of arcs at two stops, which lean toward each other.
 const FEET_APART: f64 = 36.0;
-/// How long an arrowhead is, and how wide.
+/// The room an arrowhead has, along its arc and across it.
 const HEAD: f64 = 14.0;
 /// An arc runs straight this far from each foot, so its arrowhead is in line with it.
 const LEG: f64 = HEAD + 1.0;
@@ -455,6 +456,7 @@ impl Picture for Laid {
         for arc in &l.arcs {
             let at = |(x, y): (f64, f64)| format!("{} {}", svg::n(x + dx), svg::n(y + dy));
             let [a, b] = arc.sides();
+            let end = shaft::line_end(b.foot, b.leg);
             let path = format!(
                 "M{} L{} Q{} {} L{} Q{} {} L{}",
                 at(a.foot),
@@ -464,9 +466,14 @@ impl Picture for Laid {
                 at(b.level),
                 at(b.bend),
                 at(b.leg),
-                at(b.foot)
+                at(end)
             );
-            s.arrow(&path, arc.tone, arc.style, Marks::default());
+            let length = shaft::apart(a.foot, a.leg)
+                + shaft::quadratic_length(a.leg, a.bend, a.level)
+                + shaft::apart(a.level, b.level)
+                + shaft::quadratic_length(b.level, b.bend, b.leg)
+                + shaft::apart(b.leg, end);
+            s.arrow(&Shaft { d: path, length, joins: Marks::NONE }, arc.tone, arc.style, Marks::default());
         }
         // Over every arc: an arc whose span crosses a labelled one's must rise
         // through its top, and the label's box hides it there.
@@ -526,7 +533,7 @@ mod tests {
         src
     }
 
-    /// The arrowhead at the end of the arc, as its marker is drawn: its tip and its back's corners.
+    /// The room of the arrowhead at the end of the arc: its tip and its back's corners.
     fn head(a: &Arc) -> [(f64, f64); 3] {
         let [_, Side { foot, leg, .. }] = a.sides();
         let len = (leg.0 - foot.0).hypot(leg.1 - foot.1);
@@ -557,17 +564,8 @@ mod tests {
     }
 
     #[test]
-    fn an_arrowhead_is_as_long_as_the_layout_takes_it_to_be() {
-        let svg = parse("line\ntitle: t\na: A\nb: B\na -> b\n").unwrap().render();
-        let number = |after: &str, until: char| -> f64 {
-            let rest = svg.split_once(after).unwrap_or_else(|| panic!("no {after}")).1;
-            rest.split(until).next().and_then(|n| n.parse().ok()).unwrap_or_else(|| panic!("no number after {after}"))
-        };
-        let edge = svg.split_once(".edge{").and_then(|(_, rest)| rest.split_once('}')).expect("a style for edges").0;
-        let stroke: f64 =
-            edge.split_once("stroke-width:").and_then(|(_, n)| n.split(';').next()).and_then(|n| n.parse().ok()).expect("its width");
-        // A marker is measured in widths of its line.
-        assert_eq!((number("markerWidth=\"", '"') * stroke, number("markerHeight=\"", '"') * stroke), (HEAD, HEAD));
+    fn an_arrowhead_has_the_room_every_other_layout_gives_it() {
+        assert_eq!(svg::marker_size(model::Marker::Arrow), (HEAD, HEAD));
     }
 
     #[test]

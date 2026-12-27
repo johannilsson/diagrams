@@ -53,13 +53,13 @@
 }
 </style>
 <defs>
-<marker id="diagrams-auto-plain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-plain" d="M0 0L10 5L0 10z"/></marker>
+<marker id="diagrams-auto-plain" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-plain" d="M0 0L13 5L0 10L2 5z"/></marker>
 </defs>
-<path class="edge t-plain" d="M118.5 79.5 C118.5 79.5 150.6 79.5 150.6 79.5 C150.6 79.5 180.6 79.5 180.6 79.5" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M270.1 79.5 C270.1 79.5 302.1 79.5 302.1 79.5 C302.1 79.5 332.1 79.5 332.1 79.5" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M440.4 59.9 C440.4 59.9 468.7 59.9 468.7 59.9 C468.7 59.9 478.7 59.9 478.7 59.9 C482 59.9 484.7 57.2 484.7 53.9 C484.7 53.9 484.7 38.5 484.7 38.5 C484.7 35.2 487.3 32.5 490.7 32.5 C490.7 32.5 512.2 32.5 512.2 32.5 C512.2 32.5 604.9 32.5 604.9 32.5 C604.9 32.5 646.4 32.5 646.4 32.5" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M468.7 79.5 C468.7 79.5 500.7 79.5 500.7 79.5 C500.7 79.5 616.4 79.5 616.4 79.5 C616.4 79.5 646.4 79.5 646.4 79.5" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M440.4 99.1 C440.4 99.1 468.7 99.1 468.7 99.1 C468.7 99.1 478.7 99.1 478.7 99.1 C482 99.1 484.7 101.8 484.7 105.1 C484.7 105.1 484.7 120.5 484.7 120.5 C484.7 123.8 487.3 126.5 490.7 126.5 C490.7 126.5 515.8 126.5 515.8 126.5 C515.8 126.5 601.3 126.5 601.3 126.5 C601.3 126.5 646.4 126.5 646.4 126.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M118.5 79.5 C118.5 79.5 150.6 79.5 150.6 79.5 C150.6 79.5 176.6 79.5 176.6 79.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M270.1 79.5 C270.1 79.5 302.1 79.5 302.1 79.5 C302.1 79.5 328.1 79.5 328.1 79.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M440.4 59.9 C440.4 59.9 468.7 59.9 468.7 59.9 C468.7 59.9 478.7 59.9 478.7 59.9 C482 59.9 484.7 57.2 484.7 53.9 C484.7 53.9 484.7 38.5 484.7 38.5 C484.7 35.2 487.3 32.5 490.7 32.5 C490.7 32.5 512.2 32.5 512.2 32.5 C512.2 32.5 604.9 32.5 604.9 32.5 C604.9 32.5 642.4 32.5 642.4 32.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M468.7 79.5 C468.7 79.5 500.7 79.5 500.7 79.5 C500.7 79.5 616.4 79.5 616.4 79.5 C616.4 79.5 642.4 79.5 642.4 79.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M440.4 99.1 C440.4 99.1 468.7 99.1 468.7 99.1 C468.7 99.1 478.7 99.1 478.7 99.1 C482 99.1 484.7 101.8 484.7 105.1 C484.7 105.1 484.7 120.5 484.7 120.5 C484.7 123.8 487.3 126.5 490.7 126.5 C490.7 126.5 515.8 126.5 515.8 126.5 C515.8 126.5 601.3 126.5 601.3 126.5 C601.3 126.5 642.4 126.5 642.4 126.5" marker-end="url(#diagrams-auto-plain)"/>
 <rect class="ko ground" x="16" y="63" width="102.6" height="33" rx="16.5"/>
 <rect class="box t-plain" x="16" y="63" width="102.6" height="33" rx="16.5"/>
 <text class="label" x="67.3" y="83.4" font-size="13" text-anchor="middle">Markdown</text>

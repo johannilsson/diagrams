@@ -37,6 +37,8 @@ New:
 - In a `line`, a stop's tone also colours the track up to it, to show how far things have come.
 - `diagrams render --scheme light|dark` draws one scheme's colours alone, for a terminal.
 - Errors show the line, and mark what is wrong in it.
+- A smaller arrowhead, with a sharp tip and a notched back. Its tip stops just short of a box and lands
+  on a lifeline, and a dashed arrow starts and ends with a dash, not a gap.
 - [An editor](https://markupartist.com/diagrams/editor.html) that draws as you type.
 
 Fixed:

@@ -2,6 +2,7 @@
 //! measure of text width (no font is loaded, so widths are estimates).
 
 use crate::model::{LineStyle, Look, Marker, Marks, Paint, Palette, Scheme, Theme, Tone, Word};
+use crate::shaft::{Dashes, Shaft};
 use std::collections::BTreeSet;
 use std::fmt::Write;
 
@@ -12,6 +13,18 @@ pub const NOTE: f64 = 12.0;
 pub const TAG: f64 = 10.0;
 pub const TITLE: f64 = 15.0;
 pub const LINE_GAP: f64 = 4.0;
+
+/// How wide an edge's line is: the `.edge` style's stroke. The arrowhead is measured in it.
+const EDGE: f64 = 2.0;
+/// The arrowhead: how long it is, notch and all, and how wide.
+const HEAD_LONG: f64 = 6.5 * EDGE;
+const HEAD_WIDE: f64 = 5.0 * EDGE;
+/// How deep its back is notched, where the line enters it.
+const HEAD_NOTCH: f64 = EDGE;
+/// How far its tip is past the end of its line, which would blunt a tip nearer.
+pub const HEAD_PAST: f64 = 2.0 * EDGE;
+/// How much of the line is under it, from the notch to the line's end.
+pub const HEAD_UNDER: f64 = HEAD_LONG - HEAD_NOTCH - HEAD_PAST;
 
 /// The width `text` takes at `size` px in a common sans-serif, per character class.
 /// Errs a little wide, so boxes fit their text in the fonts people actually have.
@@ -94,6 +107,13 @@ pub fn n(v: f64) -> String {
     let r = (v * 10.0).round() / 10.0;
     let r = if r == 0.0 { 0.0 } else { r };
     if r.fract() == 0.0 { format!("{}", r as i64) } else { format!("{r:.1}") }
+}
+
+/// As `n`, for a number that is repeated along a line, where tenths would add up: at most
+/// three decimals.
+fn repeated(v: f64) -> String {
+    let s = format!("{v:.3}");
+    s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
 pub fn tone_class(t: Tone) -> &'static str {
@@ -389,10 +409,17 @@ impl Svg {
         self.text(x, y, s, LABEL, "start", "title");
     }
 
-    /// A path with its markers, in the tone's colour: the head where it ends,
+    /// A line with its markers, in the tone's colour: the head where it ends,
     /// the tail where it starts.
-    pub fn arrow(&mut self, d: &str, tone: Tone, style: LineStyle, marks: Marks) {
-        let dash = if style == LineStyle::Dashed { r#" stroke-dasharray="6 5""# } else { "" };
+    pub fn arrow(&mut self, line: &Shaft, tone: Tone, style: LineStyle, marks: Marks) {
+        let mut dash = String::new();
+        if style == LineStyle::Dashed {
+            let d = Dashes::new(line.length, marks, line.joins);
+            let _ = write!(dash, r#" stroke-dasharray="{} {}""#, n(d.dash), repeated(d.gap));
+            if d.offset != 0.0 {
+                let _ = write!(dash, r#" stroke-dashoffset="{}""#, n(d.offset));
+            }
+        }
         let mut ends = String::new();
         for (marker, at, attribute) in [(marks.tail, PathEnd::Start, "marker-start"), (marks.head, PathEnd::End, "marker-end")] {
             if let Some(marker) = marker {
@@ -401,7 +428,7 @@ impl Svg {
                 self.used.insert(used);
             }
         }
-        let _ = writeln!(self.body, r#"<path class="edge t-{}" d="{d}"{dash}{ends}/>"#, tone_class(tone));
+        let _ = writeln!(self.body, r#"<path class="edge t-{}" d="{}"{dash}{ends}/>"#, tone_class(tone), line.d);
     }
 
     pub fn finish(self, w: f64, h: f64, title: &str, background: bool) -> String {
@@ -459,12 +486,12 @@ impl Svg {
     }
 }
 
-/// How long a marker is along its line, in px, and how wide across it. Ends on a
+/// The room the layouts keep for a marker, in px: along its line, and across it. A class
+/// diagram's markers fill theirs; the arrowhead is drawn smaller, inside it. Ends on a
 /// full side are some 10 apart and a tail's straight run is 14: diamonds of 18
 /// by 11 ran together into one bar and covered the corner after them.
 pub fn marker_size(m: Marker) -> (f64, f64) {
     match m {
-        // 7 times its line's width, which is 2.
         Marker::Arrow => (14.0, 14.0),
         Marker::Triangle => (13.0, 13.0),
         Marker::Diamond | Marker::FilledDiamond => (15.0, 9.0),
@@ -492,20 +519,26 @@ impl MarkerUse {
         format!("{scope}{k}{at}-{}", tone_class(self.tone))
     }
 
-    /// Its definition. A marker's tip meets the box's outline: a path's end stops
-    /// 2 short of it, its start is on it. At the start its shape is turned round, so it
-    /// points into the box there too: `orient="auto-start-reverse"` would do that, but
-    /// resvg does not know it, and leaves every arrow pointing right.
+    /// Its definition. A class diagram's marker meets the box's outline: a path's end
+    /// stops 2 short of it, its start is on it. An arrowhead's tip is `HEAD_PAST` past
+    /// the path's end, which stops that much earlier. At the start a marker's shape is
+    /// turned round, so it points into the box there too: `orient="auto-start-reverse"`
+    /// would do that, but resvg does not know it, and leaves every arrow pointing right.
     fn def(self, scope: &str) -> String {
         let (id, k) = (self.id(scope), tone_class(self.tone));
         if self.marker == Marker::Arrow {
-            // In tenths of its own size, which grows with the line's width.
+            // Drawn as it is on a line `EDGE` wide; its size grows with the line's width.
+            let (long, wide, middle) = (n(HEAD_LONG), n(HEAD_WIDE), n(HEAD_WIDE / 2.0));
             let (ref_x, turn) = match self.at {
-                PathEnd::Start => (0, r#" transform="rotate(180 5 5)""#),
-                PathEnd::End => (9, ""),
+                PathEnd::Start => (HEAD_PAST, format!(r#" transform="rotate(180 {} {middle})""#, n(HEAD_LONG / 2.0))),
+                PathEnd::End => (HEAD_LONG - HEAD_PAST, String::new()),
             };
             return format!(
-                r#"<marker id="{id}" viewBox="0 0 10 10" refX="{ref_x}" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-{k}" d="M0 0L10 5L0 10z"{turn}/></marker>"#
+                r#"<marker id="{id}" viewBox="0 0 {long} {wide}" refX="{}" refY="{middle}" markerWidth="{}" markerHeight="{}" orient="auto"><path class="head t-{k}" d="M0 0L{long} {middle}L0 {wide}L{} {middle}z"{turn}/></marker>"#,
+                n(ref_x),
+                n(HEAD_LONG / EDGE),
+                n(HEAD_WIDE / EDGE),
+                n(HEAD_NOTCH)
             );
         }
         // The tip at (len, wide / 2).
@@ -550,15 +583,41 @@ mod tests {
                 let number = |after: &str| -> Option<f64> { def.split(after).nth(1)?.split([' ', '"']).next()?.parse().ok() };
                 let turned_about = number("rotate(180 ");
                 assert_eq!(turned_about.is_some(), at == PathEnd::Start, "{def}");
-                // Its tip is at the point the line has there, or as far past it as the line stops short.
+                // Its tip is at the point the line has there, or as far past it as the line stops short:
+                // an arrowhead's at both ends, another's where the path ends.
                 let tip = points.iter().filter_map(|p| p.split(' ').next()?.parse().ok()).fold(0.0, f64::max);
                 let ref_x = number(" refX=\"").expect("where the line meets it");
-                match turned_about {
-                    Some(middle) => assert!((2.0 * middle - tip - ref_x).abs() < 1.0, "off the box: {def}"),
-                    None => assert!((0.9..3.0).contains(&(tip - ref_x)), "off the box: {def}"),
+                let past = turned_about.map_or(tip - ref_x, |middle| ref_x - (2.0 * middle - tip));
+                match (marker, at) {
+                    (Marker::Arrow, _) => assert_eq!(past, HEAD_PAST, "off its line: {def}"),
+                    (_, PathEnd::Start) => assert!(past.abs() < 1.0, "off the box: {def}"),
+                    (_, PathEnd::End) => assert!((0.9..3.0).contains(&past), "off the box: {def}"),
                 }
             }
         }
+    }
+
+    #[test]
+    fn the_arrowhead_is_compact_and_notched() {
+        let def = |at| MarkerUse { marker: Marker::Arrow, at, tone: Tone::Plain }.def("s");
+        assert_eq!(
+            def(PathEnd::End),
+            r#"<marker id="s-plain" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-plain" d="M0 0L13 5L0 10L2 5z"/></marker>"#
+        );
+        // The same, turned round about its middle.
+        assert_eq!(
+            def(PathEnd::Start),
+            r#"<marker id="s-s-plain" viewBox="0 0 13 10" refX="4" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-plain" d="M0 0L13 5L0 10L2 5z" transform="rotate(180 6.5 5)"/></marker>"#
+        );
+        assert_eq!(HEAD_UNDER, 7.0, "from the notch to the end of the line");
+        // A marker's size is in widths of its line, and so is what the layouts take it to be.
+        assert!(
+            STYLES.iter().any(|s| s.starts_with(".edge{") && s.contains(&format!("stroke-width:{EDGE}}}"))),
+            "an edge is not {EDGE} wide"
+        );
+        // It is drawn within the room the layouts keep for it.
+        let (long, wide) = marker_size(Marker::Arrow);
+        assert!(HEAD_LONG <= long && HEAD_WIDE <= wide);
     }
 
     #[test]
@@ -570,6 +629,7 @@ mod tests {
     #[test]
     fn numbers_are_short_and_stable() {
         assert_eq!([n(3.0), n(2.25), n(-0.04), n(10.96), n(-3.5)], ["3", "2.3", "0", "11", "-3.5"]);
+        assert_eq!([repeated(5.0), repeated(4.5), repeated(5.0461), repeated(10.0)], ["5", "4.5", "5.046", "10"]);
     }
 
     #[test]

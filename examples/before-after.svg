@@ -53,13 +53,13 @@
 }
 </style>
 <defs>
-<marker id="diagrams-auto-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-accent" d="M0 0L10 5L0 10z"/></marker>
-<marker id="diagrams-auto-good" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-good" d="M0 0L10 5L0 10z"/></marker>
-<marker id="diagrams-auto-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-bad" d="M0 0L10 5L0 10z"/></marker>
+<marker id="diagrams-auto-accent" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-accent" d="M0 0L13 5L0 10L2 5z"/></marker>
+<marker id="diagrams-auto-good" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-good" d="M0 0L13 5L0 10L2 5z"/></marker>
+<marker id="diagrams-auto-bad" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-bad" d="M0 0L13 5L0 10L2 5z"/></marker>
 </defs>
 <text class="title" x="16" y="28" font-size="15" text-anchor="start">Before</text>
 <rect class="grp t-plain" x="16" y="47" width="206.4" height="406" rx="10"/>
-<path class="edge t-bad" d="M210.4 126.4 C210.4 126.4 242.4 126.4 242.4 126.4 C242.4 126.4 247.4 126.4 247.4 126.4 C250.2 126.4 252.4 128.6 252.4 131.3 C252.4 131.3 252.4 232.5 252.4 232.5 C252.4 235.8 255.1 238.5 258.4 238.5 C258.4 238.5 272.4 238.5 272.4 238.5" marker-end="url(#diagrams-auto-bad)"/>
+<path class="edge t-bad" d="M210.4 126.4 C210.4 126.4 242.4 126.4 242.4 126.4 C242.4 126.4 247.4 126.4 247.4 126.4 C250.2 126.4 252.4 128.6 252.4 131.3 C252.4 131.3 252.4 232.5 252.4 232.5 C252.4 235.8 255.1 238.5 258.4 238.5 C258.4 238.5 268.4 238.5 268.4 238.5" marker-end="url(#diagrams-auto-bad)"/>
 <path class="edge t-bad" d="M210.4 191.4 C210.4 191.4 242.4 191.4 242.4 191.4 C242.4 191.4 249.4 191.4 249.4 191.4 C251.1 191.4 252.4 192.7 252.4 194.4 C252.4 194.4 252.4 197.4 252.4 197.4"/>
 <path class="edge t-bad" d="M210.4 238.5 C210.4 238.5 242.4 238.5 242.4 238.5 C242.4 238.5 252.4 238.5 252.4 238.5 C252.4 238.5 258.4 238.5 258.4 238.5"/>
 <path class="edge t-bad" d="M210.4 285.7 C210.4 285.7 242.4 285.7 242.4 285.7 C242.4 285.7 247.4 285.7 247.4 285.7 C250.2 285.7 252.4 283.4 252.4 280.7 C252.4 280.7 252.4 241.5 252.4 241.5 C252.4 239.8 253.7 238.5 255.4 238.5 C255.4 238.5 258.4 238.5 258.4 238.5"/>
@@ -99,8 +99,8 @@
 <line class="rule" x1="445.1" y1="16" x2="445.1" y2="483"/>
 <text class="title" x="473.1" y="28" font-size="15" text-anchor="start">After</text>
 <rect class="grp t-plain" x="473.1" y="47" width="233.9" height="211" rx="10"/>
-<path class="edge t-good" d="M695.1 177.5 C695.1 177.5 727.1 177.5 727.1 177.5 C727.1 177.5 809.2 177.5 809.2 177.5 C809.2 177.5 839.2 177.5 839.2 177.5" marker-end="url(#diagrams-auto-good)"/>
-<path class="edge t-accent" d="M695.1 104.5 C695.1 104.5 727.1 104.5 727.1 104.5 C727.1 104.5 809.2 104.5 809.2 104.5 C809.2 104.5 839.2 104.5 839.2 104.5" marker-end="url(#diagrams-auto-accent)"/>
+<path class="edge t-good" d="M695.1 177.5 C695.1 177.5 727.1 177.5 727.1 177.5 C727.1 177.5 809.2 177.5 809.2 177.5 C809.2 177.5 835.2 177.5 835.2 177.5" marker-end="url(#diagrams-auto-good)"/>
+<path class="edge t-accent" d="M695.1 104.5 C695.1 104.5 727.1 104.5 727.1 104.5 C727.1 104.5 809.2 104.5 809.2 104.5 C809.2 104.5 835.2 104.5 835.2 104.5" marker-end="url(#diagrams-auto-accent)"/>
 <rect class="ko ground" x="485.1" y="83" width="209.9" height="51" rx="6"/>
 <rect class="box t-plain" x="485.1" y="83" width="209.9" height="51" rx="6"/>
 <text class="label" x="590.1" y="103.4" font-size="13" text-anchor="middle">checkout, refunds, invoices</text>
