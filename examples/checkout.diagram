@@ -1,7 +1,6 @@
 # Eleven boxes, two groups, and three arrows that go back: nothing here says where anything goes.
 flow
 title: A checkout: a risky payment is reviewed by hand, and an order is shipped through a queue.
-routing: orthogonal
 
 web [round]: Web shop
 group core: Checkout
