@@ -416,7 +416,7 @@ impl Svg {
         if style == LineStyle::Dashed {
             let d = Dashes::new(line.length, marks);
             let _ = write!(dash, r#" stroke-dasharray="{} {}""#, n(d.dash), repeated(d.gap));
-            if d.offset > 0.0 {
+            if d.offset != 0.0 {
                 let _ = write!(dash, r#" stroke-dashoffset="{}""#, n(d.offset));
             }
         }

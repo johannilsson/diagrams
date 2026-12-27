@@ -20,7 +20,8 @@ pub struct Shaft {
 /// Points nearer each other than this are one point: they give no direction.
 const NEAR: f64 = 0.01;
 
-fn apart(a: (f64, f64), b: (f64, f64)) -> f64 {
+/// How far apart two points are: the length of the line between them.
+pub fn apart(a: (f64, f64), b: (f64, f64)) -> f64 {
     (a.0 - b.0).hypot(a.1 - b.1)
 }
 
@@ -64,7 +65,8 @@ pub fn cut_short(curves: &mut Vec<Curve>, by: f64) {
         // All by one sum: two points that were one still are, once they are rounded.
         curves[n] = [start, along(a), along(b), along(old)];
     } else {
-        curves[n] = [start, a, back(tip, from, by + apart(b, old).max(1.0)), end];
+        // The last control point at least `by` off, so that rounding does not turn the end.
+        curves[n] = [start, a, back(tip, from, by + apart(b, old).max(by)), end];
     }
 }
 
@@ -96,11 +98,6 @@ pub fn curve_length(c: &Curve) -> f64 {
     const STEPS: i32 = 32;
     let at = |k: i32| on_curve(c, f64::from(k) / f64::from(STEPS));
     (0..STEPS).map(|k| apart(at(k), at(k + 1))).sum()
-}
-
-/// As long as the straight line from `a` to `b`.
-pub fn line_length(a: (f64, f64), b: (f64, f64)) -> f64 {
-    apart(a, b)
 }
 
 /// The length of a quadratic curve with the control point `bend`.
@@ -148,7 +145,9 @@ impl Dashes {
                 (UNDER, ((shown - count * DASH) / (count - 1.0)).max(0.0))
             }
         };
-        Dashes { dash: DASH, gap, offset: (-first).rem_euclid(DASH + gap) }
+        // As it is written, to a tenth: a whole round of dash and gap is none.
+        let offset = ((-first).rem_euclid(DASH + gap) * 10.0).round() / 10.0;
+        Dashes { dash: DASH, gap, offset: if offset < DASH + gap { offset } else { 0.0 } }
     }
 }
 
@@ -172,7 +171,7 @@ mod tests {
     fn a_line_stops_behind_its_tip_and_still_points_at_it() {
         let straight = |a, b| [a, a, b, b];
         let diagonal = (0.6, 0.8);
-        let cases: [(&str, Vec<Curve>, (f64, f64)); 9] = [
+        let cases: [(&str, Vec<Curve>, (f64, f64)); 10] = [
             ("control points on the ends", vec![straight((0.0, 0.0), (50.0, 0.0))], (1.0, 0.0)),
             ("a third of the way each", vec![[(0.0, 0.0), (10.0, 0.0), (20.0, 0.0), (30.0, 0.0)]], (1.0, 0.0)),
             ("right to left", vec![straight((50.0, 7.0), (0.0, 7.0))], (-1.0, 0.0)),
@@ -181,7 +180,8 @@ mod tests {
             ("a last piece of no length", vec![straight((0.0, 0.0), (30.0, 40.0)), straight((30.0, 40.0), (30.0, 40.0))], diagonal),
             ("shorter than the cut in all", vec![straight((0.0, 0.0), (0.6, 0.8))], diagonal),
             ("curved to the end", vec![[(0.0, 0.0), (20.0, 0.0), (27.0, 36.0), (30.0, 40.0)]], diagonal),
-            ("curved, the last control point on the tip", vec![[(0.0, 0.0), (6.0, 8.0), (30.0, 40.0), (30.0, 40.0)]], diagonal),
+            ("curved, the last control point on the tip", vec![[(0.0, 10.0), (6.0, 8.0), (30.0, 40.0), (30.0, 40.0)]], diagonal),
+            ("curved, the last control point all but on the tip", vec![[(0.0, 0.0), (20.0, 0.0), (29.97, 39.96), (30.0, 40.0)]], diagonal),
         ];
         for (what, curves, along) in cases {
             let tip = curves[curves.len() - 1][3];
@@ -190,6 +190,10 @@ mod tests {
             assert!(close(direction(&cut), along), "{what}: it points {:?}", direction(&cut));
             let end = cut[cut.len() - 1][3];
             assert!(close((end.0 + along.0 * HEAD_PAST, end.1 + along.1 * HEAD_PAST), tip), "{what}: the head's tip is off {tip:?}");
+            // As it is written, to a tenth, it still points that way.
+            let tenth = |p: (f64, f64)| ((p.0 * 10.0).round() / 10.0, (p.1 * 10.0).round() / 10.0);
+            let written: Vec<Curve> = cut.iter().map(|c| c.map(tenth)).collect();
+            assert!(apart(direction(&written), along) < 0.04, "{what}: rounded, it points {:?}", direction(&written));
             assert!(cut.windows(2).all(|w| w[0][3] == w[1][0]), "{what}: it has a hole: {cut:?}");
             // And at the start, the same way round.
             let mut turned = curves.clone();
@@ -234,13 +238,17 @@ mod tests {
                 }
                 let d = Dashes::new(length, marks(tail, head));
                 assert!((3.5..=7.0).contains(&d.gap), "{length}: a gap of {}", d.gap);
-                let written = Dashes { offset: (d.offset * 10.0).round() / 10.0, gap: (d.gap * 1000.0).round() / 1000.0, ..d };
+                let written = Dashes { gap: (d.gap * 1000.0).round() / 1000.0, ..d };
                 // Under the notch, and 2 out from it: enough of a dash to see that it joins.
                 for out in [0.0, 1.0, 2.0] {
                     assert!(!head || drawn(written, length - HEAD_UNDER - out), "{length}: a gap {out} before the head: {d:?}");
                     assert!(!tail || drawn(written, HEAD_UNDER + out), "{length}: a gap {out} after the tail's head: {d:?}");
                 }
             }
+        }
+        // Lengths a hair off a whole round, either way, have no offset rather than all but a round.
+        for length in [122.0 - 1e-9, 122.0, 122.0 + 1e-9] {
+            assert_eq!(Dashes::new(length, marks(false, true)).offset, 0.0, "{length}");
         }
         assert_eq!(Dashes::new(100.0, marks(false, false)), Dashes { dash: DASH, gap: GAP, offset: 0.0 });
     }

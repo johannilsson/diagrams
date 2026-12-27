@@ -63,9 +63,9 @@ const TIP_GAP: f64 = 2.0;
 /// The radius of a corner, routed orthogonally.
 const CORNER: f64 = 6.0;
 /// The least distance between two edge ends on one side of a box, routed
-/// orthogonally: a little less than an arrowhead's width, so more lines stay straight.
+/// orthogonally: a little less than the room kept for an arrowhead, so more lines stay straight.
 const SLOT_GAP: f64 = 12.0;
-/// Curved, where the side has room: an arrowhead's width and a little.
+/// Curved, where the side has room: what is kept for an arrowhead and a little.
 const CURVED_SLOT_GAP: f64 = 16.0;
 /// Routed orthogonally: the distance between two lanes of turns in one gap.
 const LANE: f64 = 8.0;
@@ -364,8 +364,8 @@ impl Crowd {
             let room = END_OFF + text;
             return Some(Crowd { gap: room + halves[0].max(END_OFF) + 2.0, margin: room.max(CORNER_ROOM) });
         }
-        // Arrowheads alone may stand closer than they are wide: they point at the
-        // box, and read apart where they overlap at their backs.
+        // Arrowheads alone may stand closer than the room kept for them, which they do
+        // not fill: they point at the box, and read apart even where their backs overlap.
         let plain = |(e, at): (&Edge, DrawnEnd)| match at {
             DrawnEnd::Head => matches!(e.marks.head, None | Some(Marker::Arrow)),
             DrawnEnd::Tail => e.marks.tail.is_none(),
@@ -4171,7 +4171,7 @@ mod tests {
                     }
                 }
                 // Its line stops inside its arrowheads, on the straight run the edge ends
-                // in: the tip is on the layout's line, and turned as that is.
+                // in, so the tip is where the layout has the edge end.
                 let line = e.line();
                 let mut stops = vec![];
                 if e.marks.head == Some(Marker::Arrow) {
@@ -4214,7 +4214,7 @@ mod tests {
                 }
             }
             // No marker is on another, or past a corner of the side it is on, but
-            // for arrowheads alone: a full side draws them closer than they are wide.
+            // for arrowheads alone: a full side has them closer than the room kept for them.
             let drawn: Vec<(Drawn, &str)> = pairs
                 .iter()
                 .flat_map(|(e, ge)| {
@@ -4327,7 +4327,7 @@ mod tests {
                 ends.dedup_by(|a, b| (*a - *b).abs() < 0.01);
                 let n = ends.len();
                 // Stated here, not read from SLOT_GAP and CORNER_ROOM, so a change to them shows.
-                // Curved, no arrowhead is on another: they are 14 wide.
+                // Curved, no arrowhead is in the room kept for another: that is 14 wide.
                 let least = if routing == "curved" && show == Ends::Plain { 14.0f64 } else { 12.0 };
                 let apart = if n > 1 { least.min(len * 0.76 / (n - 1) as f64) } else { 0.0 };
                 let room = 10.0f64.min(len * 0.12);

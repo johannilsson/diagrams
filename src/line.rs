@@ -468,11 +468,11 @@ impl Picture for Laid {
                 at(b.leg),
                 at(end)
             );
-            let length = shaft::line_length(a.foot, a.leg)
+            let length = shaft::apart(a.foot, a.leg)
                 + shaft::quadratic_length(a.leg, a.bend, a.level)
-                + shaft::line_length(a.level, b.level)
+                + shaft::apart(a.level, b.level)
                 + shaft::quadratic_length(b.level, b.bend, b.leg)
-                + shaft::line_length(b.leg, end);
+                + shaft::apart(b.leg, end);
             s.arrow(&Shaft { d: path, length }, arc.tone, arc.style, Marks::default());
         }
         // Over every arc: an arc whose span crosses a labelled one's must rise

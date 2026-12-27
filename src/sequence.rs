@@ -444,7 +444,7 @@ impl Way {
         match self {
             Way::Across { from, to, y } => {
                 let end = shaft::line_end((to, y), (from, y));
-                Shaft { d: format!("M{} {}H{}", px(from), py(y), px(end.0)), length: shaft::line_length((from, y), end) }
+                Shaft { d: format!("M{} {}H{}", px(from), py(y), px(end.0)), length: shaft::apart((from, y), end) }
             }
             Way::Back { x, top, bottom } => {
                 let last = (x + BACK_W - CORNER, bottom);
@@ -460,7 +460,7 @@ impl Way {
                     px(end.0)
                 );
                 let down = bottom - top - 2.0 * CORNER;
-                let length = (BACK_W - CORNER) + 2.0 * shaft::corner_length(CORNER) + down + shaft::line_length(last, end);
+                let length = (BACK_W - CORNER) + 2.0 * shaft::corner_length(CORNER) + down + shaft::apart(last, end);
                 Shaft { d, length }
             }
         }
