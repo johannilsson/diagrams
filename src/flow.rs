@@ -923,6 +923,12 @@ impl Moved {
     }
 }
 
+/// A move, and how many steps go through a group after it.
+struct Outcome {
+    through: usize,
+    moved: Moved,
+}
+
 /// The best order a move leads to, so far: the steps through a group, the crossings, and how
 /// far from its key the move takes what it moves.
 struct Candidate {
@@ -938,9 +944,12 @@ struct Candidate {
 const IDLE_MOVES: usize = 16;
 
 /// With three groups or more, how many blocks all the moves tried may take over before
-/// `around_groups` settles for the best order so far: it keeps a graph of hundreds of edges
-/// and a dozen groups from taking seconds. With fewer it goes on until there is none.
+/// `around_groups` settles for the best order so far. With fewer it goes on until there is none.
 const MOST_TRIED: usize = 500_000;
+
+/// How many steps `around_groups` may look at to count crossings. After that, of the moves that
+/// leave as few steps through a group, it takes the one that moves the least.
+const MOST_COMPARED: usize = 5_000_000;
 
 impl Around<'_> {
     fn new<'a>(v: &'a Verts<'a>, rows: &[Vec<usize>], block_of: &'a [usize], blocks: &'a [Block<'a>]) -> Around<'a> {
@@ -1026,18 +1035,17 @@ impl Around<'_> {
     fn crossings(&self, order: &[usize]) -> usize {
         let place: Vec<usize> = self.band_of(order).iter().zip(&self.in_row).map(|(band, i)| band * self.v.len() + i).collect();
         let in_gap = |steps: &Vec<(usize, usize)>| {
-            let ends: Vec<(usize, usize)> = steps.iter().map(|&(a, b)| (place[a], place[b])).collect();
-            let over = |&(i, e): &(usize, &(usize, usize))| {
-                ends[..i].iter().filter(|o| (o.0 < e.0 && e.1 < o.1) || (e.0 < o.0 && o.1 < e.1)).count()
-            };
-            ends.iter().enumerate().map(|e| over(&e)).sum::<usize>()
+            let mut ends: Vec<(usize, usize)> = steps.iter().map(|&(a, b)| (place[a], place[b])).collect();
+            ends.sort_unstable();
+            // Two cross where the one that starts first ends last.
+            out_of_order(&mut ends.into_iter().map(|(_, to)| to).collect::<Vec<_>>())
         };
         self.steps.iter().map(in_gap).sum()
     }
 
-    /// The moves that take a step out of a group: one of its ends, with all it is joined
-    /// to beside the group on the same side and the rest of the edges there, goes over to the other side; or the group
-    /// goes over to the other side of all that.
+    /// The moves that take a step out of a group: one of its ends goes over to the other
+    /// side, with all it is joined to beside the group on the same side and the rest of the
+    /// edges there; or the group goes over to the other side of all that.
     fn moves(&self, now: &Tried) -> Vec<Moved> {
         let (order, at) = (&now.order, &now.at);
         let mut moves = vec![];
@@ -1086,6 +1094,26 @@ impl Around<'_> {
     }
 }
 
+/// How many pairs have the greater number first. Sorts them, to count by halves.
+fn out_of_order(all: &mut [usize]) -> usize {
+    if all.len() < 2 {
+        return 0;
+    }
+    let (left, right) = all.split_at_mut(all.len() / 2);
+    let within = out_of_order(left) + out_of_order(right);
+    // Both halves are in order now: each on the right comes after all on the left that are greater.
+    let mut i = 0;
+    let mut between = 0;
+    for r in &*right {
+        while i < left.len() && left[i] <= *r {
+            i += 1;
+        }
+        between += left.len() - i;
+    }
+    all.sort_unstable();
+    within + between
+}
+
 /// The place each block has in an order of them.
 fn places(order: &[usize]) -> Vec<usize> {
     let mut at = vec![0; order.len()];
@@ -1111,25 +1139,29 @@ fn around_groups(around: &Around, order: Vec<usize>) -> Vec<usize> {
     let mut now = Tried { order, at, through };
     let mut idle = 0;
     let bounded = around.blocks.iter().filter(|b| b.group.is_some()).count() > 2;
-    let mut tried = 0;
+    let (mut tried, mut compared) = (0, 0);
     while fewest > 0 && idle < IDLE_MOVES && !(bounded && tried > MOST_TRIED) {
         let mut at = now.at.clone();
-        let mut moves: Vec<(usize, Moved)> = around.moves(&now).into_iter().map(|m| (around.through_after(&now, &m, &mut at), m)).collect();
-        tried += moves.iter().map(|(_, m)| m.goes.len()).sum::<usize>();
-        moves.sort_by_key(|(n, _)| *n);
+        let mut moves: Vec<Outcome> =
+            around.moves(&now).into_iter().map(|moved| Outcome { through: around.through_after(&now, &moved, &mut at), moved }).collect();
+        tried += moves.iter().map(|m| m.moved.goes.len()).sum::<usize>();
+        moves.sort_by_key(|m| m.through);
         // The orders not seen yet with the fewest, each with its crossings.
+        // For all the moves of a round or for none, so that they compare.
+        let count_crossings = compared < MOST_COMPARED;
         let mut next: Option<Candidate> = None;
-        for (n, m) in moves {
-            if next.as_ref().is_some_and(|b| n > b.through) {
+        for Outcome { through, moved } in moves {
+            if next.as_ref().is_some_and(|b| through > b.through) {
                 break;
             }
-            let order = m.applied(&now.order);
+            let order = moved.applied(&now.order);
             if seen.contains(&order) {
                 continue;
             }
-            let crossings = around.crossings(&order);
-            if next.as_ref().is_none_or(|b| crossings.cmp(&b.crossings).then(m.by.total_cmp(&b.by)).is_lt()) {
-                next = Some(Candidate { through: n, crossings, by: m.by, order });
+            let crossings = if count_crossings { around.crossings(&order) } else { 0 };
+            compared += if count_crossings { around.v.segs.len() } else { 0 };
+            if next.as_ref().is_none_or(|b| crossings.cmp(&b.crossings).then(moved.by.total_cmp(&b.by)).is_lt()) {
+                next = Some(Candidate { through, crossings, by: moved.by, order });
             }
         }
         let Some(Candidate { through, order, .. }) = next else { break };
@@ -3752,6 +3784,17 @@ mod tests {
         );
         let g = parse(&format!("flow\ntitle: t\n{src}")).unwrap().into_graph();
         assert_eq!(labels_by_markers(&layout(&g), &g), Vec::<String>::new());
+    }
+
+    #[test]
+    fn pairs_out_of_order_are_counted_as_one_by_one() {
+        let mut r = Rng::new(7);
+        for n in 0..60 {
+            // Few numbers, so that many are equal: those are in order.
+            let mut all: Vec<usize> = (0..n).map(|_| r.below(20)).collect();
+            let one_by_one = (0..n).map(|i| all[..i].iter().filter(|a| **a > all[i]).count()).sum::<usize>();
+            assert_eq!(out_of_order(&mut all), one_by_one, "of {n}");
+        }
     }
 
     /// How many labels have another edge's line behind them.
