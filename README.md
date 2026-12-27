@@ -299,9 +299,10 @@ It says what matters most, not where anything goes. It draws no edges of its own
 has no edge is an error, as is a node it comes to twice.
 
 - Its boxes are centred on one line, and its edges run straight along it, with their labels.
-- What is joined without the path stays on one side of it. Each such part goes to the side
-  with less on it there, or, where that is all the same, before the path if it is written before the
-  path's own node there and after it if not.
+- What is joined without the path goes to one side of it: the one with less on it there, or,
+  where that is all the same, before the path if it is written before the path's own node there
+  and after it if not. It goes to the other where fewer edges then cross. So does what hangs off
+  a group on the path, on its own.
 - In a cycle, the path's edges run forward and another one goes back.
 - A group is one box across the layers it spans, so the path cannot leave it and run straight on
   beside what is still in it. Where a group is in the way like that, the longest stretch that can

@@ -20,8 +20,8 @@
 //!    Where an edge then goes through a group that holds neither of its ends, all is
 //!    placed again, with each edge kept on one side of the groups it runs beside;
 //!    A main path, where the source gives one, is one line that does not move: its edges
-//!    run forward in 1, everything else goes whole to one side of it or the other in 3, and
-//!    slides toward it in 4. Where groups are in the way, it is the longest stretch of it
+//!    run forward in 1, everything else goes whole to one side of it or the other in 3,
+//!    where the fewest edges cross, and slides toward it in 4. Where groups are in the way, it is the longest stretch of it
 //!    that can be straight;
 //! 5. edges: waypoints and ends move level with their neighbours where their
 //!    layer and side allow, then one smooth path through them, with monotone
@@ -710,6 +710,16 @@ enum Beside {
     After,
 }
 
+impl Beside {
+    fn opposite(self) -> Beside {
+        match self {
+            Beside::Before => Beside::After,
+            Beside::On => Beside::On,
+            Beside::After => Beside::Before,
+        }
+    }
+}
+
 /// Whether each vertex is on the main path's line, or in a group that is.
 fn held_by_line(v: &Verts) -> Vec<bool> {
     let groups: BTreeSet<&str> = (0..v.len()).filter(|&u| v.on_line[u]).filter_map(|u| v.group[u]).collect();
@@ -759,7 +769,7 @@ fn parts(v: &Verts, line: &[bool]) -> Vec<Vec<usize>> {
 /// On which side of the main path's line each vertex goes: every part whole, so nothing
 /// crosses the line. Each goes to the side with less beside the line in the part's own
 /// layers, and where that is all the same, before the line where it is written before
-/// the node on it, else after.
+/// the node on it, else after. `fewest_crossed` then takes some over.
 fn beside_line(v: &Verts, parts: &[Vec<usize>]) -> Vec<Beside> {
     let mut beside = vec![Beside::On; v.len()];
     let mut line_in: Vec<Option<usize>> = vec![None; v.count];
@@ -788,6 +798,71 @@ fn beside_line(v: &Verts, parts: &[Vec<usize>]) -> Vec<Beside> {
         }
     }
     beside
+}
+
+/// What crosses in an order of everything: of two, the one with less across the main path
+/// is better, then the one with less in all.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Crossed {
+    path: usize,
+    all: usize,
+}
+
+/// What crosses with each vertex on that side of the main path's line.
+fn crossed(g: &Graph, v: &Verts, steps: &[Vec<(usize, usize)>], beside: &[Beside], axes: Axes) -> Crossed {
+    let (mut rows, rank) = order(v, beside);
+    let bands = bands(g, v, &mut rows, &rank, &mut beside.to_vec(), Sides::Pulled, axes);
+    let mut place = vec![0; v.len()];
+    for (i, &u) in rows.iter().flat_map(|row| row.iter().enumerate()) {
+        place[u] = i;
+    }
+    for (k, band) in bands.iter().enumerate() {
+        for &u in &band.members {
+            place[u] += k * v.len();
+        }
+    }
+    let over_line = |steps: &Vec<(usize, usize)>| {
+        let on = steps.iter().find(|&&(a, b)| v.on_line[a] && v.on_line[b]);
+        on.map_or(0, |on| {
+            steps
+                .iter()
+                .filter(|s| {
+                    (place[s.0] < place[on.0] && place[s.1] > place[on.1]) || (place[s.0] > place[on.0] && place[s.1] < place[on.1])
+                })
+                .count()
+        })
+    };
+    Crossed { path: steps.iter().map(over_line).sum(), all: crossings(steps, &place) }
+}
+
+/// How many steps `fewest_crossed` may look at, all its tries together, before it settles
+/// for the sides it has.
+const MOST_WEIGHED: usize = 500_000;
+
+/// Takes what is beside the main path's line over to its other side, one of `parts` at a
+/// time, wherever that leaves less crossed: `beside_line` weighs only the room.
+fn fewest_crossed(g: &Graph, v: &Verts, parts: &[Vec<usize>], beside: &mut Vec<Beside>, axes: Axes) {
+    let steps = steps_by_layer(v);
+    let mut fewest = crossed(g, v, &steps, beside, axes);
+    let mut tries = MOST_WEIGHED / v.segs.len().max(1);
+    let mut better = true;
+    while better && fewest.all > 0 {
+        better = false;
+        for part in parts {
+            if tries == 0 || fewest.all == 0 {
+                return;
+            }
+            tries -= 1;
+            let mut over = beside.clone();
+            for &u in part {
+                over[u] = over[u].opposite();
+            }
+            let now = crossed(g, v, &steps, &over, axes);
+            if now < fewest {
+                (fewest, *beside, better) = (now, over, true);
+            }
+        }
+    }
 }
 
 /// Step 3, the order within each layer: the layers' rows, in order, and each vertex's
@@ -848,7 +923,12 @@ struct Ordered<'g> {
 /// Steps 3 and 4 up to the positions: the rows, a note right after its node, and the bands.
 fn rows_and_bands<'g>(g: &Graph, v: &Verts<'g>, sides: Sides, axes: Axes) -> Ordered<'g> {
     let (mut beside, parts) = if v.on_line.contains(&true) {
-        (beside_line(v, &parts(v, &v.on_line)), parts(v, &held_by_line(v)))
+        // First what is joined goes over together, then what of it is only joined by a node
+        // in a group on the line, which can have things on both sides of its box.
+        let (whole, loose) = (parts(v, &v.on_line), parts(v, &held_by_line(v)));
+        let mut beside = beside_line(v, &whole);
+        fewest_crossed(g, v, &[whole, loose.clone()].concat(), &mut beside, axes);
+        (beside, loose)
     } else {
         (vec![Beside::On; v.len()], vec![])
     };
@@ -1144,10 +1224,7 @@ impl Around<'_> {
         for (i, &u) in rows.iter().flat_map(|row| row.iter().enumerate()) {
             in_row[u] = i;
         }
-        let mut steps = vec![vec![]; v.count];
-        for &(a, b) in &v.segs {
-            steps[v.layer[a]].push((a, b));
-        }
+        let steps = steps_by_layer(v);
         let is_point = |u: usize| v.group[u].is_none() && matches!(v.what[u], Use::Label | Use::Pass);
         let mut trail = vec![vec![]; blocks.len()];
         for &(a, b) in v.segs.iter().filter(|&&(a, b)| is_point(a) && is_point(b)) {
@@ -1221,13 +1298,7 @@ impl Around<'_> {
     /// How many pairs of steps cross.
     fn crossings(&self, order: &[usize]) -> usize {
         let place: Vec<usize> = self.band_of(order).iter().zip(&self.in_row).map(|(band, i)| band * self.v.len() + i).collect();
-        let in_gap = |steps: &Vec<(usize, usize)>| {
-            let mut ends: Vec<(usize, usize)> = steps.iter().map(|&(a, b)| (place[a], place[b])).collect();
-            ends.sort_unstable();
-            // Two cross where the one that starts first ends last.
-            out_of_order(&mut ends.into_iter().map(|(_, to)| to).collect::<Vec<_>>())
-        };
-        self.steps.iter().map(in_gap).sum()
+        crossings(&self.steps, &place)
     }
 
     /// The moves that take a step out of a group: one of its ends goes over to the other
@@ -1279,6 +1350,27 @@ impl Around<'_> {
         }
         moves
     }
+}
+
+/// The steps out of each layer.
+fn steps_by_layer(v: &Verts) -> Vec<Vec<(usize, usize)>> {
+    let mut steps = vec![vec![]; v.count];
+    for &(a, b) in &v.segs {
+        steps[v.layer[a]].push((a, b));
+    }
+    steps
+}
+
+/// How many pairs of steps cross, each layer's among themselves, with every vertex at its
+/// `place` in its layer.
+fn crossings(steps: &[Vec<(usize, usize)>], place: &[usize]) -> usize {
+    let in_gap = |steps: &Vec<(usize, usize)>| {
+        let mut ends: Vec<(usize, usize)> = steps.iter().map(|&(a, b)| (place[a], place[b])).collect();
+        ends.sort_unstable();
+        // Two cross where the one that starts first ends last.
+        out_of_order(&mut ends.into_iter().map(|(_, to)| to).collect::<Vec<_>>())
+    };
+    steps.iter().map(in_gap).sum()
 }
 
 /// How many pairs have the greater number first. Sorts them, to count by halves.
@@ -4305,14 +4397,30 @@ mod tests {
 
     #[test]
     fn a_path_gives_way_where_that_keeps_an_edge_out_of_a_group() {
-        let src = "path: n0 -> n1 -> n3\ngroup g0\n  n3: the gateway in front\n    tag: service\n  n4: db\n\
-                   \x20 n6: the gateway in front\n    tag: service\ngroup g1\n  n1: db\n    tag: service\n\
-                   n0: x\n  tag: service\nn2: queue\nn5: queue\nn0 -> n4\nn1 -> n3\nn0 -> n1: queue\nn4 -> n5\n\
-                   n1 -> n5: x\nn4 -> n6: x\nn2 -> n5\n";
+        let src = "path: n2 -> n6\ngroup g0\n  n6: the gateway in front\ngroup g1\n  n4: a rather long service name\n  n5: x\n\
+                   n0: queue\n  tag: service\nn1: x\nn2: queue\nn3: x\nn5 -> n6: db\nn1 -> n2: the gateway in front\n\
+                   n1 -> n6\nn2 ..> n5: a rather long service name\nn4 -> n3: the gateway in front\nn0 -> n1\n\
+                   n1 -> n5: db\nn0 ..> n6: queue\nn2 -> n6: db\n";
         let g = in_order(parse(&format!("flow\ntitle: t\n{src}")).unwrap().into_graph(), &["n0", "n1", "n2", "n3", "n4", "n5", "n6"]);
         assert_eq!(entered(&layout(&g), &g), Vec::<String>::new());
         let straight = widened_layout(&g, &mut Room { sides: Sides::Kept, ..Room::default() });
         assert!(straight.enters_a_group(&g), "the test needs a path that cannot be straight");
+    }
+
+    #[test]
+    fn what_is_beside_a_path_goes_where_it_crosses_least() {
+        // The payment provider hangs off a box in the group the path goes into. Below that
+        // group, where there is as much room, its edge would cross what comes up from the cart.
+        let src = COMPONENTS.replacen("\ncustomer [", "\npath: customer -> store\ncustomer [", 1);
+        for routing in ["curved", "orthogonal"] {
+            let src = src.replacen("\npath:", &format!("\nrouting: {routing}\npath:"), 1);
+            let g = parse(&src).unwrap().into_graph();
+            assert_eq!(g.path.len(), 1, "the test needs the path");
+            let l = layout(&g);
+            assert!(at(&l, "payments").y < l.groups[0].rect.y, "{routing}: not above the group");
+            let above: Vec<&LaidEdge> = l.edges.iter().zip(&g.edges).filter(|(_, e)| e.to == "payments").map(|(e, _)| e).collect();
+            assert!(above[0].curves.iter().all(|c| c[3].1 <= c[0].1 + 0.01), "{routing}: its edge only goes up");
+        }
     }
 
     #[test]
@@ -4866,12 +4974,14 @@ mod tests {
         assert!(broken.is_empty(), "{} problems:\n{}", broken.len(), broken.join("\n"));
         if path == Path::Given {
             // The same ratchets for the graphs with a path, and how often one had to give way.
+            // Crossings: 1110 before sides were chosen for them, and 11218 over seeds 0..4000,
+            // now 8716. That took the labels from 140 to 142 here, but from 1419 to 1367 there.
             assert_eq!(loose, 0, "paths that bend to keep an edge out of a group");
-            assert!(swings <= 1166, "{swings} times a curve goes one way across the arrows and then back, with a path");
-            assert!(crossings <= 1110, "{crossings} crossings of two curves, with a path");
-            assert!(on_lines <= 140, "{on_lines} labels with another edge's line behind them, with a path");
+            assert!(swings <= 1146, "{swings} times a curve goes one way across the arrows and then back, with a path");
+            assert!(crossings <= 911, "{crossings} crossings of two curves, with a path");
+            assert!(on_lines <= 142, "{on_lines} labels with another edge's line behind them, with a path");
             let steps = [steps, titled_steps, wide_steps, shaped_steps, noted_steps];
-            assert!(steps.iter().zip([20, 6, 5, 19, 15]).all(|(n, most)| *n <= most), "{steps:?} small steps across, with a path");
+            assert!(steps.iter().zip([19, 6, 5, 19, 14]).all(|(n, most)| *n <= most), "{steps:?} small steps across, with a path");
             return;
         }
         // Curved, plain and with shapes. Swings: 1830 without levelling, 3281 with
