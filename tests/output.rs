@@ -508,12 +508,31 @@ fn a_dashed_arrow_has_a_dash_at_both_ends() {
             pictures.push(diagrams::render(&src).unwrap());
         }
     }
-    let (mut heads, mut tails) = (0, 0);
-    let arrows = |e: &Line| e.arrow_at_start || e.arrow_at_end;
-    for e in pictures.iter().flat_map(|svg| edges(svg)).filter(arrows) {
+    // Edges that share an arrowhead: those that join it draw none of their own, and every line is an arrow.
+    let mut shared = vec![];
+    for arrow in ["..>", "<..>"] {
+        for (direction, routing) in [("right", "curved"), ("right", "orthogonal"), ("down", "curved"), ("down", "orthogonal")] {
+            for n in 1..12 {
+                let names = [n, 13 - n, n / 2 + 1, 3 * n % 7 + 1, 8].map(|w| "x".repeat(w));
+                let mut src = format!("flow\ntitle: t\ndirection: {direction}\nrouting: {routing}\n");
+                for (i, name) in names.iter().enumerate() {
+                    src += &format!("a{i}: {name}\n");
+                }
+                src += "t\nu\n";
+                for i in 0..names.len() {
+                    src += &format!("a{i} {arrow} t\n");
+                }
+                src += &format!("a1 {arrow} u\na3 {arrow} u\n");
+                shared.push(diagrams::render(&src).unwrap());
+            }
+        }
+    }
+    let (mut heads, mut tails, mut joined) = (0, 0, 0);
+    let arrows = pictures.iter().flat_map(|svg| edges(svg)).filter(|e| e.arrow_at_start || e.arrow_at_end);
+    for e in arrows.chain(shared.iter().flat_map(|svg| edges(svg))) {
         let Some([_, gap, _]) = e.dashes else { continue };
         let what = || format!("a line {} long, dashed {:?}", e.length, e.dashes);
-        assert!((3.5..=7.0).contains(&gap), "uneven: {}", what());
+        assert!((3.0..=7.8).contains(&gap), "uneven: {}", what());
         // The notch is 7 from the line's end. From just inside it to 2 out, the line is there;
         // and with no arrowhead, from the end itself.
         let from = |arrow: bool| if arrow { 6.5 } else { 0.3 };
@@ -522,6 +541,7 @@ fn a_dashed_arrow_has_a_dash_at_both_ends() {
             assert!(e.drawn(from(e.arrow_at_start) + on), "a gap at the start of {}", what());
         }
         (heads, tails) = (heads + usize::from(e.arrow_at_end), tails + usize::from(e.arrow_at_start));
+        joined += usize::from(!e.arrow_at_start && !e.arrow_at_end);
     }
-    assert!(heads > 400 && tails > 100, "only {heads} heads and {tails} tails");
+    assert!(heads > 400 && tails > 100 && joined > 100, "only {heads} heads, {tails} tails and {joined} joined");
 }

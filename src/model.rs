@@ -83,6 +83,10 @@ pub struct Marks {
     pub tail: Option<Marker>,
 }
 
+impl Marks {
+    pub const NONE: Marks = Marks { head: None, tail: None };
+}
+
 impl Default for Marks {
     fn default() -> Self {
         Marks { head: Some(Marker::Arrow), tail: None }

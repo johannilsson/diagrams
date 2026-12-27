@@ -15,6 +15,8 @@ pub struct Shaft {
     /// Its path data.
     pub d: String,
     pub length: f64,
+    /// The markers at the ends where it joins another line, which draws them for both.
+    pub joins: Marks,
 }
 
 /// Points nearer each other than this are one point: they give no direction.
@@ -128,12 +130,14 @@ const INTO: f64 = 1.0;
 const UNDER: f64 = HEAD_UNDER - INTO;
 
 impl Dashes {
-    /// The dashes of a line of this length. One with an arrowhead has a dash at each end,
-    /// inside the head or at the box: a gap there would cut the line off. For that its
-    /// gaps are a little wider or narrower than `GAP`, all alike.
-    pub fn new(length: f64, marks: Marks) -> Dashes {
-        let [tail, head] = [marks.tail, marks.head].map(|m| m == Some(Marker::Arrow));
-        if !tail && !head {
+    /// The dashes of a line of this length, with the markers it draws and those at the ends
+    /// where it joins another line. One with an arrowhead has a dash at each end, inside the
+    /// head, at the box or on the line it joins: a gap there would cut the line off. For
+    /// that its gaps are a little wider or narrower than `GAP`, all alike.
+    pub fn new(length: f64, marks: Marks, joins: Marks) -> Dashes {
+        let arrow = |m: Option<Marker>| m == Some(Marker::Arrow);
+        let [tail, head] = [marks.tail, marks.head].map(arrow);
+        if ![marks.tail, marks.head, joins.tail, joins.head].into_iter().any(arrow) {
             return Dashes { dash: DASH, gap: GAP, offset: 0.0 };
         }
         let under = |arrow: bool| if arrow { UNDER } else { 0.0 };
@@ -223,11 +227,17 @@ mod tests {
     #[test]
     fn a_line_with_an_arrowhead_has_a_dash_at_both_ends() {
         let marks = |tail: bool, head: bool| Marks { head: head.then_some(Marker::Arrow), tail: tail.then_some(Marker::Arrow) };
-        // A tenth at a time, from about the shortest line between two boxes or lifelines.
-        for length in (480..6000).map(|l| f64::from(l) / 10.0) {
-            for (tail, head) in [(false, true), (true, false), (true, true)] {
-                let d = Dashes::new(length, marks(tail, head));
-                assert!((3.5..=7.0).contains(&d.gap), "{length}: a gap of {}", d.gap);
+        let ends = [(false, true), (true, false), (true, true), (false, false)];
+        // A tenth at a time, from under the shortest line a layout draws.
+        for length in (300..6000).map(|l| f64::from(l) / 10.0) {
+            for (tail, head) in ends {
+                if tail && head && length < 48.0 {
+                    // Two arrowheads need more room than that, and a layout gives it.
+                    continue;
+                }
+                // At an end where it draws no arrowhead it joins the line that does.
+                let d = Dashes::new(length, marks(tail, head), marks(!tail, !head));
+                assert!((3.0..=7.8).contains(&d.gap), "{length}: a gap of {}", d.gap);
                 let written = Dashes { offset: (d.offset * 10.0).round() / 10.0, gap: (d.gap * 1000.0).round() / 1000.0, ..d };
                 // From the notch, or from the end where there is none, and 2 on: enough of a dash to see that it joins.
                 let from = |arrow: bool| if arrow { HEAD_UNDER } else { 0.2 };
@@ -237,6 +247,13 @@ mod tests {
                 }
             }
         }
-        assert_eq!(Dashes::new(100.0, marks(false, false)), Dashes { dash: DASH, gap: GAP, offset: 0.0 });
+        // A line too short for two dashes still has dashes that can be drawn.
+        for length in (0..300).map(|l| f64::from(l) / 10.0) {
+            for (tail, head) in ends {
+                let d = Dashes::new(length, marks(tail, head), marks(!tail, !head));
+                assert!(d.gap.is_finite() && d.gap >= 0.0 && d.offset.is_finite() && d.offset >= 0.0, "{length}: {d:?}");
+            }
+        }
+        assert_eq!(Dashes::new(100.0, Marks::NONE, Marks::NONE), Dashes { dash: DASH, gap: GAP, offset: 0.0 });
     }
 }

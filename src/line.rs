@@ -473,7 +473,7 @@ impl Picture for Laid {
                 + shaft::apart(a.level, b.level)
                 + shaft::quadratic_length(b.level, b.bend, b.leg)
                 + shaft::apart(b.leg, end);
-            s.arrow(&Shaft { d: path, length }, arc.tone, arc.style, Marks::default());
+            s.arrow(&Shaft { d: path, length, joins: Marks::NONE }, arc.tone, arc.style, Marks::default());
         }
         // Over every arc: an arc whose span crosses a labelled one's must rise
         // through its top, and the label's box hides it there.

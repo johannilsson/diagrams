@@ -414,7 +414,7 @@ impl Svg {
     pub fn arrow(&mut self, line: &Shaft, tone: Tone, style: LineStyle, marks: Marks) {
         let mut dash = String::new();
         if style == LineStyle::Dashed {
-            let d = Dashes::new(line.length, marks);
+            let d = Dashes::new(line.length, marks, line.joins);
             let _ = write!(dash, r#" stroke-dasharray="{} {}""#, n(d.dash), repeated(d.gap));
             if d.offset != 0.0 {
                 let _ = write!(dash, r#" stroke-dashoffset="{}""#, n(d.offset));

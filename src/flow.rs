@@ -129,20 +129,30 @@ struct LaidEdge {
     /// The markers it draws: not one it shares, at an end where it joins the edge
     /// that draws it.
     marks: Marks,
+    /// The markers it shares so.
+    joins: Marks,
     /// The texts beside its ends.
     end_labels: Vec<Text>,
 }
 
+/// How far behind an edge's end a line stops inside an arrowhead there, short of its tip:
+/// that is as far from the outline at the tail as at the head.
+fn stop_behind(at: DrawnEnd) -> f64 {
+    match at {
+        DrawnEnd::Head => svg::HEAD_PAST,
+        DrawnEnd::Tail => TIP_GAP + svg::HEAD_PAST,
+    }
+}
+
 impl LaidEdge {
-    /// Its line as drawn: at an end with an arrowhead it stops inside that, short of its
-    /// tip, which is as far from the outline at the tail as at the head.
+    /// Its line as drawn: at an end with an arrowhead it stops inside that.
     fn line(&self) -> Vec<Curve> {
         let mut curves = self.curves.clone();
         if self.marks.head == Some(Marker::Arrow) {
-            shaft::cut_short(&mut curves, svg::HEAD_PAST);
+            shaft::cut_short(&mut curves, stop_behind(DrawnEnd::Head));
         }
         if self.marks.tail == Some(Marker::Arrow) {
-            shaft::cut_start(&mut curves, TIP_GAP + svg::HEAD_PAST);
+            shaft::cut_start(&mut curves, stop_behind(DrawnEnd::Tail));
         }
         curves
     }
@@ -205,13 +215,16 @@ fn end_text(e: &Edge, at: DrawnEnd) -> Option<Text> {
     content.clone().map(|content| Text { x: 0.0, y: 0.0, content, role: Role::Label(e.tone), anchor: Anchor::Start })
 }
 
-/// How long the marker at one end of an edge is along its line, and how wide.
-fn marker_at(e: &Edge, at: DrawnEnd) -> (f64, f64) {
-    let marker = match at {
+fn marker_of(e: &Edge, at: DrawnEnd) -> Option<Marker> {
+    match at {
         DrawnEnd::Head => e.marks.head,
         DrawnEnd::Tail => e.marks.tail,
-    };
-    marker.map_or((0.0, 0.0), svg::marker_size)
+    }
+}
+
+/// How long the marker at one end of an edge is along its line, and how wide.
+fn marker_at(e: &Edge, at: DrawnEnd) -> (f64, f64) {
+    marker_of(e, at).map_or((0.0, 0.0), svg::marker_size)
 }
 
 fn label_size(s: &str) -> (f64, f64) {
@@ -1724,9 +1737,8 @@ impl Ends {
 fn shares(g: &Graph, lays: &[Lay], side: SideKey, e: usize, f: usize) -> bool {
     let at = lays[e].drawn_end(side);
     let (a, b) = (&g.edges[e], &g.edges[f]);
-    let marker = |e: &Edge| if at == DrawnEnd::Head { e.marks.head } else { e.marks.tail };
-    let alike = a.tone == b.tone && a.style == b.style && marker(a) == marker(b);
-    at == lays[f].drawn_end(side) && alike && marker(a).is_some() && end_text(a, at).is_none() && end_text(b, at).is_none()
+    let alike = a.tone == b.tone && a.style == b.style && marker_of(a, at) == marker_of(b, at);
+    at == lays[f].drawn_end(side) && alike && marker_of(a, at).is_some() && end_text(a, at).is_none() && end_text(b, at).is_none()
 }
 
 /// The slots the edges that meet one side take there: each edge its own, but
@@ -2342,7 +2354,7 @@ fn on_straight(poly: &[(f64, f64)], p: (f64, f64)) -> bool {
 }
 
 /// Routed orthogonally, each edge as a polyline: (main, cross) corners.
-fn polylines(ends: &Ends, paths: &[Vec<Pt>], lane: &BTreeMap<(usize, usize), f64>) -> Vec<Vec<(f64, f64)>> {
+fn polylines(g: &Graph, lays: &[Lay], ends: &Ends, paths: &[Vec<Pt>], lane: &BTreeMap<(usize, usize), f64>) -> Vec<Vec<(f64, f64)>> {
     let mut polys: Vec<Vec<(f64, f64)>> = paths
         .iter()
         .enumerate()
@@ -2435,9 +2447,17 @@ fn polylines(ends: &Ends, paths: &[Vec<Pt>], lane: &BTreeMap<(usize, usize), f64
             }
             out
         };
+        // Nor so near a shared arrowhead's tip that the line's square end would show beside it.
+        let (tip, at) = if arriving {
+            (polys[h][polys[h].len() - 1], lays[i].drawn_end(SideKey { node: lays[i].b, end }))
+        } else {
+            (polys[h][0], lays[i].drawn_end(SideKey { node: lays[i].a, end }))
+        };
+        let clear = if marker_of(&g.edges[i], at) == Some(Marker::Arrow) { stop_behind(at) } else { 0.0 };
+        let ends_well = |p: (f64, f64)| on_straight(&polys[h], p) && (p.0 - tip.0).abs() >= clear - 0.01;
         // One corner, or less; else past the head's corner, up to three.
         let tries = (0..=12).rev().chain(13..=36).map(|step| CORNER * f64::from(step) / 12.0);
-        let mut out = tries.map(along).find(|tried| on_straight(&polys[h], tried[tried.len() - 1])).unwrap_or_else(|| along(CORNER));
+        let mut out = tries.map(along).find(|tried| ends_well(tried[tried.len() - 1])).unwrap_or_else(|| along(CORNER));
         out.dedup_by(|a, b| (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01);
         if !arriving {
             out.reverse();
@@ -2640,6 +2660,7 @@ fn laid_edges(
                 tone: e.tone,
                 style: e.style,
                 marks: Marks { head: e.marks.head.filter(|_| head), tail: e.marks.tail.filter(|_| tail) },
+                joins: Marks { head: e.marks.head.filter(|_| !head), tail: e.marks.tail.filter(|_| !tail) },
                 end_labels,
             }
         })
@@ -2867,7 +2888,7 @@ fn layout_with(g: &Graph, room: &mut Room) -> (Laid, Vec<f64>) {
     past_groups(g, &lays, &ends, &groups, &mut paths, axes);
     let (polys, short) = if orth {
         let (lane, short) = lanes(g, &lays, &ends, &paths, &gaps);
-        (Some(polylines(&ends, &paths, &lane)), short)
+        (Some(polylines(g, &lays, &ends, &paths, &lane)), short)
     } else {
         (None, steepness(&paths, &gaps))
     };
@@ -2911,7 +2932,7 @@ impl Picture for Laid {
                 let _ = write!(d, " C{} {} {}", p(c[1]), p(c[2]), p(c[3]));
             }
             let length = curves.iter().map(shaft::curve_length).sum();
-            s.arrow(&Shaft { d, length }, e.tone, e.style, e.marks);
+            s.arrow(&Shaft { d, length, joins: e.joins }, e.tone, e.style, e.marks);
         }
         for LaidNode { rect: r, node: n } in &l.nodes {
             node::draw(&n.face, r, s, dx, dy);
@@ -4039,6 +4060,21 @@ mod tests {
                     });
                     if !on_run {
                         fail(format!("{}->{} has no arrowhead and meets none", ge.from, ge.to));
+                    }
+                }
+                // An edge that joins another at an arrowhead stops 4 behind its tip or more, as the
+                // line that draws it does: nearer, its square end would show beside the tip.
+                let at_tip = |p: (f64, f64), tip: (f64, f64)| (cross(p) - cross(tip)).abs() < 1.0 && (main(p) - main(tip)).abs() < 3.99;
+                for o in &pairs {
+                    let (tail, head) = (o.0.curves[0][0], o.0.curves[o.0.curves.len() - 1][3]);
+                    let tail_tip =
+                        if main(tail) > main((from_box.x + from_box.w / 2.0, from_box.y + from_box.h / 2.0)) { 2.0 } else { -2.0 };
+                    let tail = if down { (tail.0, tail.1 + tail_tip) } else { (tail.0 + tail_tip, tail.1) };
+                    let arrow = Some(Marker::Arrow);
+                    let on_head = !draws_head(&(e, ge)) && o.0.marks.head == arrow && same(o) && at_tip(last[3], head);
+                    let on_tail = !draws_tail(&(e, ge)) && o.0.marks.tail == arrow && same_tail(o) && at_tip(first[0], tail);
+                    if on_head || on_tail {
+                        fail(format!("{}->{} runs to the tip that {}->{} draws", ge.from, ge.to, o.1.from, o.1.to));
                     }
                 }
                 for o in &pairs[i + 1..] {
