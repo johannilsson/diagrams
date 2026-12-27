@@ -39,6 +39,7 @@
 use crate::geom::{Anchor, Picture, Rect, Role, Text};
 use crate::model::{Direction, Edge, Graph, LineStyle, Marker, Marks, Node, Routing, Shape, Tone};
 use crate::node::{self, cap};
+use crate::shaft::{self, Curve, Shaft, on_curve};
 use crate::sheet::{self, Sheet};
 use crate::svg::{self, LABEL, NOTE, Svg};
 use std::collections::{BTreeMap, BTreeSet};
@@ -57,6 +58,8 @@ const STUB: f64 = 10.0;
 /// Curved: the steepest a piece of curve may run between two of its points,
 /// across the arrows for each pixel along them; a gap is widened to keep to it.
 const STEEP: f64 = 1.2;
+/// From an arrowhead's tip to its box's outline.
+const TIP_GAP: f64 = 2.0;
 /// The radius of a corner, routed orthogonally.
 const CORNER: f64 = 6.0;
 /// The least distance between two edge ends on one side of a box, routed
@@ -118,8 +121,8 @@ struct LaidGroup {
 }
 
 struct LaidEdge {
-    /// Cubic curves, end to end: start, two control points, end.
-    curves: Vec<[(f64, f64); 4]>,
+    /// End to end, from outline to outline, but `TIP_GAP` short of it at a marked head.
+    curves: Vec<Curve>,
     label: Option<(f64, f64, String)>,
     tone: Tone,
     style: LineStyle,
@@ -128,6 +131,21 @@ struct LaidEdge {
     marks: Marks,
     /// The texts beside its ends.
     end_labels: Vec<Text>,
+}
+
+impl LaidEdge {
+    /// Its line as drawn: at an end with an arrowhead it stops inside that, short of its
+    /// tip, which is as far from the outline at the tail as at the head.
+    fn line(&self) -> Vec<Curve> {
+        let mut curves = self.curves.clone();
+        if self.marks.head == Some(Marker::Arrow) {
+            shaft::cut_short(&mut curves, svg::HEAD_PAST);
+        }
+        if self.marks.tail == Some(Marker::Arrow) {
+            shaft::cut_start(&mut curves, TIP_GAP + svg::HEAD_PAST);
+        }
+        curves
+    }
 }
 
 /// The stretch of a node's side, across the arrows, that edge ends may use:
@@ -2041,7 +2059,7 @@ struct Pt {
     flat: bool,
 }
 
-/// Each edge as points along it. The arrowhead's end stops 2 short of its box.
+/// Each edge as points along it. The arrowhead's tip is `TIP_GAP` short of its box.
 /// Straight to the end of the source's layer, and from the start of the
 /// target's: a neighbour there may be wider than either end. A waypoint in a
 /// node layer is a straight run along the layer, clear of the nodes there; a
@@ -2057,7 +2075,8 @@ fn points(g: &Graph, v: &Verts, lays: &[Lay], ends: &Ends, rects: &[Rect], gaps:
         .map(|(i, lay)| {
             let (ra, rb) = (&rects[lay.a], &rects[lay.b]);
             let (c0, c1) = (ends.get(i, End::Leaving), ends.get(i, End::Arriving));
-            let (begin, end) = if lay.forward { (axes.tail(ra), axes.lead(rb) - 2.0) } else { (axes.tail(ra) + 2.0, axes.lead(rb)) };
+            let (begin, end) =
+                if lay.forward { (axes.tail(ra), axes.lead(rb) - TIP_GAP) } else { (axes.tail(ra) + TIP_GAP, axes.lead(rb)) };
             // Straight past a class diagram's marker, which a line would show through.
             let [sa, sb] = lay.sides();
             let stub = |side: SideKey| match (lay.drawn_end(side), g.edges[i].marks) {
@@ -2442,8 +2461,6 @@ fn polylines(ends: &Ends, paths: &[Vec<Pt>], lane: &BTreeMap<(usize, usize), f64
     polys
 }
 
-type Curve = [(f64, f64); 4];
-
 /// A polyline's corners, each rounded with a quarter circle; in (x, y).
 fn rounded(verts: &[(f64, f64)], axes: Axes) -> Vec<Curve> {
     let mut curves = vec![];
@@ -2575,10 +2592,7 @@ fn laid_edges(
                 ((p[0].0 + 3.0 * p[1].0 + 3.0 * p[2].0 + p[3].0) / 8.0, (p[0].1 + 3.0 * p[1].1 + 3.0 * p[2].1 + p[3].1) / 8.0)
             };
             if !lay.forward {
-                curves.reverse();
-                for c in &mut curves {
-                    c.reverse();
-                }
+                shaft::turn(&mut curves);
             }
             let (from, to) = lay.ends();
             let (first, last) = if lay.forward { (End::Leaving, End::Arriving) } else { (End::Arriving, End::Leaving) };
@@ -2600,9 +2614,9 @@ fn laid_edges(
                 let n = curves.len() - 1;
                 let p = curves[n][3];
                 let mut q = to_outline(to, p);
-                // An end with no marker goes on to the outline, 2 further.
+                // An end with no marker goes on to the outline.
                 if e.marks.head.is_none() {
-                    let d = if axes.main_of(q) < axes.mid(&rects[to]) { 2.0 } else { -2.0 };
+                    let d = if axes.main_of(q) < axes.mid(&rects[to]) { TIP_GAP } else { -TIP_GAP };
                     q = axes.pt(axes.main_of(q) + d, axes.cross_of(q));
                 }
                 if far(p, q) {
@@ -2630,14 +2644,6 @@ fn laid_edges(
             }
         })
         .collect()
-}
-
-/// Where a curve is at `t`, from 0 to 1.
-fn on_curve(c: &[(f64, f64); 4], t: f64) -> (f64, f64) {
-    let u = 1.0 - t;
-    let f = |i: usize| if i == 0 { |p: (f64, f64)| p.0 } else { |p: (f64, f64)| p.1 };
-    let at = |k: usize| u * u * u * f(k)(c[0]) + 3.0 * u * u * t * f(k)(c[1]) + 3.0 * u * t * t * f(k)(c[2]) + t * t * t * f(k)(c[3]);
-    (at(0), at(1))
 }
 
 /// The boxes of the markers an edge draws: at its head, then at its tail.
@@ -2808,7 +2814,7 @@ impl Laid {
 
 /// Whether a curve goes through a box: it does not where its four points are all to
 /// one side; else each half of it is asked, down to a tenth of a pixel.
-fn meets(c: &[(f64, f64); 4], r: &Rect) -> bool {
+fn meets(c: &Curve, r: &Rect) -> bool {
     let (x0, x1) = c.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), p| (lo.min(p.0), hi.max(p.0)));
     let (y0, y1) = c.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), p| (lo.min(p.1), hi.max(p.1)));
     if x1 <= r.x || r.x + r.w <= x0 || y1 <= r.y || r.y + r.h <= y0 {
@@ -2898,12 +2904,14 @@ impl Picture for Laid {
         }
         for e in &l.edges {
             let p = |(x, y): (f64, f64)| format!("{} {}", svg::n(x + dx), svg::n(y + dy));
-            let mut d = format!("M{}", p(e.curves[0][0]));
-            for c in &e.curves {
+            let curves = e.line();
+            let mut d = format!("M{}", p(curves[0][0]));
+            for c in &curves {
                 // Writing to a `String` cannot fail.
                 let _ = write!(d, " C{} {} {}", p(c[1]), p(c[2]), p(c[3]));
             }
-            s.arrow(&d, e.tone, e.style, e.marks);
+            let length = curves.iter().map(shaft::curve_length).sum();
+            s.arrow(&Shaft { d, length }, e.tone, e.style, e.marks);
         }
         for LaidNode { rect: r, node: n } in &l.nodes {
             node::draw(&n.face, r, s, dx, dy);
@@ -3052,8 +3060,6 @@ mod tests {
     fn inside(r: &Rect, (x, y): (f64, f64)) -> bool {
         x > r.x + 1.0 && x < r.x + r.w - 1.0 && y > r.y + 1.0 && y < r.y + r.h - 1.0
     }
-
-    type Curve = [(f64, f64); 4];
 
     #[test]
     fn groups_hold_only_their_own_nodes_when_they_share_layers_with_others() {
@@ -3997,7 +4003,7 @@ mod tests {
             for (i, &(e, ge)) in pairs.iter().enumerate() {
                 let (from_box, to) = (at(&l, &ge.from), at(&l, &ge.to));
                 let (first, last) = (e.curves[0], e.curves[e.curves.len() - 1]);
-                let straight = |c: &[(f64, f64); 4]| c.iter().all(|p| cross(*p) == cross(c[0]));
+                let straight = |c: &Curve| c.iter().all(|p| cross(*p) == cross(c[0]));
                 if (draws_tail(&(e, ge)) && !straight(&first))
                     || (draws_head(&(e, ge)) && !straight(&last))
                     || cross(last[2]) != cross(last[3])
@@ -4162,6 +4168,21 @@ mod tests {
                         if own != gr.contains(&lr) || (!own && gr.intersects(&lr)) {
                             fail(format!("{}->{}'s label and group {}", ge.from, ge.to, g.groups[j].id));
                         }
+                    }
+                }
+                // Its line stops inside its arrowheads, on the straight run the edge ends
+                // in: the tip is on the layout's line, and turned as that is.
+                let line = e.line();
+                let mut stops = vec![];
+                if e.marks.head == Some(Marker::Arrow) {
+                    stops.push(("head", line[line.len() - 1][3], last[3], svg::HEAD_PAST));
+                }
+                if e.marks.tail == Some(Marker::Arrow) {
+                    stops.push(("tail", line[0][0], first[0], TIP_GAP + svg::HEAD_PAST));
+                }
+                for (what, stop, end, by) in stops {
+                    if (cross(stop) - cross(end)).abs() > 0.01 || ((main(stop) - main(end)).abs() - by).abs() > 0.01 {
+                        fail(format!("{}->{}'s line stops at {stop:?}, not {by} short of {end:?} at its {what}", ge.from, ge.to));
                     }
                 }
                 // Every edge starts on its own node's outline, and an arrowhead
@@ -4519,12 +4540,11 @@ mod tests {
         let curved = laid(CHAIN);
         assert_eq!(curved.edges.len(), laid(&format!("routing: curved\n{CHAIN}")).edges.len());
         let fan = "a\nb\nc\na -> b\na -> c\n";
-        let axis = |c: &[(f64, f64); 4]| c.iter().all(|p| p.0 == c[0].0) || c.iter().all(|p| p.1 == c[0].1);
+        let axis = |c: &Curve| c.iter().all(|p| p.0 == c[0].0) || c.iter().all(|p| p.1 == c[0].1);
         assert!(laid(fan).edges.iter().any(|e| e.curves.iter().any(|c| !axis(c))), "curved bends");
         let orth = laid(&format!("{ORTH}{fan}"));
-        let corner = |c: &[(f64, f64); 4]| {
-            (c[3].0 - c[0].0).abs() <= CORNER + 0.01 && ((c[3].0 - c[0].0).abs() - (c[3].1 - c[0].1).abs()).abs() < 0.01
-        };
+        let corner =
+            |c: &Curve| (c[3].0 - c[0].0).abs() <= CORNER + 0.01 && ((c[3].0 - c[0].0).abs() - (c[3].1 - c[0].1).abs()).abs() < 0.01;
         assert!(orth.edges.iter().all(|e| e.curves.iter().all(|c| axis(c) || corner(c))), "orthogonal only runs and turns");
     }
 

@@ -371,3 +371,152 @@ fn text_stands_on_an_opaque_ground() {
         assert!(stands_on_ground(&doc, text), "stack: {:?} stands on the page: {svg}", text.text());
     }
 }
+
+type Point = (f64, f64);
+
+/// An edge's path as it is written: where it runs, how long it is, and how it is dashed.
+struct Line {
+    /// Every point its data names, control points included, in order.
+    points: Vec<Point>,
+    length: f64,
+    /// Dash, gap and offset.
+    dashes: Option<[f64; 3]>,
+    arrow_at_start: bool,
+    arrow_at_end: bool,
+}
+
+fn apart(a: Point, b: Point) -> f64 {
+    (a.0 - b.0).hypot(a.1 - b.1)
+}
+
+impl Line {
+    fn read(path: &roxmltree::Node) -> Line {
+        let (mut points, mut length): (Vec<Point>, f64) = (vec![], 0.0);
+        let d = path.attribute("d").unwrap();
+        for (i, command) in d.match_indices(|c: char| c.is_ascii_alphabetic()) {
+            let rest = &d[i + 1..];
+            let args = &rest[..rest.find(|c: char| c.is_ascii_alphabetic()).unwrap_or(rest.len())];
+            let v: Vec<f64> = args.split_whitespace().map(|n| n.parse().unwrap()).collect();
+            let at = points.last().copied().unwrap_or_default();
+            let new: Vec<Point> = match command {
+                "M" | "L" | "Q" | "C" => v.chunks(2).map(|p| (p[0], p[1])).collect(),
+                "H" => vec![(v[0], at.1)],
+                "V" => vec![(at.0, v[0])],
+                "A" => vec![(v[5], v[6])],
+                _ => panic!("{command} in {d}"),
+            };
+            // Of a curve with these control points, by de Casteljau's.
+            let curve: Vec<Point> = std::iter::once(at).chain(new.iter().copied()).collect();
+            let on = |t: f64| {
+                let mut p = curve.clone();
+                while p.len() > 1 {
+                    p = p.windows(2).map(|w| (w[0].0 + (w[1].0 - w[0].0) * t, w[0].1 + (w[1].1 - w[0].1) * t)).collect();
+                }
+                p[0]
+            };
+            length += match command {
+                "M" => 0.0,
+                // A quarter of a circle.
+                "A" => v[0] * std::f64::consts::FRAC_PI_2,
+                _ => (0..200).map(|k| apart(on(f64::from(k) / 200.0), on(f64::from(k + 1) / 200.0))).sum(),
+            };
+            points.extend(new);
+        }
+        let dashes = path.attribute("stroke-dasharray").map(|a| {
+            let (dash, gap) = a.split_once(' ').unwrap();
+            [dash, gap, path.attribute("stroke-dashoffset").unwrap_or("0")].map(|n| n.parse().unwrap())
+        });
+        // An arrowhead's name is the scope, `-s` at the start, and the tone; the others name their shape.
+        let arrow = |a: &str| path.attribute(a).is_some_and(|m| !["-tri", "-dia", "-fdia"].iter().any(|k| m.contains(k)));
+        Line { points, length, dashes, arrow_at_start: arrow("marker-start"), arrow_at_end: arrow("marker-end") }
+    }
+
+    /// Where an arrowhead's tip is: 4 past the line's end, in the direction it ends in.
+    fn tip(points: impl Iterator<Item = Point>) -> Point {
+        let points: Vec<Point> = points.collect();
+        let end = points[0];
+        let from = *points.iter().find(|p| **p != end).expect("a direction");
+        let part = 4.0 / apart(end, from);
+        (end.0 + (end.0 - from.0) * part, end.1 + (end.1 - from.1) * part)
+    }
+
+    fn end_tip(&self) -> Point {
+        Line::tip(self.points.iter().rev().copied())
+    }
+
+    fn start_tip(&self) -> Point {
+        Line::tip(self.points.iter().copied())
+    }
+
+    /// Whether it is drawn, not in a gap, at `at` along it.
+    fn drawn(&self, at: f64) -> bool {
+        self.dashes.is_none_or(|[dash, gap, offset]| (at + offset).rem_euclid(dash + gap) < dash)
+    }
+}
+
+fn edges(svg: &str) -> Vec<Line> {
+    let doc = roxmltree::Document::parse(svg).unwrap();
+    doc.descendants().filter(|n| n.attribute("class").is_some_and(|c| c.starts_with("edge "))).map(|n| Line::read(&n)).collect()
+}
+
+#[test]
+fn an_arrowheads_tip_is_where_the_edge_ends() {
+    let near = |got: Point, want: Point, what: &str| assert!(apart(got, want) < 0.15, "{what}: the tip is at {got:?}, not {want:?}");
+    let example = |name: &str| diagrams::render(&std::fs::read_to_string(format!("examples/{name}.diagram")).unwrap()).unwrap();
+    // On the lifelines, to the right and to the left, and back from a call to itself.
+    let order = edges(&example("order"));
+    let (app, api, cache, db) = (48.0, 164.1, 283.0, 390.7);
+    let ends = [api, api, cache, api, db, api, cache, app];
+    assert_eq!(order.len(), ends.len());
+    for (e, x) in order.iter().zip(ends) {
+        near(e.end_tip(), (x, e.points[e.points.len() - 1].1), "order");
+    }
+    // Along the slope an arc comes down at.
+    near(edges(&example("deploy"))[0].end_tip(), (135.4, 72.0), "deploy");
+    // 2 from the box at either end, whichever way the edges run.
+    for direction in ["right", "down"] {
+        for routing in ["curved", "orthogonal"] {
+            let src = format!("flow\ntitle: t\ndirection: {direction}\nrouting: {routing}\na\nb\na <-> b\n");
+            let svg = diagrams::render(&src).unwrap();
+            let doc = roxmltree::Document::parse(&svg).unwrap();
+            let f = |n: &roxmltree::Node, a: &str| n.attribute(a).unwrap().parse::<f64>().unwrap();
+            let sides = |n: roxmltree::Node| {
+                if direction == "right" { (f(&n, "x"), f(&n, "x") + f(&n, "width")) } else { (f(&n, "y"), f(&n, "y") + f(&n, "height")) }
+            };
+            let boxes: Vec<_> = doc.descendants().filter(|n| n.attribute("class") == Some("box t-plain")).map(sides).collect();
+            let e = &edges(&svg)[0];
+            let along = |p: Point| if direction == "right" { p.0 } else { p.1 };
+            let gaps = [along(e.start_tip()) - boxes[0].1, boxes[1].0 - along(e.end_tip())];
+            assert!(gaps.iter().all(|g| (g - 2.0).abs() < 0.15), "{direction}, {routing}: {gaps:?} between the tips and the boxes");
+        }
+    }
+}
+
+#[test]
+fn a_dashed_line_joins_its_arrowheads() {
+    let mut pictures: Vec<String> =
+        examples().iter().map(|src| diagrams::render(&std::fs::read_to_string(src).unwrap()).unwrap()).collect();
+    // Lines of many lengths, of every shape a layout draws.
+    for n in 0..40 {
+        let label = "x".repeat(n);
+        for src in [
+            format!("sequence\ntitle: t\na\nb\na ..> b: {label}\nb ..> a\na ..> a\n"),
+            format!("line\ntitle: t\na\nb: {label}{label}\nc\na ..> b\nc ..> a: {label}\nc ..> b\n"),
+            format!("flow\ntitle: t\na\nb\nc\nd\na <..> b: {label}\na ..> c\nc <.. d\nd ..> b\n"),
+            format!("flow\ntitle: t\nrouting: orthogonal\na\nb\nc\nd\na <..> b: {label}\na ..> c\nc <.. d\nd ..> b\n"),
+        ] {
+            pictures.push(diagrams::render(&src).unwrap());
+        }
+    }
+    let (mut heads, mut tails) = (0, 0);
+    for e in pictures.iter().flat_map(|svg| edges(svg)).filter(|e| e.dashes.is_some()) {
+        // The notch is 5 from the line's end. From just inside it to 2 out, the line is there.
+        for out in [4.5, 5.0, 6.0, 7.0] {
+            let what = || format!("a gap {out} from the end of a line {} long, dashed {:?}", e.length, e.dashes);
+            assert!(!e.arrow_at_end || e.drawn(e.length - out), "at its head: {}", what());
+            assert!(!e.arrow_at_start || e.drawn(out), "at its tail: {}", what());
+        }
+        (heads, tails) = (heads + usize::from(e.arrow_at_end), tails + usize::from(e.arrow_at_start));
+    }
+    assert!(heads > 400 && tails > 100, "only {heads} heads and {tails} tails");
+}

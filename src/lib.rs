@@ -22,6 +22,7 @@ mod node;
 mod read_text;
 mod render;
 mod sequence;
+mod shaft;
 mod sheet;
 mod source;
 mod stack;

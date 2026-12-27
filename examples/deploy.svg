@@ -53,7 +53,7 @@
 }
 </style>
 <defs>
-<marker id="diagrams-auto-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-bad" d="M0 0L10 5L0 10z"/></marker>
+<marker id="diagrams-auto-bad" viewBox="0 0 11 8" refX="7" refY="4" markerWidth="5.5" markerHeight="4" orient="auto"><path class="head t-bad" d="M0 0L11 4L0 8L2 4z"/></marker>
 </defs>
 <text class="title" x="72.4" y="119.9" font-size="13" text-anchor="end">commit</text>
 <text class="title" x="521.5" y="119.9" font-size="13" text-anchor="start">live</text>
@@ -70,7 +70,7 @@
 <text class="title" x="468.5" y="86.4" font-size="13" text-anchor="middle">3 · Switch traffic</text>
 <text class="note" x="468.5" y="150.6" font-size="12" text-anchor="middle">blue to green</text>
 <text class="note" x="468.5" y="166.6" font-size="12" text-anchor="middle">health checks gate it</text>
-<path class="edge t-bad" d="M300.6 72 L288.8 62.8 Q259.3 40 218 40 L218 40 Q176.7 40 147.2 62.8 L135.4 72" stroke-dasharray="6 5" marker-end="url(#diagrams-auto-bad)"/>
+<path class="edge t-bad" d="M300.6 72 L288.8 62.8 Q259.3 40 218 40 L218 40 Q176.7 40 147.2 62.8 L138.5 69.6" stroke-dasharray="6 5" stroke-dashoffset="8.4" marker-end="url(#diagrams-auto-bad)"/>
 <rect class="ko" x="139.4" y="21" width="157.3" height="16" rx="3"/>
 <text class="lbl t-bad" x="218" y="32.6" font-size="12" text-anchor="middle">failed step: undo what ran</text>
 </svg>

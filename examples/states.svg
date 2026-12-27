@@ -53,13 +53,13 @@
 }
 </style>
 <defs>
-<marker id="diagrams-auto-plain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head t-plain" d="M0 0L10 5L0 10z"/></marker>
+<marker id="diagrams-auto-plain" viewBox="0 0 11 8" refX="7" refY="4" markerWidth="5.5" markerHeight="4" orient="auto"><path class="head t-plain" d="M0 0L11 4L0 8L2 4z"/></marker>
 </defs>
-<path class="edge t-plain" d="M55 49 C55 52.3 55 55.7 55 59 C55 73 55 87 55 101 C55 104.3 55 107.7 55 111" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M33 146 C33 149.3 33 152.7 33 156 C33 174 20.1 192 20.1 210 C20.1 221 20.1 232 20.1 243 C20.1 264.3 20.1 285.7 20.1 307 C20.1 318 20.1 329 20.1 340 C20.1 357.3 48 374.7 48 392 C48 395.3 48 398.7 48 402" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M55 146 C55 149.3 55 152.7 55 156 C55 170 55 184 55 198 C55 201.3 55 204.7 55 208" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M77 210 C77 206.7 77 203.3 77 200 C77 185.3 77 170.7 77 156 C77 153.3 77 150.7 77 148" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M73.6 243 C73.6 246.3 73.6 249.7 73.6 253 C73.6 267 73.6 281 73.6 295 C73.6 298.3 73.6 301.7 73.6 305" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M55 49 C55 52.3 55 55.7 55 59 C55 73 55 87 55 101 C55 103 55 105 55 107" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M33 146 C33 149.3 33 152.7 33 156 C33 174 20.1 192 20.1 210 C20.1 221 20.1 232 20.1 243 C20.1 264.3 20.1 285.7 20.1 307 C20.1 318 20.1 329 20.1 340 C20.1 357.3 48 374.7 48 392 C48 394 48 396 48 398" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M55 146 C55 149.3 55 152.7 55 156 C55 170 55 184 55 198 C55 200 55 202 55 204" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M77 210 C77 206.7 77 203.3 77 200 C77 185.3 77 170.7 77 156 C77 154.7 77 153.3 77 152" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M73.6 243 C73.6 246.3 73.6 249.7 73.6 253 C73.6 267 73.6 281 73.6 295 C73.6 297 73.6 299 73.6 301" marker-end="url(#diagrams-auto-plain)"/>
 <path class="edge t-plain" d="M73.6 340 C73.6 343.3 73.6 346.7 73.6 350 C73.6 364 48 378 48 392"/>
 <rect class="ko ground" x="21.6" y="16" width="66.9" height="33" rx="16.5"/>
 <rect class="box t-plain" x="21.6" y="16" width="66.9" height="33" rx="16.5"/>
