@@ -1,34 +1,19 @@
 //! Writing SVG: escaped text, stable number formatting, the theme, and a rough
 //! measure of text width (no font is loaded, so widths are estimates).
 
-use crate::geom::Role;
+use crate::geom::{Anchor, Role};
 use crate::model::{LineStyle, Look, Marker, Marks, Paint, Palette, Rgb, Scheme, Theme, Tone, Word};
 use crate::shaft::{Dashes, Shaft};
+use crate::style::{
+    ACCENT, BAD, BOLD, BORDER, BORDER_INK, EDGE, EDGE_INK, GOOD, GROUND, GROUND_DARK, HEAD_LONG, HEAD_NOTCH, HEAD_PAST, HEAD_WIDE, HEAVY,
+    INK, INK_DARK, LABEL_INK, LINE_GAP, MUTED_INK, MUTED_LABEL_INK, NOTE_INK, OUTLINE, OUTLINE_DASH, OUTLINE_INK, PATCH_CORNER, PATCH_X,
+    PATCH_Y, Part, RING, RULE, RULE_INK, TAG_INK, TAG_SPACING, TINT, TONE_IN_TEXT, TRACK, TRACK_LEFT, WARN,
+};
 use std::collections::BTreeSet;
 use std::fmt::Write;
 use std::ops::RangeInclusive;
 
 pub const FONT: &str = "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
-pub const LABEL: f64 = 13.0;
-pub const NOTE: f64 = 12.0;
-/// A group's title, smaller than the labels in the group: it is the frame around them.
-pub const GROUP: f64 = 12.0;
-/// A node's tag, in small capitals.
-pub const TAG: f64 = 10.0;
-pub const TITLE: f64 = 15.0;
-pub const LINE_GAP: f64 = 4.0;
-
-/// How wide an edge's line is: the `.edge` style's stroke. The arrowhead is measured in it.
-const EDGE: f64 = 2.0;
-/// The arrowhead: how long it is, notch and all, and how wide.
-const HEAD_LONG: f64 = 6.5 * EDGE;
-const HEAD_WIDE: f64 = 5.0 * EDGE;
-/// How deep its back is notched, where the line enters it.
-const HEAD_NOTCH: f64 = EDGE;
-/// How far its tip is past the end of its line, which would blunt a tip nearer.
-pub const HEAD_PAST: f64 = 2.0 * EDGE;
-/// How much of the line is under it, from the notch to the line's end.
-pub const HEAD_UNDER: f64 = HEAD_LONG - HEAD_NOTCH - HEAD_PAST;
 
 /// Characters that take no room of their own: marks set over or under the letter before
 /// them, what only says how others are drawn, and the later parts of a Hangul syllable.
@@ -138,7 +123,8 @@ fn em(c: char) -> f64 {
 }
 
 /// The width `text` takes at `size` px in a common sans-serif, per character class.
-/// Errs a little wide, so boxes fit their text in the fonts people actually have.
+/// Errs a little wide, so boxes fit their text in the fonts people actually have. Bold is
+/// taken to be as wide as those fonts are at the weights `BOLD` and `HEAVY`.
 pub fn text_width(text: &str, size: f64, bold: bool) -> f64 {
     let next = text.chars().skip(1).map(Some).chain([None]);
     let ems = text.chars().zip(next).map(|(c, next)| match (c, next) {
@@ -153,18 +139,15 @@ pub fn lines(text: &str) -> Vec<&str> {
     text.split('\n').collect()
 }
 
-/// The widest of the lines of `text`.
-pub fn block_width(text: &str, size: f64, bold: bool) -> f64 {
-    lines(text).iter().map(|l| text_width(l, size, bold)).fold(0.0, f64::max)
+/// The widest of the lines of `text`, drawn as `role` is.
+pub fn block_width(text: &str, role: Role) -> f64 {
+    // The letters of a tag stand `TAG_SPACING` apart, and a bold capital is some .75 em wide.
+    let apart = if role == Role::Tag { 1.0 + TAG_SPACING.0 / 0.75 } else { 1.0 };
+    lines(text).iter().map(|l| text_width(l, role.size(), role.bold())).fold(0.0, f64::max) * apart
 }
 
-/// How far the patch of background behind a text reaches beyond it.
-const PATCH_X: f64 = 4.0;
-const PATCH_Y: f64 = 2.0;
-/// Its corners' radius.
-const PATCH_R: f64 = 3.0;
 /// The class of a ground under text. A `ko` alone also hides a line, in every theme.
-const GROUND: &str = "ko ground";
+const UNDER_TEXT: &str = "ko ground";
 
 /// The box `Svg::knockout_text` draws behind `text`: (width, height).
 pub fn knockout_size(text: &str, tone: Tone) -> (f64, f64) {
@@ -174,7 +157,7 @@ pub fn knockout_size(text: &str, tone: Tone) -> (f64, f64) {
 
 /// What `text` takes as `role` is drawn: (width, height).
 pub fn block_size(text: &str, role: Role) -> (f64, f64) {
-    (block_width(text, role.size(), role.bold()), block_height(text, role.size()))
+    (block_width(text, role), block_height(text, role))
 }
 
 /// The patch behind a text that takes the box `[x, y, w, h]`.
@@ -182,9 +165,9 @@ pub fn patch_of([x, y, w, h]: [f64; 4]) -> [f64; 4] {
     [x - PATCH_X, y - PATCH_Y, w + 2.0 * PATCH_X, h + 2.0 * PATCH_Y]
 }
 
-pub fn block_height(text: &str, size: f64) -> f64 {
+pub fn block_height(text: &str, role: Role) -> f64 {
     let n = lines(text).len() as f64;
-    n * size + (n - 1.0) * LINE_GAP
+    n * role.size() + (n - 1.0) * LINE_GAP
 }
 
 /// Whether a picture cannot hold `c`: a control character other than tab and newline,
@@ -221,7 +204,7 @@ pub fn n(v: f64) -> String {
 
 /// As `n`, for a number that is repeated along a line, where tenths would add up: at most
 /// three decimals.
-fn repeated(v: f64) -> String {
+pub fn repeated(v: f64) -> String {
     let s = format!("{v:.3}");
     s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
@@ -257,20 +240,16 @@ const CANVAS: &str = "Canvas";
 /// where it is another there.
 fn default(paint: Paint, theme: Theme) -> (&'static str, Option<&'static str>) {
     match (paint, theme) {
-        (Paint::Ink, Theme::Auto) => ("#16191d", Some("#e6e9ee")),
-        (Paint::Bg, Theme::Auto) => ("#ffffff", Some("#0d1117")),
+        (Paint::Ink, Theme::Auto) => (INK, Some(INK_DARK)),
+        (Paint::Bg, Theme::Auto) => (GROUND, Some(GROUND_DARK)),
         (Paint::Ink, Theme::Inherit) => ("currentColor", None),
         (Paint::Bg, Theme::Inherit) => (CANVAS, None),
-        (Paint::Accent, _) => ("#0a5cff", None),
-        (Paint::Good, _) => ("#00a05a", None),
-        (Paint::Bad, _) => ("#e6261f", None),
-        (Paint::Warn, _) => ("#e09b00", None),
+        (Paint::Accent, _) => (ACCENT, None),
+        (Paint::Good, _) => (GOOD, None),
+        (Paint::Bad, _) => (BAD, None),
+        (Paint::Warn, _) => (WARN, None),
     }
 }
-
-/// How much of a toned text's colour is the tone's, in percent; the rest is ink. The tone
-/// alone is too pale to read at the size of a label, on light or on dark.
-const TONE_IN_TEXT: u8 = 60;
 
 /// The colour `value` is mixed with `ink` for text, or `value` where the ink is the page's
 /// and so not known here.
@@ -302,7 +281,7 @@ impl Colour {
     /// Its value for what knows no variables, and so none of CSS's system colours either:
     /// it would paint `Canvas` black.
     fn plain(&self) -> &str {
-        if self.value == CANVAS { "#ffffff" } else { &self.value }
+        if self.value == CANVAS { GROUND } else { &self.value }
     }
 
     /// Declares a tone's shade for text as `value`.
@@ -381,22 +360,31 @@ fn only_variables(rules: &str) -> String {
 }
 
 /// The styles that are the same in every theme and no tone's own.
-const STYLES: [&str; 11] = [
-    ".bg{fill:var(--bg)}",
-    "text{fill:var(--ink)}.note,.foot,.grp-title{fill-opacity:.72}.tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.title{font-weight:700}.label,.grp-title{font-weight:600}",
-    ".box{fill:none;stroke:var(--ink);stroke-opacity:.38;stroke-width:1.5}",
-    ".grp{fill:none;stroke:var(--ink);stroke-opacity:.3;stroke-width:2}",
-    // Muted, an edge fades whole, so its line shows no more under its arrowhead. The line is
-    // then at 45 % of the ink, as a muted stop is, and the arrowhead at 75 %.
-    ".edge{fill:none;stroke:var(--ink);stroke-opacity:.6;stroke-width:2}.edge.t-muted{opacity:.75}",
-    ".ko{fill:var(--bg)}.lbl{fill-opacity:.85}.lbl.t-muted{fill-opacity:.65}",
-    ".rule{stroke:var(--ink);stroke-opacity:.2;stroke-width:2}",
-    // What is done is filled and the way to what is left is thin, so that a line reads without its colours.
-    ".stop{fill:var(--bg);stroke-width:7}.stop.t-good{fill:var(--good)}.track{fill:none;stroke-width:10;stroke-linecap:round}.track.t-muted{stroke-width:4}",
-    ".stop.t-plain,.track.t-plain{stroke:var(--ink)}.stop.t-muted,.track.t-muted{stroke:var(--ink);stroke-opacity:.45}",
-    ".head.t-plain,.head.t-muted{fill:var(--ink)}",
-    ".box.t-muted,.grp.t-muted{stroke-dasharray:5 4}.tint{fill:none}",
-];
+fn styles() -> [String; 11] {
+    // Muted, an edge fades whole, so its line shows no more under its arrowhead.
+    let muted_edge = Part(MUTED_INK.0 / EDGE_INK.0);
+    let [outline, border, edge, rule, ring, track, track_left] = [OUTLINE, BORDER, EDGE, RULE, RING, TRACK, TRACK_LEFT].map(n);
+    [
+        ".bg{fill:var(--bg)}".to_string(),
+        format!(
+            "text{{fill:var(--ink)}}.note,.foot,.grp-title{{fill-opacity:{NOTE_INK}}}.tag{{fill-opacity:{TAG_INK};font-weight:{BOLD};letter-spacing:{TAG_SPACING}em}}.title{{font-weight:{HEAVY}}}.label,.grp-title{{font-weight:{BOLD}}}"
+        ),
+        format!(".box{{fill:none;stroke:var(--ink);stroke-opacity:{OUTLINE_INK};stroke-width:{outline}}}"),
+        format!(".grp{{fill:none;stroke:var(--ink);stroke-opacity:{BORDER_INK};stroke-width:{border}}}"),
+        format!(".edge{{fill:none;stroke:var(--ink);stroke-opacity:{EDGE_INK};stroke-width:{edge}}}.edge.t-muted{{opacity:{muted_edge}}}"),
+        format!(".ko{{fill:var(--bg)}}.lbl{{fill-opacity:{LABEL_INK}}}.lbl.t-muted{{fill-opacity:{MUTED_LABEL_INK}}}"),
+        format!(".rule{{stroke:var(--ink);stroke-opacity:{RULE_INK};stroke-width:{rule}}}"),
+        // What is done is filled and the way to what is left is thin, so that a line reads without its colours.
+        format!(
+            ".stop{{fill:var(--bg);stroke-width:{ring}}}.stop.t-good{{fill:var(--good)}}.track{{fill:none;stroke-width:{track};stroke-linecap:round}}.track.t-muted{{stroke-width:{track_left}}}"
+        ),
+        format!(
+            ".stop.t-plain,.track.t-plain{{stroke:var(--ink)}}.stop.t-muted,.track.t-muted{{stroke:var(--ink);stroke-opacity:{MUTED_INK}}}"
+        ),
+        ".head.t-plain,.head.t-muted{fill:var(--ink)}".to_string(),
+        format!(".box.t-muted,.grp.t-muted{{stroke-dasharray:{OUTLINE_DASH}}}.tint{{fill:none}}"),
+    ]
+}
 
 /// The class on the root of an SVG, which every style and marker name in it starts
 /// with: SVGs pasted into one page share their styles and ids with it and each other.
@@ -477,12 +465,12 @@ impl Svg {
     /// The `inherit` theme leaves it out: its text has the page's own colour, and
     /// `Canvas` need not be the colour of the page behind.
     pub fn ground(&mut self, at: [f64; 4], rx: f64) {
-        self.rect(GROUND, at, rx);
+        self.rect(UNDER_TEXT, at, rx);
     }
 
     /// The ground behind a text that takes the box `[x, y, w, h]`.
     pub fn patch(&mut self, at: [f64; 4]) {
-        self.ground(patch_of(at), PATCH_R);
+        self.ground(patch_of(at), PATCH_CORNER);
     }
 
     /// A box on its own ground: tinted fill and coloured stroke for a tone, a quiet outline
@@ -519,7 +507,7 @@ impl Svg {
 
     /// A box of another shape, its outline the closed path `d`, on its own ground like `filled_box`.
     pub fn filled_shape(&mut self, d: &str, tone: Tone) {
-        let _ = writeln!(self.body, r#"<path class="{GROUND}" d="{d}"/>"#);
+        let _ = writeln!(self.body, r#"<path class="{UNDER_TEXT}" d="{d}"/>"#);
         let _ = writeln!(self.body, r#"<path class="box t-{}" d="{d}"/>"#, tone_class(tone));
     }
 
@@ -529,7 +517,8 @@ impl Svg {
     }
 
     /// Text, one <text> per line, top of the first line at `y`.
-    pub fn text(&mut self, x: f64, y: f64, s: &str, size: f64, anchor: &str, class: &str) {
+    pub fn text(&mut self, x: f64, y: f64, s: &str, role: Role, anchor: Anchor) {
+        let (size, class, anchor) = (role.size(), role.class(), anchor.svg());
         for (i, line) in lines(s).iter().enumerate() {
             let base = y + size * 0.8 + i as f64 * (size + LINE_GAP);
             let _ = writeln!(
@@ -546,9 +535,8 @@ impl Svg {
     /// A label on a line: an opaque box in the background colour behind it.
     pub fn knockout_text(&mut self, cx: f64, cy: f64, s: &str, tone: Tone) {
         let (w, h) = knockout_size(s, tone);
-        self.rect("ko", [cx - w / 2.0, cy - h / 2.0, w, h], PATCH_R);
-        let role = Role::Label(tone);
-        self.text(cx, cy - h / 2.0 + PATCH_Y, s, role.size(), "middle", &role.class());
+        self.rect("ko", [cx - w / 2.0, cy - h / 2.0, w, h], PATCH_CORNER);
+        self.text(cx, cy - h / 2.0 + PATCH_Y, s, Role::Label(tone), Anchor::Middle);
     }
 
     /// A group's title, over the edges that pass under it: a patch of the
@@ -556,11 +544,11 @@ impl Svg {
     pub fn group_title(&mut self, x: f64, y: f64, s: &str, tones: &[Tone]) {
         let (w, h) = block_size(s, Role::Group);
         let at = [x, y, w, h];
-        self.rect("ko", patch_of(at), PATCH_R);
+        self.rect("ko", patch_of(at), PATCH_CORNER);
         for tone in tones {
-            self.rect(&format!("tint t-{}", tone_class(*tone)), patch_of(at), PATCH_R);
+            self.rect(&format!("tint t-{}", tone_class(*tone)), patch_of(at), PATCH_CORNER);
         }
-        self.text(x, y, s, Role::Group.size(), "start", &Role::Group.class());
+        self.text(x, y, s, Role::Group, Anchor::Start);
     }
 
     /// A line with its markers, in the tone's colour: the head where it ends,
@@ -600,20 +588,20 @@ impl Svg {
         if self.look == Look::Theme(Theme::Inherit) {
             let _ = writeln!(rules, "{}", scoped(".ko.ground{fill:none}", scope));
         }
-        for style in STYLES {
-            let _ = writeln!(rules, "{}", scoped(style, scope));
+        for style in styles() {
+            let _ = writeln!(rules, "{}", scoped(&style, scope));
         }
         for t in TONES {
             if paint(t).is_some() {
                 let k = tone_class(t);
                 let toned = format!(
-                    ".box.t-{k},.grp.t-{k}{{stroke:var(--{k});stroke-opacity:1;fill:var(--{k});fill-opacity:.13}}.edge.t-{k},.stop.t-{k},.track.t-{k}{{stroke:var(--{k});stroke-opacity:1}}.head.t-{k}{{fill:var(--{k})}}.tint.t-{k}{{fill:var(--{k});fill-opacity:.13}}.lbl.t-{k},.foot.t-{k}{{fill:var(--{k}-text);fill-opacity:1;font-weight:600}}"
+                    ".box.t-{k},.grp.t-{k}{{stroke:var(--{k});stroke-opacity:1;fill:var(--{k});fill-opacity:{TINT}}}.edge.t-{k},.stop.t-{k},.track.t-{k}{{stroke:var(--{k});stroke-opacity:1}}.head.t-{k}{{fill:var(--{k})}}.tint.t-{k}{{fill:var(--{k});fill-opacity:{TINT}}}.lbl.t-{k},.foot.t-{k}{{fill:var(--{k}-text);fill-opacity:1;font-weight:{BOLD}}}"
                 );
                 let _ = writeln!(rules, "{}", scoped(&toned, scope));
             }
         }
         if self.used.iter().any(|u| hollow(u.marker)) {
-            let mut hollows = String::from(".hollow{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}");
+            let mut hollows = format!(".hollow{{fill:var(--bg);stroke:var(--ink);stroke-width:{}}}", n(OUTLINE));
             for t in TONES {
                 if paint(t).is_some() {
                     let k = tone_class(t);
@@ -705,7 +693,7 @@ impl MarkerUse {
             format!("M0 {h}L{m} 0L{len} {h}L{m} {wide}z")
         };
         // A stroked outline keeps its stroke inside the box's.
-        let (class, inset) = if hollow(self.marker) { ("hollow", 0.75) } else { ("head", 0.0) };
+        let (class, inset) = if hollow(self.marker) { ("hollow", OUTLINE / 2.0) } else { ("head", 0.0) };
         let (ref_x, turn) = match self.at {
             PathEnd::Start => (inset, format!(r#" transform="rotate(180 {} {h})""#, n(len / 2.0))),
             PathEnd::End => (len - inset - 2.0, String::new()),
@@ -763,12 +751,7 @@ mod tests {
             def(PathEnd::Start),
             r#"<marker id="s-s-plain" viewBox="0 0 13 10" refX="4" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-plain" d="M0 0L13 5L0 10L2 5z" transform="rotate(180 6.5 5)"/></marker>"#
         );
-        assert_eq!(HEAD_UNDER, 7.0, "from the notch to the end of the line");
-        // A marker's size is in widths of its line, and so is what the layouts take it to be.
-        assert!(
-            STYLES.iter().any(|s| s.starts_with(".edge{") && s.contains(&format!("stroke-width:{EDGE}}}"))),
-            "an edge is not {EDGE} wide"
-        );
+        assert_eq!(crate::style::HEAD_UNDER, 7.0, "from the notch to the end of the line");
         // It is drawn within the room the layouts keep for it.
         let (long, wide) = marker_size(Marker::Arrow);
         assert!(HEAD_LONG <= long && HEAD_WIDE <= wide);
@@ -791,7 +774,17 @@ mod tests {
         assert!(text_width("MMMM", 13.0, false) > text_width("iiii", 13.0, false));
         assert!(text_width("abc", 13.0, true) > text_width("abc", 13.0, false));
         assert!(text_width("abc", 26.0, false) > text_width("abc", 13.0, false) * 1.9);
-        assert_eq!(block_width("short\na much longer line", 13.0, false), text_width("a much longer line", 13.0, false));
+        assert_eq!(block_width("short\na much longer line", Role::Note), text_width("a much longer line", Role::Note.size(), false));
+    }
+
+    #[test]
+    fn a_tag_has_room_for_the_space_between_its_letters() {
+        for tag in ["SERVICE", "GATEWAY", "EXTERNAL PAYMENT PROVIDER SERVICE"] {
+            let letters = text_width(tag, Role::Tag.size(), true);
+            let spaces = tag.len() as f64 * TAG_SPACING.0 * Role::Tag.size();
+            let room = block_width(tag, Role::Tag) - letters;
+            assert!((0.9..1.2).contains(&(room / spaces)), "{tag}: {room:.1} for {spaces:.1} of space");
+        }
     }
 
     /// Each text with the widest, in em, that Chromium drew it on Linux in Inter, in

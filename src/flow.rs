@@ -42,6 +42,7 @@ use crate::model::{Direction, Edge, Graph, Group, LineStyle, Marker, Marks, Node
 use crate::node::{self, cap};
 use crate::shaft::{self, Curve, Shaft, on_curve};
 use crate::sheet::{self, Sheet};
+use crate::style::{self, GROUP_CORNER, TIE_DASH, TURN_CORNER};
 use crate::svg::{self, Svg};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
@@ -66,8 +67,6 @@ const STUB: f64 = 10.0;
 const STEEP: f64 = 1.2;
 /// From an arrowhead's tip to its box's outline.
 const TIP_GAP: f64 = 2.0;
-/// The radius of a corner, routed orthogonally.
-const CORNER: f64 = 6.0;
 /// The least distance between two edge ends on one side of a box, routed
 /// orthogonally: a little less than the room kept for an arrowhead, so more lines stay straight.
 const SLOT_GAP: f64 = 12.0;
@@ -153,8 +152,8 @@ struct LaidEdge {
 /// that is as far from the outline at the tail as at the head.
 fn stop_behind(at: DrawnEnd) -> f64 {
     match at {
-        DrawnEnd::Head => svg::HEAD_PAST,
-        DrawnEnd::Tail => TIP_GAP + svg::HEAD_PAST,
+        DrawnEnd::Head => style::HEAD_PAST,
+        DrawnEnd::Tail => TIP_GAP + style::HEAD_PAST,
     }
 }
 
@@ -2809,7 +2808,11 @@ fn steepness(paths: &[Vec<Pt>], gaps: &Gaps) -> Vec<f64> {
 fn on_straight(poly: &[(f64, f64)], p: (f64, f64)) -> bool {
     let len = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() + (a.1 - b.1).abs();
     let radius = |k: usize| {
-        if k == 0 || k + 1 == poly.len() { 0.0 } else { CORNER.min(len(poly[k - 1], poly[k]) / 2.0).min(len(poly[k], poly[k + 1]) / 2.0) }
+        if k == 0 || k + 1 == poly.len() {
+            0.0
+        } else {
+            TURN_CORNER.min(len(poly[k - 1], poly[k]) / 2.0).min(len(poly[k], poly[k + 1]) / 2.0)
+        }
     };
     (1..poly.len()).any(|k| {
         let (a, b) = (poly[k - 1], poly[k]);
@@ -2923,8 +2926,8 @@ fn polylines(g: &Graph, lays: &[Lay], ends: &Ends, paths: &[Vec<Pt>], lane: &BTr
         let clear = if marker_of(&g.edges[i], at) == Some(Marker::Arrow) { stop_behind(at) } else { 0.0 };
         let ends_well = |p: (f64, f64)| on_straight(&polys[h], p) && (p.0 - tip.0).abs() >= clear - 0.01;
         // One corner, or less; else past the head's corner, up to three.
-        let tries = (0..=12).rev().chain(13..=36).map(|step| CORNER * f64::from(step) / 12.0);
-        let mut out = tries.map(along).find(|tried| ends_well(tried[tried.len() - 1])).unwrap_or_else(|| along(CORNER));
+        let tries = (0..=12).rev().chain(13..=36).map(|step| TURN_CORNER * f64::from(step) / 12.0);
+        let mut out = tries.map(along).find(|tried| ends_well(tried[tried.len() - 1])).unwrap_or_else(|| along(TURN_CORNER));
         out.dedup_by(|a, b| (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01);
         if !arriving {
             out.reverse();
@@ -2962,7 +2965,7 @@ fn rounded(verts: &[(f64, f64)], axes: Axes) -> Vec<Curve> {
         let d1 = unit(verts[k - 1], v);
         let turn = next.map(|nx| (unit(v, nx), nx)).filter(|(d2, _)| (d2.0 - d1.0).abs() + (d2.1 - d1.1).abs() > 0.01);
         if let Some((d2, nx)) = turn {
-            let r = CORNER.min(len(verts[k - 1], v) / 2.0).min(len(v, nx) / 2.0);
+            let r = TURN_CORNER.min(len(verts[k - 1], v) / 2.0).min(len(v, nx) / 2.0);
             let s0 = (v.0 - d1.0 * r, v.1 - d1.1 * r);
             let e0 = (v.0 + d2.0 * r, v.1 + d2.1 * r);
             if len(at, s0) > 0.01 {
@@ -3394,7 +3397,7 @@ impl Picture for Laid {
     fn draw(&self, s: &mut Svg, dx: f64, dy: f64) {
         let l = self;
         for LaidGroup { rect: r, tones, .. } in &l.groups {
-            s.border([r.x + dx, r.y + dy, r.w, r.h], 10.0, *tones.last().expect("a group has its own tone"));
+            s.border([r.x + dx, r.y + dy, r.w, r.h], GROUP_CORNER, *tones.last().expect("a group has its own tone"));
         }
         for e in &l.edges {
             let p = |(x, y): (f64, f64)| format!("{} {}", svg::n(x + dx), svg::n(y + dy));
@@ -3412,7 +3415,7 @@ impl Picture for Laid {
         }
         for n in &l.notes {
             let [from, to] = n.tie.map(|(x, y)| format!("{} {}", svg::n(x + dx), svg::n(y + dy)));
-            s.raw(&format!(r#"<path class="box t-{}" d="M{from}L{to}" stroke-dasharray="2 3"/>"#, svg::tone_class(n.sheet.tone)));
+            s.raw(&format!(r#"<path class="box t-{}" d="M{from}L{to}" stroke-dasharray="{TIE_DASH}"/>"#, svg::tone_class(n.sheet.tone)));
             n.sheet.draw(s, dx, dy);
         }
         for g in &l.groups {
@@ -4614,7 +4617,7 @@ mod tests {
             for (j, LaidGroup { rect: gr, .. }) in l.groups.iter().enumerate() {
                 for (e, ge) in l.edges.iter().zip(&g.edges) {
                     for (a, b) in runs(e) {
-                        let along = |lo: f64, hi: f64, p: f64, q: f64| p.max(q).min(hi) - p.min(q).max(lo) > CORNER;
+                        let along = |lo: f64, hi: f64, p: f64, q: f64| p.max(q).min(hi) - p.min(q).max(lo) > TURN_CORNER;
                         let off = |at: f64, lo: f64, hi: f64| (at - lo).abs().min((at - hi).abs());
                         let near = if a.0 == b.0 {
                             along(gr.y, gr.y + gr.h, a.1, b.1).then(|| off(a.0, gr.x, gr.x + gr.w))
@@ -4791,7 +4794,7 @@ mod tests {
                     for c in &e.curves {
                         let run = c.iter().all(|p| p.0 == c[0].0) || c.iter().all(|p| p.1 == c[0].1);
                         let d = (c[3].0 - c[0].0).abs();
-                        let corner = d <= CORNER + 0.01 && ((c[3].1 - c[0].1).abs() - d).abs() < 0.01;
+                        let corner = d <= TURN_CORNER + 0.01 && ((c[3].1 - c[0].1).abs() - d).abs() < 0.01;
                         if !run && !corner {
                             fail(format!("{}->{} has a piece that is neither a run nor a corner: {c:?}", ge.from, ge.to));
                         }
@@ -4816,7 +4819,7 @@ mod tests {
                             .filter(|o| draws_head(o) && same(o))
                             .map(|o| runs(e).iter().map(|a| runs(o.0).iter().map(|b| shared_length(a, b)).sum::<f64>()).sum::<f64>())
                             .sum();
-                        if shared > CORNER + 0.01 {
+                        if shared > TURN_CORNER + 0.01 {
                             fail(format!("{}->{} runs {shared} along the shared line", ge.from, ge.to));
                         }
                     }
@@ -4826,7 +4829,7 @@ mod tests {
                             .filter(|o| draws_tail(o) && same_tail(o))
                             .map(|o| runs(e).iter().map(|a| runs(o.0).iter().map(|b| shared_length(a, b)).sum::<f64>()).sum::<f64>())
                             .sum();
-                        if shared > CORNER + 0.01 {
+                        if shared > TURN_CORNER + 0.01 {
                             fail(format!("{}->{} runs {shared} along the shared line at its tail", ge.from, ge.to));
                         }
                     }
@@ -4839,7 +4842,7 @@ mod tests {
                             }
                             run += (main(c[3]) - main(c[0])).abs();
                         }
-                        if run < LANE_HEAD - CORNER - 2.0 - 0.01 {
+                        if run < LANE_HEAD - TURN_CORNER - 2.0 - 0.01 {
                             fail(format!("{}->{} has {run} of straight line before its arrowhead", ge.from, ge.to));
                         }
                     }
@@ -4852,7 +4855,7 @@ mod tests {
                             }
                             run += (main(c[3]) - main(c[0])).abs();
                         }
-                        if run < LANE_HEAD - CORNER - 0.01 {
+                        if run < LANE_HEAD - TURN_CORNER - 0.01 {
                             fail(format!("{}->{} has {run} of straight line after its tail's marker", ge.from, ge.to));
                         }
                     }
@@ -4893,10 +4896,10 @@ mod tests {
                 let line = e.line();
                 let mut stops = vec![];
                 if e.marks.head == Some(Marker::Arrow) {
-                    stops.push(("head", line[line.len() - 1][3], last[3], svg::HEAD_PAST));
+                    stops.push(("head", line[line.len() - 1][3], last[3], style::HEAD_PAST));
                 }
                 if e.marks.tail == Some(Marker::Arrow) {
-                    stops.push(("tail", line[0][0], first[0], TIP_GAP + svg::HEAD_PAST));
+                    stops.push(("tail", line[0][0], first[0], TIP_GAP + style::HEAD_PAST));
                 }
                 for (what, stop, end, by) in stops {
                     if (cross(stop) - cross(end)).abs() > 0.01 || ((main(stop) - main(end)).abs() - by).abs() > 0.01 {
@@ -5151,7 +5154,7 @@ mod tests {
     fn a_tag_makes_room_for_itself() {
         let plain = node::size(&parse("flow\ntitle: t\na\n").unwrap().into_graph().nodes[0].face);
         let tagged = node::size(&parse("flow\ntitle: t\na\n  tag: a rather long tag\n").unwrap().into_graph().nodes[0].face);
-        assert!(tagged.1 > plain.1 + svg::TAG && tagged.0 > plain.0 + 60.0, "{plain:?} {tagged:?}");
+        assert!(tagged.1 > plain.1 + style::TAG && tagged.0 > plain.0 + 60.0, "{plain:?} {tagged:?}");
     }
 
     #[test]
@@ -5266,7 +5269,7 @@ mod tests {
         assert!(laid(fan).edges.iter().any(|e| e.curves.iter().any(|c| !axis(c))), "curved bends");
         let orth = laid(&format!("{ORTH}{fan}"));
         let corner =
-            |c: &Curve| (c[3].0 - c[0].0).abs() <= CORNER + 0.01 && ((c[3].0 - c[0].0).abs() - (c[3].1 - c[0].1).abs()).abs() < 0.01;
+            |c: &Curve| (c[3].0 - c[0].0).abs() <= TURN_CORNER + 0.01 && ((c[3].0 - c[0].0).abs() - (c[3].1 - c[0].1).abs()).abs() < 0.01;
         assert!(orth.edges.iter().all(|e| e.curves.iter().all(|c| axis(c) || corner(c))), "orthogonal only runs and turns");
     }
 

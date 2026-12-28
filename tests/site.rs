@@ -71,6 +71,12 @@ fn every_picture_is_a_committed_example_with_its_title_as_alt() {
         let tag = &rest[..rest.find('>').unwrap()];
         let alt = tag.split("alt=\"").nth(1).and_then(|a| a.split('"').next()).unwrap_or_else(|| panic!("{src} has no alt"));
         assert_eq!(unescape(alt), title, "{src}: the alt text should be the diagram's title");
+        // The room the page keeps for it while it loads is the size it has.
+        let drawn = std::fs::read_to_string(&svg).unwrap();
+        for side in ["width", "height"] {
+            let of = |s: &str| s.split_once(&format!(" {side}=\"")).and_then(|(_, v)| v.split_once('"')).map(|(v, _)| v.to_string());
+            assert_eq!(of(tag), of(&drawn), "site/index.html: the {side} of {src}");
+        }
     }
 }
 
@@ -105,6 +111,30 @@ fn every_arrow_in_the_docs_looks_as_it_is_drawn() {
         shown.push(edge);
     }
     assert_eq!(shown, ["a -> b", "a ..> b", "a <|-- b", "a ..|> b", "a *-- b", "a o-- b", "a -- b", "a .. b"]);
+}
+
+/// The page styles those pictures itself, as it leaves their style sheets out.
+#[test]
+fn the_docs_style_their_arrows_as_they_are_drawn() {
+    let page = read("site/style.css");
+    let drawn = diagrams::render("flow\ntitle: t\ntheme: inherit\na\nb\na <|-- b\n").unwrap();
+    let live = drawn.split_once("@supports (fill:var(--ink)){").expect("the variables, apart").0;
+    for class in [".box", ".edge", ".head.t-plain", ".hollow"] {
+        let of = |css: &str, rule: &str| {
+            let body = css.split_once(rule).unwrap_or_else(|| panic!("no {rule}")).1.split_once('}').expect("a closed rule").0;
+            body.replace(' ', "").trim_end_matches(';').to_string()
+        };
+        // The page has its own ink and ground, by the same names.
+        let named = of(&page, &format!(".arrow {} {{", class.trim_end_matches(".t-plain")))
+            .replace("var(--ink)", "currentColor")
+            .replace("var(--bg)", "#ffffff");
+        let sheet = live.replace(",.diagrams-inherit .head.t-muted", "");
+        assert_eq!(
+            named,
+            of(&sheet, &format!(".diagrams-inherit {class}{{")),
+            "site/style.css: `.arrow {class}` is not as src/style.rs has it"
+        );
+    }
 }
 
 /// Every word an error lists as one a setting or a mark takes.

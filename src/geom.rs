@@ -1,6 +1,7 @@
 //! What the layouts place, before it is drawn: boxes, and text by where it sits.
 
 use crate::model::Tone;
+use crate::style;
 use crate::svg::{self, Svg};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -57,8 +58,10 @@ pub enum Role {
     Heading,
     /// A line's stop's label, or the label at either end of its track.
     Stop,
-    /// A stack layer's label.
-    Layer,
+    /// What a node or a stack's layer is called.
+    Name,
+    /// A node's tag, in capitals.
+    Tag,
     /// A group's title.
     Group,
     Note,
@@ -74,10 +77,11 @@ pub enum Role {
 impl Role {
     pub fn size(self) -> f64 {
         match self {
-            Role::Heading => svg::TITLE,
-            Role::Stop | Role::Layer => svg::LABEL,
-            Role::Group => svg::GROUP,
-            Role::Note | Role::Foot(_) | Role::Keyword | Role::Label(_) => svg::NOTE,
+            Role::Heading => style::TITLE,
+            Role::Stop | Role::Name => style::LABEL,
+            Role::Tag => style::TAG,
+            Role::Group => style::GROUP,
+            Role::Note | Role::Foot(_) | Role::Keyword | Role::Label(_) => style::NOTE,
         }
     }
 
@@ -85,7 +89,7 @@ impl Role {
     /// measures wider.
     pub fn bold(self) -> bool {
         match self {
-            Role::Heading | Role::Stop | Role::Layer | Role::Group | Role::Foot(_) | Role::Keyword => true,
+            Role::Heading | Role::Stop | Role::Name | Role::Tag | Role::Group | Role::Foot(_) | Role::Keyword => true,
             Role::Note => false,
             Role::Label(tone) => svg::paint(tone).is_some(),
         }
@@ -94,7 +98,8 @@ impl Role {
     pub fn class(self) -> String {
         match self {
             Role::Heading | Role::Stop | Role::Keyword => "title".to_string(),
-            Role::Layer => "label".to_string(),
+            Role::Name => "label".to_string(),
+            Role::Tag => "tag".to_string(),
             Role::Group => "grp-title".to_string(),
             Role::Note => "note".to_string(),
             Role::Foot(tone) => format!("foot t-{}", svg::tone_class(tone)),
@@ -127,7 +132,7 @@ impl Text {
 
     /// Draws it, moved by (dx, dy).
     pub fn draw(&self, s: &mut Svg, dx: f64, dy: f64) {
-        s.text(self.x + dx, self.y + dy, &self.content, self.role.size(), self.anchor.svg(), &self.role.class());
+        s.text(self.x + dx, self.y + dy, &self.content, self.role, self.anchor);
     }
 }
 

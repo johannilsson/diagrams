@@ -4,7 +4,7 @@
 use crate::flow;
 use crate::geom::{Anchor, Picture, Point, Role, Text};
 use crate::model::Panel;
-use crate::svg::{self, NOTE, Svg, TITLE};
+use crate::svg::{self, Svg};
 
 const PANEL_GAP: f64 = 56.0;
 /// From the panels' titles to their flows, and from the flows to their footers.
@@ -31,17 +31,18 @@ struct Column {
 
 pub fn layout(panels: &[Panel]) -> Laid {
     let laid: Vec<flow::Laid> = panels.iter().map(|p| flow::layout(&p.graph)).collect();
-    let title_h = panels.iter().map(|p| svg::block_height(&p.title, TITLE)).fold(0.0, f64::max);
+    let title_h = panels.iter().map(|p| svg::block_height(&p.title, Role::Heading)).fold(0.0, f64::max);
     let body_top = title_h + TITLE_GAP;
     let body_h = laid.iter().map(|l| l.h).fold(0.0, f64::max);
     let has_footer = panels.iter().any(|p| p.footer.is_some());
-    let footer_h = panels.iter().filter_map(|p| p.footer.as_deref()).map(|f| svg::block_height(f, NOTE)).fold(0.0, f64::max);
+    let footer_h =
+        panels.iter().filter_map(|p| Some(svg::block_height(p.footer.as_deref()?, Role::Foot(p.footer_tone)))).fold(0.0, f64::max);
     let h = title_h + TITLE_GAP + body_h + if has_footer { FOOTER_GAP + footer_h } else { 0.0 };
     let mut x = 0.0;
     let mut columns = vec![];
     for (p, l) in panels.iter().zip(laid) {
-        let footer_w = p.footer.as_deref().map_or(0.0, |f| svg::block_width(f, NOTE, true));
-        let w = l.w.max(svg::block_width(&p.title, TITLE, true)).max(footer_w);
+        let footer_w = p.footer.as_deref().map_or(0.0, |f| svg::block_width(f, Role::Foot(p.footer_tone)));
+        let w = l.w.max(svg::block_width(&p.title, Role::Heading)).max(footer_w);
         let title = Text { x, y: 0.0, content: p.title.clone(), role: Role::Heading, anchor: Anchor::Start };
         let footer = p.footer.as_ref().map(|f| {
             let (x, y) = (x + w / 2.0, body_top + body_h + FOOTER_GAP);

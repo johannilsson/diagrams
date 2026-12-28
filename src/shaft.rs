@@ -3,7 +3,7 @@
 //! dashes are placed so that one of them runs into the head.
 
 use crate::model::{Marker, Marks};
-use crate::svg::{HEAD_PAST, HEAD_UNDER};
+use crate::style::{DASH, DASH_GAP, HEAD_PAST, HEAD_UNDER};
 use std::f64::consts::FRAC_PI_2;
 
 /// A cubic curve: start, two control points, end.
@@ -122,8 +122,6 @@ pub struct Dashes {
     pub offset: f64,
 }
 
-const DASH: f64 = 6.0;
-const GAP: f64 = 5.0;
 /// How far the dash next to an arrowhead reaches into it past the notch, so that no seam shows.
 const INTO: f64 = 1.0;
 /// From the line's end to that dash: all of this is under the head.
@@ -133,17 +131,17 @@ impl Dashes {
     /// The dashes of a line of this length, with the markers it draws and those at the ends
     /// where it joins another line. One with an arrowhead has a dash at each end, inside the
     /// head, at the box or on the line it joins: a gap there would cut the line off. For
-    /// that its gaps are a little wider or narrower than `GAP`, all alike.
+    /// that its gaps are a little wider or narrower than `DASH_GAP`, all alike.
     pub fn new(length: f64, marks: Marks, joins: Marks) -> Dashes {
         let arrow = |m: Option<Marker>| m == Some(Marker::Arrow);
         let [tail, head] = [marks.tail, marks.head].map(arrow);
         if ![marks.tail, marks.head, joins.tail, joins.head].into_iter().any(arrow) {
-            return Dashes { dash: DASH, gap: GAP, offset: 0.0 };
+            return Dashes { dash: DASH, gap: DASH_GAP, offset: 0.0 };
         }
         let under = |arrow: bool| if arrow { UNDER } else { 0.0 };
         // From where the first dash starts to where the last one ends.
         let shown = length - under(tail) - under(head);
-        let count = ((shown + GAP) / (DASH + GAP)).round().max(2.0);
+        let count = ((shown + DASH_GAP) / (DASH + DASH_GAP)).round().max(2.0);
         let gap = ((shown - count * DASH) / (count - 1.0)).max(0.0);
         Dashes { dash: DASH, gap, offset: (-under(tail)).rem_euclid(DASH + gap) }
     }
@@ -254,6 +252,6 @@ mod tests {
                 assert!(d.gap.is_finite() && d.gap >= 0.0 && d.offset.is_finite() && d.offset >= 0.0, "{length}: {d:?}");
             }
         }
-        assert_eq!(Dashes::new(100.0, Marks::NONE, Marks::NONE), Dashes { dash: DASH, gap: GAP, offset: 0.0 });
+        assert_eq!(Dashes::new(100.0, Marks::NONE, Marks::NONE), Dashes { dash: DASH, gap: DASH_GAP, offset: 0.0 });
     }
 }
