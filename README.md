@@ -216,7 +216,7 @@ and drawn back. Within a layer, nodes are ordered to keep edges short.
   nodes, so a label never sits on a node, a group's border or another label. A curve may
   cross the place of another edge's label: the label then slides along its own edge to the
   nearest clear place, if there is one. A long edge has its label halfway, but one that
-  leaves a `diamond` has it next to that, so the answers to a decision are read together.
+  is drawn out of a `diamond` has it next to that, so the answers to a decision are read together.
 - Each group is one band across the layers it spans, so its box holds its own nodes and
   the labels of its own edges, and no others, even when other nodes share its layers. A
   node joined to a group sits beside it, and the label of an edge between two groups sits
@@ -516,7 +516,8 @@ GitHub, does not see the page's colours.
 What turns an SVG into an image, for a terminal or a document, often knows neither CSS
 variables nor dark mode, as `librsvg` and `resvg` do not. It draws the light colours.
 `--scheme dark` gives it the dark ones alone, whatever the `theme`, and `--scheme light` the
-light:
+light. Without a scheme, `theme: inherit` takes its ink from a page that is not there, so texts
+in a tone have none mixed in and are paler:
 
 ```sh
 diagrams render flow.diagram --scheme dark | rsvg-convert -o flow.png

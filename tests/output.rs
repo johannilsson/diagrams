@@ -310,7 +310,7 @@ fn a_faint_text_is_fainter_and_still_reads() {
                 assert!(ratio >= 4.5, "{scheme:?}: {class} on {behind:?} is {ratio:.2}:1");
             }
         }
-        // The arrowhead fades with its line, to what a muted stop is.
+        // The line fades to what a muted stop is.
         let line = number(&svg, ".edge", "stroke-opacity") * number(&svg, ".edge.t-muted", "opacity");
         assert!((line - number(&svg, ".stop.t-muted", "stroke-opacity")).abs() < 0.001, "{line}");
     }

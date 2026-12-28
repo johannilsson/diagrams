@@ -97,6 +97,11 @@ const FULL_WIDTH: [RangeInclusive<char>; 13] = [
 const OLD_EMOJI: &str =
     "⌚⌛⏩⏪⏫⏬⏰⏳◽◾☔☕♈♉♊♋♌♍♎♏♐♑♒♓♿⚓⚡⚪⚫⚽⚾⛄⛅⛎⛔⛪⛲⛳⛵⛺⛽✅✊✋✨❌❎❓❔❕❗➕➖➗➰➿⬛⬜⭐⭕";
 
+/// The width of an emoji, in em.
+const EMOJI: f64 = 1.35;
+/// Makes an emoji of the character before it.
+const AS_EMOJI: char = '\u{fe0f}';
+
 /// The width of `c` in a common sans-serif, in em.
 fn em(c: char) -> f64 {
     let within = |ranges: &[RangeInclusive<char>]| ranges.iter().any(|r| r.contains(&c));
@@ -112,8 +117,10 @@ fn em(c: char) -> f64 {
         '…' => 1.0,
         _ if within(&NO_WIDTH) => 0.0,
         '\u{1f1e6}'..='\u{1f1ff}' => 0.68, // Half a flag.
-        '\u{1f000}'..='\u{1faff}' => 1.35,
-        _ if OLD_EMOJI.contains(c) => 1.35,
+        '\u{1f000}'..='\u{1faff}' => EMOJI,
+        _ if OLD_EMOJI.contains(c) => EMOJI,
+        // Numbers and letters in circles, where no font for the text has them.
+        '\u{2460}'..='\u{24ff}' => 1.4,
         _ if within(&FULL_WIDTH) => 1.0,
         // The wide letters of Latin, Greek and Cyrillic, then the others.
         'Æ' | 'æ' | 'Œ' | 'œ' | 'Ŵ' | 'ŵ' | 'Μ' | 'Φ' | 'Ψ' | 'Ω' | 'ψ' | 'ω' | 'ώ' => 0.90,
@@ -126,8 +133,6 @@ fn em(c: char) -> f64 {
                 0.60
             }
         }
-        // Makes an emoji of the symbol before it, which is then as wide as one.
-        '\u{fe0f}' => 0.35,
         _ => 0.80,
     }
 }
@@ -135,7 +140,13 @@ fn em(c: char) -> f64 {
 /// The width `text` takes at `size` px in a common sans-serif, per character class.
 /// Errs a little wide, so boxes fit their text in the fonts people actually have.
 pub fn text_width(text: &str, size: f64, bold: bool) -> f64 {
-    text.chars().map(em).sum::<f64>() * size * if bold { 1.07 } else { 1.0 }
+    let next = text.chars().skip(1).map(Some).chain([None]);
+    let ems = text.chars().zip(next).map(|(c, next)| match (c, next) {
+        (AS_EMOJI, _) => 0.0,
+        (_, Some(AS_EMOJI)) => EMOJI,
+        _ => em(c),
+    });
+    ems.sum::<f64>() * size * if bold { 1.07 } else { 1.0 }
 }
 
 pub fn lines(text: &str) -> Vec<&str> {
@@ -157,8 +168,13 @@ const GROUND: &str = "ko ground";
 
 /// The box `Svg::knockout_text` draws behind `text`: (width, height).
 pub fn knockout_size(text: &str, tone: Tone) -> (f64, f64) {
-    let role = Role::Label(tone);
-    (block_width(text, role.size(), role.bold()) + 2.0 * PATCH_X, block_height(text, role.size()) + 2.0 * PATCH_Y)
+    let (w, h) = block_size(text, Role::Label(tone));
+    (w + 2.0 * PATCH_X, h + 2.0 * PATCH_Y)
+}
+
+/// What `text` takes as `role` is drawn: (width, height).
+pub fn block_size(text: &str, role: Role) -> (f64, f64) {
+    (block_width(text, role.size(), role.bold()), block_height(text, role.size()))
 }
 
 /// The patch behind a text that takes the box `[x, y, w, h]`.
@@ -370,7 +386,8 @@ const STYLES: [&str; 11] = [
     "text{fill:var(--ink)}.note,.foot,.grp-title{fill-opacity:.72}.tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.title{font-weight:700}.label,.grp-title{font-weight:600}",
     ".box{fill:none;stroke:var(--ink);stroke-opacity:.38;stroke-width:1.5}",
     ".grp{fill:none;stroke:var(--ink);stroke-opacity:.3;stroke-width:2}",
-    // A muted line, arrowhead and all: 45 % of the ink, as a muted stop is.
+    // Muted, an edge fades whole, so its line shows no more under its arrowhead. The line is
+    // then at 45 % of the ink, as a muted stop is, and the arrowhead at 75 %.
     ".edge{fill:none;stroke:var(--ink);stroke-opacity:.6;stroke-width:2}.edge.t-muted{opacity:.75}",
     ".ko{fill:var(--bg)}.lbl{fill-opacity:.85}.lbl.t-muted{fill-opacity:.65}",
     ".rule{stroke:var(--ink);stroke-opacity:.2;stroke-width:2}",
@@ -530,16 +547,18 @@ impl Svg {
     pub fn knockout_text(&mut self, cx: f64, cy: f64, s: &str, tone: Tone) {
         let (w, h) = knockout_size(s, tone);
         self.rect("ko", [cx - w / 2.0, cy - h / 2.0, w, h], PATCH_R);
-        self.text(cx, cy - h / 2.0 + PATCH_Y, s, NOTE, "middle", &format!("lbl t-{}", tone_class(tone)));
+        let role = Role::Label(tone);
+        self.text(cx, cy - h / 2.0 + PATCH_Y, s, role.size(), "middle", &role.class());
     }
 
     /// A group's title, over the edges that pass under it: a patch of the
     /// background with the group's own tint on it, then the text.
     pub fn group_title(&mut self, x: f64, y: f64, s: &str, tone: Tone) {
-        let at = [x, y, block_width(s, GROUP, true), block_height(s, GROUP)];
+        let (w, h) = block_size(s, Role::Group);
+        let at = [x, y, w, h];
         self.rect("ko", patch_of(at), PATCH_R);
         self.rect(&format!("tint t-{}", tone_class(tone)), patch_of(at), PATCH_R);
-        self.text(x, y, s, GROUP, "start", "grp-title");
+        self.text(x, y, s, Role::Group.size(), "start", &Role::Group.class());
     }
 
     /// A line with its markers, in the tone's colour: the head where it ends,
@@ -778,7 +797,8 @@ mod tests {
     /// scripts they lack.
     #[test]
     fn text_in_any_script_is_measured_as_it_is_drawn() {
-        for (text, drawn) in [
+        // How wide each is drawn, in em, in the widest of three fonts.
+        let closely = [
             ("Größe über Straße, façade, naïveté", 16.55),
             ("Gro\u{308}ße u\u{308}ber Straße, fac\u{327}ade, nai\u{308}vete\u{301}", 16.55),
             ("Zażółć gęślą jaźń", 8.18),
@@ -790,18 +810,25 @@ mod tests {
             ("주문 서비스는 결제를 확인합니다", 14.84),
             ("\u{110c}\u{116e}\u{1106}\u{116e}\u{11ab}", 2.0),
             ("「支払い」、完了！", 9.02),
+            ("🚀 Deploy ✅ done", 9.03),
+            ("⚠\u{fe0f} a → b", 4.22),
+            ("1\u{fe0f}\u{20e3}2\u{fe0f}\u{20e3}⏱\u{fe0f}™\u{fe0f}", 5.0),
+            ("①②③④", 5.56),
+            ("“quoted” · ‘it’…", 6.9),
+        ];
+        let with_room = [
             ("خدمة الطلبات والمدفوعات", 11.06),
             ("บริการสั่งซื้อและชำระเงิน", 10.88),
             ("ऑर्डर और भुगतान सेवा", 7.99),
             ("שירות הזמנות ותשלומים", 10.15),
-            ("🚀 Deploy ✅ done", 9.03),
-            ("⚠\u{fe0f} a → b", 4.22),
-            ("“quoted” · ‘it’…", 6.9),
-        ] {
-            let ratio = text_width(text, 1.0, false) / drawn;
-            // An ideograph is an em, and a kana in some fonts a hair more.
-            assert!(ratio > 0.98, "{text} is drawn wider than its room: {ratio:.2}");
-            assert!(ratio < 1.7, "{text} leaves its room empty: {ratio:.2}");
+        ];
+        for (texts, most) in [(&closely[..], 1.15), (&with_room[..], 1.6)] {
+            for &(text, drawn) in texts {
+                let ratio = text_width(text, 1.0, false) / drawn;
+                // An ideograph is an em, and a kana in some fonts a hair more.
+                assert!(ratio > 0.98, "{text} is drawn wider than its room: {ratio:.2}");
+                assert!(ratio < most, "{text} leaves its room empty: {ratio:.2}");
+            }
         }
         assert!(NO_WIDTH.iter().chain(&FULL_WIDTH).all(|r| r.start() <= r.end()));
     }
