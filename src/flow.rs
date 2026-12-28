@@ -127,8 +127,9 @@ struct LaidNode {
 struct LaidGroup {
     rect: Rect,
     title: String,
-    /// Its own tone, after those of the groups around it from the outermost in.
-    tones: Vec<Tone>,
+    tone: Tone,
+    /// The tone of the nearest group around it with a tint, which it stands on.
+    under: Option<Tone>,
     /// From its left border, and its right one, to what it holds.
     side: f64,
 }
@@ -2266,16 +2267,13 @@ fn slide(v: &Verts, rows: &[Vec<usize>], bands: &[Band], title_room: f64, slides
 /// the arrows.
 fn boxes(g: &Graph, v: &Verts, depths: &Depths, cross: &[f64], room: &Room, axes: Axes) -> (Vec<Rect>, Vec<LaidGroup>, f64) {
     let mut rects: Vec<Rect> = (0..v.len()).map(|u| axes.rect(depths.lead(v, u), cross[u], v.size[u])).collect();
-    let tones = |gr: usize| {
-        let mut tones: Vec<Tone> = v.nest.outward(Some(gr)).map(|o| g.groups[o].tone).collect();
-        tones.reverse();
-        tones
-    };
+    let under = |gr: usize| v.nest.outward(v.nest.outer[gr]).map(|o| g.groups[o].tone).find(|&t| svg::paint(t).is_some());
     let all = group_boxes(g, v, depths, cross, room, axes);
     let laid = all.into_iter().enumerate().map(|(gr, rect)| LaidGroup {
         rect,
         title: title_of(&g.groups[gr]).to_string(),
-        tones: tones(gr),
+        tone: g.groups[gr].tone,
+        under: under(gr),
         side: sides_of(axes).0,
     });
     let mut groups: Vec<LaidGroup> = laid.collect();
@@ -3509,6 +3507,11 @@ fn widened_layout<'g>(g: &'g Graph, room: &mut Room<'g>) -> Laid {
 }
 
 impl LaidGroup {
+    /// The tone whose tint its title stands on: its own, or where that has none the one under it.
+    fn behind_title(&self) -> Tone {
+        self.under.filter(|_| svg::paint(self.tone).is_none()).unwrap_or(self.tone)
+    }
+
     /// Where the title goes: its top left corner.
     fn title_at(&self) -> (f64, f64) {
         (self.rect.x + self.side, self.rect.y + 8.0)
@@ -3626,8 +3629,13 @@ impl Picture for Laid {
 
     fn draw(&self, s: &mut Svg, dx: f64, dy: f64) {
         let l = self;
-        for LaidGroup { rect: r, tones, .. } in &l.groups {
-            s.border([r.x + dx, r.y + dy, r.w, r.h], GROUP_CORNER, *tones.last().expect("a group has its own tone"));
+        for LaidGroup { rect: r, tone, under, .. } in &l.groups {
+            let at = [r.x + dx, r.y + dy, r.w, r.h];
+            // Its tint is not laid over another group's, where the two would be too dark for the texts.
+            if under.is_some() && svg::paint(*tone).is_some() {
+                s.ground(at, GROUP_CORNER);
+            }
+            s.border(at, GROUP_CORNER, *tone);
         }
         for e in &l.edges {
             let p = |(x, y): (f64, f64)| format!("{} {}", svg::n(x + dx), svg::n(y + dy));
@@ -3654,7 +3662,7 @@ impl Picture for Laid {
         }
         for g in &l.groups {
             let (x, y) = g.title_at();
-            s.group_title(x + dx, y + dy, &g.title, &g.tones);
+            s.group_title(x + dx, y + dy, &g.title, g.behind_title());
         }
         for e in &l.edges {
             if let Some((x, y, t)) = &e.label {

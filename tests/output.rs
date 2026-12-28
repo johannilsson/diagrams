@@ -344,6 +344,23 @@ fn a_tint_is_never_laid_over_another() {
     assert_eq!(tinted, 4, "two frames and two branches");
 }
 
+/// The same for a group in another, and a title's patch has the one tint its group stands on.
+#[test]
+fn a_groups_tint_is_never_laid_over_another() {
+    let source = "flow\ntitle: t\ngroup a [bad]: A\n  x\n  group b: B\n    y\n    group c [warn]: C\n      z\n";
+    let svg = diagrams::render(source).unwrap();
+    let doc = roxmltree::Document::parse(&svg).unwrap();
+    let drawn: Vec<_> = doc
+        .descendants()
+        .filter_map(|n| n.attribute("class"))
+        .filter(|c| c.starts_with("grp t-") || c.starts_with("tint t-") || c.starts_with("ko"))
+        .collect();
+    let borders = ["grp t-bad", "grp t-plain", "ko ground", "grp t-warn"];
+    let boxes = ["ko ground"; 3];
+    let titles = ["ko", "tint t-bad", "ko", "tint t-bad", "ko", "tint t-warn"];
+    assert_eq!(drawn, [&borders[..], &boxes[..], &titles[..]].concat());
+}
+
 /// The line from a note to its node has the same dashes in every tone. As an attribute they
 /// would give way to those of a muted outline.
 #[test]
