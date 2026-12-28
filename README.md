@@ -212,7 +212,8 @@ at the top of a `flow`. The error says where, and which kinds take it.
 
 Nodes are placed in layers: each node one layer after the longest path that reaches it.
 An edge that closes a cycle does not count for layering; it is routed like any other edge
-and drawn back. Within a layer, nodes are ordered to keep edges short and
+and drawn back. Of two nodes with edges both ways, the one reached first comes first, unless
+something else leads to the other and the edges are shorter the other way around. Within a layer, nodes are ordered to keep edges short and
 to have few of them cross.
 
 - An edge that passes a layer goes around the nodes in it, never through them.
@@ -239,6 +240,8 @@ to have few of them cross.
 - A group in a group is placed the same way inside it: its box, title and all, is held by the
   other's as a node is, and an edge that leaves the outer group goes around the inner ones it has
   nothing to do with. With one group in another that always works; with more, as above.
+- A chain inside a group is evenly spaced where nothing is in the way, though what is beside the
+  group pushes some of its layers further apart than others.
 - Groups then close up: each slides whole toward what it is joined to, as far as the
   nodes, labels and boxes that share its layers allow. A line that runs along its box
   does not pull it: the line goes where the box goes.

@@ -580,18 +580,51 @@ fn layers(n: usize, ends: &[(usize, usize)]) -> (Vec<usize>, Vec<bool>) {
             }
         }
     }
-    // Longest path over forward edges, in topological order (Kahn, ties by input order).
-    let mut indeg = vec![0usize; n];
-    for (i, &(_, b)) in ends.iter().enumerate() {
-        if forward[i] {
-            indeg[b] += 1;
+    let mut layer = longest_paths(n, ends, &forward).expect("without the edges that close a cycle there is none");
+    // Of two nodes with edges both ways, the walk puts the one it reaches first before the other.
+    // That can draw the other far from what else leads to it. So where something does, and the
+    // edges are shorter in all with the two the other way around, they are.
+    let span = |layer: &[usize]| ends.iter().map(|&(a, b)| layer[a].abs_diff(layer[b])).sum::<usize>();
+    for i in 0..ends.len() {
+        let (a, b) = ends[i];
+        if forward[i] || !ends.contains(&(b, a)) {
+            continue;
+        }
+        let between = |&end: &(usize, usize)| end == (a, b) || end == (b, a);
+        let mut turned: Vec<bool> = ends.iter().zip(&forward).map(|(end, &f)| if between(end) { !f } else { f }).collect();
+        let led_to = ends.iter().zip(&turned).any(|(end, &forward)| forward && end.1 == a);
+        if !led_to || longest_paths(n, ends, &turned).is_none() {
+            continue;
+        }
+        // Another edge may have closed a cycle only by way of these two, and does not now.
+        for k in (0..ends.len()).filter(|&k| !between(&ends[k])) {
+            if !turned[k] {
+                turned[k] = true;
+                turned[k] = longest_paths(n, ends, &turned).is_some();
+            }
+        }
+        if let Some(other) = longest_paths(n, ends, &turned).filter(|other| span(other) < span(&layer)) {
+            (layer, forward) = (other, turned);
         }
     }
+    (layer, forward)
+}
+
+/// The layer of each node: the longest path to it over the `forward` edges, in topological
+/// order (Kahn, ties by input order). None where they close a cycle.
+fn longest_paths(n: usize, ends: &[(usize, usize)], forward: &[bool]) -> Option<Vec<usize>> {
+    let mut out: Vec<Vec<usize>> = vec![vec![]; n];
+    let mut indeg = vec![0usize; n];
+    for (&(a, b), _) in ends.iter().zip(forward).filter(|(_, forward)| **forward) {
+        out[a].push(b);
+        indeg[b] += 1;
+    }
     let mut layer = vec![0usize; n];
+    let mut done = 0;
     let mut ready: BTreeSet<usize> = (0..n).filter(|v| indeg[*v] == 0).collect();
     while let Some(v) = ready.pop_first() {
-        for &i in out[v].iter().filter(|&&i| forward[i]) {
-            let b = ends[i].1;
+        done += 1;
+        for &b in &out[v] {
             layer[b] = layer[b].max(layer[v] + 1);
             indeg[b] -= 1;
             if indeg[b] == 0 {
@@ -599,7 +632,7 @@ fn layers(n: usize, ends: &[(usize, usize)]) -> (Vec<usize>, Vec<bool>) {
             }
         }
     }
-    (layer, forward)
+    (done == n).then_some(layer)
 }
 
 /// Steps 1–2, layers and the waypoints of the edges.
@@ -3466,6 +3499,157 @@ fn extent<'a>(boxes: impl Iterator<Item = &'a Rect> + Clone, groups: &[LaidGroup
     (w, h)
 }
 
+/// A node between two others of its group, on straight edges from the one and to the other.
+struct Between {
+    before: usize,
+    after: usize,
+    /// The edge from the one before, and the one to the one after.
+    edges: [usize; 2],
+}
+
+/// The layers are as far apart as all in them needs, so of a chain in a group two nodes can be
+/// far apart, for what is beside the group, and the next two close. There the nodes between the
+/// first and the last go as far apart as each other, where nothing is in the way.
+fn even_out(g: &Graph, rects: &mut [Rect], edges: &mut [LaidEdge], notes: &[LaidNote], groups: &[LaidGroup], axes: Axes) {
+    let nest = Nest::new(g);
+    let group = |u: usize| nest.node[u];
+    let index: BTreeMap<&str, usize> = g.nodes.iter().enumerate().map(|(i, n)| (n.id.as_str(), i)).collect();
+    let ends: Vec<[usize; 2]> = g.edges.iter().map(|e| [&e.from, &e.to].map(|id| index[id.as_str()])).collect();
+    let straight = |i: usize| {
+        let e = &edges[i];
+        let c = axes.cross_of(e.curves[0][0]);
+        // The answer to a decision stays beside it.
+        let answer = e.label.is_some() && g.nodes[index[source_of(&g.edges[i])]].face.shape == Shape::Diamond;
+        !answer && e.end_labels.is_empty() && e.curves.iter().flatten().all(|&p| (axes.cross_of(p) - c).abs() < LEVEL)
+    };
+    let between = |u: usize| {
+        let mut own = (0..ends.len()).filter(|&e| ends[e].contains(&u));
+        let (Some(e), Some(f), None) = (own.next(), own.next(), own.next()) else { return None };
+        let other = |e: usize| if ends[e][0] == u { ends[e][1] } else { ends[e][0] };
+        let (e, f) = if axes.lead(&rects[other(e)]) < axes.lead(&rects[other(f)]) { (e, f) } else { (f, e) };
+        let (before, after) = (other(e), other(f));
+        let in_line = axes.tail(&rects[before]) < axes.lead(&rects[u]) && axes.tail(&rects[u]) < axes.lead(&rects[after]);
+        // One beside it is in line with it, and stays so.
+        let beside = |o: usize| o != u && group(o) == group(u) && (axes.mid(&rects[o]) - axes.mid(&rects[u])).abs() < LEVEL;
+        let alone = !(0..rects.len()).any(beside) && !g.notes.iter().any(|n| n.on == u);
+        let own_group = group(u).is_some() && [before, after].iter().all(|&o| group(o) == group(u));
+        (own_group && in_line && alone && straight(e) && straight(f)).then_some(Between { before, after, edges: [e, f] })
+    };
+    let within = |e: &LaidEdge, m: f64| {
+        let (a, b) = (axes.main_of(e.curves[0][0]), axes.main_of(e.curves[e.curves.len() - 1][3]));
+        a.min(b) < m && m < a.max(b)
+    };
+    let all: Vec<Option<Between>> = (0..rects.len()).map(between).collect();
+    for first in 0..all.len() {
+        let Some(start) = all[first].as_ref().filter(|b| all[b.before].is_none()) else { continue };
+        let (mut chain, mut links) = (vec![first], vec![start.edges[0], start.edges[1]]);
+        let mut end = start.after;
+        while let Some(next) = &all[end] {
+            chain.push(end);
+            links.push(next.edges[1]);
+            end = next.after;
+        }
+        let (from, to) = (axes.tail(&rects[start.before]), axes.lead(&rects[end]));
+        let long = |r: &Rect| axes.tail(r) - axes.lead(r);
+        let gap = (to - from - chain.iter().map(|&u| long(&rects[u])).sum::<f64>()) / links.len() as f64;
+        // Each label keeps some of its line on both sides.
+        let tight = links.iter().any(|&e| {
+            let label = edges[e].label.as_ref().map(|(x, y, t)| label_rect(*x, *y, t, edges[e].tone));
+            label.is_some_and(|r| gap < long(&r) + GAP_MAIN)
+        });
+        let mut lead = from;
+        let moved: Vec<Rect> = chain
+            .iter()
+            .map(|&u| {
+                lead += gap;
+                let (lo, hi) = axes.across(&rects[u]);
+                let r = axes.rect(lead, lo, (long(&rects[u]), hi - lo));
+                lead += long(&r);
+                r
+            })
+            .collect();
+        // All that the nodes pass on their way has to be free, with room beside them.
+        let in_way = chain.iter().zip(&moved).any(|(&u, now)| {
+            let (lo, hi) = axes.across(now);
+            let (a, b) = (axes.lead(now).min(axes.lead(&rects[u])), axes.tail(now).max(axes.tail(&rects[u])));
+            let swept = axes.rect(a, lo - GAP_CROSS / 2.0, (b - a, hi - lo + GAP_CROSS));
+            let boxes = (0..rects.len()).filter(|o| !chain.contains(o)).map(|o| rects[o]).chain(notes.iter().map(|n| n.sheet.rect));
+            let others = || (0..edges.len()).filter(|e| !links.contains(e)).map(|e| &edges[e]);
+            let texts = others().flat_map(|e| {
+                let label = e.label.as_ref().map(|(x, y, t)| label_rect(*x, *y, t, e.tone));
+                label.into_iter().chain(e.end_labels.iter().map(Text::rect))
+            });
+            let held = |gr: usize| nest.holds(gr, nest.node[u]);
+            let framed = groups.iter().enumerate().map(|(gr, l)| if held(gr) { l.title_patch() } else { l.rect });
+            boxes.chain(texts).chain(framed).any(|r| r.intersects(&swept)) || others().flat_map(|e| &e.curves).any(|c| meets(c, &swept))
+        });
+        if tight || in_way {
+            continue;
+        }
+        // Each end goes where its node does.
+        let mut shifts: Vec<f64> = chain.iter().zip(&moved).map(|(&u, r)| axes.lead(r) - axes.lead(&rects[u])).collect();
+        shifts.insert(0, 0.0);
+        shifts.push(0.0);
+        let stretch = |(&i, by): (&usize, &[f64])| {
+            let e = &edges[i];
+            let on_line = |p: (f64, f64)| (axes.cross_of(p) - axes.cross_of(e.curves[0][0])).abs() < LEVEL;
+            let ends =
+                edges.iter().enumerate().filter(|&(o, _)| o != i).flat_map(|(_, o)| [o.curves[0][0], o.curves[o.curves.len() - 1][3]]);
+            let joints: Vec<f64> = ends.filter(|&p| on_line(p)).map(|p| axes.main_of(p)).filter(|m| within(e, *m)).collect();
+            stretched(e, [by[0], by[1]], &joints, axes)
+        };
+        let stretched: Option<Vec<LaidLine>> = links.iter().zip(shifts.windows(2)).map(stretch).collect();
+        let Some(stretched) = stretched else { continue };
+        for (&u, r) in chain.iter().zip(moved) {
+            rects[u] = r;
+        }
+        for (&e, LaidLine { curves, label }) in links.iter().zip(stretched) {
+            edges[e].curves = curves;
+            edges[e].label = label;
+        }
+    }
+}
+
+/// The part of an edge that moves with its nodes.
+struct LaidLine {
+    curves: Vec<Curve>,
+    label: Option<(f64, f64, String)>,
+}
+
+/// A straight edge with its earlier end and its later one moved along it, and its label in the
+/// middle. What is past the `joints`, where other edges join it, keeps its length. None where
+/// the rest is too short.
+fn stretched(e: &LaidEdge, [first, last]: [f64; 2], joints: &[f64], axes: Axes) -> Option<LaidLine> {
+    let (a, b) = (axes.main_of(e.curves[0][0]), axes.main_of(e.curves[e.curves.len() - 1][3]));
+    let (mut lo, mut hi) = (a.min(b), a.max(b));
+    let middle = f64::midpoint(lo, hi);
+    for &m in joints {
+        if m < middle {
+            lo = lo.max(m);
+        } else {
+            hi = hi.min(m);
+        }
+    }
+    let grows = (hi + last - lo - first) / (hi - lo);
+    let to = |m: f64| {
+        if m <= lo {
+            m + first
+        } else if m >= hi {
+            m + last
+        } else {
+            lo + first + (m - lo) * grows
+        }
+    };
+    let moved = |p: (f64, f64)| axes.pt(to(axes.main_of(p)), axes.cross_of(p));
+    let curves: Vec<Curve> = e.curves.iter().map(|c| c.map(moved)).collect();
+    let middle = f64::midpoint(axes.main_of(curves[0][0]), axes.main_of(curves[curves.len() - 1][3]));
+    let label = e.label.clone().map(|(x, y, text)| {
+        let (x, y) = axes.pt(middle, axes.cross_of((x, y)));
+        (x, y, text)
+    });
+    (grows > 0.0).then_some(LaidLine { curves, label })
+}
+
 pub fn layout(g: &Graph) -> Laid {
     // Where an edge goes through a group it has nothing to do with, the layout runs again
     // with each edge kept on one side of the groups it runs beside. Only there: most edges
@@ -3617,6 +3801,7 @@ fn layout_with(g: &Graph, room: &mut Room) -> (Laid, Vec<f64>) {
     if !orth {
         clear_labels(g, &mut edges, &boxes, &groups, axes);
     }
+    even_out(g, &mut rects, &mut edges, &notes, &groups, axes);
     let (w, h) = extent(rects.iter().chain(notes.iter().map(|n| &n.sheet.rect)), &groups, &edges);
     let nodes = g.nodes.iter().cloned().zip(rects).map(|(node, rect)| LaidNode { rect, node }).collect();
     (Laid { w, h, nodes, groups, edges, notes }, short)
@@ -4758,6 +4943,54 @@ mod tests {
     }
 
     #[test]
+    fn two_joined_both_ways_keep_near_what_leads_to_them() {
+        // d is reached first by way of a, b and c. After d, e would be far from f, which leads to it.
+        let chain = "a\nb\nc\nd\nf\ne\na -> b\nb -> c\nc -> d\nf -> e\n";
+        for back in ["e -> d\nd ..> e\n", "d ..> e\ne -> d\n"] {
+            let l = laid(&format!("{chain}{back}"));
+            assert!((at(&l, "e").x + at(&l, "e").w) < at(&l, "d").x, "{back}");
+            assert_eq!(at(&l, "e").x, at(&l, "b").x);
+        }
+        // Nothing else leads to e here, so it is not made a start.
+        let l = laid(&format!("{}d -> e\ne -> d\nc -> x\ne -> x\n", chain.replace("f\n", "x\n").replace("f -> e\n", "")));
+        assert!(at(&l, "d").x < at(&l, "e").x);
+    }
+
+    #[test]
+    fn a_chain_in_a_group_is_evenly_spaced() {
+        // Beside the group, a tall label and a group's title push two of its layers apart.
+        let beside = "x\ngroup h\n  y\nx -> y: one";
+        for word in ["right", "down"] {
+            for routing in ["curved", "orthogonal"] {
+                for own in ["", ": own"] {
+                    let l = laid(&format!(
+                        "direction: {word}\nrouting: {routing}\ngroup g\n  a\n  b\n  c\n  d\n{beside} and a rather long label\n\
+                         a -> b\nb -> c{own}\nc -> d\n"
+                    ));
+                    let axes = Axes(if word == "down" { Direction::Down } else { Direction::Right });
+                    let gap = |a: &str, b: &str| axes.lead(at(&l, b)) - axes.tail(at(&l, a));
+                    let gaps = [gap("a", "b"), gap("b", "c"), gap("c", "d")];
+                    assert!(gaps.iter().all(|g| (g - gaps[0]).abs() < 0.05), "{word} {routing} {own}: {gaps:?}");
+                    assert!(gaps[0] > GAP_MAIN + 1.0, "{word} {routing} {own}: nothing pushed them apart");
+                }
+            }
+        }
+        // One in line with another of its group stays so.
+        let l = laid("group g\n  a\n  b\n  c\n  d\n  e\n  f\na -> b: a rather long label\nb -> c\nd -> e\ne -> f\n");
+        assert!((Axes(Direction::Right).mid(at(&l, "b")) - Axes(Direction::Right).mid(at(&l, "e"))).abs() < 0.05);
+    }
+
+    #[test]
+    fn the_answer_to_a_decision_stays_beside_it_in_an_evenly_spaced_chain() {
+        let l = laid(
+            "direction: down\ngroup g\n  a [diamond]\n  b\n  c\nx\ny\nz\na -> b: yes\nb -> c\nx -> y\ny -> z: one\n  two\n  three\n  four\n",
+        );
+        let (_, y, _) = l.edges[0].label.as_ref().unwrap();
+        let after = y - at(&l, "a").y - at(&l, "a").h;
+        assert!(after < 40.0, "{after} after the decision");
+    }
+
+    #[test]
     fn a_fan_out_of_nested_groups_stays_balanced() {
         let l = laid("group g\n  group h\n    a\n  b\n  c\nx\nx -> a\na -> b\na -> c\n");
         let centre = |id: &str| at(&l, id).y + at(&l, id).h / 2.0;
@@ -4800,8 +5033,11 @@ mod tests {
         let titled =
             (0..100).flat_map(|seed| shows.map(|show| titles.as_flattened().iter().map(move |look| (seed, show, *look)))).flatten();
         let nested = [With::Nested, With::NestedWide].map(|with| [("curved", with), ("orthogonal", with)]);
+        // In the last four, a chain in a group cannot be spaced evenly for what is in the way, or
+        // has an edge that another one joins.
+        let nested_seeds = (0..100).chain([115, 212, 415, 816]);
         let nested =
-            (0..100).flat_map(|seed| shows.map(|show| nested.as_flattened().iter().map(move |look| (seed, show, *look)))).flatten();
+            nested_seeds.flat_map(|seed| shows.map(|show| nested.as_flattened().iter().map(move |look| (seed, show, *look)))).flatten();
         for (seed, show, (routing, with)) in cases.chain(titled).chain(nested) {
             let graph = random_graph(seed);
             let graph = match with {
@@ -5376,18 +5612,18 @@ mod tests {
         assert!(broken.is_empty(), "{} problems:\n{}", broken.len(), broken.join("\n"));
         // Curved, plain and with shapes. Swings: 1830 without levelling, 3281 with
         // points put back anywhere. Crossings: 1317 before curves were levelled,
-        // 1238 before neighbours in a row could change places.
+        // 1238 before neighbours in a row could change places. Two nodes joined both ways can go the other
+        // way around since: that took crossings from 1157 to 1169, but over seeds 0..2000 from 5087 to 5009.
         // Whether a point may pass another in its layer does not show in so few
         // graphs, but over seeds 0..5000 it adds 4% to the crossings; the test of
         // a curve beside a group guards it. Ratchets, as the steps below.
-        assert!(swings <= 1124, "{swings} times a curve goes one way across the arrows and then back");
-        assert!(crossings <= 1157, "{crossings} crossings of two curves");
+        assert!(swings <= 1106, "{swings} times a curve goes one way across the arrows and then back");
+        assert!(crossings <= 1169, "{crossings} crossings of two curves");
         // Labels that found no clear place on their edge, mostly short ones: 215 before labels moved. A ratchet too.
         // It was 136 while a label in a tone was measured narrower than it is drawn; as drawn, that was 138.
         // It was 137 before groups were padded further along the arrows: in seed 55 a line that goes level
         // past the wider box now touches the corner of a label.
-        // And 138 before neighbours in a row could change places, but over seeds 0..2000 that took it from 689 to 682.
-        assert!(on_lines <= 141, "{on_lines} labels with another edge's line behind them");
+        assert!(on_lines <= 136, "{on_lines} labels with another edge's line behind them");
         // Routed orthogonally, a step of a pixel or two is left only where both
         // ends and everything between are pinned: 40 of some 3,000 edges (26
         // before jammed nodes moved as blocks, which leaves layouts more even);
@@ -5397,7 +5633,7 @@ mod tests {
         // against 452 and 454 before. Placements that always come to rest took it
         // to 37, and measuring labels as they are drawn to 36. A ratchet: lower it when a change
         // brings the count down.
-        assert!(steps <= 36, "{steps} small steps across");
+        assert!(steps <= 34, "{steps} small steps across");
         // The first 100 with a tall title.
         assert!(titled_steps <= 8, "{titled_steps} small steps across, with tall titles");
         // And with wide ones.
@@ -5408,10 +5644,10 @@ mod tests {
         // 422 to 426 without shapes, for smaller pictures and shorter edges.
         // Neighbours in a row that can change places took it to 38: over seeds 0..2000 from 189 to 193, and with
         // notes from 176 to 177, for a tenth fewer crossings.
-        assert!(shaped_steps <= 38, "{shaped_steps} small steps across, with shapes");
+        assert!(shaped_steps <= 37, "{shaped_steps} small steps across, with shapes");
         // And with notes on them: 41. It was 39 before edges kept to one side of a group,
         // but over seeds 0..5000 that took it from 414 to 405.
-        assert!(noted_steps <= 41, "{noted_steps} small steps across, with notes");
+        assert!(noted_steps <= 39, "{noted_steps} small steps across, with notes");
     }
 
     #[test]
