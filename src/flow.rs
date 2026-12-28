@@ -2969,7 +2969,11 @@ impl Picture for Laid {
         }
         for n in &l.notes {
             let [from, to] = n.tie.map(|(x, y)| format!("{} {}", svg::n(x + dx), svg::n(y + dy)));
-            s.raw(&format!(r#"<path class="box t-{}" d="M{from}L{to}" stroke-dasharray="{TIE_DASH}"/>"#, svg::tone_class(n.sheet.tone)));
+            // As a style, which a muted outline's dashes do not override as they would an attribute.
+            s.raw(&format!(
+                r#"<path class="box t-{}" d="M{from}L{to}" style="stroke-dasharray:{TIE_DASH}"/>"#,
+                svg::tone_class(n.sheet.tone)
+            ));
             n.sheet.draw(s, dx, dy);
         }
         for g in &l.groups {
