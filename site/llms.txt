@@ -145,7 +145,7 @@ Edges are `a -> b [tone]: text`, one on each line, between nodes that exist. `a 
 
 ### flow
 
-- `group id: Label` is a boundary around the nodes indented under it. Edges go outside it, and join nodes, not groups. Groups do not nest.
+- `group id: Label` is a boundary around the nodes indented under it. A group can hold groups, indented under it like its nodes, to any depth; two or three are as many as can be read. Edges and notes go outside all groups, and edges join nodes, not groups.
 - `note on id: ...` is a remark on a sheet beside a node. It is on a line of its own, not under the node, and a node takes one.
 - An edge can go back to an earlier node. An edge from a node to itself is an error.
 
@@ -287,6 +287,7 @@ Each is a source; the picture is beside it, with `.svg` for `.diagram`.
 - [Web request](https://markupartist.com/diagrams/examples/web.diagram): a small `flow`
 - [Request, step by step](https://markupartist.com/diagrams/examples/request.diagram): a `flow` with labels on its edges
 - [Components](https://markupartist.com/diagrams/examples/components.diagram): a `flow` in the spirit of C4, with groups, tags and notes
+- [Network](https://markupartist.com/diagrams/examples/network.diagram): a `flow` with groups in groups
 - [Components, orthogonal](https://markupartist.com/diagrams/examples/components-orthogonal.diagram): the same with `routing: orthogonal`
 - [Decision](https://markupartist.com/diagrams/examples/decision.diagram): a flowchart
 - [Checkout](https://markupartist.com/diagrams/examples/checkout.diagram): a larger `flow`, with two groups and arrows that go back

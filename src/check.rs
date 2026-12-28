@@ -220,7 +220,8 @@ impl Checker<'_> {
             }
         }
         for g in groups {
-            if !nodes.iter().any(|n| n.group.as_ref() == Some(&g.group.id)) {
+            let is_in = |id: Option<&String>| id == Some(&g.group.id);
+            if !nodes.iter().any(|n| is_in(n.group.as_ref())) && !groups.iter().any(|o| is_in(o.group.within.as_ref())) {
                 return Err(self.err(g.id.clone(), format!("group {:?} has no nodes", g.group.id)));
             }
         }

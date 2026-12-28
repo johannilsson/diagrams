@@ -1,0 +1,29 @@
+# Groups in groups: a cloud account, the private network in it, and the subnets in that.
+flow
+title: An online shop in a cloud account: only the CDN is reached from outside, and the databases only from the app subnet; the worker sends receipts through a mail provider.
+
+customer [muted]: Customer
+
+group cloud: Cloud account
+  cdn: CDN
+  group network [accent]: Private network
+    balancer: Load balancer
+    group app: App subnet
+      api: API
+      worker: Worker
+    group data: Data subnet
+      sessions [cylinder]: Sessions
+      orders [cylinder]: Orders
+  logs: Log store
+
+mail [muted]: Mail provider
+
+customer -> cdn
+cdn -> balancer: misses
+balancer -> api
+balancer -> worker
+api -> sessions
+api -> orders: reads, writes
+worker -> orders
+api -> logs
+worker -> mail: receipts

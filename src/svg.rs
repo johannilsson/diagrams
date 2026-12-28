@@ -401,11 +401,13 @@ impl Svg {
     }
 
     /// A group's title, over the edges that pass under it: a patch of the
-    /// background with the group's own tint on it, then the text.
-    pub fn group_title(&mut self, x: f64, y: f64, s: &str, tone: Tone) {
+    /// background with the tints on it that are behind the title, outermost first, then the text.
+    pub fn group_title(&mut self, x: f64, y: f64, s: &str, tones: &[Tone]) {
         let at = [x, y, block_width(s, LABEL, true), block_height(s, LABEL)];
         self.rect("ko", patch_of(at), PATCH_R);
-        self.rect(&format!("tint t-{}", tone_class(tone)), patch_of(at), PATCH_R);
+        for tone in tones {
+            self.rect(&format!("tint t-{}", tone_class(*tone)), patch_of(at), PATCH_R);
+        }
         self.text(x, y, s, LABEL, "start", "title");
     }
 

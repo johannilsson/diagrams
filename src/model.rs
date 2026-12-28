@@ -242,7 +242,7 @@ pub struct Face {
 pub struct Node {
     pub id: String,
     pub face: Face,
-    /// The id of a group this node is drawn inside.
+    /// The id of the innermost group this node is drawn inside.
     pub group: Option<String>,
 }
 
@@ -264,6 +264,8 @@ pub struct Group {
     pub id: String,
     pub label: Option<String>,
     pub tone: Tone,
+    /// The id of the group this one is drawn right inside, which comes before it.
+    pub within: Option<String>,
 }
 
 /// A note beside a node of a `flow`, on a sheet of its own.
