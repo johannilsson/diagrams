@@ -53,7 +53,7 @@ tokens! {
         TINT: Part = Part(0.13);
         /// how much of a toned text is the tone, in percent; the rest is ink, as a tone alone
         /// is too pale to read at the size of a label
-        TONE_IN_TEXT: u8 = 60;
+        TONE_IN_TEXT: u8 = 55;
     }
     "Text" {
         /// size of a compare panel's title
@@ -85,7 +85,7 @@ tokens! {
         /// the label of a `muted` edge
         MUTED_LABEL_INK: Part = Part(0.65);
         /// a tag
-        TAG_INK: Part = Part(0.6);
+        TAG_INK: Part = Part(0.63);
         /// an edge
         EDGE_INK: Part = Part(0.6);
         /// a `muted` edge, stop or track
@@ -138,10 +138,8 @@ tokens! {
         BOX_CORNER: f64 = 6.0;
         /// radius of a line's turn
         TURN_CORNER: f64 = 6.0;
-        /// radius of a group's corners, in `flow` and `compare`
+        /// radius of the corners of a group and of a sequence's frame
         GROUP_CORNER: f64 = 10.0;
-        /// radius of a sequence's frame's corners
-        FRAME_CORNER: f64 = 8.0;
         /// radius of the corners of the patch of ground behind a text
         PATCH_CORNER: f64 = 3.0;
         /// how far that patch reaches past the text, to the sides

@@ -41,7 +41,10 @@ New:
 - A smaller arrowhead, with a sharp tip and a notched back. Its tip stops just short of a box and lands
   on a lifeline, and a dashed arrow starts and ends with a dash, not a gap.
 - A text in a tone, such as an edge's label, has some of the ink mixed in: it is easier to read on
-  light, on dark and on a tint. Lines, boxes and arrowheads keep the tone itself.
+  light, on dark and on a tint. Lines, boxes and arrowheads keep the tone itself. A tag is
+  stronger too.
+- In a `sequence`, a frame with a tone inside another no longer adds its tint to that one's, which
+  made the texts in it hard to read. A frame's corners are as round as a group's.
 - In a `line`, a `good` stop is filled and the track up to a `muted` one is thin, so that how far
   things have come reads without the colours.
 - A `muted` edge, its arrowhead and its label are fainter than a plain one's.
@@ -62,6 +65,7 @@ Fixed:
   a few pixels on its way.
 - Chinese, Japanese and Korean texts and emoji no longer run out of their boxes or over lifelines, and
   accents, Greek and Cyrillic no longer get more room than they take.
+- The line from a `muted` note to its node has the dashes of every other note's.
 - The patch behind a label in a tone is as wide as its text, which is heavier than a plain one's.
 
 In the library:

@@ -11,7 +11,7 @@ use crate::model::{self, Face, Frame, LineStyle, Marks, Message, Remark, Shape, 
 use crate::node;
 use crate::shaft::{self, Shaft};
 use crate::sheet::{self, Sheet};
-use crate::style::{FRAME_CORNER, OUTLINE_DASH, TURN_CORNER};
+use crate::style::{GROUP_CORNER, OUTLINE_DASH, TURN_CORNER};
 use crate::svg::{self, Svg};
 
 /// Between two participants' boxes.
@@ -475,25 +475,30 @@ impl Picture for Laid {
         // A frame stands on one ground with all that is in it, so that its tint is
         // even; a label in no frame has a patch of its own.
         let framed = |r: &Rect| l.frames.iter().any(|f| f.rect != *r && f.rect.contains(r));
-        for r in l.frames.iter().map(|f| f.rect).filter(|r| !framed(r)) {
-            s.ground([r.x + dx, r.y + dy, r.w, r.h], FRAME_CORNER);
-        }
         for r in l.arrows.iter().filter_map(|a| a.label.as_ref()).map(Text::rect).filter(|r| !framed(r)) {
             s.patch([r.x + dx, r.y + dy, r.w, r.h]);
         }
         for f in &l.frames {
             let r = f.rect;
+            let at = [r.x + dx, r.y + dy, r.w, r.h];
+            // One in another has no ground of its own, unless it is tinted: its tint is not
+            // laid over the other's, where the two would be too dark for the texts.
+            let inner = framed(&r);
+            let tinted = |tone: Tone| svg::paint(tone).is_some();
+            if !inner || tinted(f.tone) {
+                s.ground(at, GROUP_CORNER);
+            }
             for b in &f.branches {
-                if let Some(tone) = b.tint {
-                    let (first, last) = (b.top == r.y, b.bottom == r.y + r.h);
-                    s.band(
-                        [r.x + dx, b.top + dy, r.w, b.bottom - b.top],
-                        [first, last].map(|end| if end { FRAME_CORNER } else { 0.0 }),
-                        tone,
-                    );
+                if let Some(tone) = b.tint.filter(|t| tinted(*t)) {
+                    let band = [r.x + dx, b.top + dy, r.w, b.bottom - b.top];
+                    let corners = [b.top == r.y, b.bottom == r.y + r.h].map(|end| if end { GROUP_CORNER } else { 0.0 });
+                    if inner {
+                        s.band_ground(band, corners);
+                    }
+                    s.band(band, corners, tone);
                 }
             }
-            s.border([r.x + dx, r.y + dy, r.w, r.h], FRAME_CORNER, f.tone);
+            s.border(at, GROUP_CORNER, f.tone);
             for b in &f.branches[1..] {
                 let y = svg::n(b.top + dy);
                 s.raw(&format!(

@@ -486,12 +486,20 @@ impl Svg {
     }
 
     /// A tone's tint with no outline, its top and its bottom corners of their own radius.
-    pub fn band(&mut self, [x, y, w, h]: [f64; 4], [top, bottom]: [f64; 2], tone: Tone) {
+    pub fn band(&mut self, at: [f64; 4], corners: [f64; 2], tone: Tone) {
+        self.band_of(&format!("tint t-{}", tone_class(tone)), at, corners);
+    }
+
+    /// The ground under a `band`, where that would be laid over another tint.
+    pub fn band_ground(&mut self, at: [f64; 4], corners: [f64; 2]) {
+        self.band_of(UNDER_TEXT, at, corners);
+    }
+
+    fn band_of(&mut self, class: &str, [x, y, w, h]: [f64; 4], [top, bottom]: [f64; 2]) {
         let corner = |r: f64, x: f64, y: f64| format!("A{r} {r} 0 0 1 {} {}", n(x), n(y));
         let _ = writeln!(
             self.body,
-            r#"<path class="tint t-{}" d="M{} {}H{}{}V{}{}H{}{}V{}{}Z"/>"#,
-            tone_class(tone),
+            r#"<path class="{class}" d="M{} {}H{}{}V{}{}H{}{}V{}{}Z"/>"#,
             n(x + top),
             n(y),
             n(x + w - top),
