@@ -1519,30 +1519,153 @@ fn bands(g: &Graph, all: &Verts, within: Option<usize>, sorted: &mut Sorted, sid
 /// group with groups in it is first placed on its own, and moves as one with that. Then what
 /// is in it slides toward what it is joined to outside, and what is around it closes up.
 fn place(v: &Verts, rows: &[Vec<usize>], bands: &[Band], title_room: f64, cross: &mut [f64]) -> bool {
-    let rests = place_level(v, rows, None, bands, title_room, cross);
+    let mut rests = place_level(v, rows, None, bands, title_room, cross);
     if bands.iter().all(|b| b.inner.is_empty()) {
         return rests;
     }
-    let mut rests = true;
-    // Even slides get past what is level, and so find the shorter edges; but where they find none,
-    // they spread one bend over a whole chain. So the other ones are tried as well.
-    let mut level = cross.to_vec();
-    for (ties, cross) in [(Ties::Even, &mut *cross), (Ties::Level, &mut level)] {
-        let mut closed = false;
-        for _ in 0..CLOSING_ROUNDS {
-            let before = cross.to_vec();
-            closed = close_up(v, rows, None, bands, title_room, ties, cross);
-            if cross.iter().zip(&before).all(|(a, b)| (a - b).abs() < 0.01) {
-                break;
+    for _ in 0..CLOSING_ROUNDS {
+        let before = cross.to_vec();
+        rests = close_up(v, rows, None, bands, title_room, cross);
+        if cross.iter().zip(&before).all(|(a, b)| (a - b).abs() < 0.01) {
+            break;
+        }
+    }
+    straighten(v, bands, title_room, cross);
+    rests
+}
+
+/// An edge from its earlier node to its later one, by way of its points.
+struct Way {
+    from: usize,
+    points: Vec<usize>,
+    to: usize,
+}
+
+/// All edges, from the steps they take.
+fn ways(v: &Verts) -> Vec<Way> {
+    let mut ways = vec![];
+    for from in 0..v.real {
+        for &next in &v.outs[from] {
+            let (mut points, mut to) = (vec![], next);
+            while v.what[to] != Use::Node {
+                points.push(to);
+                to = v.outs[to][0];
+            }
+            ways.push(Way { from, points, to });
+        }
+    }
+    ways
+}
+
+/// Closing up spreads a bend evenly over a chain of edges, where a person would bend one of
+/// them. So what one edge comes into and one goes out of, both the same way across the arrows,
+/// goes level with an end of theirs: the edges are as long in all, and one less is bent. A fan
+/// keeps its balance, for more than one edge comes into it or goes out.
+fn straighten(v: &Verts, bands: &[Band], title_room: f64, cross: &mut [f64]) {
+    let ways = ways(v);
+    let stiff = stiff_groups(bands);
+    // Each time around at least one more edge is level, and what is level moves as one.
+    for _ in 0..ways.len() {
+        let mut moved = false;
+        for u in 0..v.real {
+            let link = level_with(v, &ways, &stiff, cross, u);
+            let mut ins = ways.iter().filter(|w| link[w.to] && !link[w.from]);
+            let mut outs = ways.iter().filter(|w| link[w.from] && !link[w.to]);
+            let (Some(into), None, Some(out), None) = (ins.next(), ins.next(), outs.next(), outs.next()) else { continue };
+            let rise = |w: &Way| cross[w.to] + v.size[w.to].1 / 2.0 - cross[w.from] - v.size[w.from].1 / 2.0;
+            let (before, after) = (rise(into), rise(out));
+            if before.abs() < LEVEL || after.abs() < LEVEL || (before < 0.0) != (after < 0.0) {
+                continue;
+            }
+            let level = [after, -before].into_iter().find_map(|shift| {
+                let mut next: Vec<f64> = cross.iter().zip(&link).map(|(c, &goes)| if goes { c + shift } else { *c }).collect();
+                // The points of the two edges stay evenly between their ends.
+                for w in [into, out] {
+                    let centre = |u: usize| next[u] + v.size[u].1 / 2.0;
+                    let (start, end) = (centre(w.from), centre(w.to));
+                    for (k, &p) in w.points.iter().enumerate() {
+                        next[p] = start + (end - start) * (k + 1) as f64 / (w.points.len() + 1) as f64 - v.size[p].1 / 2.0;
+                    }
+                }
+                fits(v, bands, title_room, cross, &next).then_some(next)
+            });
+            if let Some(next) = level {
+                cross.copy_from_slice(&next);
+                moved = true;
             }
         }
-        rests &= closed;
+        if !moved {
+            break;
+        }
     }
-    let (even_length, level_length) = (length_of(v, cross), length_of(v, &level));
-    if level_length.sum < even_length.sum + 1.0 && level_length.bent < even_length.bent {
-        cross.copy_from_slice(&level);
+}
+
+/// The groups with no groups in them: what is in one moves as one.
+fn stiff_groups(bands: &[Band]) -> Vec<&[usize]> {
+    let of = |b: &'_ Band| b.group.is_some() && b.inner.is_empty();
+    let own = bands.iter().filter(|b| of(b)).map(|b| b.members.as_slice());
+    own.chain(bands.iter().flat_map(|b| stiff_groups(&b.inner))).collect()
+}
+
+/// Whether each vertex moves with node `u`: with it go the nodes that level edges join to it,
+/// those in one stiff group with any of them, the points between them, and their notes.
+fn level_with(v: &Verts, ways: &[Way], stiff: &[&[usize]], cross: &[f64], u: usize) -> Vec<bool> {
+    let centre = |u: usize| cross[u] + v.size[u].1 / 2.0;
+    let mut goes = vec![false; v.len()];
+    goes[u] = true;
+    loop {
+        let mut more: Vec<usize> = vec![];
+        for w in ways.iter().filter(|w| goes[w.from] != goes[w.to] && (centre(w.from) - centre(w.to)).abs() < LEVEL) {
+            more.extend([w.from, w.to]);
+        }
+        for group in stiff.iter().filter(|group| group.iter().any(|&u| goes[u]) && !group.iter().all(|&u| goes[u])) {
+            more.extend(*group);
+        }
+        if more.is_empty() {
+            break;
+        }
+        for u in more {
+            goes[u] = true;
+        }
     }
-    rests
+    for w in ways {
+        let both = goes[w.from] && goes[w.to];
+        for &p in &w.points {
+            goes[p] = both;
+        }
+    }
+    for (note, node) in v.notes() {
+        goes[note] = goes[node];
+    }
+    goes
+}
+
+/// Something in a layer or more that nothing else may be in the way of, before and after a move.
+struct Kept {
+    was: (f64, f64),
+    now: (f64, f64),
+    layers: (usize, usize),
+}
+
+/// Whether all has its room after a move from `was` to `now`, on the side of all else that it was on.
+fn fits(v: &Verts, bands: &[Band], title_room: f64, was: &[f64], now: &[f64]) -> bool {
+    let mut kept = vec![];
+    for band in bands {
+        if band.group.is_some() {
+            let across = |cross: &[f64]| box_across(v, cross, band, title_room);
+            kept.push(Kept { was: across(was), now: across(now), layers: layers_of(v, &band.members) });
+        } else {
+            let across = |cross: &[f64], u: usize| (cross[u], cross[u] + v.size[u].1);
+            kept.extend(band.members.iter().map(|&u| Kept { was: across(was, u), now: across(now, u), layers: (v.layer[u], v.layer[u]) }));
+        }
+    }
+    let apart = |a: &Kept, b: &Kept| {
+        let (a, b) = if a.was.0 <= b.was.0 { (a, b) } else { (b, a) };
+        let beside = a.layers.0 <= b.layers.1 && b.layers.0 <= a.layers.1;
+        !beside || b.now.0 - a.now.1 >= (b.was.0 - a.was.1).min(GAP_CROSS) - LEVEL
+    };
+    kept.iter().enumerate().all(|(i, a)| kept[i + 1..].iter().all(|b| apart(a, b)))
+        && bands.iter().filter(|b| !b.inner.is_empty()).all(|b| fits(v, &b.inner, title_room, was, now))
 }
 
 /// The rows, with only what is in `within`.
@@ -1565,12 +1688,12 @@ fn place_level(v: &Verts, rows: &[Vec<usize>], within: Option<usize>, bands: &[B
 
 /// Slides that shorten the edges, those out of each group too, from the innermost bands
 /// out: what is in a group stays within what it holds now, clear of all outside.
-fn close_up(v: &Verts, rows: &[Vec<usize>], within: Option<usize>, bands: &[Band], title_room: f64, ties: Ties, cross: &mut [f64]) -> bool {
+fn close_up(v: &Verts, rows: &[Vec<usize>], within: Option<usize>, bands: &[Band], title_room: f64, cross: &mut [f64]) -> bool {
     let mut rests = true;
     for band in bands.iter().filter(|b| !b.inner.is_empty()) {
         let was = box_across(v, cross, band, title_room);
         let before = cross.to_vec();
-        rests &= close_up(v, rows, band.group, &band.inner, title_room, ties, cross);
+        rests &= close_up(v, rows, band.group, &band.inner, title_room, cross);
         // A wide title goes with the middle of what is under it, and may stick out now.
         let now = box_across(v, cross, band, title_room);
         if now.0 < was.0 - 0.01 || was.1 + 0.01 < now.1 {
@@ -1579,7 +1702,7 @@ fn close_up(v: &Verts, rows: &[Vec<usize>], within: Option<usize>, bands: &[Band
     }
     let (lo, hi) = if within.is_some() { held_across(v, cross, bands, title_room) } else { (f64::NEG_INFINITY, f64::INFINITY) };
     let level = v.level(within, Steps::OutToo);
-    slide(&level, &rows_in(v, rows, within), bands, title_room, Slides::Shortening { lo, hi, ties }, cross) && rests
+    slide(&level, &rows_in(v, rows, within), bands, title_room, Slides::Shortening { lo, hi }, cross) && rests
 }
 
 /// Which slides there are.
@@ -1588,7 +1711,7 @@ enum Slides {
     /// Toward what each is joined to, and where that finds no rest, only those that shorten the edges.
     Free,
     /// Only those that shorten the edges, and between these two.
-    Shortening { lo: f64, hi: f64, ties: Ties },
+    Shortening { lo: f64, hi: f64 },
 }
 
 /// First positions, band after band: each vertex at the mean of the neighbours
@@ -1679,62 +1802,38 @@ impl Held<'_> {
     }
 }
 
-/// Which of two placements is better where their edges are as long in all.
-#[derive(Clone, Copy)]
-enum Ties {
-    /// The one that spreads the length evenly.
-    Even,
-    /// The one with more edges level, and then the even one: spread along a chain that is
-    /// level but for one edge, the length would bend every edge of it.
-    Level,
-}
-
 /// How long some edges are, across the arrows.
 #[derive(Clone, Copy)]
 struct Length {
     sum: f64,
-    /// How many are not level.
-    bent: usize,
     /// The sum of the squares: of two placements with the same sum, the one with
     /// less spreads the length evenly.
     squares: f64,
 }
 
 impl Length {
-    /// From how far off level each edge is.
-    fn of(off: impl Iterator<Item = f64>) -> Length {
-        off.map(f64::abs).fold(Length { sum: 0.0, bent: 0, squares: 0.0 }, |l, d| Length {
-            sum: l.sum + d,
-            bent: l.bent + usize::from(d > LEVEL),
-            squares: l.squares + d * d,
-        })
+    fn shorter_than(self, o: Length) -> bool {
+        self.sum < o.sum - 1e-6 || (self.sum <= o.sum + 1e-6 && self.squares < o.squares - 1e-6)
     }
-
-    fn better_than(self, o: Length, ties: Ties) -> bool {
-        let even = self.squares < o.squares - 1e-6;
-        let wins_tie = match ties {
-            Ties::Even => even,
-            Ties::Level => self.bent < o.bent || (self.bent == o.bent && even),
-        };
-        self.sum < o.sum - 1e-6 || (self.sum <= o.sum + 1e-6 && wins_tie)
-    }
-}
-
-/// The length of all edges.
-fn length_of(v: &Verts, cross: &[f64]) -> Length {
-    Length::of(v.segs.iter().map(|&(a, b)| cross[a] + v.size[a].1 / 2.0 - cross[b] - v.size[b].1 / 2.0))
 }
 
 /// The length of the edges between `moved` and everything else, once `moved` has
 /// slid by `shift`. A slide leaves every other edge as long as it was.
 fn length_after(v: &Verts, cross: &[f64], moved: &[usize], shift: f64) -> Length {
-    let off = |u: usize, o: usize| cross[u] + v.size[u].1 / 2.0 + shift - cross[o] - v.size[o].1 / 2.0;
-    Length::of(moved.iter().flat_map(|&u| v.nbrs[u].iter().filter(|o| !moved.contains(o)).map(move |&o| off(u, o))))
+    let mut length = Length { sum: 0.0, squares: 0.0 };
+    for &u in moved {
+        for &o in v.nbrs[u].iter().filter(|o| !moved.contains(o)) {
+            let d = (cross[u] + v.size[u].1 / 2.0 + shift - cross[o] - v.size[o].1 / 2.0).abs();
+            length.sum += d;
+            length.squares += d * d;
+        }
+    }
+    length
 }
 
-/// Whether sliding `moved` by `shift` shortens the edges, or wins the tie.
-fn shortens(v: &Verts, cross: &[f64], moved: &[usize], shift: f64, ties: Ties) -> bool {
-    length_after(v, cross, moved, shift).better_than(length_after(v, cross, moved, 0.0), ties)
+/// Whether sliding `moved` by `shift` shortens the edges.
+fn shortens(v: &Verts, cross: &[f64], moved: &[usize], shift: f64) -> bool {
+    length_after(v, cross, moved, shift).shorter_than(length_after(v, cross, moved, 0.0))
 }
 
 /// A placement `slide` passed, and how long all its edges are.
@@ -1784,9 +1883,9 @@ fn slide(v: &Verts, rows: &[Vec<usize>], bands: &[Band], title_room: f64, slides
     // and on from there by slides that shorten the edges, which cannot go on for good.
     let total = |cross: &[f64]| v.segs.iter().map(|&(a, b)| (cross[a] + size[a].1 / 2.0 - cross[b] - size[b].1 / 2.0).abs()).sum::<f64>();
     let mut shortest = Shortest { length: total(cross), cross: cross.to_vec() };
-    let (first, ties, (floor, ceiling)) = match slides {
-        Slides::Free => (0, Ties::Even, (f64::NEG_INFINITY, f64::INFINITY)),
-        Slides::Shortening { lo, hi, ties } => (FREE_ROUNDS, ties, (lo, hi)),
+    let (first, (floor, ceiling)) = match slides {
+        Slides::Free => (0, (f64::NEG_INFINITY, f64::INFINITY)),
+        Slides::Shortening { lo, hi } => (FREE_ROUNDS, (lo, hi)),
     };
     for round in first..MAX_ROUNDS {
         let free = round < FREE_ROUNDS;
@@ -1829,7 +1928,7 @@ fn slide(v: &Verts, rows: &[Vec<usize>], bands: &[Band], title_room: f64, slides
                     let to = want.clamp(lower, upper);
                     // A note has no edges: it only follows its node, which itself comes to rest.
                     let follows = matches!(v.what[u], Use::NoteOn(_));
-                    if !free && !follows && !shortens(v, cross, &[u], to - cross[u], ties) {
+                    if !free && !follows && !shortens(v, cross, &[u], to - cross[u]) {
                         continue;
                     }
                     moved = moved.max((to - cross[u]).abs());
@@ -1873,7 +1972,7 @@ fn slide(v: &Verts, rows: &[Vec<usize>], bands: &[Band], title_room: f64, slides
                         }
                         if least <= most {
                             let shift = want.clamp(least, most);
-                            if shift.abs() > 0.01 && (free || shortens(v, cross, block, shift, ties)) {
+                            if shift.abs() > 0.01 && (free || shortens(v, cross, block, shift)) {
                                 moved = moved.max(shift.abs());
                                 for &u in block {
                                     cross[u] += shift;
@@ -1918,7 +2017,7 @@ fn slide(v: &Verts, rows: &[Vec<usize>], bands: &[Band], title_room: f64, slides
             }
             if least <= most {
                 let shift = want.clamp(least, most);
-                if shift.abs() > 0.01 && (free || shortens(v, cross, &h.band.members, shift, ties)) {
+                if shift.abs() > 0.01 && (free || shortens(v, cross, &h.band.members, shift)) {
                     moved = moved.max(shift.abs());
                     for &u in &h.band.members {
                         cross[u] += shift;
@@ -4332,19 +4431,33 @@ mod tests {
         assert!(through <= 23, "an edge goes through a group in {through} graphs");
     }
 
+    /// Three groups deep, and an edge back that pulls the user down.
+    const WAY_BACK: &str = "user\ngroup cloud\n  cdn\n  group net\n    lb\n    group app\n      api\n    group data\n      db\n\
+        user -> cdn\ncdn -> lb\nlb -> api\napi -> db\ndb -> user\n";
+
     #[test]
     fn closing_up_leaves_a_chain_level() {
-        // The way back pulls the user down: only the first arrow bends for it, not all of them.
-        let groups = "group cloud\n  cdn\n  group net\n    lb\n    group app\n      api\n    group data\n      db\n";
-        let chain = "user -> cdn\ncdn -> lb\nlb -> api\napi -> db\ndb -> user\n";
+        // Only the first arrow bends for the way back, whatever else is in the picture: here a
+        // chain that finds its way level by slides that spread a bend.
+        let beside = "group outer\n  group front\n    lexer\n    checker\n  ir\n  group back\n    gen\n  bad\nterm\n\
+            lexer -> checker\nchecker -> ir\nir -> gen\nlexer -> bad: errors\nchecker -> bad\nbad -> term\n";
         for direction in [Direction::Right, Direction::Down] {
             let word = if direction == Direction::Down { "down" } else { "right" };
-            let l = laid(&format!("direction: {word}\nuser\n{groups}{chain}"));
-            let centre = |id: &str| Axes(direction).centre(at(&l, id));
-            for id in ["cdn", "lb", "api"] {
-                assert!((centre(id) - centre("db")).abs() < 0.05, "{word}: {id} at {}, not {}", centre(id), centre("db"));
+            for more in ["", beside] {
+                let l = laid(&format!("direction: {word}\n{more}{WAY_BACK}"));
+                let centre = |id: &str| Axes(direction).centre(at(&l, id));
+                for id in ["cdn", "lb", "api"] {
+                    assert!((centre(id) - centre("db")).abs() < 0.05, "{word}: {id} at {}, not {}", centre(id), centre("db"));
+                }
             }
         }
+    }
+
+    #[test]
+    fn a_fan_out_of_nested_groups_stays_balanced() {
+        let l = laid("group g\n  group h\n    a\n  b\n  c\nx\nx -> a\na -> b\na -> c\n");
+        let centre = |id: &str| at(&l, id).y + at(&l, id).h / 2.0;
+        assert!((centre("a") - f64::midpoint(centre("b"), centre("c"))).abs() < 0.05);
     }
 
     #[test]
