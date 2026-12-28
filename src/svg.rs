@@ -156,7 +156,9 @@ fn broken_line(line: &str, role: Role, longest: f64) -> String {
     if block_width(line, role) <= longest {
         return line.to_string();
     }
-    let words: Vec<&str> = line.split_whitespace().collect();
+    // A no-break space is part of its word.
+    let breaks = |c: char| c.is_whitespace() && !matches!(c, '\u{a0}' | '\u{2007}' | '\u{202f}');
+    let words: Vec<&str> = line.split(breaks).filter(|word| !word.is_empty()).collect();
     let filled = |most: f64| {
         let mut out: Vec<String> = vec![];
         for word in &words {
@@ -765,6 +767,9 @@ mod tests {
         assert!(most <= 160.0 && least > 0.7 * most, "{of_long:?}");
         let word = "a".repeat(60);
         assert_eq!(broken(&word, Role::Note, 160.0), word);
+        let price = "1\u{a0}000\u{a0}000\u{a0}kr";
+        let kept = broken(&format!("the price for a whole year is {price} with the tax included"), Role::Note, 160.0);
+        assert!(kept.contains(price), "{kept:?}: a no-break space is no place to break");
     }
 
     #[test]
