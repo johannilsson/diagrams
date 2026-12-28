@@ -49,6 +49,7 @@ New:
   things have come reads without the colours.
 - A `muted` edge, its arrowhead and its label are fainter than a plain one's.
 - A long line in a node's box is broken between words, so that the box does not get wide.
+- What is in a group keeps its own spacing along the arrows, however tall or long what is beside it is.
 - Routed orthogonally, edges into one arrowhead turn there together.
 - A group's title is smaller and fainter than the labels of the nodes in it.
 - An arrowhead that comes into a group no longer lies on the group's border.

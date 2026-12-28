@@ -37,6 +37,8 @@
 //! enough along the arrows that every line runs straight past those texts, and a
 //! box is as wide across them as its ends with their texts need.
 
+mod tighten;
+
 use crate::geom::{Anchor, Picture, Rect, Role, Text};
 use crate::model::{Direction, Edge, Graph, Group, LineStyle, Marker, Marks, Node, Routing, Shape, Tone};
 use crate::node::{self, cap};
@@ -3707,6 +3709,14 @@ fn even_out(g: &Graph, rects: &mut [Rect], edges: &mut [LaidEdge], notes: &[Laid
         };
         let stretched: Option<Vec<LaidLine>> = links.iter().zip(shifts.windows(2)).map(stretch).collect();
         let Some(stretched) = stretched else { continue };
+        // A text that moves with its edge stays off the others.
+        let covers = |(&own, line): (&usize, &LaidLine)| {
+            let others = || (0..edges.len()).filter(|&e| e != own && !links.contains(&e)).flat_map(|e| &edges[e].curves);
+            line.label.as_ref().map(|(x, y, t)| label_rect(*x, *y, t, edges[own].tone)).is_some_and(|r| others().any(|c| meets(c, &r)))
+        };
+        if links.iter().zip(&stretched).any(covers) {
+            continue;
+        }
         for (&u, r) in chain.iter().zip(moved) {
             rects[u] = r;
         }
@@ -3871,7 +3881,7 @@ fn layout_with(g: &Graph, room: &mut Room) -> (Laid, Vec<f64>) {
     let room = &*room;
     let Placed { rows, cross } = room.placed.as_ref().expect("placed above, if not before");
     let depths = main_positions(g, &mut v, room, axes);
-    let (mut rects, groups, shift) = boxes(g, &v, &depths, cross, room, axes);
+    let (mut rects, mut groups, shift) = boxes(g, &v, &depths, cross, room, axes);
     let gaps = Gaps::new(&depths, shift);
 
     let mut ends = attach(g, &lays, &rects, axes, routing);
@@ -3894,7 +3904,7 @@ fn layout_with(g: &Graph, room: &mut Room) -> (Laid, Vec<f64>) {
     };
     let mut edges = laid_edges(g, &lays, &ends, &rects, &paths, polys.as_deref(), axes);
 
-    let notes: Vec<LaidNote> = v
+    let mut notes: Vec<LaidNote> = v
         .notes()
         .zip(&g.notes)
         .map(|((u, node), n)| {
@@ -3908,6 +3918,7 @@ fn layout_with(g: &Graph, room: &mut Room) -> (Laid, Vec<f64>) {
     if !orth {
         clear_labels(g, &mut edges, &boxes, &groups, axes);
     }
+    tighten::tighten(g, &mut rects, &mut edges, &mut notes, &mut groups, axes);
     even_out(g, &mut rects, &mut edges, &notes, &groups, axes);
     let (w, h) = extent(rects.iter().chain(notes.iter().map(|n| &n.sheet.rect)), &groups, &edges);
     let nodes = g.nodes.iter().cloned().zip(rects).map(|(node, rect)| LaidNode { rect, node }).collect();
@@ -5105,13 +5116,39 @@ mod tests {
         let label = label_rect(*x, *y, text, l.edges[0].tone);
         let border = l.groups[0].rect.y + l.groups[0].rect.h;
         assert!(label.y - border >= 20.0, "{} under the border", label.y - border);
-        assert!(at(&l, "b").y - label.y - label.h >= 40.0);
+        assert!(at(&l, "b").y - label.y - label.h >= 32.0 - 0.01);
+    }
+
+    #[test]
+    fn a_group_is_no_longer_for_what_is_beside_it() {
+        // Beside the chain in `g`, tall texts and boxes hold the layers far apart.
+        let alone = "group g\n  a\n  b\n  c\na -> b\nb -> c\n";
+        let beside = "x\ngroup h\n  y\n  z\nx -> y: a rather long label\n  two\n  three\ny -> z: a rather long label\nz -> w\nw\n";
+        for word in ["right", "down"] {
+            for routing in ["curved", "orthogonal"] {
+                let head = format!("direction: {word}\nrouting: {routing}\n");
+                let axes = Axes(if word == "down" { Direction::Down } else { Direction::Right });
+                let long = |l: &Laid| axes.tail(&l.groups[0].rect) - axes.lead(&l.groups[0].rect);
+                let (alone, both) = (laid(&format!("{head}{alone}")), laid(&format!("{head}{alone}{beside}")));
+                assert!((long(&alone) - long(&both)).abs() < 1.0, "{word} {routing}: {} long, and {} alone", long(&both), long(&alone));
+            }
+        }
+    }
+
+    #[test]
+    fn an_answer_that_leads_back_stays_beside_its_decision() {
+        // The group holds the decision far down, and what it leads back to is at the top.
+        let l = laid(
+            "direction: down\nrouting: orthogonal\na\nb\ngroup g\n  c\n  d [diamond]\ne\na -> b\nb -> c: one\n  two\n  three\n  four\nc -> d\nd -> a: no\nd -> e: yes\n",
+        );
+        let (_, y, _) = l.edges[3].label.as_ref().expect("it has a label");
+        assert!(at(&l, "d").y - y < 70.0, "{} before the decision", at(&l, "d").y - y);
     }
 
     #[test]
     fn a_chain_in_a_group_is_evenly_spaced() {
-        // Beside the group, a tall label and a group's title push two of its layers apart.
-        let beside = "x\ngroup h\n  y\nx -> y: one";
+        // Beside the group, long labels on the way to its last node push that away.
+        let beside = "x\ny\nz\nx -> y: one\n  two\n  three\n  four\n  five\n  six\ny -> z: one and a rather long label\n  two\n  three\n  four\n  five\n  six\nz -> d: one";
         for word in ["right", "down"] {
             for routing in ["curved", "orthogonal"] {
                 for own in ["", ": own"] {
@@ -5180,6 +5217,8 @@ mod tests {
         let mut uncounted = 0;
         let looks = [With::Nothing, With::Shapes, With::ShapesAndNotes].map(|with| [("curved", with), ("orthogonal", with)]);
         let shows = [Ends::Plain, Ends::Marked, Ends::Texted];
+        // In this one, a text would move onto a line when its chain is spaced evenly.
+        let onto_a_line = (842, Ends::Marked, ("orthogonal", With::Nothing));
         let cases = (0..400).flat_map(|seed| shows.map(|show| looks.as_flattened().iter().map(move |look| (seed, show, *look)))).flatten();
         let titles = [With::TallTitles, With::WideTitles, With::WideTitlesAndNotes].map(|with| [("curved", with), ("orthogonal", with)]);
         let titled =
@@ -5190,7 +5229,7 @@ mod tests {
         let nested_seeds = (0..100).chain([115, 212, 415, 816]);
         let nested =
             nested_seeds.flat_map(|seed| shows.map(|show| nested.as_flattened().iter().map(move |look| (seed, show, *look)))).flatten();
-        for (seed, show, (routing, with)) in cases.chain(titled).chain(nested) {
+        for (seed, show, (routing, with)) in cases.chain(titled).chain(nested).chain([onto_a_line]) {
             let graph = random_graph(seed);
             let graph = match with {
                 With::Nested => many_groups(seed).nested(seed).shaped(seed).noted(seed),
@@ -5366,14 +5405,21 @@ mod tests {
             let cross = |p: (f64, f64)| if down { p.0 } else { p.1 };
             let main = |p: (f64, f64)| if down { p.1 } else { p.0 };
             let pairs: Vec<(&LaidEdge, &crate::model::Edge)> = l.edges.iter().zip(&g.edges).collect();
-            // The label of an edge that leaves a diamond stands before the next layer of nodes.
+            // The label of an edge that leaves a diamond stands before the next node of
+            // its group that is in line with it: others keep rows of their own.
             // Curved, one that another edge crosses there may slide further.
             for (e, ge) in pairs.iter().filter(|_| routing == "orthogonal") {
                 let middle = |n: &LaidNode| main((n.rect.x + n.rect.w / 2.0, n.rect.y + n.rect.h / 2.0));
                 let from = l.nodes.iter().find(|n| n.node.id == source_of(ge)).expect("parse checked that every edge's ends name nodes");
                 let Some((x, y, t)) = e.label.as_ref().filter(|_| from.node.face.shape == Shape::Diamond) else { continue };
                 let (a, b) = (middle(from), main((*x, *y)));
-                if l.nodes.iter().map(middle).any(|m| (m - a).abs() > 1.0 && (m - a) * (b - a) > 0.0 && (m - a).abs() < (b - a).abs()) {
+                let text = label_rect(*x, *y, t, e.tone);
+                let in_line = |n: &LaidNode| {
+                    let ((a, b), (lo, hi)) = (Axes(g.direction).across(&n.rect), Axes(g.direction).across(&text));
+                    a < hi && lo < b
+                };
+                let beside = l.nodes.iter().filter(|n| n.node.group == from.node.group && in_line(n));
+                if beside.map(middle).any(|m| (m - a).abs() > 1.0 && (m - a) * (b - a) > 0.0 && (m - a).abs() < (b - a).abs()) {
                     fail(format!("{t:?} is past the layer next to diamond {}", source_of(ge)));
                 }
             }
