@@ -48,7 +48,12 @@ use std::ops::Range;
 
 const GAP_CROSS: f64 = 14.0;
 const GAP_MAIN: f64 = 64.0;
+/// From a group's border to what it holds, across the arrows. Under its title too, which
+/// gives an arrowhead its room.
 const GROUP_PAD: f64 = 12.0;
+/// The same along the arrows, where arrowheads come in: room for one that ends at a box
+/// to stand clear of the border.
+const GROUP_PAD_ALONG: f64 = 20.0;
 /// What a group's title of one line takes at its top.
 const GROUP_TITLE: f64 = 24.0;
 /// The cross size of a waypoint without a label: the room an edge needs between nodes.
@@ -118,6 +123,8 @@ struct LaidGroup {
     rect: Rect,
     title: String,
     tone: Tone,
+    /// From its left border, and its right one, to what it holds.
+    side: f64,
 }
 
 struct LaidEdge {
@@ -1603,9 +1610,10 @@ fn boxes(g: &Graph, v: &Verts, depths: &Depths, cross: &[f64], room: &Room, axes
         let held = axes.rect(m0, c0, (m1 - m0, c1 - c0));
         let title = title_of(g, &gr.id);
         let (x0, x1) = widened(held.x, held.x + held.w, title_width(&title));
+        let (side, bottom) = if axes.down() { (GROUP_PAD, GROUP_PAD_ALONG) } else { (GROUP_PAD_ALONG, GROUP_PAD) };
         let top = GROUP_PAD + title_height(&title) + room.under(&gr.id);
-        let rect = Rect { x: x0 - GROUP_PAD, y: held.y - top, w: x1 - x0 + 2.0 * GROUP_PAD, h: held.h + top + GROUP_PAD };
-        groups.push(LaidGroup { rect, title, tone: gr.tone });
+        let rect = Rect { x: x0 - side, y: held.y - top, w: x1 - x0 + 2.0 * side, h: held.h + top + bottom };
+        groups.push(LaidGroup { rect, title, tone: gr.tone, side });
     }
     let min_x = rects.iter().map(|r| r.x).chain(groups.iter().map(|g| g.rect.x)).fold(f64::INFINITY, f64::min);
     let min_y = rects.iter().map(|r| r.y).chain(groups.iter().map(|g| g.rect.y)).fold(f64::INFINITY, f64::min);
@@ -2813,7 +2821,7 @@ fn widened_layout<'g>(g: &'g Graph, room: &mut Room<'g>) -> Laid {
 impl LaidGroup {
     /// Where the title goes: its top left corner.
     fn title_at(&self) -> (f64, f64) {
-        (self.rect.x + GROUP_PAD, self.rect.y + 8.0)
+        (self.rect.x + self.side, self.rect.y + 8.0)
     }
     /// The patch behind the title, which hides what is under it.
     fn title_patch(&self) -> Rect {
@@ -3204,13 +3212,15 @@ mod tests {
 
     #[test]
     fn a_wide_title_makes_room_past_the_text_at_an_edges_end() {
-        // The long text beside a is in the group's box too, so the box reaches further back.
+        // The long text beside a is in the group's box too, so the box reaches further back. What
+        // is left of the gap is the half of it before the group, less what the box takes of it.
         let l = laid(
             "x\ngroup g: A title that is a good deal wider than the one node and the text\n  a\nx -- 'at least one of them' a: owns\n",
         );
         let (x, y, text) = l.edges[0].label.as_ref().expect("the edge has a label");
         let (label, g) = (label_rect(*x, *y, text, l.edges[0].tone), &l.groups[0].rect);
-        assert!(label.x + label.w + GROUP_PAD <= g.x, "{label:?} is clear of {g:?}");
+        let left = GAP_MAIN / 2.0 - GROUP_PAD_ALONG;
+        assert!(label.x + label.w + left <= g.x + 0.01, "{label:?} is clear of {g:?}");
     }
 
     #[test]
@@ -3952,8 +3962,8 @@ mod tests {
                     }
                 }
             }
-            for (j, LaidGroup { rect: r, title, .. }) in l.groups.iter().enumerate() {
-                if r.w < title_width(title) + 2.0 * GROUP_PAD - 0.01 {
+            for (j, LaidGroup { rect: r, title, side, .. }) in l.groups.iter().enumerate() {
+                if r.w < title_width(title) + 2.0 * side - 0.01 {
                     fail(format!("group {j} is narrower than its title"));
                 }
                 if l.groups[j + 1..].iter().any(|o| r.intersects(&o.rect)) {
@@ -4010,6 +4020,14 @@ mod tests {
             }
             for what in labels_by_markers(&l, &g) {
                 fail(what);
+            }
+            // A marker is in a group or out of it, and not on its border, which is 2 wide.
+            for m in l.edges.iter().flat_map(|e| drawn_markers(e, Axes(g.direction))) {
+                for (j, LaidGroup { rect: gr, .. }) in l.groups.iter().enumerate() {
+                    if gr.grown(1.0).intersects(&m.rect) && !gr.grown(-1.0).contains(&m.rect) {
+                        fail(format!("a {:?} is on the border of group {j}", m.marker));
+                    }
+                }
             }
             for (i, lr) in labels.iter().enumerate() {
                 for LaidNode { rect: r, node: n } in &l.nodes {
@@ -4422,7 +4440,9 @@ mod tests {
         assert!(crossings <= 1300, "{crossings} crossings of two curves");
         // Labels that found no clear place on their edge, mostly short ones: 215 before labels moved. A ratchet too.
         // It was 136 while a label in a tone was measured narrower than it is drawn; as drawn, that was 138.
-        assert!(on_lines <= 137, "{on_lines} labels with another edge's line behind them");
+        // It was 137 before groups were padded further along the arrows: in seed 55 a line that goes level
+        // past the wider box now touches the corner of a label.
+        assert!(on_lines <= 138, "{on_lines} labels with another edge's line behind them");
         // Routed orthogonally, a step of a pixel or two is left only where both
         // ends and everything between are pinned: 40 of some 3,000 edges (26
         // before jammed nodes moved as blocks, which leaves layouts more even);

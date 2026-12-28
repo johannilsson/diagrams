@@ -225,6 +225,8 @@ and drawn back. Within a layer, nodes are ordered to keep edges short.
   under it, and what is outside moves out of the way. Where an arrow goes down through a
   title, there is room under it to see the arrow go on.
   Routed orthogonally, it turns above the box, not behind the title.
+- A group's border stands further from its nodes along the arrows than across them, so the
+  arrowhead of an edge that comes into the group is inside it, clear of the border.
 - Groups then close up: each slides whole toward what it is joined to, as far as the
   nodes, labels and boxes that share its layers allow. A line that runs along its box
   does not pull it: the line goes where the box goes.
