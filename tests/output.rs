@@ -2,6 +2,9 @@
 //! picture is well-formed SVG that says what it shows, and no text in a source can
 //! become markup.
 
+mod contrast;
+
+use contrast::{LEAST, Reading, TONES, declared, number, plain_fill};
 use std::path::PathBuf;
 
 fn examples() -> Vec<PathBuf> {
@@ -229,90 +232,26 @@ fn a_page_can_set_every_colour_and_no_colour_needs_a_variable() {
     }
 }
 
-/// The colour the rule for `class` fills with, where there are no variables.
-fn plain_fill<'a>(svg: &'a str, class: &str) -> &'a str {
-    declared(svg, class, "fill")
-}
-
-/// What the first rule for `class` that sets `property` gives it, where there are no variables.
-fn declared<'a>(svg: &'a str, class: &str, property: &str) -> &'a str {
-    let css = svg.split_once("@supports").expect("the variables, apart").0;
-    let mut rules = css.split('}').filter_map(|rule| rule.split_once('{')).filter(|(s, _)| s.split(',').any(|one| one.ends_with(class)));
-    rules
-        .find_map(|(_, body)| body.split(';').filter_map(|d| d.split_once(':')).find(|(name, _)| *name == property))
-        .unwrap_or_else(|| panic!("no {property} for {class}"))
-        .1
-}
-
-fn number(svg: &str, class: &str, property: &str) -> f64 {
-    declared(svg, class, property).parse().unwrap()
-}
-
-/// `over` as it looks on `under`, that opaque.
-fn laid_over(over: [f64; 3], under: [f64; 3], opacity: f64) -> [f64; 3] {
-    std::array::from_fn(|i| over[i] * opacity + under[i] * (1.0 - opacity))
-}
-
-/// Red, green and blue of `#rrggbb`, each from 0 to 1.
-fn channels(hex: &str) -> [f64; 3] {
-    [1, 3, 5].map(|i| f64::from(u8::from_str_radix(&hex[i..i + 2], 16).unwrap()) / 255.0)
-}
-
-/// WCAG's contrast ratio.
-fn contrast(a: [f64; 3], b: [f64; 3]) -> f64 {
-    let luminance = |c: [f64; 3]| {
-        let [r, g, b] = c.map(|v| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) });
-        0.2126 * r + 0.7152 * g + 0.0722 * b
-    };
-    let (a, b) = (luminance(a) + 0.05, luminance(b) + 0.05);
-    a.max(b) / a.min(b)
-}
-
-const TONES: [&str; 4] = ["accent", "good", "bad", "warn"];
-
-/// What a tint of each tone comes to on the ground, with the ground itself.
-fn behind_texts(svg: &str) -> Vec<(&'static str, [f64; 3])> {
-    let ground = channels(plain_fill(svg, ".bg"));
-    let tint = |t| {
-        let class = format!(".tint.t-{t}");
-        assert_eq!(plain_fill(svg, &class), plain_fill(svg, &format!(".head.t-{t}")));
-        (t, laid_over(channels(plain_fill(svg, &class)), ground, number(svg, &class, "fill-opacity")))
-    };
-    TONES.map(tint).into_iter().chain([("no tone", ground)]).collect()
-}
-
-/// A label in a tone reads on the ground and on every tone's tint, in light and in dark.
+/// Every text reads on the ground and on every tone's tint, in light and in dark: in ink, in
+/// ink made fainter, and in a tone.
 #[test]
-fn a_toned_text_reads_on_the_ground_and_on_every_tint() {
+fn a_text_reads_on_the_ground_and_on_every_tint() {
     let d = diagrams::parse("flow\ntitle: t\nbackground: true\na: A\n").unwrap();
     for scheme in [diagrams::Scheme::Light, diagrams::Scheme::Dark] {
-        let svg = d.render_in(scheme);
-        for tone in TONES {
-            for text in [".lbl", ".foot"] {
-                let text = channels(plain_fill(&svg, &format!("{text}.t-{tone}")));
-                for (on, behind) in behind_texts(&svg) {
-                    let ratio = contrast(text, behind);
-                    assert!(ratio >= 4.5, "{scheme:?}: {tone} on {on} is {ratio:.2}:1");
-                }
-            }
+        let readings = contrast::readings(&d.render_in(scheme));
+        assert_eq!(readings.len(), (7 + 2 * TONES.len()) * (TONES.len() + 1), "each text on each tint and on the ground");
+        for Reading { text, on, ratio } in readings {
+            assert!(ratio >= LEAST, "{scheme:?}: {text} on {on} is {ratio:.2}:1");
         }
     }
 }
 
-/// A text in ink that is made fainter still reads on the ground and on every tint. A muted
-/// label and a group's title are fainter than what they stand by.
+/// A muted label and a group's title are fainter than what they stand by.
 #[test]
-fn a_faint_text_is_fainter_and_still_reads() {
+fn a_faint_text_is_fainter() {
     let d = diagrams::parse("flow\ntitle: t\nbackground: true\na: A\n").unwrap();
     for scheme in [diagrams::Scheme::Light, diagrams::Scheme::Dark] {
         let svg = d.render_in(scheme);
-        let ink = channels(plain_fill(&svg, "text"));
-        for class in [".note", ".foot", ".tag", ".lbl", ".lbl.t-muted", ".grp-title"] {
-            for (on, behind) in behind_texts(&svg) {
-                let ratio = contrast(laid_over(ink, behind, number(&svg, class, "fill-opacity")), behind);
-                assert!(ratio >= 4.5, "{scheme:?}: {class} on {on} is {ratio:.2}:1");
-            }
-        }
         for (class, beside) in [(".lbl.t-muted", number(&svg, ".lbl", "fill-opacity")), (".grp-title", 1.0)] {
             let opacity = number(&svg, class, "fill-opacity");
             assert!(opacity < beside - 0.15, "{class} is as strong as what is beside it: {opacity}");

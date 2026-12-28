@@ -13,9 +13,10 @@ categories = ["command-line-utilities", "visualization"]
 # pinned toolchain (which would make `cargo install` fetch it), notes for Claude.
 exclude = ["/.github", "/site", "/tests/site.rs", "/rust-toolchain.toml", "/CLAUDE.md"]
 
-# The renderer as WebAssembly, for the editor on the project page. Not published.
+# Neither is published: `web` is the renderer as WebAssembly, for the editor on the project
+# page, and `tune` compares the examples with other values of the design tokens.
 [workspace]
-members = ["web"]
+members = ["tune", "web"]
 
 [dev-dependencies]
 roxmltree = "0.21.3"
