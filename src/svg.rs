@@ -5,6 +5,7 @@ use crate::model::{LineStyle, Look, Marker, Marks, Paint, Palette, Rgb, Scheme, 
 use crate::shaft::{Dashes, Shaft};
 use std::collections::BTreeSet;
 use std::fmt::Write;
+use std::ops::RangeInclusive;
 
 pub const FONT: &str = "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 pub const LABEL: f64 = 13.0;
@@ -26,23 +27,112 @@ pub const HEAD_PAST: f64 = 2.0 * EDGE;
 /// How much of the line is under it, from the notch to the line's end.
 pub const HEAD_UNDER: f64 = HEAD_LONG - HEAD_NOTCH - HEAD_PAST;
 
+/// Characters that take no room of their own: marks set over or under the letter before
+/// them, what only says how others are drawn, and the later parts of a Hangul syllable.
+const NO_WIDTH: [RangeInclusive<char>; 36] = [
+    '\u{ad}'..='\u{ad}',
+    '\u{300}'..='\u{36f}',
+    '\u{483}'..='\u{489}',
+    // Hebrew and Arabic.
+    '\u{591}'..='\u{5bd}',
+    '\u{5bf}'..='\u{5bf}',
+    '\u{5c1}'..='\u{5c2}',
+    '\u{5c4}'..='\u{5c5}',
+    '\u{5c7}'..='\u{5c7}',
+    '\u{610}'..='\u{61a}',
+    '\u{64b}'..='\u{65f}',
+    '\u{670}'..='\u{670}',
+    '\u{6d6}'..='\u{6dc}',
+    '\u{6df}'..='\u{6e4}',
+    '\u{6e7}'..='\u{6e8}',
+    '\u{6ea}'..='\u{6ed}',
+    // Devanagari.
+    '\u{900}'..='\u{902}',
+    '\u{93c}'..='\u{93c}',
+    '\u{941}'..='\u{948}',
+    '\u{94d}'..='\u{94d}',
+    // Thai.
+    '\u{e31}'..='\u{e31}',
+    '\u{e34}'..='\u{e3a}',
+    '\u{e47}'..='\u{e4e}',
+    '\u{1160}'..='\u{11ff}',
+    '\u{1ab0}'..='\u{1aff}',
+    '\u{1dc0}'..='\u{1dff}',
+    '\u{200b}'..='\u{200f}',
+    '\u{202a}'..='\u{202e}',
+    '\u{2060}'..='\u{206f}',
+    '\u{20d0}'..='\u{20ff}',
+    '\u{3099}'..='\u{309a}',
+    '\u{fe00}'..='\u{fe0e}',
+    '\u{fe20}'..='\u{fe2f}',
+    '\u{feff}'..='\u{feff}',
+    // The tone of an emoji's skin, tags and variants.
+    '\u{1f3fb}'..='\u{1f3ff}',
+    '\u{e0001}'..='\u{e007f}',
+    '\u{e0100}'..='\u{e01ef}',
+];
+
+/// Characters as wide as they are high: Chinese, Japanese and Korean with their
+/// punctuation, and symbols such as arrows and stars.
+const FULL_WIDTH: [RangeInclusive<char>; 13] = [
+    '\u{1100}'..='\u{115f}',
+    '\u{2190}'..='\u{21ff}',
+    '\u{25a0}'..='\u{27bf}',
+    '\u{2b00}'..='\u{2bff}',
+    '\u{2e80}'..='\u{303e}',
+    '\u{3041}'..='\u{a4cf}',
+    '\u{a960}'..='\u{a97f}',
+    '\u{ac00}'..='\u{d7a3}',
+    '\u{f900}'..='\u{faff}',
+    '\u{fe30}'..='\u{fe6f}',
+    '\u{ff01}'..='\u{ff60}',
+    '\u{ffe0}'..='\u{ffe6}',
+    '\u{20000}'..='\u{3fffd}',
+];
+
+/// The emoji that are older than the block of their own, and stand among the symbols.
+const OLD_EMOJI: &str =
+    "⌚⌛⏩⏪⏫⏬⏰⏳◽◾☔☕♈♉♊♋♌♍♎♏♐♑♒♓♿⚓⚡⚪⚫⚽⚾⛄⛅⛎⛔⛪⛲⛳⛵⛺⛽✅✊✋✨❌❎❓❔❕❗➕➖➗➰➿⬛⬜⭐⭕";
+
+/// The width of `c` in a common sans-serif, in em.
+fn em(c: char) -> f64 {
+    let within = |ranges: &[RangeInclusive<char>]| ranges.iter().any(|r| r.contains(&c));
+    match c {
+        'i' | 'l' | 'j' | '.' | ',' | ':' | ';' | '\'' | '|' | '!' | '`' => 0.30,
+        'f' | 't' | 'r' | 'I' | '(' | ')' | '[' | ']' | '{' | '}' | '/' | '\\' | '"' | '-' | '·' | '‘' | '’' => 0.40,
+        ' ' | '\u{a0}' | '\u{202f}' => 0.30,
+        'm' | 'w' | 'M' | 'W' | '@' | '%' | '—' => 0.90,
+        c if c.is_ascii_uppercase() => 0.68,
+        c if c.is_ascii_digit() => 0.58,
+        c if c.is_ascii() => 0.56,
+        '“' | '”' | '«' | '»' | '•' => 0.56,
+        '…' => 1.0,
+        _ if within(&NO_WIDTH) => 0.0,
+        '\u{1f1e6}'..='\u{1f1ff}' => 0.68, // Half a flag.
+        '\u{1f000}'..='\u{1faff}' => 1.35,
+        _ if OLD_EMOJI.contains(c) => 1.35,
+        _ if within(&FULL_WIDTH) => 1.0,
+        // The wide letters of Latin, Greek and Cyrillic, then the others.
+        'Æ' | 'æ' | 'Œ' | 'œ' | 'Ŵ' | 'ŵ' | 'Μ' | 'Φ' | 'Ψ' | 'Ω' | 'ψ' | 'ω' | 'ώ' => 0.90,
+        'Ж' | 'М' | 'Ф' | 'Ш' | 'Щ' | 'Ы' | 'Ю' | 'Ђ' | 'Љ' | 'Њ' | 'Ћ' => 0.95,
+        'ж' | 'м' | 'ф' | 'ш' | 'щ' | 'ы' | 'ю' | 'љ' | 'њ' => 0.82,
+        'À'..='\u{24f}' | '\u{370}'..='\u{52f}' | '\u{1e00}'..='\u{1fff}' => {
+            if c.is_uppercase() {
+                0.74
+            } else {
+                0.60
+            }
+        }
+        // Makes an emoji of the symbol before it, which is then as wide as one.
+        '\u{fe0f}' => 0.35,
+        _ => 0.80,
+    }
+}
+
 /// The width `text` takes at `size` px in a common sans-serif, per character class.
 /// Errs a little wide, so boxes fit their text in the fonts people actually have.
 pub fn text_width(text: &str, size: f64, bold: bool) -> f64 {
-    let em: f64 = text
-        .chars()
-        .map(|c| match c {
-            'i' | 'l' | 'j' | '.' | ',' | ':' | ';' | '\'' | '|' | '!' | '`' => 0.30,
-            'f' | 't' | 'r' | 'I' | '(' | ')' | '[' | ']' | '{' | '}' | '/' | '\\' | '"' | '-' => 0.40,
-            ' ' => 0.30,
-            'm' | 'w' | 'M' | 'W' | '@' | '%' | '—' => 0.90,
-            c if c.is_ascii_uppercase() => 0.68,
-            c if c.is_ascii_digit() => 0.58,
-            c if c.is_ascii() => 0.56,
-            _ => 0.80,
-        })
-        .sum();
-    em * size * if bold { 1.07 } else { 1.0 }
+    text.chars().map(em).sum::<f64>() * size * if bold { 1.07 } else { 1.0 }
 }
 
 pub fn lines(text: &str) -> Vec<&str> {
@@ -675,5 +765,38 @@ mod tests {
         assert!(text_width("abc", 13.0, true) > text_width("abc", 13.0, false));
         assert!(text_width("abc", 26.0, false) > text_width("abc", 13.0, false) * 1.9);
         assert_eq!(block_width("short\na much longer line", 13.0, false), text_width("a much longer line", 13.0, false));
+    }
+
+    /// Each text with the widest, in em, that Chromium drew it on Linux in Inter, in
+    /// Liberation Sans, as wide as Arial, and in Roboto, with that system's fonts for the
+    /// scripts they lack.
+    #[test]
+    fn text_in_any_script_is_measured_as_it_is_drawn() {
+        for (text, drawn) in [
+            ("Größe über Straße, façade, naïveté", 16.55),
+            ("Gro\u{308}ße u\u{308}ber Straße, fac\u{327}ade, nai\u{308}vete\u{301}", 16.55),
+            ("Zażółć gęślą jaźń", 8.18),
+            ("Служба заказов и платежей", 13.77),
+            ("Широкий выбор Южных фильмов", 16.48),
+            ("Υπηρεσία παραγγελιών", 11.37),
+            ("注文サービスは支払いを確認してから倉庫に送ります", 24.33),
+            ("订单服务在付款确认后通知仓库发货", 16.0),
+            ("주문 서비스는 결제를 확인합니다", 14.84),
+            ("\u{110c}\u{116e}\u{1106}\u{116e}\u{11ab}", 2.0),
+            ("「支払い」、完了！", 9.02),
+            ("خدمة الطلبات والمدفوعات", 11.06),
+            ("บริการสั่งซื้อและชำระเงิน", 10.88),
+            ("ऑर्डर और भुगतान सेवा", 7.99),
+            ("שירות הזמנות ותשלומים", 10.15),
+            ("🚀 Deploy ✅ done", 9.03),
+            ("⚠\u{fe0f} a → b", 4.22),
+            ("“quoted” · ‘it’…", 6.9),
+        ] {
+            let ratio = text_width(text, 1.0, false) / drawn;
+            // An ideograph is an em, and a kana in some fonts a hair more.
+            assert!(ratio > 0.98, "{text} is drawn wider than its room: {ratio:.2}");
+            assert!(ratio < 1.7, "{text} leaves its room empty: {ratio:.2}");
+        }
+        assert!(NO_WIDTH.iter().chain(&FULL_WIDTH).all(|r| r.start() <= r.end()));
     }
 }

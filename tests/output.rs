@@ -618,3 +618,26 @@ fn a_dashed_arrow_has_a_dash_at_both_ends() {
     }
     assert!(heads > 400 && tails > 100 && joined > 100, "only {heads} heads, {tails} tails and {joined} joined");
 }
+
+/// A character of Chinese or Japanese is as wide as its text is high, and every kind gives
+/// it that room.
+#[test]
+fn wide_characters_fit_where_they_are_put() {
+    let text = "注".repeat(24);
+    let room = |source: &str, class: &str, name: &str| -> Vec<f64> {
+        let svg = diagrams::render(source).unwrap();
+        let doc = roxmltree::Document::parse(&svg).unwrap();
+        let of = |n: roxmltree::Node| n.attribute(name).unwrap().parse::<f64>().unwrap();
+        doc.descendants().filter(|n| n.attribute("class") == Some(class)).map(of).collect()
+    };
+    let label = 24.0 * 13.0;
+    let node = room(&format!("flow\ntitle: t\na: {text}\n"), "box t-plain", "width");
+    assert!(node[0] > label, "a node: {node:?}");
+    let layer = room(&format!("stack\ntitle: t\na: {text}\n"), "box t-plain", "width");
+    assert!(layer[0] > label, "a layer: {layer:?}");
+    let stops = room(&format!("line\ntitle: t\na: {text}\nb: {text}\n"), "stop t-plain", "cx");
+    assert!(stops[1] - stops[0] > label, "stops: {stops:?}");
+    let message = 24.0 * 12.0;
+    let boxes = room(&format!("sequence\ntitle: t\na: A\nb: A\na -> b: {text}\n"), "box t-plain", "x");
+    assert!(boxes[1] - boxes[0] > message, "lifelines: {boxes:?}");
+}

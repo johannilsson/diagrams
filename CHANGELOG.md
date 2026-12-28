@@ -52,6 +52,8 @@ Fixed:
   no longer shows through a `muted` stop.
 - In a `flow` and a `compare`, a curved edge runs straight where it can, and no longer wobbles by
   a few pixels on its way.
+- Chinese, Japanese and Korean texts and emoji no longer run out of their boxes or over lifelines, and
+  accents, Greek and Cyrillic no longer get more room than they take.
 
 In the library:
 

@@ -526,7 +526,9 @@ beside a source has both.
 
 - No font is loaded, so text widths are estimated per character class (`src/svg.rs`). The
   estimate errs wide, so a box fits its text in the usual sans-serif fonts; an unusual font
-  can still be wider.
+  can still be wider. Chinese, Japanese and Korean, emoji, and Latin, Greek and Cyrillic with
+  their accents are measured closely. Other scripts, such as Arabic and Thai, get more room
+  than they take.
 - All text from a source is escaped, and characters XML cannot hold are dropped: a label
   can never become markup (`tests/output.rs`).
 - Output is deterministic: the same source gives the same bytes, so `diagrams check` can
