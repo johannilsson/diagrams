@@ -1,0 +1,16 @@
+[package]
+name = "tune"
+version = "0.0.0"
+edition = "2024"
+description = "Compares the examples as they are with other values of the design tokens."
+license = "MIT OR Apache-2.0"
+publish = false
+
+# As in the root.
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
