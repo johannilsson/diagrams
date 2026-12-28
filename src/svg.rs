@@ -1,14 +1,18 @@
 //! Writing SVG: escaped text, stable number formatting, the theme, and a rough
 //! measure of text width (no font is loaded, so widths are estimates).
 
-use crate::model::{LineStyle, Look, Marker, Marks, Paint, Palette, Scheme, Theme, Tone, Word};
+use crate::geom::Role;
+use crate::model::{LineStyle, Look, Marker, Marks, Paint, Palette, Rgb, Scheme, Theme, Tone, Word};
 use crate::shaft::{Dashes, Shaft};
 use std::collections::BTreeSet;
 use std::fmt::Write;
+use std::ops::RangeInclusive;
 
 pub const FONT: &str = "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 pub const LABEL: f64 = 13.0;
 pub const NOTE: f64 = 12.0;
+/// A group's title, smaller than the labels in the group: it is the frame around them.
+pub const GROUP: f64 = 12.0;
 /// A node's tag, in small capitals.
 pub const TAG: f64 = 10.0;
 pub const TITLE: f64 = 15.0;
@@ -26,23 +30,123 @@ pub const HEAD_PAST: f64 = 2.0 * EDGE;
 /// How much of the line is under it, from the notch to the line's end.
 pub const HEAD_UNDER: f64 = HEAD_LONG - HEAD_NOTCH - HEAD_PAST;
 
+/// Characters that take no room of their own: marks set over or under the letter before
+/// them, what only says how others are drawn, and the later parts of a Hangul syllable.
+const NO_WIDTH: [RangeInclusive<char>; 36] = [
+    '\u{ad}'..='\u{ad}',
+    '\u{300}'..='\u{36f}',
+    '\u{483}'..='\u{489}',
+    // Hebrew and Arabic.
+    '\u{591}'..='\u{5bd}',
+    '\u{5bf}'..='\u{5bf}',
+    '\u{5c1}'..='\u{5c2}',
+    '\u{5c4}'..='\u{5c5}',
+    '\u{5c7}'..='\u{5c7}',
+    '\u{610}'..='\u{61a}',
+    '\u{64b}'..='\u{65f}',
+    '\u{670}'..='\u{670}',
+    '\u{6d6}'..='\u{6dc}',
+    '\u{6df}'..='\u{6e4}',
+    '\u{6e7}'..='\u{6e8}',
+    '\u{6ea}'..='\u{6ed}',
+    // Devanagari.
+    '\u{900}'..='\u{902}',
+    '\u{93c}'..='\u{93c}',
+    '\u{941}'..='\u{948}',
+    '\u{94d}'..='\u{94d}',
+    // Thai.
+    '\u{e31}'..='\u{e31}',
+    '\u{e34}'..='\u{e3a}',
+    '\u{e47}'..='\u{e4e}',
+    '\u{1160}'..='\u{11ff}',
+    '\u{1ab0}'..='\u{1aff}',
+    '\u{1dc0}'..='\u{1dff}',
+    '\u{200b}'..='\u{200f}',
+    '\u{202a}'..='\u{202e}',
+    '\u{2060}'..='\u{206f}',
+    '\u{20d0}'..='\u{20ff}',
+    '\u{3099}'..='\u{309a}',
+    '\u{fe00}'..='\u{fe0e}',
+    '\u{fe20}'..='\u{fe2f}',
+    '\u{feff}'..='\u{feff}',
+    // The tone of an emoji's skin, tags and variants.
+    '\u{1f3fb}'..='\u{1f3ff}',
+    '\u{e0001}'..='\u{e007f}',
+    '\u{e0100}'..='\u{e01ef}',
+];
+
+/// Characters as wide as they are high: Chinese, Japanese and Korean with their
+/// punctuation, and symbols such as arrows and stars.
+const FULL_WIDTH: [RangeInclusive<char>; 13] = [
+    '\u{1100}'..='\u{115f}',
+    '\u{2190}'..='\u{21ff}',
+    '\u{25a0}'..='\u{27bf}',
+    '\u{2b00}'..='\u{2bff}',
+    '\u{2e80}'..='\u{303e}',
+    '\u{3041}'..='\u{a4cf}',
+    '\u{a960}'..='\u{a97f}',
+    '\u{ac00}'..='\u{d7a3}',
+    '\u{f900}'..='\u{faff}',
+    '\u{fe30}'..='\u{fe6f}',
+    '\u{ff01}'..='\u{ff60}',
+    '\u{ffe0}'..='\u{ffe6}',
+    '\u{20000}'..='\u{3fffd}',
+];
+
+/// The emoji that are older than the block of their own, and stand among the symbols.
+const OLD_EMOJI: &str =
+    "⌚⌛⏩⏪⏫⏬⏰⏳◽◾☔☕♈♉♊♋♌♍♎♏♐♑♒♓♿⚓⚡⚪⚫⚽⚾⛄⛅⛎⛔⛪⛲⛳⛵⛺⛽✅✊✋✨❌❎❓❔❕❗➕➖➗➰➿⬛⬜⭐⭕";
+
+/// The width of an emoji, in em.
+const EMOJI: f64 = 1.35;
+/// Makes an emoji of the character before it.
+const AS_EMOJI: char = '\u{fe0f}';
+
+/// The width of `c` in a common sans-serif, in em.
+fn em(c: char) -> f64 {
+    let within = |ranges: &[RangeInclusive<char>]| ranges.iter().any(|r| r.contains(&c));
+    match c {
+        'i' | 'l' | 'j' | '.' | ',' | ':' | ';' | '\'' | '|' | '!' | '`' => 0.30,
+        'f' | 't' | 'r' | 'I' | '(' | ')' | '[' | ']' | '{' | '}' | '/' | '\\' | '"' | '-' | '·' | '‘' | '’' => 0.40,
+        ' ' | '\u{a0}' | '\u{202f}' => 0.30,
+        'm' | 'w' | 'M' | 'W' | '@' | '%' | '—' => 0.90,
+        c if c.is_ascii_uppercase() => 0.68,
+        c if c.is_ascii_digit() => 0.58,
+        c if c.is_ascii() => 0.56,
+        '“' | '”' | '«' | '»' | '•' => 0.56,
+        '…' => 1.0,
+        _ if within(&NO_WIDTH) => 0.0,
+        '\u{1f1e6}'..='\u{1f1ff}' => 0.68, // Half a flag.
+        '\u{1f000}'..='\u{1faff}' => EMOJI,
+        _ if OLD_EMOJI.contains(c) => EMOJI,
+        // Numbers and letters in circles, where no font for the text has them.
+        '\u{2460}'..='\u{24ff}' => 1.4,
+        _ if within(&FULL_WIDTH) => 1.0,
+        // The wide letters of Latin, Greek and Cyrillic, then the others.
+        'Æ' | 'æ' | 'Œ' | 'œ' | 'Ŵ' | 'ŵ' | 'Μ' | 'Φ' | 'Ψ' | 'Ω' | 'ψ' | 'ω' | 'ώ' => 0.90,
+        'Ж' | 'М' | 'Ф' | 'Ш' | 'Щ' | 'Ы' | 'Ю' | 'Ђ' | 'Љ' | 'Њ' | 'Ћ' => 0.95,
+        'ж' | 'м' | 'ф' | 'ш' | 'щ' | 'ы' | 'ю' | 'љ' | 'њ' => 0.82,
+        'À'..='\u{24f}' | '\u{370}'..='\u{52f}' | '\u{1e00}'..='\u{1fff}' => {
+            if c.is_uppercase() {
+                0.74
+            } else {
+                0.60
+            }
+        }
+        _ => 0.80,
+    }
+}
+
 /// The width `text` takes at `size` px in a common sans-serif, per character class.
 /// Errs a little wide, so boxes fit their text in the fonts people actually have.
 pub fn text_width(text: &str, size: f64, bold: bool) -> f64 {
-    let em: f64 = text
-        .chars()
-        .map(|c| match c {
-            'i' | 'l' | 'j' | '.' | ',' | ':' | ';' | '\'' | '|' | '!' | '`' => 0.30,
-            'f' | 't' | 'r' | 'I' | '(' | ')' | '[' | ']' | '{' | '}' | '/' | '\\' | '"' | '-' => 0.40,
-            ' ' => 0.30,
-            'm' | 'w' | 'M' | 'W' | '@' | '%' | '—' => 0.90,
-            c if c.is_ascii_uppercase() => 0.68,
-            c if c.is_ascii_digit() => 0.58,
-            c if c.is_ascii() => 0.56,
-            _ => 0.80,
-        })
-        .sum();
-    em * size * if bold { 1.07 } else { 1.0 }
+    let next = text.chars().skip(1).map(Some).chain([None]);
+    let ems = text.chars().zip(next).map(|(c, next)| match (c, next) {
+        (AS_EMOJI, _) => 0.0,
+        (_, Some(AS_EMOJI)) => EMOJI,
+        _ => em(c),
+    });
+    ems.sum::<f64>() * size * if bold { 1.07 } else { 1.0 }
 }
 
 pub fn lines(text: &str) -> Vec<&str> {
@@ -63,8 +167,14 @@ const PATCH_R: f64 = 3.0;
 const GROUND: &str = "ko ground";
 
 /// The box `Svg::knockout_text` draws behind `text`: (width, height).
-pub fn knockout_size(text: &str) -> (f64, f64) {
-    (block_width(text, NOTE, false) + 2.0 * PATCH_X, block_height(text, NOTE) + 2.0 * PATCH_Y)
+pub fn knockout_size(text: &str, tone: Tone) -> (f64, f64) {
+    let (w, h) = block_size(text, Role::Label(tone));
+    (w + 2.0 * PATCH_X, h + 2.0 * PATCH_Y)
+}
+
+/// What `text` takes as `role` is drawn: (width, height).
+pub fn block_size(text: &str, role: Role) -> (f64, f64) {
+    (block_width(text, role.size(), role.bold()), block_height(text, role.size()))
 }
 
 /// The patch behind a text that takes the box `[x, y, w, h]`.
@@ -158,12 +268,28 @@ fn default(paint: Paint, theme: Theme) -> (&'static str, Option<&'static str>) {
     }
 }
 
+/// How much of a toned text's colour is the tone's, in percent; the rest is ink. The tone
+/// alone is too pale to read at the size of a label, on light or on dark.
+const TONE_IN_TEXT: u8 = 60;
+
+/// The colour `value` is mixed with `ink` for text, or `value` where the ink is the page's
+/// and so not known here.
+fn text_shade(value: &str, ink: &str) -> String {
+    match (Rgb::from_hex(value), Rgb::from_hex(ink)) {
+        (Some(tone), Some(ink)) => tone.mixed(TONE_IN_TEXT, ink).to_string(),
+        _ => value.to_string(),
+    }
+}
+
 /// A colour every style reads as `var(--name)`.
 struct Colour {
     name: &'static str,
     value: String,
     /// In dark mode, where it is another there.
     dark: Option<String>,
+    /// A tone's shade for text, which reads it as `var(--name-text)`, for what knows no
+    /// variables. The ink and the ground have none.
+    text: Option<String>,
 }
 
 impl Colour {
@@ -177,6 +303,11 @@ impl Colour {
     /// it would paint `Canvas` black.
     fn plain(&self) -> &str {
         if self.value == CANVAS { "#ffffff" } else { &self.value }
+    }
+
+    /// Declares a tone's shade for text as `value`.
+    fn text_declared(&self, value: &str) -> Option<String> {
+        self.text.as_ref().map(|_| format!("--{}-text:{value};", self.name))
     }
 }
 
@@ -197,25 +328,41 @@ fn colours(look: Look, palette: &Palette) -> Vec<Colour> {
             Look::Only(Scheme::Light) => (light, None),
             Look::Only(Scheme::Dark) => (dark.unwrap_or(light), None),
         };
-        Colour { name: paint.word(), value, dark }
+        Colour { name: paint.word(), value, dark, text: None }
     };
-    [Paint::Ink, Paint::Bg].into_iter().chain(tones).map(colour).collect()
+    let ink = colour(Paint::Ink);
+    let toned = |paint: Paint| {
+        let tone = colour(paint);
+        Colour { text: Some(text_shade(&tone.value, &ink.value)), ..tone }
+    };
+    let tones: Vec<Colour> = tones.map(toned).collect();
+    [ink, colour(Paint::Bg)].into_iter().chain(tones).collect()
 }
 
 /// The style sheet of `rules`, which name their colours as `var(--name)`. Browsers read
 /// variables. What turns an SVG into an image for a terminal or a document often does not,
 /// and would paint every box black: for that each rule is first written with the colour
 /// itself, the light one if there are two, and the variables come after, where only what
-/// knows them looks.
+/// knows them looks. The shade of a toned text is mixed there from the tone and the ink as
+/// they are in the page, or is the tone itself in a browser that cannot mix.
 fn sheet(rules: &str, colours: &[Colour], scope: &str) -> String {
     let values: String = colours.iter().map(|c| c.declared(&c.value)).collect();
+    let unmixed: String = colours.iter().filter_map(|c| c.text_declared(&format!("var(--{})", c.name))).collect();
+    let mixed: String = colours
+        .iter()
+        .filter_map(|c| c.text_declared(&format!("color-mix(in srgb,var(--{}) {TONE_IN_TEXT}%,var(--ink))", c.name)))
+        .collect();
     let dark: String = colours.iter().filter_map(|c| Some(c.declared(c.dark.as_ref()?))).collect();
-    let mut out = format!(".{scope}{{{values}}}\n");
+    let mut out = format!(".{scope}{{{values}{unmixed}}}\n");
     if !dark.is_empty() {
         let _ = writeln!(out, "@media (prefers-color-scheme:dark){{.{scope}{{{dark}}}}}");
     }
-    out += &colours.iter().fold(rules.to_string(), |rules, c| rules.replace(&format!("var(--{})", c.name), c.plain()));
+    out += &colours.iter().fold(rules.to_string(), |rules, c| {
+        let rules = rules.replace(&format!("var(--{})", c.name), c.plain());
+        c.text.iter().fold(rules, |rules, text| rules.replace(&format!("var(--{}-text)", c.name), text))
+    });
     let _ = writeln!(out, "@supports (fill:var(--ink)){{\n{}}}", only_variables(rules));
+    let _ = writeln!(out, "@supports (fill:color-mix(in srgb,red,red)){{.{scope}{{{mixed}}}}}");
     out
 }
 
@@ -236,13 +383,16 @@ fn only_variables(rules: &str) -> String {
 /// The styles that are the same in every theme and no tone's own.
 const STYLES: [&str; 11] = [
     ".bg{fill:var(--bg)}",
-    "text{fill:var(--ink)}.note,.foot{fill-opacity:.72}.tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.title{font-weight:700}.label{font-weight:600}",
+    "text{fill:var(--ink)}.note,.foot,.grp-title{fill-opacity:.72}.tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.title{font-weight:700}.label,.grp-title{font-weight:600}",
     ".box{fill:none;stroke:var(--ink);stroke-opacity:.38;stroke-width:1.5}",
     ".grp{fill:none;stroke:var(--ink);stroke-opacity:.3;stroke-width:2}",
-    ".edge{fill:none;stroke:var(--ink);stroke-opacity:.6;stroke-width:2}",
-    ".ko{fill:var(--bg)}.lbl{fill-opacity:.85}",
+    // Muted, an edge fades whole, so its line shows no more under its arrowhead. The line is
+    // then at 45 % of the ink, as a muted stop is, and the arrowhead at 75 %.
+    ".edge{fill:none;stroke:var(--ink);stroke-opacity:.6;stroke-width:2}.edge.t-muted{opacity:.75}",
+    ".ko{fill:var(--bg)}.lbl{fill-opacity:.85}.lbl.t-muted{fill-opacity:.65}",
     ".rule{stroke:var(--ink);stroke-opacity:.2;stroke-width:2}",
-    ".stop{fill:var(--bg);stroke-width:7}.track{fill:none;stroke-width:10;stroke-linecap:round}",
+    // What is done is filled and the way to what is left is thin, so that a line reads without its colours.
+    ".stop{fill:var(--bg);stroke-width:7}.stop.t-good{fill:var(--good)}.track{fill:none;stroke-width:10;stroke-linecap:round}.track.t-muted{stroke-width:4}",
     ".stop.t-plain,.track.t-plain{stroke:var(--ink)}.stop.t-muted,.track.t-muted{stroke:var(--ink);stroke-opacity:.45}",
     ".head.t-plain,.head.t-muted{fill:var(--ink)}",
     ".box.t-muted,.grp.t-muted{stroke-dasharray:5 4}.tint{fill:none}",
@@ -395,18 +545,20 @@ impl Svg {
 
     /// A label on a line: an opaque box in the background colour behind it.
     pub fn knockout_text(&mut self, cx: f64, cy: f64, s: &str, tone: Tone) {
-        let (w, h) = knockout_size(s);
+        let (w, h) = knockout_size(s, tone);
         self.rect("ko", [cx - w / 2.0, cy - h / 2.0, w, h], PATCH_R);
-        self.text(cx, cy - h / 2.0 + PATCH_Y, s, NOTE, "middle", &format!("lbl t-{}", tone_class(tone)));
+        let role = Role::Label(tone);
+        self.text(cx, cy - h / 2.0 + PATCH_Y, s, role.size(), "middle", &role.class());
     }
 
     /// A group's title, over the edges that pass under it: a patch of the
     /// background with the group's own tint on it, then the text.
     pub fn group_title(&mut self, x: f64, y: f64, s: &str, tone: Tone) {
-        let at = [x, y, block_width(s, LABEL, true), block_height(s, LABEL)];
+        let (w, h) = block_size(s, Role::Group);
+        let at = [x, y, w, h];
         self.rect("ko", patch_of(at), PATCH_R);
         self.rect(&format!("tint t-{}", tone_class(tone)), patch_of(at), PATCH_R);
-        self.text(x, y, s, LABEL, "start", "title");
+        self.text(x, y, s, Role::Group.size(), "start", &Role::Group.class());
     }
 
     /// A line with its markers, in the tone's colour: the head where it ends,
@@ -453,7 +605,7 @@ impl Svg {
             if paint(t).is_some() {
                 let k = tone_class(t);
                 let toned = format!(
-                    ".box.t-{k},.grp.t-{k}{{stroke:var(--{k});stroke-opacity:1;fill:var(--{k});fill-opacity:.13}}.edge.t-{k},.stop.t-{k},.track.t-{k}{{stroke:var(--{k});stroke-opacity:1}}.head.t-{k}{{fill:var(--{k})}}.tint.t-{k}{{fill:var(--{k});fill-opacity:.13}}.lbl.t-{k},.foot.t-{k}{{fill:var(--{k});fill-opacity:1;font-weight:600}}"
+                    ".box.t-{k},.grp.t-{k}{{stroke:var(--{k});stroke-opacity:1;fill:var(--{k});fill-opacity:.13}}.edge.t-{k},.stop.t-{k},.track.t-{k}{{stroke:var(--{k});stroke-opacity:1}}.head.t-{k}{{fill:var(--{k})}}.tint.t-{k}{{fill:var(--{k});fill-opacity:.13}}.lbl.t-{k},.foot.t-{k}{{fill:var(--{k}-text);fill-opacity:1;font-weight:600}}"
                 );
                 let _ = writeln!(rules, "{}", scoped(&toned, scope));
             }
@@ -638,5 +790,46 @@ mod tests {
         assert!(text_width("abc", 13.0, true) > text_width("abc", 13.0, false));
         assert!(text_width("abc", 26.0, false) > text_width("abc", 13.0, false) * 1.9);
         assert_eq!(block_width("short\na much longer line", 13.0, false), text_width("a much longer line", 13.0, false));
+    }
+
+    /// Each text with the widest, in em, that Chromium drew it on Linux in Inter, in
+    /// Liberation Sans, as wide as Arial, and in Roboto, with that system's fonts for the
+    /// scripts they lack.
+    #[test]
+    fn text_in_any_script_is_measured_as_it_is_drawn() {
+        // How wide each is drawn, in em, in the widest of three fonts.
+        let closely = [
+            ("Größe über Straße, façade, naïveté", 16.55),
+            ("Gro\u{308}ße u\u{308}ber Straße, fac\u{327}ade, nai\u{308}vete\u{301}", 16.55),
+            ("Zażółć gęślą jaźń", 8.18),
+            ("Служба заказов и платежей", 13.77),
+            ("Широкий выбор Южных фильмов", 16.48),
+            ("Υπηρεσία παραγγελιών", 11.37),
+            ("注文サービスは支払いを確認してから倉庫に送ります", 24.33),
+            ("订单服务在付款确认后通知仓库发货", 16.0),
+            ("주문 서비스는 결제를 확인합니다", 14.84),
+            ("\u{110c}\u{116e}\u{1106}\u{116e}\u{11ab}", 2.0),
+            ("「支払い」、完了！", 9.02),
+            ("🚀 Deploy ✅ done", 9.03),
+            ("⚠\u{fe0f} a → b", 4.22),
+            ("1\u{fe0f}\u{20e3}2\u{fe0f}\u{20e3}⏱\u{fe0f}™\u{fe0f}", 5.0),
+            ("①②③④", 5.56),
+            ("“quoted” · ‘it’…", 6.9),
+        ];
+        let with_room = [
+            ("خدمة الطلبات والمدفوعات", 11.06),
+            ("บริการสั่งซื้อและชำระเงิน", 10.88),
+            ("ऑर्डर और भुगतान सेवा", 7.99),
+            ("שירות הזמנות ותשלומים", 10.15),
+        ];
+        for (texts, most) in [(&closely[..], 1.15), (&with_room[..], 1.6)] {
+            for &(text, drawn) in texts {
+                let ratio = text_width(text, 1.0, false) / drawn;
+                // An ideograph is an em, and a kana in some fonts a hair more.
+                assert!(ratio > 0.98, "{text} is drawn wider than its room: {ratio:.2}");
+                assert!(ratio < most, "{text} leaves its room empty: {ratio:.2}");
+            }
+        }
+        assert!(NO_WIDTH.iter().chain(&FULL_WIDTH).all(|r| r.start() <= r.end()));
     }
 }

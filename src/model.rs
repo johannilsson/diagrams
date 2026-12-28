@@ -163,6 +163,12 @@ impl Rgb {
             _ => None,
         }
     }
+
+    /// `percent` of this colour and the rest of `other`, as CSS's `color-mix` in sRGB is.
+    pub fn mixed(self, percent: u8, other: Rgb) -> Rgb {
+        let share = f64::from(percent) / 100.0;
+        Rgb(std::array::from_fn(|i| (f64::from(self.0[i]) * share + f64::from(other.0[i]) * (1.0 - share)).round() as u8))
+    }
 }
 
 impl std::fmt::Display for Rgb {

@@ -1,23 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 1596 454" width="1596" height="454" role="img" aria-label="An online shop&apos;s components: the storefront hands checkout to a service of its own; every call to a partner goes through the API gateway, and fulfilment ships the goods." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 1600 454" width="1600" height="454" role="img" aria-label="An online shop&apos;s components: the storefront hands checkout to a service of its own; every call to a partner goes through the API gateway, and fulfilment ships the goods." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
 <title>An online shop&apos;s components: the storefront hands checkout to a service of its own; every call to a partner goes through the API gateway, and fulfilment ships the goods.</title>
 <style>
-.diagrams-auto{--ink:var(--diagrams-ink,#16191d);--bg:var(--diagrams-bg,#ffffff);--accent:var(--diagrams-accent,#0a5cff);--good:var(--diagrams-good,#00a05a);--bad:var(--diagrams-bad,#e6261f);--warn:var(--diagrams-warn,#e09b00);}
+.diagrams-auto{--ink:var(--diagrams-ink,#16191d);--bg:var(--diagrams-bg,#ffffff);--accent:var(--diagrams-accent,#0a5cff);--good:var(--diagrams-good,#00a05a);--bad:var(--diagrams-bad,#e6261f);--warn:var(--diagrams-warn,#e09b00);--accent-text:var(--accent);--good-text:var(--good);--bad-text:var(--bad);--warn-text:var(--warn);}
 @media (prefers-color-scheme:dark){.diagrams-auto{--ink:var(--diagrams-ink,#e6e9ee);--bg:var(--diagrams-bg,#0d1117);}}
 .diagrams-auto .bg{fill:#ffffff}
-.diagrams-auto text{fill:#16191d}.diagrams-auto .note,.diagrams-auto .foot{fill-opacity:.72}.diagrams-auto .tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.diagrams-auto .title{font-weight:700}.diagrams-auto .label{font-weight:600}
+.diagrams-auto text{fill:#16191d}.diagrams-auto .note,.diagrams-auto .foot,.diagrams-auto .grp-title{fill-opacity:.72}.diagrams-auto .tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.diagrams-auto .title{font-weight:700}.diagrams-auto .label,.diagrams-auto .grp-title{font-weight:600}
 .diagrams-auto .box{fill:none;stroke:#16191d;stroke-opacity:.38;stroke-width:1.5}
 .diagrams-auto .grp{fill:none;stroke:#16191d;stroke-opacity:.3;stroke-width:2}
-.diagrams-auto .edge{fill:none;stroke:#16191d;stroke-opacity:.6;stroke-width:2}
-.diagrams-auto .ko{fill:#ffffff}.diagrams-auto .lbl{fill-opacity:.85}
+.diagrams-auto .edge{fill:none;stroke:#16191d;stroke-opacity:.6;stroke-width:2}.diagrams-auto .edge.t-muted{opacity:.75}
+.diagrams-auto .ko{fill:#ffffff}.diagrams-auto .lbl{fill-opacity:.85}.diagrams-auto .lbl.t-muted{fill-opacity:.65}
 .diagrams-auto .rule{stroke:#16191d;stroke-opacity:.2;stroke-width:2}
-.diagrams-auto .stop{fill:#ffffff;stroke-width:7}.diagrams-auto .track{fill:none;stroke-width:10;stroke-linecap:round}
+.diagrams-auto .stop{fill:#ffffff;stroke-width:7}.diagrams-auto .stop.t-good{fill:#00a05a}.diagrams-auto .track{fill:none;stroke-width:10;stroke-linecap:round}.diagrams-auto .track.t-muted{stroke-width:4}
 .diagrams-auto .stop.t-plain,.diagrams-auto .track.t-plain{stroke:#16191d}.diagrams-auto .stop.t-muted,.diagrams-auto .track.t-muted{stroke:#16191d;stroke-opacity:.45}
 .diagrams-auto .head.t-plain,.diagrams-auto .head.t-muted{fill:#16191d}
 .diagrams-auto .box.t-muted,.diagrams-auto .grp.t-muted{stroke-dasharray:5 4}.diagrams-auto .tint{fill:none}
-.diagrams-auto .box.t-accent,.diagrams-auto .grp.t-accent{stroke:#0a5cff;stroke-opacity:1;fill:#0a5cff;fill-opacity:.13}.diagrams-auto .edge.t-accent,.diagrams-auto .stop.t-accent,.diagrams-auto .track.t-accent{stroke:#0a5cff;stroke-opacity:1}.diagrams-auto .head.t-accent{fill:#0a5cff}.diagrams-auto .tint.t-accent{fill:#0a5cff;fill-opacity:.13}.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:#0a5cff;fill-opacity:1;font-weight:600}
-.diagrams-auto .box.t-good,.diagrams-auto .grp.t-good{stroke:#00a05a;stroke-opacity:1;fill:#00a05a;fill-opacity:.13}.diagrams-auto .edge.t-good,.diagrams-auto .stop.t-good,.diagrams-auto .track.t-good{stroke:#00a05a;stroke-opacity:1}.diagrams-auto .head.t-good{fill:#00a05a}.diagrams-auto .tint.t-good{fill:#00a05a;fill-opacity:.13}.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:#00a05a;fill-opacity:1;font-weight:600}
-.diagrams-auto .box.t-bad,.diagrams-auto .grp.t-bad{stroke:#e6261f;stroke-opacity:1;fill:#e6261f;fill-opacity:.13}.diagrams-auto .edge.t-bad,.diagrams-auto .stop.t-bad,.diagrams-auto .track.t-bad{stroke:#e6261f;stroke-opacity:1}.diagrams-auto .head.t-bad{fill:#e6261f}.diagrams-auto .tint.t-bad{fill:#e6261f;fill-opacity:.13}.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:#e6261f;fill-opacity:1;font-weight:600}
-.diagrams-auto .box.t-warn,.diagrams-auto .grp.t-warn{stroke:#e09b00;stroke-opacity:1;fill:#e09b00;fill-opacity:.13}.diagrams-auto .edge.t-warn,.diagrams-auto .stop.t-warn,.diagrams-auto .track.t-warn{stroke:#e09b00;stroke-opacity:1}.diagrams-auto .head.t-warn{fill:#e09b00}.diagrams-auto .tint.t-warn{fill:#e09b00;fill-opacity:.13}.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:#e09b00;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-accent,.diagrams-auto .grp.t-accent{stroke:#0a5cff;stroke-opacity:1;fill:#0a5cff;fill-opacity:.13}.diagrams-auto .edge.t-accent,.diagrams-auto .stop.t-accent,.diagrams-auto .track.t-accent{stroke:#0a5cff;stroke-opacity:1}.diagrams-auto .head.t-accent{fill:#0a5cff}.diagrams-auto .tint.t-accent{fill:#0a5cff;fill-opacity:.13}.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:#0f41a5;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-good,.diagrams-auto .grp.t-good{stroke:#00a05a;stroke-opacity:1;fill:#00a05a;fill-opacity:.13}.diagrams-auto .edge.t-good,.diagrams-auto .stop.t-good,.diagrams-auto .track.t-good{stroke:#00a05a;stroke-opacity:1}.diagrams-auto .head.t-good{fill:#00a05a}.diagrams-auto .tint.t-good{fill:#00a05a;fill-opacity:.13}.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:#096a42;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-bad,.diagrams-auto .grp.t-bad{stroke:#e6261f;stroke-opacity:1;fill:#e6261f;fill-opacity:.13}.diagrams-auto .edge.t-bad,.diagrams-auto .stop.t-bad,.diagrams-auto .track.t-bad{stroke:#e6261f;stroke-opacity:1}.diagrams-auto .head.t-bad{fill:#e6261f}.diagrams-auto .tint.t-bad{fill:#e6261f;fill-opacity:.13}.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:#93211e;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-warn,.diagrams-auto .grp.t-warn{stroke:#e09b00;stroke-opacity:1;fill:#e09b00;fill-opacity:.13}.diagrams-auto .edge.t-warn,.diagrams-auto .stop.t-warn,.diagrams-auto .track.t-warn{stroke:#e09b00;stroke-opacity:1}.diagrams-auto .head.t-warn{fill:#e09b00}.diagrams-auto .tint.t-warn{fill:#e09b00;fill-opacity:.13}.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:#8f670c;fill-opacity:1;font-weight:600}
 @supports (fill:var(--ink)){
 .diagrams-auto .bg{fill:var(--bg)}
 .diagrams-auto text{fill:var(--ink)}
@@ -27,6 +27,7 @@
 .diagrams-auto .ko{fill:var(--bg)}
 .diagrams-auto .rule{stroke:var(--ink)}
 .diagrams-auto .stop{fill:var(--bg)}
+.diagrams-auto .stop.t-good{fill:var(--good)}
 .diagrams-auto .stop.t-plain,.diagrams-auto .track.t-plain{stroke:var(--ink)}
 .diagrams-auto .stop.t-muted,.diagrams-auto .track.t-muted{stroke:var(--ink)}
 .diagrams-auto .head.t-plain,.diagrams-auto .head.t-muted{fill:var(--ink)}
@@ -34,40 +35,41 @@
 .diagrams-auto .edge.t-accent,.diagrams-auto .stop.t-accent,.diagrams-auto .track.t-accent{stroke:var(--accent)}
 .diagrams-auto .head.t-accent{fill:var(--accent)}
 .diagrams-auto .tint.t-accent{fill:var(--accent)}
-.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:var(--accent)}
+.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:var(--accent-text)}
 .diagrams-auto .box.t-good,.diagrams-auto .grp.t-good{stroke:var(--good);fill:var(--good)}
 .diagrams-auto .edge.t-good,.diagrams-auto .stop.t-good,.diagrams-auto .track.t-good{stroke:var(--good)}
 .diagrams-auto .head.t-good{fill:var(--good)}
 .diagrams-auto .tint.t-good{fill:var(--good)}
-.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:var(--good)}
+.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:var(--good-text)}
 .diagrams-auto .box.t-bad,.diagrams-auto .grp.t-bad{stroke:var(--bad);fill:var(--bad)}
 .diagrams-auto .edge.t-bad,.diagrams-auto .stop.t-bad,.diagrams-auto .track.t-bad{stroke:var(--bad)}
 .diagrams-auto .head.t-bad{fill:var(--bad)}
 .diagrams-auto .tint.t-bad{fill:var(--bad)}
-.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:var(--bad)}
+.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:var(--bad-text)}
 .diagrams-auto .box.t-warn,.diagrams-auto .grp.t-warn{stroke:var(--warn);fill:var(--warn)}
 .diagrams-auto .edge.t-warn,.diagrams-auto .stop.t-warn,.diagrams-auto .track.t-warn{stroke:var(--warn)}
 .diagrams-auto .head.t-warn{fill:var(--warn)}
 .diagrams-auto .tint.t-warn{fill:var(--warn)}
-.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:var(--warn)}
+.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:var(--warn-text)}
 }
+@supports (fill:color-mix(in srgb,red,red)){.diagrams-auto{--accent-text:color-mix(in srgb,var(--accent) 60%,var(--ink));--good-text:color-mix(in srgb,var(--good) 60%,var(--ink));--bad-text:color-mix(in srgb,var(--bad) 60%,var(--ink));--warn-text:color-mix(in srgb,var(--warn) 60%,var(--ink));}}
 </style>
 <defs>
 <marker id="diagrams-auto-plain" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-plain" d="M0 0L13 5L0 10L2 5z"/></marker>
 <marker id="diagrams-auto-good" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-good" d="M0 0L13 5L0 10L2 5z"/></marker>
 </defs>
-<rect class="grp t-plain" x="246.1" y="77" width="1052.5" height="187.5" rx="10"/>
-<rect class="grp t-accent" x="554.7" y="308.5" width="440.9" height="129" rx="10"/>
+<rect class="grp t-plain" x="238.1" y="77" width="1071.8" height="187.5" rx="10"/>
+<rect class="grp t-accent" x="546.7" y="308.5" width="456.9" height="129" rx="10"/>
 <path class="edge t-plain" d="M136.9 153.5 C140.2 153.5 143.5 153.5 146.9 153.5 C163.7 153.5 180.6 153.5 197.5 153.5 C213.7 153.5 229.9 153.5 246.1 153.5 C248.1 153.5 250.1 153.5 252.1 153.5" marker-end="url(#diagrams-auto-plain)"/>
 <path class="edge t-plain" d="M375.4 153.5 C378.7 153.5 382 153.5 385.4 153.5 C414.4 153.5 443.5 153.5 472.6 153.5 C497 153.5 521.5 153.5 545.9 153.5 C547.9 153.5 549.9 153.5 551.9 153.5" marker-end="url(#diagrams-auto-plain)"/>
 <path class="edge t-plain" d="M375.4 181.9 C378.7 181.9 382 181.9 385.4 181.9 C414.4 181.9 443.5 251.6 472.6 286.5 C499.9 319.3 527.3 385 554.7 385 C556.7 385 558.7 385 560.7 385" marker-end="url(#diagrams-auto-plain)"/>
 <path class="edge t-plain" d="M674.9 153.5 C678.3 153.5 681.6 153.5 684.9 153.5 C712.3 153.5 739.6 153.5 767 153.5 C796 153.5 825.1 153.5 854.2 153.5 C856.2 153.5 858.2 153.5 860.2 153.5" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M674.9 176.3 C678.3 176.3 681.6 176.3 684.9 176.3 C712.3 176.3 739.6 177.6 767 179.5 C800 181.8 833.1 212 866.2 212 C906.8 212 947.4 212 988 212 C1018.7 212 1049.4 212 1080.1 212 C1108.2 212 1136.3 212 1164.3 212 C1170 212 1175.6 212 1181.3 212" stroke-dasharray="6 5.119" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M674.9 176.3 C678.3 176.3 681.6 176.3 684.9 176.3 C712.3 176.3 739.6 177.6 767 179.5 C800 181.8 833.1 212 866.2 212 C906.8 212 947.4 212 988 212 C1018.7 212 1049.4 212 1080.1 212 C1109.3 212 1138.5 212 1167.7 212 C1173.4 212 1179 212 1184.6 212" stroke-dasharray="6 4.951" marker-end="url(#diagrams-auto-plain)"/>
 <path class="edge t-good" d="M666.2 356.7 C669.5 356.7 672.8 356.7 676.2 356.7 C706.4 356.7 736.7 314.9 767 286.5 C796 259.2 825.1 181.9 854.2 181.9 C856.2 181.9 858.2 181.9 860.2 181.9" marker-end="url(#diagrams-auto-good)"/>
-<path class="edge t-good" d="M988 153.5 C991.3 153.5 994.7 153.5 998 153.5 C1025.4 153.5 1052.7 65 1080.1 55 C1104.2 46.2 1128.3 39.5 1152.3 39.5 C1154.3 39.5 1156.3 39.5 1158.3 39.5" marker-end="url(#diagrams-auto-good)"/>
+<path class="edge t-good" d="M988 153.5 C991.3 153.5 994.7 153.5 998 153.5 C1025.4 153.5 1052.7 64.6 1080.1 55 C1105.3 46.2 1130.5 39.5 1155.7 39.5 C1157.7 39.5 1159.7 39.5 1161.7 39.5" marker-end="url(#diagrams-auto-good)"/>
 <path class="edge t-plain" d="M666.2 377 C669.5 377 672.8 377 676.2 377 C706.4 377 736.7 377 767 377 C797.5 377 828.1 377 858.7 377 C860.7 377 862.7 377 864.7 377" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M983.5 377 C986.9 377 990.2 377 993.5 377 C1022.4 377 1051.2 316.7 1080.1 294.5 C1108.2 272.9 1136.3 240.4 1164.3 240.4 C1170 240.4 1175.6 240.4 1181.3 240.4" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M1286.5 212 C1294.2 212 1301.8 212 1309.5 212 C1336.1 212 1362.8 212 1389.5 212 C1412.2 212 1434.9 212 1457.5 212 C1459.5 212 1461.5 212 1463.5 212" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M983.5 377 C986.9 377 990.2 377 993.5 377 C1022.4 377 1051.2 316.1 1080.1 294.5 C1109.3 272.6 1138.5 240.4 1167.7 240.4 C1173.4 240.4 1179 240.4 1184.6 240.4" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M1289.9 212 C1297.6 212 1305.2 212 1312.8 212 C1339.5 212 1366.2 212 1392.9 212 C1415.6 212 1438.2 212 1460.9 212 C1462.9 212 1464.9 212 1466.9 212" marker-end="url(#diagrams-auto-plain)"/>
 <rect class="ko ground" x="16" y="113" width="120.9" height="81" rx="6"/>
 <rect class="box t-muted" x="16" y="113" width="120.9" height="81" rx="6"/>
 <text class="label" x="76.4" y="133.4" font-size="13" text-anchor="middle">Customer</text>
@@ -91,12 +93,12 @@
 <text class="tag" x="927.1" y="148" font-size="10" text-anchor="middle">GATEWAY</text>
 <text class="note" x="927.1" y="165.6" font-size="12" text-anchor="middle">rate limits; adds</text>
 <text class="note" x="927.1" y="181.6" font-size="12" text-anchor="middle">the partner keys</text>
-<rect class="ko ground" x="1187.3" y="171.5" width="99.3" height="81" rx="6"/>
-<rect class="box t-plain" x="1187.3" y="171.5" width="99.3" height="81" rx="6"/>
-<text class="label" x="1236.9" y="191.9" font-size="13" text-anchor="middle">Fulfilment</text>
-<text class="tag" x="1236.9" y="206.5" font-size="10" text-anchor="middle">SERVICE</text>
-<text class="note" x="1236.9" y="224.1" font-size="12" text-anchor="middle">picks, packs</text>
-<text class="note" x="1236.9" y="240.1" font-size="12" text-anchor="middle">and ships</text>
+<rect class="ko ground" x="1190.6" y="171.5" width="99.3" height="81" rx="6"/>
+<rect class="box t-plain" x="1190.6" y="171.5" width="99.3" height="81" rx="6"/>
+<text class="label" x="1240.3" y="191.9" font-size="13" text-anchor="middle">Fulfilment</text>
+<text class="tag" x="1240.3" y="206.5" font-size="10" text-anchor="middle">SERVICE</text>
+<text class="note" x="1240.3" y="224.1" font-size="12" text-anchor="middle">picks, packs</text>
+<text class="note" x="1240.3" y="240.1" font-size="12" text-anchor="middle">and ships</text>
 <rect class="ko ground" x="566.7" y="344.5" width="99.5" height="81" rx="6"/>
 <rect class="box t-plain" x="566.7" y="344.5" width="99.5" height="81" rx="6"/>
 <text class="label" x="616.4" y="364.9" font-size="13" text-anchor="middle">Cart</text>
@@ -108,20 +110,20 @@
 <text class="label" x="927.1" y="364.9" font-size="13" text-anchor="middle">Order events</text>
 <text class="tag" x="927.1" y="379.5" font-size="10" text-anchor="middle">PUBLISHER</text>
 <text class="note" x="927.1" y="397.1" font-size="12" text-anchor="middle">one per order</text>
-<rect class="ko ground" x="1164.3" y="16" width="145.1" height="47" rx="6"/>
-<rect class="box t-muted" x="1164.3" y="16" width="145.1" height="47" rx="6"/>
-<text class="label" x="1236.9" y="36.4" font-size="13" text-anchor="middle">Payment provider</text>
-<text class="tag" x="1236.9" y="51" font-size="10" text-anchor="middle">EXTERNAL</text>
-<rect class="ko ground" x="1469.5" y="188.5" width="110.3" height="47" rx="6"/>
-<rect class="box t-muted" x="1469.5" y="188.5" width="110.3" height="47" rx="6"/>
-<text class="label" x="1524.7" y="208.9" font-size="13" text-anchor="middle">Carrier APIs</text>
-<text class="tag" x="1524.7" y="223.5" font-size="10" text-anchor="middle">EXTERNAL</text>
-<rect class="ko" x="254.1" y="83" width="66.4" height="17" rx="3"/>
-<rect class="tint t-plain" x="254.1" y="83" width="66.4" height="17" rx="3"/>
-<text class="title" x="258.1" y="95.4" font-size="13" text-anchor="start">Platform</text>
-<rect class="ko" x="562.7" y="314.5" width="69.8" height="17" rx="3"/>
-<rect class="tint t-accent" x="562.7" y="314.5" width="69.8" height="17" rx="3"/>
-<text class="title" x="566.7" y="326.9" font-size="13" text-anchor="start">Checkout</text>
+<rect class="ko ground" x="1167.7" y="16" width="145.1" height="47" rx="6"/>
+<rect class="box t-muted" x="1167.7" y="16" width="145.1" height="47" rx="6"/>
+<text class="label" x="1240.3" y="36.4" font-size="13" text-anchor="middle">Payment provider</text>
+<text class="tag" x="1240.3" y="51" font-size="10" text-anchor="middle">EXTERNAL</text>
+<rect class="ko ground" x="1472.9" y="188.5" width="110.3" height="47" rx="6"/>
+<rect class="box t-muted" x="1472.9" y="188.5" width="110.3" height="47" rx="6"/>
+<text class="label" x="1528.1" y="208.9" font-size="13" text-anchor="middle">Carrier APIs</text>
+<text class="tag" x="1528.1" y="223.5" font-size="10" text-anchor="middle">EXTERNAL</text>
+<rect class="ko" x="254.1" y="83" width="61.9" height="16" rx="3"/>
+<rect class="tint t-plain" x="254.1" y="83" width="61.9" height="16" rx="3"/>
+<text class="grp-title" x="258.1" y="94.6" font-size="12" text-anchor="start">Platform</text>
+<rect class="ko" x="562.7" y="314.5" width="65" height="16" rx="3"/>
+<rect class="tint t-accent" x="562.7" y="314.5" width="65" height="16" rx="3"/>
+<text class="grp-title" x="566.7" y="326.1" font-size="12" text-anchor="start">Checkout</text>
 <rect class="ko" x="168.9" y="145.5" width="57.2" height="16" rx="3"/>
 <text class="lbl t-plain" x="197.5" y="157.1" font-size="12" text-anchor="middle">browses</text>
 <rect class="ko" x="429.9" y="145.5" width="85.3" height="16" rx="3"/>
@@ -130,12 +132,12 @@
 <text class="lbl t-plain" x="472.6" y="290.1" font-size="12" text-anchor="middle">checks out</text>
 <rect class="ko" x="706.9" y="171.5" width="120.1" height="16" rx="3"/>
 <text class="lbl t-plain" x="767" y="183.1" font-size="12" text-anchor="middle">physical goods only</text>
-<rect class="ko" x="718.1" y="278.5" width="97.8" height="16" rx="3"/>
+<rect class="ko" x="714.9" y="278.5" width="104" height="16" rx="3"/>
 <text class="lbl t-good" x="767" y="290.1" font-size="12" text-anchor="middle">all partner calls</text>
-<rect class="ko" x="1027.9" y="47" width="104.5" height="16" rx="3"/>
+<rect class="ko" x="1024.5" y="47" width="111.2" height="16" rx="3"/>
 <text class="lbl t-good" x="1080.1" y="58.6" font-size="12" text-anchor="middle">allowed partners</text>
 <rect class="ko" x="1031.9" y="286.5" width="96.3" height="16" rx="3"/>
 <text class="lbl t-plain" x="1080.1" y="298.1" font-size="12" text-anchor="middle">message queue</text>
-<rect class="ko" x="1341.5" y="204" width="96.1" height="16" rx="3"/>
-<text class="lbl t-plain" x="1389.5" y="215.6" font-size="12" text-anchor="middle">labels, tracking</text>
+<rect class="ko" x="1344.8" y="204" width="96.1" height="16" rx="3"/>
+<text class="lbl t-plain" x="1392.9" y="215.6" font-size="12" text-anchor="middle">labels, tracking</text>
 </svg>

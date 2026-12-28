@@ -1,23 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 689 92" width="689" height="92" role="img" aria-label="A request goes through the cache to the database; a miss fills the cache, and a timeout retries." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 694 92" width="694" height="92" role="img" aria-label="A request goes through the cache to the database; a miss fills the cache, and a timeout retries." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
 <title>A request goes through the cache to the database; a miss fills the cache, and a timeout retries.</title>
 <style>
-.diagrams-auto{--ink:var(--diagrams-ink,#16191d);--bg:var(--diagrams-bg,#ffffff);--accent:var(--diagrams-accent,#0a5cff);--good:var(--diagrams-good,#00a05a);--bad:var(--diagrams-bad,#e6261f);--warn:var(--diagrams-warn,#e09b00);}
+.diagrams-auto{--ink:var(--diagrams-ink,#16191d);--bg:var(--diagrams-bg,#ffffff);--accent:var(--diagrams-accent,#0a5cff);--good:var(--diagrams-good,#00a05a);--bad:var(--diagrams-bad,#e6261f);--warn:var(--diagrams-warn,#e09b00);--accent-text:var(--accent);--good-text:var(--good);--bad-text:var(--bad);--warn-text:var(--warn);}
 @media (prefers-color-scheme:dark){.diagrams-auto{--ink:var(--diagrams-ink,#e6e9ee);--bg:var(--diagrams-bg,#0d1117);}}
 .diagrams-auto .bg{fill:#ffffff}
-.diagrams-auto text{fill:#16191d}.diagrams-auto .note,.diagrams-auto .foot{fill-opacity:.72}.diagrams-auto .tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.diagrams-auto .title{font-weight:700}.diagrams-auto .label{font-weight:600}
+.diagrams-auto text{fill:#16191d}.diagrams-auto .note,.diagrams-auto .foot,.diagrams-auto .grp-title{fill-opacity:.72}.diagrams-auto .tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.diagrams-auto .title{font-weight:700}.diagrams-auto .label,.diagrams-auto .grp-title{font-weight:600}
 .diagrams-auto .box{fill:none;stroke:#16191d;stroke-opacity:.38;stroke-width:1.5}
 .diagrams-auto .grp{fill:none;stroke:#16191d;stroke-opacity:.3;stroke-width:2}
-.diagrams-auto .edge{fill:none;stroke:#16191d;stroke-opacity:.6;stroke-width:2}
-.diagrams-auto .ko{fill:#ffffff}.diagrams-auto .lbl{fill-opacity:.85}
+.diagrams-auto .edge{fill:none;stroke:#16191d;stroke-opacity:.6;stroke-width:2}.diagrams-auto .edge.t-muted{opacity:.75}
+.diagrams-auto .ko{fill:#ffffff}.diagrams-auto .lbl{fill-opacity:.85}.diagrams-auto .lbl.t-muted{fill-opacity:.65}
 .diagrams-auto .rule{stroke:#16191d;stroke-opacity:.2;stroke-width:2}
-.diagrams-auto .stop{fill:#ffffff;stroke-width:7}.diagrams-auto .track{fill:none;stroke-width:10;stroke-linecap:round}
+.diagrams-auto .stop{fill:#ffffff;stroke-width:7}.diagrams-auto .stop.t-good{fill:#00a05a}.diagrams-auto .track{fill:none;stroke-width:10;stroke-linecap:round}.diagrams-auto .track.t-muted{stroke-width:4}
 .diagrams-auto .stop.t-plain,.diagrams-auto .track.t-plain{stroke:#16191d}.diagrams-auto .stop.t-muted,.diagrams-auto .track.t-muted{stroke:#16191d;stroke-opacity:.45}
 .diagrams-auto .head.t-plain,.diagrams-auto .head.t-muted{fill:#16191d}
 .diagrams-auto .box.t-muted,.diagrams-auto .grp.t-muted{stroke-dasharray:5 4}.diagrams-auto .tint{fill:none}
-.diagrams-auto .box.t-accent,.diagrams-auto .grp.t-accent{stroke:#0a5cff;stroke-opacity:1;fill:#0a5cff;fill-opacity:.13}.diagrams-auto .edge.t-accent,.diagrams-auto .stop.t-accent,.diagrams-auto .track.t-accent{stroke:#0a5cff;stroke-opacity:1}.diagrams-auto .head.t-accent{fill:#0a5cff}.diagrams-auto .tint.t-accent{fill:#0a5cff;fill-opacity:.13}.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:#0a5cff;fill-opacity:1;font-weight:600}
-.diagrams-auto .box.t-good,.diagrams-auto .grp.t-good{stroke:#00a05a;stroke-opacity:1;fill:#00a05a;fill-opacity:.13}.diagrams-auto .edge.t-good,.diagrams-auto .stop.t-good,.diagrams-auto .track.t-good{stroke:#00a05a;stroke-opacity:1}.diagrams-auto .head.t-good{fill:#00a05a}.diagrams-auto .tint.t-good{fill:#00a05a;fill-opacity:.13}.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:#00a05a;fill-opacity:1;font-weight:600}
-.diagrams-auto .box.t-bad,.diagrams-auto .grp.t-bad{stroke:#e6261f;stroke-opacity:1;fill:#e6261f;fill-opacity:.13}.diagrams-auto .edge.t-bad,.diagrams-auto .stop.t-bad,.diagrams-auto .track.t-bad{stroke:#e6261f;stroke-opacity:1}.diagrams-auto .head.t-bad{fill:#e6261f}.diagrams-auto .tint.t-bad{fill:#e6261f;fill-opacity:.13}.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:#e6261f;fill-opacity:1;font-weight:600}
-.diagrams-auto .box.t-warn,.diagrams-auto .grp.t-warn{stroke:#e09b00;stroke-opacity:1;fill:#e09b00;fill-opacity:.13}.diagrams-auto .edge.t-warn,.diagrams-auto .stop.t-warn,.diagrams-auto .track.t-warn{stroke:#e09b00;stroke-opacity:1}.diagrams-auto .head.t-warn{fill:#e09b00}.diagrams-auto .tint.t-warn{fill:#e09b00;fill-opacity:.13}.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:#e09b00;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-accent,.diagrams-auto .grp.t-accent{stroke:#0a5cff;stroke-opacity:1;fill:#0a5cff;fill-opacity:.13}.diagrams-auto .edge.t-accent,.diagrams-auto .stop.t-accent,.diagrams-auto .track.t-accent{stroke:#0a5cff;stroke-opacity:1}.diagrams-auto .head.t-accent{fill:#0a5cff}.diagrams-auto .tint.t-accent{fill:#0a5cff;fill-opacity:.13}.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:#0f41a5;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-good,.diagrams-auto .grp.t-good{stroke:#00a05a;stroke-opacity:1;fill:#00a05a;fill-opacity:.13}.diagrams-auto .edge.t-good,.diagrams-auto .stop.t-good,.diagrams-auto .track.t-good{stroke:#00a05a;stroke-opacity:1}.diagrams-auto .head.t-good{fill:#00a05a}.diagrams-auto .tint.t-good{fill:#00a05a;fill-opacity:.13}.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:#096a42;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-bad,.diagrams-auto .grp.t-bad{stroke:#e6261f;stroke-opacity:1;fill:#e6261f;fill-opacity:.13}.diagrams-auto .edge.t-bad,.diagrams-auto .stop.t-bad,.diagrams-auto .track.t-bad{stroke:#e6261f;stroke-opacity:1}.diagrams-auto .head.t-bad{fill:#e6261f}.diagrams-auto .tint.t-bad{fill:#e6261f;fill-opacity:.13}.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:#93211e;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-warn,.diagrams-auto .grp.t-warn{stroke:#e09b00;stroke-opacity:1;fill:#e09b00;fill-opacity:.13}.diagrams-auto .edge.t-warn,.diagrams-auto .stop.t-warn,.diagrams-auto .track.t-warn{stroke:#e09b00;stroke-opacity:1}.diagrams-auto .head.t-warn{fill:#e09b00}.diagrams-auto .tint.t-warn{fill:#e09b00;fill-opacity:.13}.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:#8f670c;fill-opacity:1;font-weight:600}
 @supports (fill:var(--ink)){
 .diagrams-auto .bg{fill:var(--bg)}
 .diagrams-auto text{fill:var(--ink)}
@@ -27,6 +27,7 @@
 .diagrams-auto .ko{fill:var(--bg)}
 .diagrams-auto .rule{stroke:var(--ink)}
 .diagrams-auto .stop{fill:var(--bg)}
+.diagrams-auto .stop.t-good{fill:var(--good)}
 .diagrams-auto .stop.t-plain,.diagrams-auto .track.t-plain{stroke:var(--ink)}
 .diagrams-auto .stop.t-muted,.diagrams-auto .track.t-muted{stroke:var(--ink)}
 .diagrams-auto .head.t-plain,.diagrams-auto .head.t-muted{fill:var(--ink)}
@@ -34,23 +35,24 @@
 .diagrams-auto .edge.t-accent,.diagrams-auto .stop.t-accent,.diagrams-auto .track.t-accent{stroke:var(--accent)}
 .diagrams-auto .head.t-accent{fill:var(--accent)}
 .diagrams-auto .tint.t-accent{fill:var(--accent)}
-.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:var(--accent)}
+.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:var(--accent-text)}
 .diagrams-auto .box.t-good,.diagrams-auto .grp.t-good{stroke:var(--good);fill:var(--good)}
 .diagrams-auto .edge.t-good,.diagrams-auto .stop.t-good,.diagrams-auto .track.t-good{stroke:var(--good)}
 .diagrams-auto .head.t-good{fill:var(--good)}
 .diagrams-auto .tint.t-good{fill:var(--good)}
-.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:var(--good)}
+.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:var(--good-text)}
 .diagrams-auto .box.t-bad,.diagrams-auto .grp.t-bad{stroke:var(--bad);fill:var(--bad)}
 .diagrams-auto .edge.t-bad,.diagrams-auto .stop.t-bad,.diagrams-auto .track.t-bad{stroke:var(--bad)}
 .diagrams-auto .head.t-bad{fill:var(--bad)}
 .diagrams-auto .tint.t-bad{fill:var(--bad)}
-.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:var(--bad)}
+.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:var(--bad-text)}
 .diagrams-auto .box.t-warn,.diagrams-auto .grp.t-warn{stroke:var(--warn);fill:var(--warn)}
 .diagrams-auto .edge.t-warn,.diagrams-auto .stop.t-warn,.diagrams-auto .track.t-warn{stroke:var(--warn)}
 .diagrams-auto .head.t-warn{fill:var(--warn)}
 .diagrams-auto .tint.t-warn{fill:var(--warn)}
-.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:var(--warn)}
+.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:var(--warn-text)}
 }
+@supports (fill:color-mix(in srgb,red,red)){.diagrams-auto{--accent-text:color-mix(in srgb,var(--accent) 60%,var(--ink));--good-text:color-mix(in srgb,var(--good) 60%,var(--ink));--bad-text:color-mix(in srgb,var(--bad) 60%,var(--ink));--warn-text:color-mix(in srgb,var(--warn) 60%,var(--ink));}}
 </style>
 <defs>
 <marker id="diagrams-auto-plain" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-plain" d="M0 0L13 5L0 10L2 5z"/></marker>
@@ -58,9 +60,9 @@
 <marker id="diagrams-auto-warn" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-warn" d="M0 0L13 5L0 10L2 5z"/></marker>
 </defs>
 <path class="edge t-plain" d="M82.9 49.7 C86.3 49.7 89.6 49.7 92.9 49.7 C105.7 49.7 118.4 49.7 131.2 49.7 C143.3 49.7 155.3 49.7 167.4 49.7 C169.4 49.7 171.4 49.7 173.4 49.7" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-accent" d="M259.7 32.5 C263.1 32.5 266.4 32.5 269.7 32.5 C283.1 32.5 296.4 32.5 309.7 32.5 C322.3 32.5 334.9 32.5 347.6 32.5 C349.6 32.5 351.6 32.5 353.6 32.5" marker-end="url(#diagrams-auto-accent)"/>
-<path class="edge t-warn" d="M449.3 39.3 C452.7 39.3 456 39.3 459.3 39.3 C475.4 39.3 491.4 39.3 507.4 39.3 C522.8 39.3 538.1 39.3 553.5 39.3 C555.5 39.3 557.5 39.3 559.5 39.3" stroke-dasharray="6 4.907" marker-end="url(#diagrams-auto-warn)"/>
-<path class="edge t-warn" d="M565.5 60.3 C562.2 60.3 558.8 60.3 555.5 60.3 C539.5 60.3 523.5 60.3 507.4 60.3 C488.1 60.3 468.7 60.3 449.3 60.3 C419.4 60.3 389.5 60.3 359.6 60.3 C342.9 60.3 326.3 60.3 309.7 60.3 C296.4 60.3 283.1 60.3 269.7 60.3 C268.4 60.3 267.1 60.3 265.7 60.3" stroke-dasharray="6 5.068" marker-end="url(#diagrams-auto-warn)"/>
+<path class="edge t-accent" d="M259.7 32.5 C263.1 32.5 266.4 32.5 269.7 32.5 C283.4 32.5 297 32.5 310.6 32.5 C323.6 32.5 336.6 32.5 349.5 32.5 C351.5 32.5 353.5 32.5 355.5 32.5" marker-end="url(#diagrams-auto-accent)"/>
+<path class="edge t-warn" d="M451.3 39.3 C454.6 39.3 458 39.3 461.3 39.3 C477.8 39.3 494.4 39.3 510.9 39.3 C526.8 39.3 542.7 39.3 558.5 39.3 C560.5 39.3 562.5 39.3 564.5 39.3" stroke-dasharray="6 5.25" marker-end="url(#diagrams-auto-warn)"/>
+<path class="edge t-warn" d="M570.5 60.3 C567.2 60.3 563.9 60.3 560.5 60.3 C544 60.3 527.5 60.3 510.9 60.3 C491 60.3 471.2 60.3 451.3 60.3 C421.4 60.3 391.5 60.3 361.5 60.3 C344.6 60.3 327.6 60.3 310.6 60.3 C297 60.3 283.4 60.3 269.7 60.3 C268.4 60.3 267.1 60.3 265.7 60.3" stroke-dasharray="6 4.844" marker-end="url(#diagrams-auto-warn)"/>
 <rect class="ko ground" x="16" y="33.2" width="66.9" height="33" rx="6"/>
 <rect class="box t-plain" x="16" y="33.2" width="66.9" height="33" rx="6"/>
 <text class="label" x="49.5" y="53.6" font-size="13" text-anchor="middle">Client</text>
@@ -68,18 +70,18 @@
 <rect class="box t-accent" x="179.4" y="24.2" width="80.3" height="51" rx="6"/>
 <text class="label" x="219.6" y="44.6" font-size="13" text-anchor="middle">Cache</text>
 <text class="note" x="219.6" y="62.8" font-size="12" text-anchor="middle">30 s TTL</text>
-<rect class="ko ground" x="359.6" y="16" width="89.8" height="33" rx="6"/>
-<rect class="box t-plain" x="359.6" y="16" width="89.8" height="33" rx="6"/>
-<text class="label" x="404.5" y="36.4" font-size="13" text-anchor="middle">Database</text>
-<rect class="ko ground" x="565.5" y="33.3" width="107.3" height="33" rx="6"/>
-<rect class="box t-warn" x="565.5" y="33.3" width="107.3" height="33" rx="6"/>
-<text class="label" x="619.2" y="53.7" font-size="13" text-anchor="middle">Retry queue</text>
+<rect class="ko ground" x="361.5" y="16" width="89.8" height="33" rx="6"/>
+<rect class="box t-plain" x="361.5" y="16" width="89.8" height="33" rx="6"/>
+<text class="label" x="406.4" y="36.4" font-size="13" text-anchor="middle">Database</text>
+<rect class="ko ground" x="570.5" y="33.3" width="107.3" height="33" rx="6"/>
+<rect class="box t-warn" x="570.5" y="33.3" width="107.3" height="33" rx="6"/>
+<text class="label" x="624.2" y="53.7" font-size="13" text-anchor="middle">Retry queue</text>
 <rect class="ko" x="114.9" y="41.7" width="32.5" height="16" rx="3"/>
 <text class="lbl t-plain" x="131.2" y="53.3" font-size="12" text-anchor="middle">GET</text>
-<rect class="ko" x="291.7" y="24.5" width="35.8" height="16" rx="3"/>
-<text class="lbl t-accent" x="309.7" y="36.1" font-size="12" text-anchor="middle">miss</text>
-<rect class="ko" x="481.3" y="31.3" width="52.2" height="16" rx="3"/>
-<text class="lbl t-warn" x="507.4" y="42.9" font-size="12" text-anchor="middle">timeout</text>
-<rect class="ko" x="291.7" y="52.3" width="35.8" height="16" rx="3"/>
-<text class="lbl t-warn" x="309.7" y="63.9" font-size="12" text-anchor="middle">retry</text>
+<rect class="ko" x="291.7" y="24.5" width="37.8" height="16" rx="3"/>
+<text class="lbl t-accent" x="310.6" y="36.1" font-size="12" text-anchor="middle">miss</text>
+<rect class="ko" x="483.3" y="31.3" width="55.3" height="16" rx="3"/>
+<text class="lbl t-warn" x="510.9" y="42.9" font-size="12" text-anchor="middle">timeout</text>
+<rect class="ko" x="291.7" y="52.3" width="37.8" height="16" rx="3"/>
+<text class="lbl t-warn" x="310.6" y="63.9" font-size="12" text-anchor="middle">retry</text>
 </svg>
