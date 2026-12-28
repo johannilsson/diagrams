@@ -58,6 +58,8 @@ const GROUP_PAD: f64 = 12.0;
 const GROUP_PAD_ALONG: f64 = 20.0;
 /// What a group's title of one line takes at its top.
 const GROUP_TITLE: f64 = 24.0;
+/// Room above and below a label right under a group's border, where the arrows run down.
+const LABEL_ROOM: f64 = 12.0;
 /// The cross size of a waypoint without a label: the room an edge needs between nodes.
 const WAYPOINT: f64 = 8.0;
 /// The straight run out of a box and into one, so arrowheads meet boxes square.
@@ -709,6 +711,16 @@ fn vertices(g: &Graph, axes: Axes) -> (Verts, Vec<Lay>) {
         what.push(Use::NoteOn(n.on));
         group.push(group[n.on]);
         layer.push(layer[n.on]);
+    }
+    // Right under a group's border, the lines above and below a text need more to be seen.
+    if axes.down() {
+        let last = |gr: usize| (0..real).filter(|&u| nest.holds(gr, nest.node[u])).map(|u| layer[u]).max();
+        let ends: Vec<usize> = (0..g.groups.len()).filter_map(last).collect();
+        for u in 0..size.len() {
+            if what[u] == Use::Label && ends.contains(&(layer[u] - 1)) {
+                size[u].0 += 2.0 * LABEL_ROOM;
+            }
+        }
     }
     let beyond = fit_sizes(g, &lays, &layer, &mut size, axes);
     let all = size.len();
@@ -1638,6 +1650,7 @@ fn place(v: &Verts, rows: &[Vec<usize>], bands: &[Band], title_room: f64, cross:
         }
     }
     straighten(v, bands, title_room, cross);
+    centre_inside(v, bands, bands, title_room, cross);
     rests
 }
 
@@ -1844,11 +1857,7 @@ fn straighten(v: &Verts, bands: &[Band], title_room: f64, cross: &mut [f64]) {
             let level = ways.into_iter().find_map(|(shift, even)| {
                 let mut next: Vec<f64> = cross.iter().zip(&link).map(|(c, &goes)| if goes { c + shift } else { *c }).collect();
                 for w in even {
-                    let centre = |u: usize| next[u] + v.size[u].1 / 2.0;
-                    let (start, end) = (centre(w.from), centre(w.to));
-                    for (k, &p) in w.points.iter().enumerate() {
-                        next[p] = start + (end - start) * (k + 1) as f64 / (w.points.len() + 1) as f64 - v.size[p].1 / 2.0;
-                    }
+                    spread(v, w, &mut next);
                 }
                 fits(v, bands, title_room, cross, &next).then_some(next)
             });
@@ -1860,6 +1869,86 @@ fn straighten(v: &Verts, bands: &[Band], title_room: f64, cross: &mut [f64]) {
         if !moved {
             break;
         }
+    }
+}
+
+/// Where the points of an edge out of a group go when what it is joined to there moves.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Outside {
+    Even,
+    Along,
+}
+
+/// What is in a group follows the edges out of that to one side, though they may bend all the
+/// same. Then it goes back over the middle of what it is joined to inside, as a person would put
+/// it, from the innermost bands out. What a level edge out of the group holds stays.
+fn centre_inside(v: &Verts, all: &[Band], bands: &[Band], title_room: f64, cross: &mut [f64]) {
+    for band in bands.iter().filter(|b| b.group.is_some()) {
+        centre_inside(v, all, &band.inner, title_room, cross);
+        let ways = ways(v);
+        let nodes = |members: &[usize]| members.iter().copied().filter(|&u| u < v.real).collect::<Vec<usize>>();
+        // Its groups, each as one, and its own nodes, one by one.
+        let groups: Vec<&Band> = band.inner.iter().filter(|b| b.group.is_some()).collect();
+        let alone = nodes(&band.members).into_iter().filter(|u| !groups.iter().any(|b| b.members.contains(u)));
+        let parts = groups.iter().map(|b| nodes(&b.members)).chain(alone.map(|u| vec![u]));
+        for part in parts {
+            let centre = |cross: &[f64], u: usize| cross[u] + v.size[u].1 / 2.0;
+            // Its edges, each from its end in the part to the other one.
+            let own: Vec<(usize, usize)> = ways
+                .iter()
+                .filter_map(|w| match (part.contains(&w.from), part.contains(&w.to)) {
+                    (true, false) => Some((w.from, w.to)),
+                    (false, true) => Some((w.to, w.from)),
+                    _ => None,
+                })
+                .collect();
+            let rise = |&(u, o): &(usize, usize)| centre(cross, o) - centre(cross, u);
+            let pulls: Vec<f64> = own.iter().filter(|(_, o)| band.members.contains(o)).map(rise).collect();
+            // Near level is a step that is seen, but no reason to make a bend of it.
+            let leaves_level = own.iter().any(|e| !band.members.contains(&e.1) && rise(e).abs() < GAP_CROSS / 2.0);
+            if pulls.is_empty() || pulls.len() == own.len() || leaves_level {
+                continue;
+            }
+            let shift = pulls.iter().sum::<f64>() / pulls.len() as f64;
+            // An edge out bends all the same: evenly, or past the group where that has no room.
+            let moved = [Outside::Even, Outside::Along].into_iter().find_map(|outside| {
+                let mut next = cross.to_vec();
+                for u in 0..v.len() {
+                    let goes = match v.what[u] {
+                        Use::Node => part.contains(&u),
+                        Use::NoteOn(node) => part.contains(&node),
+                        Use::Label | Use::Pass => false,
+                    };
+                    if goes {
+                        next[u] += shift;
+                    }
+                }
+                for w in &ways {
+                    let own = [w.from, w.to].map(|u| part.contains(&u));
+                    let inside = [w.from, w.to].iter().all(|u| band.members.contains(u));
+                    if own == [true, true] || (own != [false, false] && !inside && outside == Outside::Along) {
+                        for &p in &w.points {
+                            next[p] += shift;
+                        }
+                    } else if own != [false, false] {
+                        spread(v, w, &mut next);
+                    }
+                }
+                fits(v, all, title_room, cross, &next).then_some(next)
+            });
+            if let Some(next) = moved {
+                cross.copy_from_slice(&next);
+            }
+        }
+    }
+}
+
+/// Puts the points of an edge evenly between its ends.
+fn spread(v: &Verts, w: &Way, cross: &mut [f64]) {
+    let centre = |u: usize| cross[u] + v.size[u].1 / 2.0;
+    let (start, end) = (centre(w.from), centre(w.to));
+    for (k, &p) in w.points.iter().enumerate() {
+        cross[p] = start + (end - start) * (k + 1) as f64 / (w.points.len() + 1) as f64 - v.size[p].1 / 2.0;
     }
 }
 
@@ -1912,14 +2001,15 @@ struct Kept {
 
 /// Whether all has its room after a move from `was` to `now`, on the side of all else that it was on.
 fn fits(v: &Verts, bands: &[Band], title_room: f64, was: &[f64], now: &[f64]) -> bool {
+    let across = |cross: &[f64], u: usize| (cross[u], cross[u] + v.size[u].1);
+    let alone = |u: usize| Kept { was: across(was, u), now: across(now, u), layers: (v.layer[u], v.layer[u]) };
     let mut kept = vec![];
     for band in bands {
         if band.group.is_some() {
             let across = |cross: &[f64]| box_across(v, cross, band, title_room);
             kept.push(Kept { was: across(was), now: across(now), layers: layers_of(v, &band.members) });
         } else {
-            let across = |cross: &[f64], u: usize| (cross[u], cross[u] + v.size[u].1);
-            kept.extend(band.members.iter().map(|&u| Kept { was: across(was, u), now: across(now, u), layers: (v.layer[u], v.layer[u]) }));
+            kept.extend(band.members.iter().map(|&u| alone(u)));
         }
     }
     let apart = |a: &Kept, b: &Kept| {
@@ -1927,8 +2017,15 @@ fn fits(v: &Verts, bands: &[Band], title_room: f64, was: &[f64], now: &[f64]) ->
         let beside = a.layers.0 <= b.layers.1 && b.layers.0 <= a.layers.1;
         !beside || b.now.0 - a.now.1 >= (b.was.0 - a.was.1).min(GAP_CROSS) - LEVEL
     };
-    kept.iter().enumerate().all(|(i, a)| kept[i + 1..].iter().all(|b| apart(a, b)))
-        && bands.iter().filter(|b| !b.inner.is_empty()).all(|b| fits(v, &b.inner, title_room, was, now))
+    let all_apart = |kept: &[Kept]| kept.iter().enumerate().all(|(i, a)| kept[i + 1..].iter().all(|b| apart(a, b)));
+    let inside = |b: &Band| {
+        if b.inner.is_empty() {
+            b.group.is_none() || all_apart(&b.members.iter().map(|&u| alone(u)).collect::<Vec<Kept>>())
+        } else {
+            fits(v, &b.inner, title_room, was, now)
+        }
+    };
+    all_apart(&kept) && bands.iter().all(inside)
 }
 
 /// The rows, with only what is in `within`.
@@ -2583,6 +2680,16 @@ impl Clear<'_> {
 /// that layer is in the way, a label's point and its label too.
 fn level_waypoints(clear: &Clear, lays: &[Lay], ends: &Ends, rects: &mut [Rect]) {
     let axes = clear.axes;
+    // Only one of several that come into one arrowhead has room level with it. Routed
+    // orthogonally they all turn at the arrowhead instead, and not one of them early.
+    let next_to = |i: usize, end: End| if end == End::Leaving { lays[i].chain.first() } else { lays[i].chain.last() };
+    let one_of_many = |i: usize, end: End| {
+        let SlotAt { side, place } = ends.slot_of(lays, i, end);
+        let passing = ends.sides[&side].slots[place].edges.iter().filter(|&&e| next_to(e, end).is_some());
+        clear.g.routing == Some(Routing::Orthogonal) && passing.count() > 1
+    };
+    // One almost level with the arrowhead still goes level: no small step is left there.
+    let turns = |from: f64, to: f64| (from - to).abs() >= GAP_CROSS / 2.0;
     // Edges go one at a time, so one can be in the way of another only
     // until its own turn: the pass runs again while anything still moves.
     for _ in 0..4 {
@@ -2595,7 +2702,7 @@ fn level_waypoints(clear: &Clear, lays: &[Lay], ends: &Ends, rects: &mut [Rect])
                 let n = lay.chain.len();
                 for k in 0..n {
                     let u = if backward { lay.chain[n - 1 - k] } else { lay.chain[k] };
-                    if clear.free(rects, u, want) {
+                    if !(k == 0 && one_of_many(i, from) && turns(axes.centre(&rects[u]), want)) && clear.free(rects, u, want) {
                         axes.set(&mut rects[u], want);
                     }
                     want = axes.centre(&rects[u]);
@@ -4957,6 +5064,51 @@ mod tests {
     }
 
     #[test]
+    fn what_is_in_a_group_is_over_the_middle_of_what_leads_to_it() {
+        // The edges out would pull it, and the chain in it, to one side.
+        let src = "group g\n  a\n  b\n  group h\n    c\n    d: A wide box\nx\ny\na -> c\nb -> c\nc -> d\nb -> x\nx -> y\nd -> y\n";
+        // Long labels on them leave a label no room but past the group.
+        let labels = src.replace("x -> y", "x -> y: a rather long label").replace("d -> y", "d -> y: a rather long label");
+        for (word, src) in [("right", src), ("down", src), ("down", labels.as_str())] {
+            for routing in ["curved", "orthogonal"] {
+                let l = laid(&format!("direction: {word}\nrouting: {routing}\n{src}"));
+                let axes = Axes(if word == "down" { Direction::Down } else { Direction::Right });
+                let centre = |id: &str| axes.centre(at(&l, id));
+                let middle = f64::midpoint(centre("a"), centre("b"));
+                assert!((centre("c") - middle).abs() < 0.05, "{word} {routing}: c at {}, not {middle}", centre("c"));
+                assert!((centre("d") - centre("c")).abs() < 0.05, "{word} {routing}: d is not level with c");
+            }
+        }
+    }
+
+    #[test]
+    fn edges_into_one_arrowhead_turn_there_together() {
+        for direction in [Direction::Right, Direction::Down] {
+            let word = if direction == Direction::Down { "down" } else { "right" };
+            let l = laid(&format!("direction: {word}\nrouting: orthogonal\na: One wide box\nb: One wide box\nc\na -> c\nb -> c\n"));
+            let axes = Axes(direction);
+            // How far along the arrows each is when it leaves the line it started on.
+            let turn = |i: usize| {
+                let start = axes.cross_of(l.edges[i].curves[0][0]);
+                let points = l.edges[i].curves.iter().flatten();
+                let off = points.filter(|&&p| (axes.cross_of(p) - start).abs() > 0.05).map(|&p| axes.main_of(p));
+                off.fold(f64::INFINITY, f64::min)
+            };
+            assert!(turn(0).is_finite() && (turn(0) - turn(1)).abs() < 0.05, "{word}: they turn at {} and {}", turn(0), turn(1));
+        }
+    }
+
+    #[test]
+    fn a_label_has_room_from_a_group_border_above_it() {
+        let l = laid("direction: down\ngroup g\n  a\nb\na -> b: a label\n");
+        let (x, y, text) = l.edges[0].label.as_ref().expect("it has a label");
+        let label = label_rect(*x, *y, text, l.edges[0].tone);
+        let border = l.groups[0].rect.y + l.groups[0].rect.h;
+        assert!(label.y - border >= 20.0, "{} under the border", label.y - border);
+        assert!(at(&l, "b").y - label.y - label.h >= 40.0);
+    }
+
+    #[test]
     fn a_chain_in_a_group_is_evenly_spaced() {
         // Beside the group, a tall label and a group's title push two of its layers apart.
         let beside = "x\ngroup h\n  y\nx -> y: one";
@@ -5614,10 +5766,12 @@ mod tests {
         // points put back anywhere. Crossings: 1317 before curves were levelled,
         // 1238 before neighbours in a row could change places. Two nodes joined both ways can go the other
         // way around since: that took crossings from 1157 to 1169, but over seeds 0..2000 from 5087 to 5009.
+        // Swings: 1106 before long lines in a box were broken, which makes these other graphs, with narrower
+        // boxes: with the lines whole it is 1106 still.
         // Whether a point may pass another in its layer does not show in so few
         // graphs, but over seeds 0..5000 it adds 4% to the crossings; the test of
         // a curve beside a group guards it. Ratchets, as the steps below.
-        assert!(swings <= 1106, "{swings} times a curve goes one way across the arrows and then back");
+        assert!(swings <= 1139, "{swings} times a curve goes one way across the arrows and then back");
         assert!(crossings <= 1169, "{crossings} crossings of two curves");
         // Labels that found no clear place on their edge, mostly short ones: 215 before labels moved. A ratchet too.
         // It was 136 while a label in a tone was measured narrower than it is drawn; as drawn, that was 138.
@@ -5644,7 +5798,8 @@ mod tests {
         // 422 to 426 without shapes, for smaller pictures and shorter edges.
         // Neighbours in a row that can change places took it to 38: over seeds 0..2000 from 189 to 193, and with
         // notes from 176 to 177, for a tenth fewer crossings.
-        assert!(shaped_steps <= 37, "{shaped_steps} small steps across, with shapes");
+        // Breaking long lines in a box took it from 37 to 39: the same graphs, with narrower boxes.
+        assert!(shaped_steps <= 39, "{shaped_steps} small steps across, with shapes");
         // And with notes on them: 41. It was 39 before edges kept to one side of a group,
         // but over seeds 0..5000 that took it from 414 to 405.
         assert!(noted_steps <= 39, "{noted_steps} small steps across, with notes");

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 1024 499" width="1024" height="499" role="img" aria-label="Before: five modules call the payment provider&apos;s SDK. After: only the payments module does, and amounts come from a shared money module." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 996 499" width="996" height="499" role="img" aria-label="Before: five modules call the payment provider&apos;s SDK. After: only the payments module does, and amounts come from a shared money module." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
 <title>Before: five modules call the payment provider&apos;s SDK. After: only the payments module does, and amounts come from a shared money module.</title>
 <style>
 .diagrams-auto{--ink:var(--diagrams-ink,#16191d);--bg:var(--diagrams-bg,#ffffff);--accent:var(--diagrams-accent,#0a5cff);--good:var(--diagrams-good,#00a05a);--bad:var(--diagrams-bad,#e6261f);--warn:var(--diagrams-warn,#e09b00);--accent-text:var(--accent);--good-text:var(--good);--bad-text:var(--bad);--warn-text:var(--warn);}
@@ -100,33 +100,35 @@
 <text class="foot t-bad" x="220.6" y="480.6" font-size="12" text-anchor="middle">5 modules import the payment SDK</text>
 <line class="rule" x1="453.1" y1="16" x2="453.1" y2="483"/>
 <text class="title" x="481.1" y="28" font-size="15" text-anchor="start">After</text>
-<rect class="grp t-plain" x="481.1" y="47" width="249.9" height="211" rx="10"/>
-<path class="edge t-good" d="M711.1 177.5 C711.1 177.5 743.1 177.5 743.1 177.5 C743.1 177.5 830.4 177.5 830.4 177.5 C830.4 177.5 856.4 177.5 856.4 177.5" marker-end="url(#diagrams-auto-good)"/>
-<path class="edge t-accent" d="M711.1 104.5 C711.1 104.5 743.1 104.5 743.1 104.5 C743.1 104.5 830.4 104.5 830.4 104.5 C830.4 104.5 856.4 104.5 856.4 104.5" marker-end="url(#diagrams-auto-accent)"/>
-<rect class="ko ground" x="501.1" y="83" width="209.9" height="51" rx="6"/>
-<rect class="box t-plain" x="501.1" y="83" width="209.9" height="51" rx="6"/>
-<text class="label" x="606.1" y="103.4" font-size="13" text-anchor="middle">checkout, refunds, invoices</text>
-<text class="note" x="606.1" y="121.6" font-size="12" text-anchor="middle">orders, totals</text>
-<rect class="ko ground" x="501.1" y="148" width="209.9" height="51" rx="6"/>
-<rect class="box t-good" x="501.1" y="148" width="209.9" height="51" rx="6"/>
-<text class="label" x="606.1" y="168.4" font-size="13" text-anchor="middle">payments</text>
-<text class="note" x="606.1" y="186.6" font-size="12" text-anchor="middle">charges, refunds, webhooks</text>
-<rect class="ko ground" x="501.1" y="213" width="209.9" height="33" rx="6"/>
-<rect class="box t-muted" x="501.1" y="213" width="209.9" height="33" rx="6"/>
-<text class="label" x="606.1" y="233.4" font-size="13" text-anchor="middle">search, catalogue, auth</text>
-<rect class="ko ground" x="862.4" y="79" width="144.6" height="51" rx="6"/>
-<rect class="box t-accent" x="862.4" y="79" width="144.6" height="51" rx="6"/>
-<text class="label" x="934.7" y="99.4" font-size="13" text-anchor="middle">money</text>
-<text class="note" x="934.7" y="117.6" font-size="12" text-anchor="middle">amounts, currencies</text>
-<rect class="ko ground" x="862.4" y="144" width="144.6" height="67" rx="6"/>
-<rect class="box t-plain" x="862.4" y="144" width="144.6" height="67" rx="6"/>
-<text class="label" x="934.7" y="164.4" font-size="13" text-anchor="middle">payments-sdk</text>
-<text class="note" x="934.7" y="182.6" font-size="12" text-anchor="middle">the provider&apos;s client</text>
-<text class="note" x="934.7" y="198.6" font-size="12" text-anchor="middle">cards, webhooks</text>
+<rect class="grp t-plain" x="481.1" y="47" width="222.4" height="244" rx="10"/>
+<path class="edge t-good" d="M683.5 198.5 C683.5 198.5 715.5 198.5 715.5 198.5 C715.5 198.5 802.9 198.5 802.9 198.5 C802.9 198.5 828.9 198.5 828.9 198.5" marker-end="url(#diagrams-auto-good)"/>
+<path class="edge t-accent" d="M683.5 117 C683.5 117 715.5 117 715.5 117 C715.5 117 802.9 117 802.9 117 C802.9 117 828.9 117 828.9 117" marker-end="url(#diagrams-auto-accent)"/>
+<rect class="ko ground" x="501.1" y="83" width="182.4" height="68" rx="6"/>
+<rect class="box t-plain" x="501.1" y="83" width="182.4" height="68" rx="6"/>
+<text class="label" x="592.3" y="103.4" font-size="13" text-anchor="middle">checkout,</text>
+<text class="label" x="592.3" y="120.4" font-size="13" text-anchor="middle">refunds, invoices</text>
+<text class="note" x="592.3" y="138.6" font-size="12" text-anchor="middle">orders, totals</text>
+<rect class="ko ground" x="501.1" y="165" width="182.4" height="67" rx="6"/>
+<rect class="box t-good" x="501.1" y="165" width="182.4" height="67" rx="6"/>
+<text class="label" x="592.3" y="185.4" font-size="13" text-anchor="middle">payments</text>
+<text class="note" x="592.3" y="203.6" font-size="12" text-anchor="middle">charges, refunds,</text>
+<text class="note" x="592.3" y="219.6" font-size="12" text-anchor="middle">webhooks</text>
+<rect class="ko ground" x="501.1" y="246" width="182.4" height="33" rx="6"/>
+<rect class="box t-muted" x="501.1" y="246" width="182.4" height="33" rx="6"/>
+<text class="label" x="592.3" y="266.4" font-size="13" text-anchor="middle">search, catalogue, auth</text>
+<rect class="ko ground" x="834.9" y="91.5" width="144.6" height="51" rx="6"/>
+<rect class="box t-accent" x="834.9" y="91.5" width="144.6" height="51" rx="6"/>
+<text class="label" x="907.2" y="111.9" font-size="13" text-anchor="middle">money</text>
+<text class="note" x="907.2" y="130.1" font-size="12" text-anchor="middle">amounts, currencies</text>
+<rect class="ko ground" x="834.9" y="165" width="144.6" height="67" rx="6"/>
+<rect class="box t-plain" x="834.9" y="165" width="144.6" height="67" rx="6"/>
+<text class="label" x="907.2" y="185.4" font-size="13" text-anchor="middle">payments-sdk</text>
+<text class="note" x="907.2" y="203.6" font-size="12" text-anchor="middle">the provider&apos;s client</text>
+<text class="note" x="907.2" y="219.6" font-size="12" text-anchor="middle">cards, webhooks</text>
 <rect class="ko" x="497.1" y="53" width="118.4" height="16" rx="3"/>
 <rect class="tint t-plain" x="497.1" y="53" width="118.4" height="16" rx="3"/>
 <text class="grp-title" x="501.1" y="64.6" font-size="12" text-anchor="start">app (the web app)</text>
-<rect class="ko" x="743.1" y="169.5" width="87.4" height="16" rx="3"/>
-<text class="lbl t-good" x="786.7" y="181.1" font-size="12" text-anchor="middle">the only door</text>
-<text class="foot t-good" x="744.1" y="480.6" font-size="12" text-anchor="middle">1 module imports it, and a test keeps it so</text>
+<rect class="ko" x="715.5" y="190.5" width="87.4" height="16" rx="3"/>
+<text class="lbl t-good" x="759.2" y="202.1" font-size="12" text-anchor="middle">the only door</text>
+<text class="foot t-good" x="730.3" y="480.6" font-size="12" text-anchor="middle">1 module imports it, and a test keeps it so</text>
 </svg>

@@ -175,7 +175,8 @@ note on cache [warn]: Misses are about 2 %
   group, the steps in a loop. Lines that belong together line up. A text goes on over
   several lines when the next one is indented under it. The exceptions are the lines that hold
   other lines: `colors:`, a node, a `group`, a `panel`, and the frames of a `sequence`. For
-  several lines of text in the last four, put a `label: ...` under it.
+  several lines of text in the last four, put a `label: ...` under it. In a node's box, a long
+  line of its label or its note is also broken for you, between words.
 - **Blank lines** mean nothing. A `#` with a space after it starts a comment, on a line of
   its own, also in the middle of a text; `#1 slow` is text.
 - **Order**: nodes are drawn in the order they are written, where the edges leave a choice.

@@ -10,6 +10,16 @@ const PAD_X: f64 = 14.0;
 const PAD_Y: f64 = 10.0;
 const MIN_W: f64 = 64.0;
 
+/// The width past which a line in a box is broken.
+const LONGEST: f64 = 160.0;
+
+/// The face with its long lines broken, so that one of them does not make a box wide.
+pub fn broken(face: Face) -> Face {
+    let label = svg::broken(&face.label, Role::Name, LONGEST);
+    let note = face.note.as_deref().map(|note| svg::broken(note, Role::Note, LONGEST));
+    Face { label, note, ..face }
+}
+
 /// The size of the box a face is drawn in: its text, padded, inside its outline.
 pub fn size(n: &Face) -> (f64, f64) {
     let label = &n.label;

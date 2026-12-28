@@ -6,6 +6,7 @@ use crate::check::{BranchAt, ColorAt, EdgeAt, FlowParts, GroupAt, NodeAt, NoteAt
 use crate::edge::{self, Arrow, Ends};
 use crate::error::Error;
 use crate::model::{Direction, Edge, Face, Group, Kind, Node, Paint, Rgb, Routing, Shade, Shape, Stop, Theme, Tone, Word};
+use crate::node;
 use std::iter::Peekable;
 
 /// How deep lines may belong to lines: far past any picture that can be read, and
@@ -593,7 +594,12 @@ impl<'a> Reader<'a> {
         }
         let tone = h.tone.as_ref().map_or(Tone::Plain, |t| t.value);
         let shape = h.shape.as_ref().map_or(Shape::Box, |s| s.value);
-        let node = Face { label: label.map_or_else(|| h.what.to_string(), |l| l.value), tag, note, tone, shape };
+        let face = Face { label: label.map_or_else(|| h.what.to_string(), |l| l.value), tag, note, tone, shape };
+        // A row of a `stack` and a stop on a `line` have the width for their text.
+        let node = match shows {
+            Shows::Face => node::broken(face),
+            Shows::Stop => face,
+        };
         Ok(NodeAt { node, id: h.what.to_string(), span: h.span.clone(), group: None })
     }
 

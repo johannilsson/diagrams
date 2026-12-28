@@ -146,6 +146,39 @@ pub fn block_width(text: &str, role: Role) -> f64 {
     lines(text).iter().map(|l| text_width(l, role.size(), role.bold())).fold(0.0, f64::max) * apart
 }
 
+/// `text` with each line wider than `longest` broken between words, into as few lines as that
+/// takes and those as even as they can be. A word is never broken.
+pub fn broken(text: &str, role: Role, longest: f64) -> String {
+    lines(text).into_iter().map(|line| broken_line(line, role, longest)).collect::<Vec<_>>().join("\n")
+}
+
+fn broken_line(line: &str, role: Role, longest: f64) -> String {
+    if block_width(line, role) <= longest {
+        return line.to_string();
+    }
+    let words: Vec<&str> = line.split_whitespace().collect();
+    let filled = |most: f64| {
+        let mut out: Vec<String> = vec![];
+        for word in &words {
+            match out.last_mut() {
+                Some(last) if block_width(&format!("{last} {word}"), role) <= most => {
+                    last.push(' ');
+                    last.push_str(word);
+                }
+                _ => out.push(word.to_string()),
+            }
+        }
+        out
+    };
+    let few = filled(longest).len();
+    // The narrowest that takes no more lines, to a pixel.
+    let mut most = longest;
+    while most > 1.0 && filled(most - 1.0).len() == few {
+        most -= 1.0;
+    }
+    filled(most).join("\n")
+}
+
 /// The class of a ground under text. A `ko` alone also hides a line, in every theme.
 const UNDER_TEXT: &str = "ko ground";
 
@@ -715,6 +748,24 @@ impl MarkerUse {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_long_line_is_broken_evenly_between_words() {
+        let short = "a short line";
+        assert_eq!(broken(short, Role::Note, 160.0), short);
+        let long = "one two three four five six seven eight";
+        let lines = broken(&format!("{long}\n{short}"), Role::Note, 160.0);
+        let lines: Vec<&str> = lines.split('\n').collect();
+        let width = |line: &str| block_width(line, Role::Note);
+        assert_eq!(lines.last(), Some(&short), "a line of its own stays one");
+        let of_long = &lines[..lines.len() - 1];
+        assert_eq!(of_long.join(" "), long);
+        assert_eq!(of_long.len(), (width(long) / 160.0).ceil() as usize);
+        let (least, most) = of_long.iter().fold((f64::MAX, 0.0f64), |(a, b), l| (a.min(width(l)), b.max(width(l))));
+        assert!(most <= 160.0 && least > 0.7 * most, "{of_long:?}");
+        let word = "a".repeat(60);
+        assert_eq!(broken(&word, Role::Note, 160.0), word);
+    }
 
     #[test]
     fn every_marker_is_a_closed_path_of_points_turned_at_the_start() {

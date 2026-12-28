@@ -104,7 +104,7 @@ note on cache: Entries live
 - Settings come first, under the kind. Then nodes and edges, in any order.
 - The text is everything after the first colon, as it is. There are no quotes and no escapes.
 - Indentation, in spaces, means "belongs to". Lines that belong together line up.
-- A text goes on when the next line is indented under it. Lines are not wrapped for you, so break a long text yourself. A node, a group, a panel or a frame holds other lines, so for a label of several lines put `label: ...` under it.
+- A text goes on when the next line is indented under it. A long line of a node's label or note is broken for you in `flow`, `compare` and `sequence`; other texts are not, so break a long one yourself. A node, a group, a panel or a frame holds other lines, so for a label of several lines put `label: ...` under it.
 - A comment is a line of its own that starts with `#` and a space.
 
 Settings:
