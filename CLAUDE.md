@@ -3,6 +3,17 @@
 Text in, one self-contained SVG out. `README.md` is the format reference; keep it in
 step with `src/read_text.rs`.
 
+## Principle
+**A diagram should look like someone spent twenty minutes arranging it, even when they spent
+thirty seconds writing it.** When a choice is not clear, this decides it:
+- The layout does the arranging. When a picture looks careless, fix the layout for every
+  source like it: do not add a key for the writer to set, or reorder an example to hide it.
+- The plain source gets the good picture. A new word is for something the writer means, and
+  a source without it must look just as arranged.
+- Passing tests show that nothing is wrong, not that it looks arranged. Look at the picture
+  and ask what a person would still move: a box out of line, uneven gaps, a needless bend or
+  crossing. When that can be put as a rule, it becomes a promise the random tests check.
+
 ## Layout
 `src/source.rs` `parse`, from a source to a checked diagram · `src/read_text.rs` the format: lines, what belongs to what, and what each line is · `src/edge.rs` an edge's ids, the arrow between them and the texts at its ends · `src/check.rs` the parts the reader gives, with where each id is, and every check that is not about how it is written · `src/model.rs` the checked diagram the layouts read, plain data; only `source::parse` makes one · `src/render.rs` `Diagram::render`, which hands each kind to its layout · `src/error.rs` `Error`, with the line and column, and `in_file` for the CLI's `file:line:col` · `src/shaft.rs` an edge's line as drawn: where it stops inside its arrowheads, and its dashes · `src/svg.rs` escaping, number
 formatting, text width, the theme and tones · `src/geom.rs` `Rect`, placed `Text` with the
