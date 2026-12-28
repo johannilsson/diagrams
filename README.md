@@ -89,6 +89,11 @@ Mermaid, PlantUML and Graphviz still do far more than this does. The experiment 
 narrower question: how good can the picture and its source be, if
 the tool draws only a few kinds of diagram and takes almost no styling?
 
+One principle decides the rest:
+
+> A diagram should look like someone spent twenty minutes arranging it, even when they spent
+> thirty seconds writing it.
+
 What it tries out:
 
 - **A layout per kind.** A comparison, a timeline and a sequence are different pictures, so each
