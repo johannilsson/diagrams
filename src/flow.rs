@@ -41,7 +41,7 @@ use crate::model::{Direction, Edge, Graph, LineStyle, Marker, Marks, Node, Routi
 use crate::node::{self, cap};
 use crate::shaft::{self, Curve, Shaft, on_curve};
 use crate::sheet::{self, Sheet};
-use crate::svg::{self, LABEL, NOTE, Svg};
+use crate::svg::{self, LABEL, Svg};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 use std::ops::Range;
@@ -227,13 +227,9 @@ fn marker_at(e: &Edge, at: DrawnEnd) -> (f64, f64) {
     marker_of(e, at).map_or((0.0, 0.0), svg::marker_size)
 }
 
-fn label_size(s: &str) -> (f64, f64) {
-    (svg::block_width(s, NOTE, false) + 8.0, svg::block_height(s, NOTE) + 4.0)
-}
-
 /// The box of a label centred at a point.
-fn label_rect(x: f64, y: f64, s: &str) -> Rect {
-    let (w, h) = label_size(s);
+fn label_rect(x: f64, y: f64, s: &str, tone: Tone) -> Rect {
+    let (w, h) = svg::knockout_size(s, tone);
     Rect { x: x - w / 2.0, y: y - h / 2.0, w, h }
 }
 
@@ -545,7 +541,7 @@ fn vertices(g: &Graph, axes: Axes) -> (Verts<'_>, Vec<Lay>) {
             let lab = if k == mid { e.label.as_deref() } else { None };
             size.push(match lab {
                 Some(l) => {
-                    let (lw, lh) = label_size(l);
+                    let (lw, lh) = svg::knockout_size(l, e.tone);
                     if axes.down() { (lh, lw) } else { (lw, lh) }
                 }
                 None => (0.0, WAYPOINT),
@@ -2692,7 +2688,7 @@ fn clear_labels(g: &Graph, edges: &mut [LaidEdge], boxes: &[Rect], groups: &[Lai
         let Some((x, y, text)) = &edges[i].label else { continue };
         let others = || edges.iter().enumerate().filter(|(k, _)| *k != i).map(|(_, e)| e);
         let crossed = |r: &Rect, air: f64| others().flat_map(|e| &e.curves).any(|c| meets(c, &r.grown(air)));
-        if !crossed(&label_rect(*x, *y, text), LABEL_AIR) {
+        if !crossed(&label_rect(*x, *y, text, edges[i].tone), LABEL_AIR) {
             continue;
         }
         let curves = &edges[i].curves;
@@ -2709,7 +2705,9 @@ fn clear_labels(g: &Graph, edges: &mut [LaidEdge], boxes: &[Rect], groups: &[Lai
                 && !ends.iter().any(|&(x, y)| with_line.contains(&Rect { x, y, w: 0.0, h: 0.0 }))
                 && !boxes.iter().chain(&markers).any(|b| b.intersects(&around))
                 && !edges.iter().flat_map(|e| &e.end_labels).any(|t| t.rect().intersects(&around))
-                && !others().filter_map(|e| e.label.as_ref()).any(|(x, y, t)| label_rect(*x, *y, t).intersects(&around))
+                && !others()
+                    .filter_map(|e| Some((e.label.as_ref()?, e.tone)))
+                    .any(|((x, y, t), tone)| label_rect(*x, *y, t, tone).intersects(&around))
         };
         let mut places: Vec<(f64, f64)> = vec![];
         for c in curves {
@@ -2721,7 +2719,7 @@ fn clear_labels(g: &Graph, edges: &mut [LaidEdge], boxes: &[Rect], groups: &[Lai
         places.sort_by(|a, b| far(a).total_cmp(&far(b)));
         let mut place = None;
         for p in places {
-            let r = label_rect(p.0, p.1, text);
+            let r = label_rect(p.0, p.1, text, edges[i].tone);
             if (place.is_some() && crossed(&r, GAP_CROSS)) || crossed(&r, LABEL_AIR) || !free(&r) {
                 continue;
             }
@@ -2749,7 +2747,7 @@ fn extent<'a>(boxes: impl Iterator<Item = &'a Rect> + Clone, groups: &[LaidGroup
             }
         }
         if let Some((x, y, l)) = &e.label {
-            let (lw, lh) = label_size(l);
+            let (lw, lh) = svg::knockout_size(l, e.tone);
             w = w.max(x + lw / 2.0);
             h = h.max(y + lh / 2.0);
         }
@@ -3133,8 +3131,11 @@ mod tests {
     #[test]
     fn a_label_sits_on_its_edge_and_on_nothing_else() {
         for (l, _) in both_ways() {
-            let labels: Vec<(Rect, &[Curve])> =
-                l.edges.iter().filter_map(|e| e.label.as_ref().map(|(x, y, t)| (label_rect(*x, *y, t), e.curves.as_slice()))).collect();
+            let labels: Vec<(Rect, &[Curve])> = l
+                .edges
+                .iter()
+                .filter_map(|e| e.label.as_ref().map(|(x, y, t)| (label_rect(*x, *y, t, e.tone), e.curves.as_slice())))
+                .collect();
             assert!(labels.len() >= 8);
             for (i, (lr, curves)) in labels.iter().enumerate() {
                 let c = (lr.x + lr.w / 2.0, lr.y + lr.h / 2.0);
@@ -3200,7 +3201,7 @@ mod tests {
             "x\ngroup g: A title that is a good deal wider than the one node and the text\n  a\nx -- 'at least one of them' a: owns\n",
         );
         let (x, y, text) = l.edges[0].label.as_ref().expect("the edge has a label");
-        let (label, g) = (label_rect(*x, *y, text), &l.groups[0].rect);
+        let (label, g) = (label_rect(*x, *y, text, l.edges[0].tone), &l.groups[0].rect);
         assert!(label.x + label.w + GROUP_PAD <= g.x, "{label:?} is clear of {g:?}");
     }
 
@@ -3783,7 +3784,7 @@ mod tests {
         let mut found = vec![];
         for (e, ge) in l.edges.iter().zip(&g.edges) {
             let Some((x, y, t)) = &e.label else { continue };
-            let r = label_rect(*x, *y, t);
+            let r = label_rect(*x, *y, t, e.tone);
             if l.edges.iter().flat_map(|o| drawn_markers(o, Axes(g.direction))).any(|m| m.rect.intersects(&r)) {
                 found.push(format!("{}->{}'s label is on a marker", ge.from, ge.to));
             }
@@ -3828,7 +3829,7 @@ mod tests {
     fn labels_on_lines(l: &Laid) -> usize {
         let on_line = |(i, e): (usize, &LaidEdge)| {
             let (x, y, t) = e.label.as_ref()?;
-            let r = label_rect(*x, *y, t);
+            let r = label_rect(*x, *y, t, e.tone);
             l.edges.iter().enumerate().find(|(k, o)| *k != i && line_meets(o, &r)).map(|_| ())
         };
         l.edges.iter().enumerate().filter_map(on_line).count()
@@ -3841,8 +3842,12 @@ mod tests {
         let l = layout(&parse(&src).unwrap().into_graph());
         assert_eq!(labels_on_lines(&l), 0);
         let label = |text: &str| l.edges.iter().position(|e| e.label.as_ref().is_some_and(|(_, _, t)| t == text)).unwrap();
-        let (x, y, t) = l.edges[label("refused")].label.as_ref().unwrap();
-        assert!(!line_meets(&l.edges[label("save")], &label_rect(*x, *y, t).grown(GAP_CROSS - 1.0)), "\"save\" runs close to \"refused\"");
+        let refused = &l.edges[label("refused")];
+        let (x, y, t) = refused.label.as_ref().unwrap();
+        assert!(
+            !line_meets(&l.edges[label("save")], &label_rect(*x, *y, t, refused.tone).grown(GAP_CROSS - 1.0)),
+            "\"save\" runs close to \"refused\""
+        );
         assert!(near_curves(&l.edges[label("refused")], (*x, *y)), "the label is off its edge");
     }
 
@@ -3987,7 +3992,8 @@ mod tests {
                     }
                 }
             }
-            let labels: Vec<Rect> = l.edges.iter().filter_map(|e| e.label.as_ref().map(|(x, y, t)| label_rect(*x, *y, t))).collect();
+            let labels: Vec<Rect> =
+                l.edges.iter().filter_map(|e| e.label.as_ref().map(|(x, y, t)| label_rect(*x, *y, t, e.tone))).collect();
             for what in wrong_notes(&l, &g, &labels) {
                 fail(what);
             }
@@ -4195,7 +4201,7 @@ mod tests {
                 // A label sits in a group's box when both its edge's ends are in the
                 // group, and clear of the box when not.
                 if let Some((x, y, t)) = &e.label {
-                    let lr = label_rect(*x, *y, t);
+                    let lr = label_rect(*x, *y, t, e.tone);
                     let group_of = |id: &str| g.nodes.iter().find(|n| n.id == id).and_then(|n| n.group.clone());
                     let (ga, gb) = (group_of(&ge.from), group_of(&ge.to));
                     for (j, LaidGroup { rect: gr, .. }) in l.groups.iter().enumerate() {
@@ -4396,7 +4402,8 @@ mod tests {
         assert!(swings <= 1189, "{swings} times a curve goes one way across the arrows and then back");
         assert!(crossings <= 1300, "{crossings} crossings of two curves");
         // Labels that found no clear place on their edge, mostly short ones: 215 before labels moved. A ratchet too.
-        assert!(on_lines <= 136, "{on_lines} labels with another edge's line behind them");
+        // It was 136 while a label in a tone was measured narrower than it is drawn; as drawn, that was 138.
+        assert!(on_lines <= 137, "{on_lines} labels with another edge's line behind them");
         // Routed orthogonally, a step of a pixel or two is left only where both
         // ends and everything between are pinned: 40 of some 3,000 edges (26
         // before jammed nodes moved as blocks, which leaves layouts more even);
@@ -4737,7 +4744,7 @@ mod tests {
                     .filter(|(_, e)| ["checks out", "all partner calls", "message queue"].contains(&e.label.as_deref().unwrap_or("")))
                     .map(|(e, _)| {
                         let (x, y, t) = e.label.clone().unwrap();
-                        let r = label_rect(x, y, &t);
+                        let r = label_rect(x, y, &t, e.tone);
                         if down { r.w } else { r.h }
                     })
                     .fold(0.0, f64::max);

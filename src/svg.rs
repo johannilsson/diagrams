@@ -1,6 +1,7 @@
 //! Writing SVG: escaped text, stable number formatting, the theme, and a rough
 //! measure of text width (no font is loaded, so widths are estimates).
 
+use crate::geom::Role;
 use crate::model::{LineStyle, Look, Marker, Marks, Paint, Palette, Rgb, Scheme, Theme, Tone, Word};
 use crate::shaft::{Dashes, Shaft};
 use std::collections::BTreeSet;
@@ -153,8 +154,9 @@ const PATCH_R: f64 = 3.0;
 const GROUND: &str = "ko ground";
 
 /// The box `Svg::knockout_text` draws behind `text`: (width, height).
-pub fn knockout_size(text: &str) -> (f64, f64) {
-    (block_width(text, NOTE, false) + 2.0 * PATCH_X, block_height(text, NOTE) + 2.0 * PATCH_Y)
+pub fn knockout_size(text: &str, tone: Tone) -> (f64, f64) {
+    let role = Role::Label(tone);
+    (block_width(text, role.size(), role.bold()) + 2.0 * PATCH_X, block_height(text, role.size()) + 2.0 * PATCH_Y)
 }
 
 /// The patch behind a text that takes the box `[x, y, w, h]`.
@@ -522,7 +524,7 @@ impl Svg {
 
     /// A label on a line: an opaque box in the background colour behind it.
     pub fn knockout_text(&mut self, cx: f64, cy: f64, s: &str, tone: Tone) {
-        let (w, h) = knockout_size(s);
+        let (w, h) = knockout_size(s, tone);
         self.rect("ko", [cx - w / 2.0, cy - h / 2.0, w, h], PATCH_R);
         self.text(cx, cy - h / 2.0 + PATCH_Y, s, NOTE, "middle", &format!("lbl t-{}", tone_class(tone)));
     }

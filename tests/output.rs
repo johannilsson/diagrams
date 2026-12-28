@@ -641,3 +641,24 @@ fn wide_characters_fit_where_they_are_put() {
     let boxes = room(&format!("sequence\ntitle: t\na: A\nb: A\na -> b: {text}\n"), "box t-plain", "x");
     assert!(boxes[1] - boxes[0] > message, "lifelines: {boxes:?}");
 }
+
+/// The patch behind a label is as much wider than its text in every tone: a toned one is
+/// drawn heavier, and so wider.
+#[test]
+fn a_labels_patch_is_as_wide_as_its_text_is_drawn() {
+    let patch = |source: &str| -> f64 {
+        let svg = diagrams::render(source).unwrap();
+        let doc = roxmltree::Document::parse(&svg).unwrap();
+        let ko = doc.descendants().find(|n| n.attribute("class") == Some("ko")).expect("a patch");
+        ko.attribute("width").unwrap().parse().unwrap()
+    };
+    // Ten letters of 0.56 em, at 12 px, and 4 px on each side.
+    let (text, plain) = ("aaaaaaaaaa", 10.0 * 0.56 * 12.0 + 8.0);
+    for kind in ["flow\ntitle: t\na: A\nb: B\n", "line\ntitle: t\na: A\nb: B\n"] {
+        for tone in ["plain", "muted", "accent", "good", "bad", "warn"] {
+            let bold = if ["plain", "muted"].contains(&tone) { 1.0 } else { 1.07 };
+            let (is, want) = (patch(&format!("{kind}a -> b [{tone}]: {text}\n")), (plain - 8.0) * bold + 8.0);
+            assert!((is - want).abs() < 0.06, "{tone}: {is}, not {want}, in {kind}");
+        }
+    }
+}

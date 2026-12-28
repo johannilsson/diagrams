@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto-f8408f63c805ec86" viewBox="0 0 670 84" width="670" height="84" role="img" aria-label="A photo is uploaded, queued, resized and published; one that fails goes back in the queue." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto-f8408f63c805ec86" viewBox="0 0 674 84" width="674" height="84" role="img" aria-label="A photo is uploaded, queued, resized and published; one that fails goes back in the queue." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
 <title>A photo is uploaded, queued, resized and published; one that fails goes back in the queue.</title>
 <style>
 .diagrams-auto-f8408f63c805ec86{--ink:var(--diagrams-ink,#3b2f2f);--bg:var(--diagrams-bg,#fffaf0);--accent:var(--diagrams-accent,#7a3cff);--good:var(--diagrams-good,#23785a);--bad:var(--diagrams-bad,#e6261f);--warn:var(--diagrams-warn,#a85f00);--accent-text:var(--accent);--good-text:var(--good);--bad-text:var(--bad);--warn-text:var(--warn);}
@@ -58,11 +58,11 @@
 <marker id="diagrams-auto-f8408f63c805ec86-good" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-good" d="M0 0L13 5L0 10L2 5z"/></marker>
 <marker id="diagrams-auto-f8408f63c805ec86-warn" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-warn" d="M0 0L13 5L0 10L2 5z"/></marker>
 </defs>
-<rect class="bg" width="670" height="84"/>
+<rect class="bg" width="674" height="84"/>
 <path class="edge t-plain" d="M93.8 41.5 C97.1 41.5 100.5 41.5 103.8 41.5 C117.7 41.5 131.7 41.5 145.6 41.5 C158.9 41.5 172.2 41.5 185.5 41.5 C187.5 41.5 189.5 41.5 191.5 41.5" marker-end="url(#diagrams-auto-f8408f63c805ec86-plain)"/>
-<path class="edge t-plain" d="M266.1 28.5 C269.4 28.5 272.8 28.5 276.1 28.5 C290.1 28.5 304.1 28.5 318.2 28.5 C331.5 28.5 344.9 28.5 358.2 28.5 C360.2 28.5 362.2 28.5 364.2 28.5" marker-end="url(#diagrams-auto-f8408f63c805ec86-plain)"/>
-<path class="edge t-good" d="M462.1 41.5 C465.4 41.5 468.8 41.5 472.1 41.5 C485.2 41.5 498.4 41.5 511.5 41.5 C524 41.5 536.5 41.5 549 41.5 C551 41.5 553 41.5 555 41.5" marker-end="url(#diagrams-auto-f8408f63c805ec86-good)"/>
-<path class="edge t-warn" d="M370.2 54.5 C366.9 54.5 363.6 54.5 360.2 54.5 C346.2 54.5 332.2 54.5 318.2 54.5 C304.1 54.5 290.1 54.5 276.1 54.5 C274.8 54.5 273.4 54.5 272.1 54.5" marker-end="url(#diagrams-auto-f8408f63c805ec86-warn)"/>
+<path class="edge t-plain" d="M266.1 28.5 C269.4 28.5 272.8 28.5 276.1 28.5 C290.5 28.5 304.9 28.5 319.3 28.5 C333 28.5 346.8 28.5 360.5 28.5 C362.5 28.5 364.5 28.5 366.5 28.5" marker-end="url(#diagrams-auto-f8408f63c805ec86-plain)"/>
+<path class="edge t-good" d="M464.3 41.5 C467.7 41.5 471 41.5 474.3 41.5 C487.8 41.5 501.3 41.5 514.7 41.5 C527.5 41.5 540.3 41.5 553.1 41.5 C555.1 41.5 557.1 41.5 559.1 41.5" marker-end="url(#diagrams-auto-f8408f63c805ec86-good)"/>
+<path class="edge t-warn" d="M372.5 54.5 C369.2 54.5 365.8 54.5 362.5 54.5 C348.1 54.5 333.7 54.5 319.3 54.5 C304.9 54.5 290.5 54.5 276.1 54.5 C274.8 54.5 273.4 54.5 272.1 54.5" marker-end="url(#diagrams-auto-f8408f63c805ec86-warn)"/>
 <rect class="ko ground" x="16" y="25" width="77.8" height="33" rx="16.5"/>
 <rect class="box t-plain" x="16" y="25" width="77.8" height="33" rx="16.5"/>
 <text class="label" x="54.9" y="45.4" font-size="13" text-anchor="middle">Upload</text>
@@ -70,17 +70,17 @@
 <path class="box t-plain" d="M197.5 22A34.3 6 0 0 1 266.1 22V61A34.3 6 0 0 1 197.5 61Z"/>
 <path class="box t-plain" d="M197.5 22A34.3 6 0 0 0 266.1 22" style="fill:none"/>
 <text class="label" x="231.8" y="48.4" font-size="13" text-anchor="middle">Queue</text>
-<rect class="ko ground" x="370.2" y="16" width="91.8" height="51" rx="6"/>
-<rect class="box t-accent" x="370.2" y="16" width="91.8" height="51" rx="6"/>
-<text class="label" x="416.2" y="36.4" font-size="13" text-anchor="middle">Resize</text>
-<text class="note" x="416.2" y="54.6" font-size="12" text-anchor="middle">three sizes</text>
-<rect class="ko ground" x="561" y="25" width="92.5" height="33" rx="6"/>
-<rect class="box t-good" x="561" y="25" width="92.5" height="33" rx="6"/>
-<text class="label" x="607.2" y="45.4" font-size="13" text-anchor="middle">Published</text>
+<rect class="ko ground" x="372.5" y="16" width="91.8" height="51" rx="6"/>
+<rect class="box t-accent" x="372.5" y="16" width="91.8" height="51" rx="6"/>
+<text class="label" x="418.4" y="36.4" font-size="13" text-anchor="middle">Resize</text>
+<text class="note" x="418.4" y="54.6" font-size="12" text-anchor="middle">three sizes</text>
+<rect class="ko ground" x="565.1" y="25" width="92.5" height="33" rx="6"/>
+<rect class="box t-good" x="565.1" y="25" width="92.5" height="33" rx="6"/>
+<text class="label" x="611.4" y="45.4" font-size="13" text-anchor="middle">Published</text>
 <rect class="ko" x="125.8" y="33.5" width="39.7" height="16" rx="3"/>
 <text class="lbl t-plain" x="145.6" y="45.1" font-size="12" text-anchor="middle">photo</text>
-<rect class="ko" x="494.1" y="33.5" width="34.9" height="16" rx="3"/>
-<text class="lbl t-good" x="511.5" y="45.1" font-size="12" text-anchor="middle">done</text>
-<rect class="ko" x="298.1" y="46.5" width="40.2" height="16" rx="3"/>
-<text class="lbl t-warn" x="318.2" y="58.1" font-size="12" text-anchor="middle">failed</text>
+<rect class="ko" x="496.3" y="33.5" width="36.8" height="16" rx="3"/>
+<text class="lbl t-good" x="514.7" y="45.1" font-size="12" text-anchor="middle">done</text>
+<rect class="ko" x="298.1" y="46.5" width="42.4" height="16" rx="3"/>
+<text class="lbl t-warn" x="319.3" y="58.1" font-size="12" text-anchor="middle">failed</text>
 </svg>

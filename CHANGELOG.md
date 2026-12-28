@@ -54,6 +54,7 @@ Fixed:
   a few pixels on its way.
 - Chinese, Japanese and Korean texts and emoji no longer run out of their boxes or over lifelines, and
   accents, Greek and Cyrillic no longer get more room than they take.
+- The patch behind a label in a tone is as wide as its text, which is heavier than a plain one's.
 
 In the library:
 

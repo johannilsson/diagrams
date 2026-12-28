@@ -47,7 +47,7 @@ client -&gt; api
 api -&gt; cache [good]: hit
 api -&gt; db [warn]: miss</pre></details>
   <figure>
-    <img src="../examples/web.svg" width="422" height="152" alt="A web request, through a cache.">
+    <img src="../examples/web.svg" width="424" height="152" alt="A web request, through a cache.">
     <figcaption><a href="editor.html#example=web" class="open">Open in the editor</a></figcaption>
   </figure>
 </div>
@@ -78,7 +78,7 @@ request that makes the change.</p>
 what, and nothing about where it goes.</p>
 <div class="pair">
   <figure>
-    <img src="../examples/checkout.svg" class="own" width="1271" height="386" alt="A checkout: a risky payment is reviewed by hand, and an order is shipped through a queue.">
+    <img src="../examples/checkout.svg" class="own" width="1273" height="386" alt="A checkout: a risky payment is reviewed by hand, and an order is shipped through a queue.">
     <figcaption><a href="editor.html#example=checkout" class="open">Open in the editor</a></figcaption>
   </figure>
 </div>
@@ -102,19 +102,19 @@ source and change it.</p>
   <section class="kind wide">
     <h3><code>flow</code></h3>
     <p>Boxes and labelled arrows in layers, with groups as boundaries: a component diagram in the spirit of C4, without its full notation.</p>
-    <figure><img src="../examples/components-orthogonal.svg" class="wide" width="1548" height="454" alt="An online shop&#x27;s components: the storefront hands checkout to a service of its own; every call to a partner goes through the API gateway, and fulfilment ships the goods."></figure>
+    <figure><img src="../examples/components-orthogonal.svg" class="wide" width="1555" height="454" alt="An online shop&#x27;s components: the storefront hands checkout to a service of its own; every call to a partner goes through the API gateway, and fulfilment ships the goods."></figure>
     <a href="editor.html#example=components-orthogonal" class="open">Open in the editor</a>
   </section>
   <section class="kind wide">
     <h3><code>compare</code></h3>
     <p>Two or more flows side by side, at one scale, each under a title with a line under it.</p>
-    <figure><img src="../examples/before-after.svg" class="own" width="1002" height="499" alt="Before: five modules call the payment provider&#x27;s SDK. After: only the payments module does, and amounts come from a shared money module."></figure>
+    <figure><img src="../examples/before-after.svg" class="own" width="1008" height="499" alt="Before: five modules call the payment provider&#x27;s SDK. After: only the payments module does, and amounts come from a shared money module."></figure>
     <a href="editor.html#example=before-after" class="open">Open in the editor</a>
   </section>
   <section class="kind">
     <h3><code>line</code></h3>
     <p>Stops on one track in order, notes under them, arcs between them.</p>
-    <figure><img src="../examples/deploy.svg" class="own" width="568" height="185" alt="A deploy runs in order: build, migrate, switch traffic. A failed step undoes the ones already done."></figure>
+    <figure><img src="../examples/deploy.svg" class="own" width="578" height="185" alt="A deploy runs in order: build, migrate, switch traffic. A failed step undoes the ones already done."></figure>
     <a href="editor.html#example=deploy" class="open">Open in the editor</a>
   </section>
   <section class="kind">
@@ -197,7 +197,7 @@ queue -&gt; resize
 resize -&gt; site [good]: done
 resize -&gt; queue [warn]: failed</pre></details>
   <figure>
-    <img src="../examples/colors.svg" class="own" width="670" height="84" alt="A photo is uploaded, queued, resized and published; one that fails goes back in the queue.">
+    <img src="../examples/colors.svg" class="own" width="674" height="84" alt="A photo is uploaded, queued, resized and published; one that fails goes back in the queue.">
     <figcaption><a href="editor.html#example=colors" class="open">Open in the editor</a></figcaption>
   </figure>
 </div>
