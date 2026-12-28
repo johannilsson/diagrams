@@ -212,7 +212,8 @@ at the top of a `flow`. The error says where, and which kinds take it.
 
 Nodes are placed in layers: each node one layer after the longest path that reaches it.
 An edge that closes a cycle does not count for layering; it is routed like any other edge
-and drawn back. Within a layer, nodes are ordered to keep edges short.
+and drawn back. Within a layer, nodes are ordered to keep edges short and
+to have few of them cross.
 
 - An edge that passes a layer goes around the nodes in it, never through them.
 - An edge stays out of the box of a group that holds neither of its ends: where the first
@@ -241,6 +242,8 @@ and drawn back. Within a layer, nodes are ordered to keep edges short.
 - Groups then close up: each slides whole toward what it is joined to, as far as the
   nodes, labels and boxes that share its layers allow. A line that runs along its box
   does not pull it: the line goes where the box goes.
+  With groups in groups, so do any number of things at once where that shortens the edges, so what
+  sits between two groups does not keep them apart.
 - A note sits right beside its node, below it or, with `direction: down`, to its right,
   tied to it by a dotted line. It goes where its node goes, inside the same group's box, and
   edges go around it as they go around nodes.

@@ -812,7 +812,80 @@ fn sweep(v: &Verts, rows: &mut [Vec<usize>], bands: &[Vec<usize>]) -> Vec<f64> {
             set_rank(&rows[l], &mut rank);
         }
     }
+    if swap_neighbours(v, rows, bands) {
+        for row in &*rows {
+            set_rank(row, &mut rank);
+        }
+    }
     rank
+}
+
+/// How many times `swap_neighbours` goes over the rows.
+const SWAPPING_ROUNDS: usize = 8;
+
+/// Sweeps stop where two in a row are pulled to the same place, though the other way around
+/// fewer edges cross. So neighbours in a row, of one band, change places where that is no
+/// worse, and the first order with the fewest crossings stays. What did not help with that
+/// goes back, so that all else is still in the order it was. Whether anything changed.
+fn swap_neighbours(v: &Verts, rows: &mut [Vec<usize>], bands: &[Vec<usize>]) -> bool {
+    let places = |rows: &[Vec<usize>]| {
+        let mut at = vec![0; v.len()];
+        for (i, &u) in rows.iter().flat_map(|row| row.iter().enumerate()) {
+            at[u] = i;
+        }
+        at
+    };
+    // How many pairs of their edges cross with `x` before `y`.
+    let crossed = |at: &[usize], x: usize, y: usize| {
+        let on = |x: &[usize], y: &[usize]| x.iter().map(|&p| y.iter().filter(|&&q| at[q] < at[p]).count()).sum::<usize>();
+        on(&v.ins[x], &v.ins[y]) + on(&v.outs[x], &v.outs[y])
+    };
+    let was = places(rows);
+    let mut at = was.clone();
+    let mut best: Option<Vec<Vec<usize>>> = None;
+    // Crossings added and taken away since the best order.
+    let (mut more, mut fewer) = (0, 0);
+    for _ in 0..SWAPPING_ROUNDS {
+        for row in &mut *rows {
+            for i in 1..row.len() {
+                let (a, b) = (row[i - 1], row[i]);
+                let (now, then) = (crossed(&at, a, b), crossed(&at, b, a));
+                if bands[a] == bands[b] && then <= now {
+                    row.swap(i - 1, i);
+                    (at[a], at[b]) = (i, i - 1);
+                    (more, fewer) = (more + then, fewer + now);
+                }
+            }
+        }
+        if fewer > more {
+            best = Some(rows.to_vec());
+            (more, fewer) = (0, 0);
+        }
+    }
+    let Some(best) = best else {
+        for row in rows {
+            row.sort_by_key(|&u| was[u]);
+        }
+        return false;
+    };
+    rows.clone_from_slice(&best);
+    let mut at = places(rows);
+    // Ends: each swap puts one pair more back in the order it had.
+    let mut back = true;
+    while back {
+        back = false;
+        for row in &mut *rows {
+            for i in 1..row.len() {
+                let (a, b) = (row[i - 1], row[i]);
+                if bands[a] == bands[b] && was[b] < was[a] && crossed(&at, b, a) <= crossed(&at, a, b) {
+                    row.swap(i - 1, i);
+                    (at[a], at[b]) = (i, i - 1);
+                    back = true;
+                }
+            }
+        }
+    }
+    true
 }
 
 /// Steps 3 and 4 up to the positions: the rows, a note right after its node, and the bands.
@@ -1525,12 +1598,167 @@ fn place(v: &Verts, rows: &[Vec<usize>], bands: &[Band], title_room: f64, cross:
     for _ in 0..CLOSING_ROUNDS {
         let before = cross.to_vec();
         rests = close_up(v, rows, None, bands, title_room, cross);
+        pull_together(v, bands, title_room, cross);
         if cross.iter().zip(&before).all(|(a, b)| (a - b).abs() < 0.01) {
             break;
         }
     }
     straighten(v, bands, title_room, cross);
     rests
+}
+
+/// What moves as one across the arrows, outside all groups: a group with all in it, or one
+/// vertex with its note. It keeps clear of the others it shares a layer with.
+struct Part {
+    members: Vec<usize>,
+    lo: f64,
+    hi: f64,
+    layers: (usize, usize),
+}
+
+fn parts_of(v: &Verts, bands: &[Band], title_room: f64, cross: &[f64]) -> Vec<Part> {
+    let mut parts = vec![];
+    for band in bands {
+        if band.group.is_some() {
+            let (lo, hi) = box_across(v, cross, band, title_room);
+            parts.push(Part { members: band.members.clone(), lo, hi, layers: layers_of(v, &band.members) });
+            continue;
+        }
+        for &u in band.members.iter().filter(|&&u| !matches!(v.what[u], Use::NoteOn(_))) {
+            let members: Vec<usize> = [u].into_iter().chain(v.notes().filter(|n| n.1 == u).map(|n| n.0)).collect();
+            let (lo, hi) = nodes_across(v, cross, &members);
+            parts.push(Part { members, lo, hi, layers: (v.layer[u], v.layer[u]) });
+        }
+    }
+    parts
+}
+
+/// Slides move one thing at a time, and stop where a node between two groups is held by both:
+/// each alone would only make another edge longer. Here any number of parts move as one,
+/// for as long as some of them can go one way and shorten the edges in all.
+fn pull_together(v: &Verts, bands: &[Band], title_room: f64, cross: &mut [f64]) {
+    let mut parts = parts_of(v, bands, title_room, cross);
+    let mut part_of = vec![0; v.len()];
+    for (k, part) in parts.iter().enumerate() {
+        for &u in &part.members {
+            part_of[u] = k;
+        }
+    }
+    let joined: Vec<(usize, usize)> = v.segs.iter().copied().filter(|&(a, b)| part_of[a] != part_of[b]).collect();
+    // Each move ends with an edge level or two parts side by side, so a few for each part do.
+    for _ in 0..4 * parts.len() {
+        let moves = [-1.0, 1.0].into_iter().find_map(|way| {
+            // How far each edge's second end is ahead of its first, and what each part has right ahead of it.
+            let ahead = |&(a, b): &(usize, usize)| (cross[b] + v.size[b].1 / 2.0 - cross[a] - v.size[a].1 / 2.0) * way;
+            let room = |a: &Part, b: &Part| {
+                let beside = a.layers.0 <= b.layers.1 && b.layers.0 <= a.layers.1;
+                let (gap, before) = if way > 0.0 { (b.lo - a.hi, a.lo < b.lo) } else { (a.lo - b.hi, b.lo < a.lo) };
+                (beside && before).then_some((gap - GAP_CROSS).max(0.0))
+            };
+            let mut net = Net::new(parts.len());
+            for e in &joined {
+                let (a, b, d) = (part_of[e.0], part_of[e.1], ahead(e));
+                if d > LEVEL {
+                    net.pulled(a, b);
+                } else if d < -LEVEL {
+                    net.pulled(b, a);
+                } else {
+                    net.level(a, b);
+                }
+            }
+            for (i, a) in parts.iter().enumerate() {
+                for (j, _) in parts.iter().enumerate().filter(|&(j, b)| i != j && room(a, b).is_some_and(|r| r < LEVEL)) {
+                    net.pushes(i, j);
+                }
+            }
+            let goes = net.best()?;
+            let to_level = joined.iter().filter(|e| goes[part_of[e.0]] != goes[part_of[e.1]]).filter_map(|e| {
+                let d = if goes[part_of[e.0]] { ahead(e) } else { -ahead(e) };
+                (d > LEVEL).then_some(d)
+            });
+            let split = |go: bool| parts.iter().zip(&goes).filter(move |(_, goes)| **goes == go).map(|(part, _)| part);
+            let to_next = split(true).flat_map(|a| split(false).filter_map(move |b| room(a, b)));
+            let far = to_level.chain(to_next).fold(f64::INFINITY, f64::min);
+            Some((goes, far * way))
+        });
+        let Some((goes, shift)) = moves else { break };
+        for (part, _) in parts.iter_mut().zip(&goes).filter(|(_, goes)| **goes) {
+            part.lo += shift;
+            part.hi += shift;
+            for &u in &part.members {
+                cross[u] += shift;
+            }
+        }
+    }
+}
+
+/// Which parts to move one way so that the edges get the most shorter for each step: the
+/// smallest cut of a network, where what is on the source's side moves.
+struct Net {
+    parts: usize,
+    /// What still fits from each to each: the parts, then the source and the sink.
+    left: Vec<BTreeMap<usize, usize>>,
+}
+
+impl Net {
+    fn new(parts: usize) -> Net {
+        Net { parts, left: vec![BTreeMap::new(); parts + 2] }
+    }
+
+    fn add(&mut self, from: usize, to: usize, much: usize) {
+        *self.left[from].entry(to).or_default() += much;
+        self.left[to].entry(from).or_default();
+    }
+
+    /// An edge that gets shorter when `a` moves without `b`, and longer when `b` does without `a`.
+    fn pulled(&mut self, a: usize, b: usize) {
+        self.add(self.parts, a, 1);
+        self.add(b, self.parts + 1, 1);
+    }
+
+    /// An edge that gets longer when only one of its ends moves.
+    fn level(&mut self, a: usize, b: usize) {
+        self.add(a, b, 1);
+        self.add(b, a, 1);
+    }
+
+    /// `a` cannot move without `b`.
+    fn pushes(&mut self, a: usize, b: usize) {
+        self.add(a, b, usize::MAX / 4);
+    }
+
+    /// The fewest parts that shorten the edges the most; None where no parts shorten them.
+    fn best(mut self) -> Option<Vec<bool>> {
+        let (source, sink) = (self.parts, self.parts + 1);
+        loop {
+            let mut from: Vec<Option<usize>> = vec![None; self.left.len()];
+            from[source] = Some(source);
+            let mut found = vec![source];
+            let mut next = 0;
+            while let Some(&a) = found.get(next).filter(|_| from[sink].is_none()) {
+                next += 1;
+                for (&b, _) in self.left[a].iter().filter(|(_, much)| **much > 0) {
+                    if from[b].is_none() {
+                        from[b] = Some(a);
+                        found.push(b);
+                    }
+                }
+            }
+            if from[sink].is_none() {
+                // What the source still reaches is cut off from the sink.
+                let goes: Vec<bool> = from[..self.parts].iter().map(Option::is_some).collect();
+                return goes.contains(&true).then_some(goes);
+            }
+            // One edge more goes through, the way it was found.
+            let mut b = sink;
+            while b != source {
+                let a = from[b].expect("each on the way was reached");
+                *self.left[a].get_mut(&b).expect("it was reached over this") -= 1;
+                *self.left[b].get_mut(&a).expect("each has its way back") += 1;
+                b = a;
+            }
+        }
+    }
 }
 
 /// An edge from its earlier node to its later one, by way of its points.
@@ -1576,10 +1804,12 @@ fn straighten(v: &Verts, bands: &[Band], title_room: f64, cross: &mut [f64]) {
             if before.abs() < LEVEL || after.abs() < LEVEL || (before < 0.0) != (after < 0.0) {
                 continue;
             }
-            let level = [after, -before].into_iter().find_map(|shift| {
+            // The points of the edge that goes level go with it. Those of the other are evenly between
+            // its ends, or where that has no room stay where they are, which is between them too.
+            let ways = [(after, vec![into, out]), (after, vec![out]), (-before, vec![into, out]), (-before, vec![into])];
+            let level = ways.into_iter().find_map(|(shift, even)| {
                 let mut next: Vec<f64> = cross.iter().zip(&link).map(|(c, &goes)| if goes { c + shift } else { *c }).collect();
-                // The points of the two edges stay evenly between their ends.
-                for w in [into, out] {
+                for w in even {
                     let centre = |u: usize| next[u] + v.size[u].1 / 2.0;
                     let (start, end) = (centre(w.from), centre(w.to));
                     for (k, &p) in w.points.iter().enumerate() {
@@ -4456,6 +4686,67 @@ mod tests {
         }
     }
 
+    /// Two groups in groups, and a node between them that both are joined to. Of the
+    /// first two nodes, the one written first leads out of their group.
+    const BETWEEN: &str = "group hq\n  unit\n  change\n  group pipeline\n    build\n    gate\nshop\nserver\n\
+        group cafe\n  group machine\n    factory\n    controller\nbuild -> gate\nchange -> build\nunit -> build\n\
+        factory -> controller: address\nunit -> shop: ship\nshop -> factory: install\ngate -> server: publish\n\
+        controller -> server: download\nserver ..> controller: used from the next start\n";
+
+    #[test]
+    fn groups_and_what_is_between_them_close_up_together() {
+        for word in ["right", "down"] {
+            for routing in ["curved", "orthogonal"] {
+                let l = laid(&format!("direction: {word}\nrouting: {routing}\n{BETWEEN}"));
+                let axes = Axes(if word == "down" { Direction::Down } else { Direction::Right });
+                let centre = |id: &str| axes.centre(at(&l, id));
+                // Running right, the last pixels are taken by the label under the arrow back.
+                assert!((centre("server") - centre("gate")).abs() < 4.0, "{word}: the server is not level with the gate");
+                assert!((centre("shop") - centre("factory")).abs() < 0.05, "{word}: the shop is not level with the machine");
+                // Their nodes change places above, but these two edges stay as written.
+                let along = |i: usize| l.edges[i].label.as_ref().map(|&(x, y, _)| axes.cross_of((x, y))).expect("it has a label");
+                assert!(along(7) < along(8), "{word}: the labels to and from the server change places");
+                let (hq, cafe) = (axes.across(&l.groups[0].rect), axes.across(&l.groups[2].rect));
+                assert!(cafe.0 - hq.1 < 3.0 * GAP_CROSS, "{word}: {} between the groups", cafe.0 - hq.1);
+            }
+        }
+    }
+
+    #[test]
+    fn no_parts_together_can_shorten_the_edges() {
+        for seed in 0..100 {
+            let g = many_groups(seed).nested(seed).graph("curved");
+            let axes = Axes(g.direction);
+            let title_room = if axes.down() { 0.0 } else { title_room(&g) };
+            let (v, _) = vertices(&g, axes);
+            let (rows, bands) = rows_and_bands(&g, &v, Sides::Pulled, axes);
+            if bands.iter().all(|b| b.inner.is_empty()) {
+                continue;
+            }
+            let mut cross = vec![0.0; v.len()];
+            place(&v, &rows, &bands, title_room, &mut cross);
+            let was = cross.clone();
+            pull_together(&v, &bands, title_room, &mut cross);
+            assert!(cross.iter().zip(&was).all(|(a, b)| (a - b).abs() < 0.1), "seed {seed}");
+        }
+    }
+
+    #[test]
+    fn two_nodes_change_places_where_their_order_makes_edges_cross() {
+        for (first, second) in [("unit", "change"), ("change", "unit")] {
+            for group in ["", "group hq\n"] {
+                let pad = if group.is_empty() { "" } else { "  " };
+                let l = laid(&format!(
+                    "{group}{pad}{first}\n{pad}{second}\n{pad}build\nshop\nchange -> build\nunit -> build\nunit -> shop: ship\n"
+                ));
+                assert_eq!(crossings_in(&l), 0, "{first} first, {group:?}");
+            }
+        }
+        // With nothing to gain, they stay in the order they are written in.
+        let l = laid("b\na\nc\nb -> c\na -> c\n");
+        assert!(at(&l, "b").y < at(&l, "a").y);
+    }
+
     #[test]
     fn a_fan_out_of_nested_groups_stays_balanced() {
         let l = laid("group g\n  group h\n    a\n  b\n  c\nx\nx -> a\na -> b\na -> c\n");
@@ -5074,17 +5365,19 @@ mod tests {
         }
         assert!(broken.is_empty(), "{} problems:\n{}", broken.len(), broken.join("\n"));
         // Curved, plain and with shapes. Swings: 1830 without levelling, 3281 with
-        // points put back anywhere. Crossings: 1317 before curves were levelled.
+        // points put back anywhere. Crossings: 1317 before curves were levelled,
+        // 1238 before neighbours in a row could change places.
         // Whether a point may pass another in its layer does not show in so few
         // graphs, but over seeds 0..5000 it adds 4% to the crossings; the test of
         // a curve beside a group guards it. Ratchets, as the steps below.
-        assert!(swings <= 1156, "{swings} times a curve goes one way across the arrows and then back");
-        assert!(crossings <= 1238, "{crossings} crossings of two curves");
+        assert!(swings <= 1124, "{swings} times a curve goes one way across the arrows and then back");
+        assert!(crossings <= 1157, "{crossings} crossings of two curves");
         // Labels that found no clear place on their edge, mostly short ones: 215 before labels moved. A ratchet too.
         // It was 136 while a label in a tone was measured narrower than it is drawn; as drawn, that was 138.
         // It was 137 before groups were padded further along the arrows: in seed 55 a line that goes level
         // past the wider box now touches the corner of a label.
-        assert!(on_lines <= 138, "{on_lines} labels with another edge's line behind them");
+        // And 138 before neighbours in a row could change places, but over seeds 0..2000 that took it from 689 to 682.
+        assert!(on_lines <= 141, "{on_lines} labels with another edge's line behind them");
         // Routed orthogonally, a step of a pixel or two is left only where both
         // ends and everything between are pinned: 40 of some 3,000 edges (26
         // before jammed nodes moved as blocks, which leaves layouts more even);
@@ -5098,11 +5391,14 @@ mod tests {
         // The first 100 with a tall title.
         assert!(titled_steps <= 8, "{titled_steps} small steps across, with tall titles");
         // And with wide ones.
-        assert!(wide_steps <= 7, "{wide_steps} small steps across, with wide titles");
+        // It was 7 before neighbours in a row could change places; over seeds 0..1000 that took it from 90 to 89.
+        assert!(wide_steps <= 8, "{wide_steps} small steps across, with wide titles");
         // The same graphs with shapes. It went from 37 to 38 when a group stopped following what
         // rests against its box, and is 36 now; over seeds 0..5000 that took it from 452 to 455, and from
         // 422 to 426 without shapes, for smaller pictures and shorter edges.
-        assert!(shaped_steps <= 36, "{shaped_steps} small steps across, with shapes");
+        // Neighbours in a row that can change places took it to 38: over seeds 0..2000 from 189 to 193, and with
+        // notes from 176 to 177, for a tenth fewer crossings.
+        assert!(shaped_steps <= 38, "{shaped_steps} small steps across, with shapes");
         // And with notes on them: 41. It was 39 before edges kept to one side of a group,
         // but over seeds 0..5000 that took it from 414 to 405.
         assert!(noted_steps <= 41, "{noted_steps} small steps across, with notes");
