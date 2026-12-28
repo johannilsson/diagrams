@@ -527,18 +527,26 @@ fn vertices(g: &Graph, axes: Axes) -> (Verts<'_>, Vec<Lay>) {
     // Every edge is laid out from its earlier end to its later one. It gets a
     // waypoint in each layer it crosses, ordered and placed like a node, so it
     // goes around the nodes there. Its label, if any, is the waypoint in the
-    // middle label layer, and as big as the label.
+    // middle label layer, or in the one next to a diamond it leaves, and as big as
+    // the label.
     let mut segs: Vec<(usize, usize)> = vec![];
     let mut lays = Vec::with_capacity(g.edges.len());
     for (e, (&(from, to), &forward)) in g.edges.iter().zip(ends.iter().zip(&forward)) {
         let (a, b) = if forward { (from, to) } else { (to, from) };
         let span = layer[b] - layer[a];
-        let mid = if (span / 2) % 2 == 1 { span / 2 } else { span / 2 - 1 };
+        let label_at = if g.nodes[from].face.shape == Shape::Diamond {
+            // The answer to a decision is read beside it.
+            if forward { 1 } else { span - 1 }
+        } else if (span / 2) % 2 == 1 {
+            span / 2
+        } else {
+            span / 2 - 1
+        };
         let (mut chain, mut label) = (vec![], None);
         let mut prev = a;
         for k in 1..span {
             let v = size.len();
-            let lab = if k == mid { e.label.as_deref() } else { None };
+            let lab = if k == label_at { e.label.as_deref() } else { None };
             size.push(match lab {
                 Some(l) => {
                     let (lw, lh) = svg::knockout_size(l, e.tone);
@@ -4019,6 +4027,17 @@ mod tests {
             let cross = |p: (f64, f64)| if down { p.0 } else { p.1 };
             let main = |p: (f64, f64)| if down { p.1 } else { p.0 };
             let pairs: Vec<(&LaidEdge, &crate::model::Edge)> = l.edges.iter().zip(&g.edges).collect();
+            // The label of an edge that leaves a diamond stands before the next layer of nodes.
+            // Curved, one that another edge crosses there may slide further.
+            for (e, ge) in pairs.iter().filter(|_| routing == "orthogonal") {
+                let middle = |n: &LaidNode| main((n.rect.x + n.rect.w / 2.0, n.rect.y + n.rect.h / 2.0));
+                let from = l.nodes.iter().find(|n| n.node.id == ge.from).expect("parse checked that every edge's ends name nodes");
+                let Some((x, y, t)) = e.label.as_ref().filter(|_| from.node.face.shape == Shape::Diamond) else { continue };
+                let (a, b) = (middle(from), main((*x, *y)));
+                if l.nodes.iter().map(middle).any(|m| (m - a).abs() > 1.0 && (m - a) * (b - a) > 0.0 && (m - a).abs() < (b - a).abs()) {
+                    fail(format!("{t:?} is past the layer next to diamond {}", ge.from));
+                }
+            }
             // An end with a marker it does not draw joins the edge that does.
             let draws_head = |(e, ge): &(&LaidEdge, &crate::model::Edge)| e.marks.head == ge.marks.head;
             if routing == "curved" && show == Ends::Plain && matches!(with, With::Nothing | With::Shapes) {

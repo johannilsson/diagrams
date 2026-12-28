@@ -41,6 +41,8 @@ New:
   on a lifeline, and a dashed arrow starts and ends with a dash, not a gap.
 - A text in a tone, such as an edge's label, has some of the ink mixed in: it is easier to read on
   light, on dark and on a tint. Lines, boxes and arrowheads keep the tone itself.
+- The label of an edge that leaves a `diamond` stands next to it, however long the edge is, so
+  the answers to a decision are read together.
 - [An editor](https://markupartist.com/diagrams/editor.html) that draws as you type.
 
 Fixed:

@@ -215,7 +215,8 @@ and drawn back. Within a layer, nodes are ordered to keep edges short.
 - Labels have layers of their own between the node layers, and are placed like small
   nodes, so a label never sits on a node, a group's border or another label. A curve may
   cross the place of another edge's label: the label then slides along its own edge to the
-  nearest clear place, if there is one.
+  nearest clear place, if there is one. A long edge has its label halfway, but one that
+  leaves a `diamond` has it next to that, so the answers to a decision are read together.
 - Each group is one band across the layers it spans, so its box holds its own nodes and
   the labels of its own edges, and no others, even when other nodes share its layers. A
   node joined to a group sits beside it, and the label of an edge between two groups sits
