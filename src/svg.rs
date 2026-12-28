@@ -123,7 +123,8 @@ fn em(c: char) -> f64 {
 }
 
 /// The width `text` takes at `size` px in a common sans-serif, per character class.
-/// Errs a little wide, so boxes fit their text in the fonts people actually have.
+/// Errs a little wide, so boxes fit their text in the fonts people actually have. Bold is
+/// taken to be as wide as those fonts are at the weights `BOLD` and `HEAVY`.
 pub fn text_width(text: &str, size: f64, bold: bool) -> f64 {
     let next = text.chars().skip(1).map(Some).chain([None]);
     let ems = text.chars().zip(next).map(|(c, next)| match (c, next) {
@@ -140,8 +141,8 @@ pub fn lines(text: &str) -> Vec<&str> {
 
 /// The widest of the lines of `text`, drawn as `role` is.
 pub fn block_width(text: &str, role: Role) -> f64 {
-    // The letters of a tag stand `TAG_SPACING` apart, a twelfth of a capital's width.
-    let apart = if role == Role::Tag { 1.08 } else { 1.0 };
+    // The letters of a tag stand `TAG_SPACING` apart, and a bold capital is some .75 em wide.
+    let apart = if role == Role::Tag { 1.0 + TAG_SPACING.0 / 0.75 } else { 1.0 };
     lines(text).iter().map(|l| text_width(l, role.size(), role.bold())).fold(0.0, f64::max) * apart
 }
 
@@ -203,7 +204,7 @@ pub fn n(v: f64) -> String {
 
 /// As `n`, for a number that is repeated along a line, where tenths would add up: at most
 /// three decimals.
-fn repeated(v: f64) -> String {
+pub fn repeated(v: f64) -> String {
     let s = format!("{v:.3}");
     s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
@@ -362,19 +363,20 @@ fn only_variables(rules: &str) -> String {
 fn styles() -> [String; 11] {
     // Muted, an edge fades whole, so its line shows no more under its arrowhead.
     let muted_edge = Part(MUTED_INK.0 / EDGE_INK.0);
+    let [outline, border, edge, rule, ring, track, track_left] = [OUTLINE, BORDER, EDGE, RULE, RING, TRACK, TRACK_LEFT].map(n);
     [
         ".bg{fill:var(--bg)}".to_string(),
         format!(
             "text{{fill:var(--ink)}}.note,.foot,.grp-title{{fill-opacity:{NOTE_INK}}}.tag{{fill-opacity:{TAG_INK};font-weight:{BOLD};letter-spacing:{TAG_SPACING}em}}.title{{font-weight:{HEAVY}}}.label,.grp-title{{font-weight:{BOLD}}}"
         ),
-        format!(".box{{fill:none;stroke:var(--ink);stroke-opacity:{OUTLINE_INK};stroke-width:{OUTLINE}}}"),
-        format!(".grp{{fill:none;stroke:var(--ink);stroke-opacity:{BORDER_INK};stroke-width:{BORDER}}}"),
-        format!(".edge{{fill:none;stroke:var(--ink);stroke-opacity:{EDGE_INK};stroke-width:{EDGE}}}.edge.t-muted{{opacity:{muted_edge}}}"),
+        format!(".box{{fill:none;stroke:var(--ink);stroke-opacity:{OUTLINE_INK};stroke-width:{outline}}}"),
+        format!(".grp{{fill:none;stroke:var(--ink);stroke-opacity:{BORDER_INK};stroke-width:{border}}}"),
+        format!(".edge{{fill:none;stroke:var(--ink);stroke-opacity:{EDGE_INK};stroke-width:{edge}}}.edge.t-muted{{opacity:{muted_edge}}}"),
         format!(".ko{{fill:var(--bg)}}.lbl{{fill-opacity:{LABEL_INK}}}.lbl.t-muted{{fill-opacity:{MUTED_LABEL_INK}}}"),
-        format!(".rule{{stroke:var(--ink);stroke-opacity:{RULE_INK};stroke-width:{RULE}}}"),
+        format!(".rule{{stroke:var(--ink);stroke-opacity:{RULE_INK};stroke-width:{rule}}}"),
         // What is done is filled and the way to what is left is thin, so that a line reads without its colours.
         format!(
-            ".stop{{fill:var(--bg);stroke-width:{RING}}}.stop.t-good{{fill:var(--good)}}.track{{fill:none;stroke-width:{TRACK};stroke-linecap:round}}.track.t-muted{{stroke-width:{TRACK_LEFT}}}"
+            ".stop{{fill:var(--bg);stroke-width:{ring}}}.stop.t-good{{fill:var(--good)}}.track{{fill:none;stroke-width:{track};stroke-linecap:round}}.track.t-muted{{stroke-width:{track_left}}}"
         ),
         format!(
             ".stop.t-plain,.track.t-plain{{stroke:var(--ink)}}.stop.t-muted,.track.t-muted{{stroke:var(--ink);stroke-opacity:{MUTED_INK}}}"
@@ -597,7 +599,7 @@ impl Svg {
             }
         }
         if self.used.iter().any(|u| hollow(u.marker)) {
-            let mut hollows = format!(".hollow{{fill:var(--bg);stroke:var(--ink);stroke-width:{OUTLINE}}}");
+            let mut hollows = format!(".hollow{{fill:var(--bg);stroke:var(--ink);stroke-width:{}}}", n(OUTLINE));
             for t in TONES {
                 if paint(t).is_some() {
                     let k = tone_class(t);
@@ -771,6 +773,16 @@ mod tests {
         assert!(text_width("abc", 13.0, true) > text_width("abc", 13.0, false));
         assert!(text_width("abc", 26.0, false) > text_width("abc", 13.0, false) * 1.9);
         assert_eq!(block_width("short\na much longer line", Role::Note), text_width("a much longer line", Role::Note.size(), false));
+    }
+
+    #[test]
+    fn a_tag_has_room_for_the_space_between_its_letters() {
+        for tag in ["SERVICE", "GATEWAY", "EXTERNAL PAYMENT PROVIDER SERVICE"] {
+            let letters = text_width(tag, Role::Tag.size(), true);
+            let spaces = tag.len() as f64 * TAG_SPACING.0 * Role::Tag.size();
+            let room = block_width(tag, Role::Tag) - letters;
+            assert!((0.9..1.2).contains(&(room / spaces)), "{tag}: {room:.1} for {spaces:.1} of space");
+        }
     }
 
     /// Each text with the widest, in em, that Chromium drew it on Linux in Inter, in

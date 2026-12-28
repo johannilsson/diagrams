@@ -71,6 +71,12 @@ fn every_picture_is_a_committed_example_with_its_title_as_alt() {
         let tag = &rest[..rest.find('>').unwrap()];
         let alt = tag.split("alt=\"").nth(1).and_then(|a| a.split('"').next()).unwrap_or_else(|| panic!("{src} has no alt"));
         assert_eq!(unescape(alt), title, "{src}: the alt text should be the diagram's title");
+        // The room the page keeps for it while it loads is the size it has.
+        let drawn = std::fs::read_to_string(&svg).unwrap();
+        for side in ["width", "height"] {
+            let of = |s: &str| s.split_once(&format!(" {side}=\"")).and_then(|(_, v)| v.split_once('"')).map(|(v, _)| v.to_string());
+            assert_eq!(of(tag), of(&drawn), "site/index.html: the {side} of {src}");
+        }
     }
 }
 
@@ -123,7 +129,11 @@ fn the_docs_style_their_arrows_as_they_are_drawn() {
             .replace("var(--ink)", "currentColor")
             .replace("var(--bg)", "#ffffff");
         let sheet = live.replace(",.diagrams-inherit .head.t-muted", "");
-        assert_eq!(named, of(&sheet, &format!(".diagrams-inherit {class}{{")), "{class}");
+        assert_eq!(
+            named,
+            of(&sheet, &format!(".diagrams-inherit {class}{{")),
+            "site/style.css: `.arrow {class}` is not as src/style.rs has it"
+        );
     }
 }
 

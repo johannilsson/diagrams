@@ -552,6 +552,8 @@ mod tests {
         let (track, ground, stop) = (at("<path class=\"track"), at("<circle class=\"ko\""), at("<circle class=\"stop t-muted"));
         assert!(track < ground && ground < stop, "the ground is not between the track and the stop");
         assert_eq!(svg.matches("<circle class=\"ko\"").count(), 1, "only a muted stop needs one");
+        let radius = svg[ground..].split_once(" r=\"").and_then(|(_, r)| r.split_once('"')).expect("the ground's radius").0;
+        assert_eq!(radius, svg::n(R + RING / 2.0), "the ground reaches to the ring's outer edge");
     }
 
     #[test]

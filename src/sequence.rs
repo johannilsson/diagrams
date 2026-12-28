@@ -689,7 +689,8 @@ mod tests {
 
             // No text on another text, or on any arrow.
             for (i, t) in texts.iter().enumerate() {
-                if texts[..i].iter().chain(&arrows).any(|o| t.intersects(o)) {
+                // Two that touch may overlap by a rounding.
+                if texts[..i].iter().chain(&arrows).any(|o| t.grown(-0.01).intersects(o)) {
                     fail(format!("text {t:?} is on another text or an arrow"));
                 }
             }

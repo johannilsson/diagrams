@@ -1,7 +1,8 @@
 //! The look every kind shares, each value once, by what it is for. The style sheet, the
 //! layouts and the tables in `STYLE.md`, which says how to use them, are all made from
-//! these. What only one kind measures stays with that kind.
+//! these. The room one kind leaves between its things stays with that kind.
 
+use crate::svg;
 use std::fmt;
 
 /// A part of one, written as CSS writes it: `.72`.
@@ -10,9 +11,8 @@ pub struct Part(pub f64);
 
 impl fmt::Display for Part {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let s = format!("{:.3}", self.0);
-        let s = s.trim_end_matches('0').trim_end_matches('.');
-        f.write_str(s.strip_prefix('0').filter(|rest| !rest.is_empty()).unwrap_or(s))
+        let s = svg::repeated(self.0);
+        f.write_str(s.strip_prefix('0').filter(|rest| !rest.is_empty()).unwrap_or(&s))
     }
 }
 
@@ -49,7 +49,7 @@ tokens! {
         BAD: &str = "#e6261f";
         /// the tone `warn`
         WARN: &str = "#e09b00";
-        /// how much of a box's or a group's tone fills it
+        /// how much of its tone fills a box, a group, a frame or a note's sheet
         TINT: Part = Part(0.13);
         /// how much of a toned text is the tone, in percent; the rest is ink, as a tone alone
         /// is too pale to read at the size of a label
@@ -60,7 +60,7 @@ tokens! {
         TITLE: f64 = 15.0;
         /// size of what a thing is called: a node, a stop, a layer
         LABEL: f64 = 13.0;
-        /// size of what is said about it: a note, an edge's or a message's label, a footer
+        /// size of what is said about it: a note, an edge's or a message's label, a footer, a frame's keyword and condition
         NOTE: f64 = 12.0;
         /// size of a group's title, smaller than the labels in the group: it is the frame around them
         GROUP: f64 = 12.0;
@@ -68,7 +68,7 @@ tokens! {
         TAG: f64 = 10.0;
         /// between the letters of a tag, in em
         TAG_SPACING: Part = Part(0.06);
-        /// weight of what a thing is called, and of any text in a tone
+        /// weight of what a node, a layer or a group is called, of a tag, and of any text in a tone
         BOLD: u16 = 600;
         /// weight of a title that stands alone: a panel's, a stop's, a frame's keyword
         HEAVY: u16 = 700;
@@ -90,7 +90,7 @@ tokens! {
         EDGE_INK: Part = Part(0.6);
         /// a `muted` edge, stop or track
         MUTED_INK: Part = Part(0.45);
-        /// a box's outline
+        /// the outline of a box or a note's sheet, and the line that ties a note to its node
         OUTLINE_INK: Part = Part(0.38);
         /// a group's or a frame's border
         BORDER_INK: Part = Part(0.3);
@@ -138,7 +138,7 @@ tokens! {
         BOX_CORNER: f64 = 6.0;
         /// radius of a line's turn
         TURN_CORNER: f64 = 6.0;
-        /// radius of a group's corners
+        /// radius of a group's corners, in `flow` and `compare`
         GROUP_CORNER: f64 = 10.0;
         /// radius of a sequence's frame's corners
         FRAME_CORNER: f64 = 8.0;
