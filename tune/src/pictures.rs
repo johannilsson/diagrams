@@ -2,6 +2,7 @@
 //! `pictures.cjs`. Only a browser knows whether two of them look the same: every SVG holds
 //! the whole style sheet, so a value can change its text and nothing one sees.
 
+use crate::compare::Looks;
 use crate::contrast::plain_fill;
 use crate::project::Drawing;
 use std::fmt::Write as _;
@@ -56,8 +57,8 @@ fn esc(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('"', "&quot;")
 }
 
-fn browser(args: &[&Path], input: &str) -> Result<String, String> {
-    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("pictures.cjs");
+fn browser(root: &Path, args: &[&Path], input: &str) -> Result<String, String> {
+    let script = root.join("tune/pictures.cjs");
     let mut child = Command::new("node")
         .arg(script)
         .args(args)
@@ -75,22 +76,28 @@ fn browser(args: &[&Path], input: &str) -> Result<String, String> {
     String::from_utf8(done.stdout).map_err(|e| e.to_string())
 }
 
-/// What tells apart how each of `svgs` looks, on its own ground: two that look the same have
-/// the same.
-pub fn looks(svgs: &[&str]) -> Result<Vec<String>, String> {
+/// How each of `svgs` looks, on its own ground, by the script in the project at `root`.
+pub fn looks(root: &Path, svgs: &[&str]) -> Result<Looks, String> {
+    if svgs.is_empty() {
+        return Ok(Looks::default());
+    }
     let input: String = svgs.iter().fold(String::new(), |mut out, svg| {
         let size = Size::of(svg);
         let _ = writeln!(out, "{}\t{}\t{}\t{}", size.w, size.h, plain_fill(svg, ".bg"), data_uri(svg));
         out
     });
-    let looks: Vec<String> = browser(&[Path::new("looks")], &input)?.lines().map(str::to_string).collect();
-    if looks.len() == svgs.len() { Ok(looks) } else { Err(format!("{} pictures looked at, not {}", looks.len(), svgs.len())) }
+    let looks: Vec<String> = browser(root, &[Path::new("looks")], &input)?.lines().map(str::to_string).collect();
+    if looks.len() == svgs.len() {
+        Ok(Looks::new(svgs, looks))
+    } else {
+        Err(format!("{} pictures looked at, not {}", looks.len(), svgs.len()))
+    }
 }
 
 /// Takes `page`, whole and small, as `picture`, and each example that changed, in full
 /// size, into the folder `each`.
-pub fn shoot(page: &Path, picture: &Path, each: &Path) -> Result<(), String> {
-    browser(&[Path::new("shoot"), page, picture, each], "").map(|_| ())
+pub fn shoot(root: &Path, page: &Path, picture: &Path, each: &Path) -> Result<(), String> {
+    browser(root, &[Path::new("shoot"), page, picture, each], "").map(|_| ())
 }
 
 /// Between two columns, and around a picture in its cell.

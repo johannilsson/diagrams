@@ -20,21 +20,28 @@ const MOST = 16000;
 const SMALL = 0.5;
 const PAGES = 4;
 
+// The scale wanted, or the largest at which something of this size can be drawn.
+const fit = ({ width, height }, scale) => Math.min(scale, MOST / Math.max(width, height));
+
 async function looks(browser) {
   const pictures = readFileSync(0, "utf8").split("\n").filter(Boolean).map(line => line.split("\t"));
   const hashes = new Array(pictures.length);
   let next = 0;
-  // Two pixels to one, so that half a pixel is seen.
-  const context = await browser.newContext({ deviceScaleFactor: 2 });
+  // Two pixels to one, so that half a pixel is seen. A picture too large for that is looked at
+  // as large as can be, which is the same for every other of its size.
+  const large = await browser.newContext({ deviceScaleFactor: 2 });
   await Promise.all(Array.from({ length: PAGES }, async () => {
-    const page = await context.newPage();
+    const twice = await large.newPage();
     while (next < pictures.length) {
       const i = next++;
       const [w, h, ground, address] = pictures[i];
+      const scale = fit({ width: w, height: h }, 2);
+      const page = scale === 2 ? twice : await browser.newPage({ deviceScaleFactor: scale });
       await page.setViewportSize({ width: Math.ceil(w), height: Math.ceil(h) });
       await page.setContent(`<body style="margin:0;background:${ground}"><img style="display:block" src="${address}">`);
       await decoded(page);
       hashes[i] = createHash("sha256").update(await page.screenshot()).digest("hex");
+      if (page !== twice) await page.close();
     }
   }));
   console.log(hashes.join("\n"));
@@ -53,7 +60,6 @@ async function shoot(browser, file, picture, folder) {
   };
   const measured = await at(1, { width: 1000, height: 1000 });
   const whole = await measured.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight }));
-  const fit = ({ width, height }, scale) => Math.min(scale, MOST / Math.max(width, height));
   const small = await at(fit(whole, SMALL), { width: whole.width, height: 1000 });
   await small.screenshot({ path: picture, fullPage: true });
 

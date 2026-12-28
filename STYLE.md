@@ -71,9 +71,9 @@ cargo run -p tune -- track-left=6,8 label=14
 Each token has its name below in small letters, with hyphens. `target/tune/compare.png` then
 has every example as it is and with each way to combine the values, in light, dark and grey, at
 one scale; `examples/` beside it has those that changed in full size; and `report.md` says which
-they are, their sizes before and after, and which texts get below 4.5:1. It warns if a value
-changes nothing one can see. It tries values, not rules, and what looks right is yours to say.
-It needs Node.js with Playwright. Then:
+they are, their sizes before and after, and which texts get below 4.5:1. It warns if a
+variant looks no different from now, or from another. It tries values, not rules, and what looks
+right is yours to say. The pictures need Node.js with Playwright. Then:
 
 1. Change the value in `src/style.rs`. For a new rule, change the layout, or `styles` in
    `src/svg.rs`.

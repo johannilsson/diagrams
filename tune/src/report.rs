@@ -1,19 +1,10 @@
 //! What a comparison comes to, in Markdown.
 
+use crate::compare::Change;
 use crate::contrast::{LEAST, readings};
 use crate::pictures::Size;
 use crate::project::Drawing;
 use std::fmt::Write;
-
-/// How an example comes out of a variant, beside how it is now.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Change {
-    /// The same SVG.
-    None,
-    /// Another SVG that looks the same: only its style sheet, or less than a pixel shows.
-    Unseen,
-    Seen,
-}
 
 /// An example now and in a variant.
 pub struct Pair<'a> {
@@ -26,43 +17,67 @@ pub struct Pair<'a> {
 /// What a variant came to.
 pub enum Outcome<'a> {
     Failed(&'a str),
-    Drawn(Vec<Pair<'a>>),
+    Drawn {
+        pairs: Vec<Pair<'a>>,
+        /// Whether its program is byte for byte the one there is now.
+        same_program: bool,
+        /// The variants before it that look the same as it does.
+        alike: Vec<&'a str>,
+    },
+}
+
+/// Whether there is, or may be, something to look at.
+fn shows(change: Change) -> bool {
+    matches!(change, Change::Seen | Change::NotLookedAt)
 }
 
 impl Outcome<'_> {
-    /// Whether there is something to look at.
     pub fn shows(&self) -> bool {
-        matches!(self, Outcome::Drawn(pairs) if pairs.iter().any(|p| p.change == Change::Seen))
+        matches!(self, Outcome::Drawn { pairs, .. } if pairs.iter().any(|p| shows(p.change)))
     }
 }
 
-/// The part of the report about the variant `name`. `is_todays` when it only asks for the
-/// values there are.
-pub fn section(name: &str, is_todays: bool, outcome: &Outcome) -> String {
+/// The part of the report about the variant `name`, of which `todays` are values the code has now.
+pub fn section(name: &str, todays: &[String], outcome: &Outcome) -> String {
     let mut out = format!("## {name}\n\n");
-    let pairs = match outcome {
+    let (pairs, same_program, alike) = match outcome {
         Outcome::Failed(why) => {
             let _ = writeln!(out, "**Failed.** It {why}");
             return out;
         }
-        Outcome::Drawn(pairs) => pairs,
+        Outcome::Drawn { pairs, same_program, alike } => (pairs, *same_program, alike),
     };
     let count = |change| pairs.iter().filter(|p| p.change == change).count();
-    let (seen, unseen) = (count(Change::Seen), count(Change::Unseen));
-    if seen > 0 {
-        let _ = writeln!(out, "{seen} of {} examples look different.", pairs.len());
+    let unseen = count(Change::Unseen);
+    if outcome.shows() {
+        let not_looked_at = count(Change::NotLookedAt);
+        if not_looked_at > 0 {
+            let _ = writeln!(
+                out,
+                "{not_looked_at} of {} examples have another SVG. No browser looked at them, so some may look the same.",
+                pairs.len()
+            );
+        } else {
+            let _ = writeln!(out, "{} of {} examples look different.", count(Change::Seen), pairs.len());
+        }
         if unseen > 0 {
             let _ = writeln!(out, "In {unseen} more the SVG differs but looks the same.");
         }
+        if !alike.is_empty() {
+            let _ = writeln!(out, "\n**WARNING: it looks the same as {}.**", alike.join(" and as "));
+        }
+        if !todays.is_empty() {
+            let _ = writeln!(out, "\nAs it is now already: {}.", todays.join(", "));
+        }
         out += "\n| Example | Now | Then |\n|---|---|---|\n";
-        for p in pairs.iter().filter(|p| p.change == Change::Seen) {
+        for p in pairs.iter().filter(|p| shows(p.change)) {
             let (now, then) = (Size::of(&p.now.light), Size::of(&p.variant.light));
             let then = if now == then { "the same size".to_string() } else { then.to_string() };
             let _ = writeln!(out, "| {} | {now} | {then} |", p.example);
         }
     } else {
-        let why = if is_todays {
-            "These are the values there are now."
+        let why = if same_program {
+            "It builds to the very program there is now, so these are the values there are now."
         } else if unseen > 0 {
             "The SVGs differ, but no example shows what the value is for, or the difference is too small to see."
         } else {
@@ -145,7 +160,7 @@ fn contrasts(pairs: &[Pair]) -> String {
             .iter()
             .map(|l| format!("{} in {}, on {}: {}", l.texts.join(", "), l.scheme, l.on.join(", ").replace(" (as now)", ""), examples(l)))
             .collect();
-        let _ = writeln!(out, "\nBelow it already, and no different: {}.", each.join("; "));
+        let _ = writeln!(out, "\nBelow it already, and no different, wherever an example's colours could put them: {}.", each.join("; "));
     }
     out
 }
@@ -172,20 +187,27 @@ mod tests {
         Drawing { light: svg.into(), dark: svg.into() }
     }
 
-    fn told(now: &str, then: &str, change: Change, is_todays: bool) -> String {
+    fn told(now: &str, then: &str, change: Change, same_program: bool) -> String {
         let (now, then) = (drawing(now), drawing(then));
-        let pair = Pair { example: "web", now: &now, variant: &then, change };
-        section("x=1", is_todays, &Outcome::Drawn(vec![pair]))
+        let pairs = vec![Pair { example: "web", now: &now, variant: &then, change }];
+        section("x=1", &["y=2".into()], &Outcome::Drawn { pairs, same_program, alike: vec!["x=3"] })
     }
 
     const WEB: &str = include_str!("../../examples/web.svg");
 
     #[test]
     fn a_variant_that_shows_nothing_is_a_warning_that_says_why() {
-        assert!(told(WEB, WEB, Change::None, true).contains("WARNING: no example looks any different from now.** These are the values"));
+        assert!(
+            told(WEB, WEB, Change::None, true)
+                .contains("WARNING: no example looks any different from now.** It builds to the very program")
+        );
         assert!(told(WEB, WEB, Change::None, false).contains("byte for byte the same"));
         assert!(told(WEB, WEB, Change::Unseen, false).contains("The SVGs differ, but"));
-        assert!(!told(WEB, WEB, Change::Seen, false).contains("WARNING"));
+        let seen = told(WEB, WEB, Change::Seen, false);
+        assert!(
+            !seen.contains("no example looks") && seen.contains("WARNING: it looks the same as x=3.") && seen.contains("already: y=2.")
+        );
+        assert!(told(WEB, WEB, Change::NotLookedAt, false).contains("1 of 1 examples have another SVG. No browser"));
     }
 
     #[test]
@@ -196,7 +218,10 @@ mod tests {
         let report = told(WEB, &faint, Change::Seen, false);
         assert!(report.contains("| a tag | light | `accent` "), "{report}");
         assert!(!report.contains("| a note |") && !report.contains("as now"), "{report}");
-        assert!(told(&faint, &faint, Change::Seen, false).contains("Below it already, and no different: a tag in light, on `accent` "));
+        assert!(
+            told(&faint, &faint, Change::Seen, false)
+                .contains("Below it already, and no different, wherever an example's colours could put them: a tag in light, on `accent` ")
+        );
         let fainter = WEB.replace(".tag{fill-opacity:.63", ".tag{fill-opacity:.3");
         assert!(told(&faint, &fainter, Change::Seen, false).contains(":1, too low already)"));
     }

@@ -64,7 +64,7 @@ impl Token {
         let number = |most: f64| asked.parse::<f64>().ok().filter(|v| (0.0..=most).contains(v));
         let whole = |least: u16, most: u16| asked.parse::<u16>().ok().filter(|v| (least..=most).contains(v));
         let (literal, takes) = match self.kind {
-            Kind::Size => (number(1000.0).map(|v| format!("{v:?}")), "a number from 0 to 1000"),
+            Kind::Size => (number(MOST_ROOM).map(|v| format!("{v:?}")), "a number from 0 to 100"),
             Kind::Part => (number(1.0).map(|v| format!("Part({v:?})")), "a number from 0 to 1"),
             Kind::Percent => (whole(0, 100).map(|v| v.to_string()), "a whole number from 0 to 100"),
             Kind::Weight => (whole(1, 1000).map(|v| v.to_string()), "a whole number from 1 to 1000"),
@@ -81,22 +81,23 @@ fn is_colour(s: &str) -> bool {
 }
 
 fn are_dashes(s: &str) -> bool {
-    !s.is_empty() && s.split(' ').all(|d| d.parse::<f64>().is_ok_and(|v| (0.0..=1000.0).contains(&v)))
+    !s.is_empty() && s.split(' ').all(|d| d.parse::<f64>().is_ok_and(|v| (0.0..=MOST_ROOM).contains(&v)))
 }
 
 impl Setting {
-    /// Whether the code gives the token this value already.
+    /// Whether this is how the code writes the token's value now.
     pub fn is_todays(&self) -> bool {
         self.literal == self.token.value
     }
 
     /// `style`, the source of the tokens, with this value in it.
     pub fn applied(&self, style: &str) -> String {
-        let Token { line, value, .. } = &self.token;
-        let end = format!("{value};");
-        let new = format!("{}{};", line.strip_suffix(&end).expect("the line ends in the value it was read from"), self.literal);
-        assert_eq!(style.matches(line).count(), 1, "one line gives {} its value", self.token.name);
-        style.replace(line, &new)
+        let Token { line, value, name, .. } = &self.token;
+        let new = format!("{}{};", line.strip_suffix(&format!("{value};")).expect("it ends in the value read from it"), self.literal);
+        // By whole lines: one token's line can be the end of another's.
+        let is_it = |l: &&str| l.trim() == line;
+        assert_eq!(style.lines().filter(is_it).count(), 1, "one line gives {name} its value");
+        style.split_inclusive('\n').map(|l| if is_it(&l) { l.replace(line.as_str(), &new) } else { l.to_string() }).collect()
     }
 }
 
@@ -139,6 +140,8 @@ pub fn variants(args: &[String], tokens: &[Token]) -> Result<Vec<Vec<Setting>>, 
     Ok(variants)
 }
 
+/// The largest size to try. Far above it, the pictures are too large for a browser to take.
+const MOST_ROOM: f64 = 100.0;
 /// The most variants in one run.
 const MOST: usize = 8;
 
@@ -182,6 +185,18 @@ mod tests {
         }
     }
 
+    /// The line of `LABEL_INK` is also the end of that of `MUTED_LABEL_INK`, if they are equal.
+    #[test]
+    fn two_tokens_can_have_the_same_value() {
+        let set = |style: &str, name: &str, value: &str| {
+            let token = read(style).unwrap().into_iter().find(|t| t.name == name).unwrap();
+            token.set(value).unwrap().applied(style)
+        };
+        let style = set(&set(STYLE, "MUTED_LABEL_INK", ".85"), "LABEL_INK", ".7");
+        let value = |name: &str| read(&style).unwrap().into_iter().find(|t| t.name == name).unwrap().value;
+        assert_eq!([value("MUTED_LABEL_INK"), value("LABEL_INK")], ["Part(0.85)", "Part(0.7)"]);
+    }
+
     #[test]
     fn values_combine() {
         assert_eq!(asked(&["edge=1,3", "label=14"]).unwrap(), ["edge=1 label=14", "edge=3 label=14"]);
@@ -194,8 +209,9 @@ mod tests {
         for (args, why) in [
             (&["edge"][..], "not a token and its values"),
             (&["heading=12"], "no token is called \"heading\". There are: ink, "),
-            (&["edge=wide"], "edge is a number from 0 to 1000, not \"wide\""),
+            (&["edge=wide"], "edge is a number from 0 to 100, not \"wide\""),
             (&["edge=NaN"], "edge is a number"),
+            (&["label=101"], "label is a number"),
             (&["edge=1,"], "edge is a number"),
             (&["edge=1,1.0"], "edge=1.0 is there twice"),
             (&["edge=1", "edge=2"], "edge is there twice"),
