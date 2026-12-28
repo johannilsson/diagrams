@@ -4700,10 +4700,10 @@ mod tests {
 
     /// Two groups in groups, and a node between them that both are joined to. Of the
     /// first two nodes, the one written first leads out of their group.
-    const BETWEEN: &str = "group hq\n  unit\n  change\n  group pipeline\n    build\n    gate\nshop\nserver\n\
-        group cafe\n  group machine\n    factory\n    controller\nbuild -> gate\nchange -> build\nunit -> build\n\
-        factory -> controller: address\nunit -> shop: ship\nshop -> factory: install\ngate -> server: publish\n\
-        controller -> server: download\nserver ..> controller: used from the next start\n";
+    const BETWEEN: &str = "group left\n  a\n  b\n  group steps\n    c\n    d\nf\ne\n\
+        group right\n  group parts\n    g\n    h\nc -> d\nb -> c\na -> c\n\
+        g -> h: one\na -> f: two\nf -> g: three\nd -> e: four\n\
+        h -> e: five\ne ..> h: a rather long label\n";
 
     #[test]
     fn groups_and_what_is_between_them_close_up_together() {
@@ -4713,13 +4713,13 @@ mod tests {
                 let axes = Axes(if word == "down" { Direction::Down } else { Direction::Right });
                 let centre = |id: &str| axes.centre(at(&l, id));
                 // Running right, the last pixels are taken by the label under the arrow back.
-                assert!((centre("server") - centre("gate")).abs() < 4.0, "{word}: the server is not level with the gate");
-                assert!((centre("shop") - centre("factory")).abs() < 0.05, "{word}: the shop is not level with the machine");
+                assert!((centre("e") - centre("d")).abs() < 4.0, "{word}: e is not level with d");
+                assert!((centre("f") - centre("g")).abs() < 0.05, "{word}: f is not level with g");
                 // Their nodes change places above, but these two edges stay as written.
                 let along = |i: usize| l.edges[i].label.as_ref().map(|&(x, y, _)| axes.cross_of((x, y))).expect("it has a label");
-                assert!(along(7) < along(8), "{word}: the labels to and from the server change places");
-                let (hq, cafe) = (axes.across(&l.groups[0].rect), axes.across(&l.groups[2].rect));
-                assert!(cafe.0 - hq.1 < 3.0 * GAP_CROSS, "{word}: {} between the groups", cafe.0 - hq.1);
+                assert!(along(7) < along(8), "{word}: the labels to and from e change places");
+                let (left, right) = (axes.across(&l.groups[0].rect), axes.across(&l.groups[2].rect));
+                assert!(right.0 - left.1 < 3.0 * GAP_CROSS, "{word}: {} between the groups", right.0 - left.1);
             }
         }
     }
@@ -4745,12 +4745,10 @@ mod tests {
 
     #[test]
     fn two_nodes_change_places_where_their_order_makes_edges_cross() {
-        for (first, second) in [("unit", "change"), ("change", "unit")] {
-            for group in ["", "group hq\n"] {
+        for (first, second) in [("a", "b"), ("b", "a")] {
+            for group in ["", "group g\n"] {
                 let pad = if group.is_empty() { "" } else { "  " };
-                let l = laid(&format!(
-                    "{group}{pad}{first}\n{pad}{second}\n{pad}build\nshop\nchange -> build\nunit -> build\nunit -> shop: ship\n"
-                ));
+                let l = laid(&format!("{group}{pad}{first}\n{pad}{second}\n{pad}c\nd\nb -> c\na -> c\na -> d: out\n"));
                 assert_eq!(crossings_in(&l), 0, "{first} first, {group:?}");
             }
         }
