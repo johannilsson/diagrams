@@ -11,6 +11,7 @@ use crate::model::{self, Face, Frame, LineStyle, Marks, Message, Remark, Shape, 
 use crate::node;
 use crate::shaft::{self, Shaft};
 use crate::sheet::{self, Sheet};
+use crate::style::{FRAME_CORNER, OUTLINE_DASH, TURN_CORNER};
 use crate::svg::{self, Svg};
 
 /// Between two participants' boxes.
@@ -27,8 +28,6 @@ const LABEL_LIFT: f64 = 7.0;
 const BACK_W: f64 = 28.0;
 const BACK_H: f64 = 20.0;
 const BACK_LABEL: f64 = 8.0;
-/// The radius of its corners.
-const CORNER: f64 = 6.0;
 /// From a frame's border to what it holds: a lifeline, a label, another frame.
 const INSET: f64 = 16.0;
 /// From a frame's border to its keyword, and from that to its condition.
@@ -36,7 +35,6 @@ const TITLE_PAD: f64 = 10.0;
 /// From the top of a frame or a branch to its condition, and from that to its first row.
 const TITLE_TOP: f64 = 9.0;
 const TITLE_BELOW: f64 = 14.0;
-const FRAME_CORNER: f64 = 8.0;
 /// The lifelines run this far past the boxes before the first row, and past the last one.
 const LEAD: f64 = 18.0;
 /// How far a note over several lifelines goes past the first and the last.
@@ -447,20 +445,20 @@ impl Way {
                 Shaft { d: format!("M{} {}H{}", px(from), py(y), px(end.0)), length: shaft::apart((from, y), end), joins: Marks::NONE }
             }
             Way::Back { x, top, bottom } => {
-                let last = (x + BACK_W - CORNER, bottom);
+                let last = (x + BACK_W - TURN_CORNER, bottom);
                 let end = shaft::line_end((x, bottom), last);
-                let (out, turn, r) = (px(x + BACK_W), px(x + BACK_W - CORNER), svg::n(CORNER));
+                let (out, turn, r) = (px(x + BACK_W), px(x + BACK_W - TURN_CORNER), svg::n(TURN_CORNER));
                 let d = format!(
                     "M{} {}H{turn}A{r} {r} 0 0 1 {out} {}V{}A{r} {r} 0 0 1 {turn} {}H{}",
                     px(x),
                     py(top),
-                    py(top + CORNER),
-                    py(bottom - CORNER),
+                    py(top + TURN_CORNER),
+                    py(bottom - TURN_CORNER),
                     py(bottom),
                     px(end.0)
                 );
-                let down = bottom - top - 2.0 * CORNER;
-                let length = (BACK_W - CORNER) + 2.0 * shaft::corner_length(CORNER) + down + shaft::apart(last, end);
+                let down = bottom - top - 2.0 * TURN_CORNER;
+                let length = (BACK_W - TURN_CORNER) + 2.0 * shaft::corner_length(TURN_CORNER) + down + shaft::apart(last, end);
                 Shaft { d, length, joins: Marks::NONE }
             }
         }
@@ -498,7 +496,11 @@ impl Picture for Laid {
             s.border([r.x + dx, r.y + dy, r.w, r.h], FRAME_CORNER, f.tone);
             for b in &f.branches[1..] {
                 let y = svg::n(b.top + dy);
-                s.raw(&format!(r#"<path class="rule" d="M{} {y}H{}" stroke-dasharray="5 4"/>"#, svg::n(r.x + dx), svg::n(r.x + r.w + dx)));
+                s.raw(&format!(
+                    r#"<path class="rule" d="M{} {y}H{}" stroke-dasharray="{OUTLINE_DASH}"/>"#,
+                    svg::n(r.x + dx),
+                    svg::n(r.x + r.w + dx)
+                ));
             }
         }
         for p in &l.participants {
@@ -687,7 +689,8 @@ mod tests {
 
             // No text on another text, or on any arrow.
             for (i, t) in texts.iter().enumerate() {
-                if texts[..i].iter().chain(&arrows).any(|o| t.intersects(o)) {
+                // Two that touch may overlap by a rounding.
+                if texts[..i].iter().chain(&arrows).any(|o| t.grown(-0.01).intersects(o)) {
                     fail(format!("text {t:?} is on another text or an arrow"));
                 }
             }

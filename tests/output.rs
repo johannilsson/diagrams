@@ -279,9 +279,9 @@ fn a_toned_text_reads_on_the_ground_and_on_its_tint() {
         let ground = channels(plain_fill(&svg, ".bg"));
         for tone in TONES {
             let hue = channels(plain_fill(&svg, &format!(".head.t-{tone}")));
-            // As opaque as the style has it.
-            assert!(svg.contains(&format!(".tint.t-{tone}{{fill:{};fill-opacity:.13}}", plain_fill(&svg, &format!(".head.t-{tone}")))));
-            let tint = laid_over(hue, ground, 0.13);
+            let class = format!(".tint.t-{tone}");
+            assert_eq!(plain_fill(&svg, &class), plain_fill(&svg, &format!(".head.t-{tone}")));
+            let tint = laid_over(hue, ground, number(&svg, &class, "fill-opacity"));
             for text in [".lbl", ".foot"] {
                 let text = channels(plain_fill(&svg, &format!("{text}.t-{tone}")));
                 for (on, behind) in [("the ground", ground), ("its tint", tint)] {
@@ -301,7 +301,14 @@ fn a_faint_text_is_fainter_and_still_reads() {
     for scheme in [diagrams::Scheme::Light, diagrams::Scheme::Dark] {
         let svg = d.render_in(scheme);
         let (ink, ground) = (channels(plain_fill(&svg, "text")), channels(plain_fill(&svg, ".bg")));
-        let tints = TONES.map(|t| laid_over(channels(plain_fill(&svg, &format!(".head.t-{t}"))), ground, 0.13));
+        let tints = TONES.map(|t| {
+            let class = format!(".tint.t-{t}");
+            laid_over(channels(plain_fill(&svg, &class)), ground, number(&svg, &class, "fill-opacity"))
+        });
+        for class in [".note", ".foot", ".tag", ".lbl"] {
+            let ratio = contrast(laid_over(ink, ground, number(&svg, class, "fill-opacity")), ground);
+            assert!(ratio >= 4.5, "{scheme:?}: {class} on the ground is {ratio:.2}:1");
+        }
         for (class, beside) in [(".lbl.t-muted", number(&svg, ".lbl", "fill-opacity")), (".grp-title", 1.0)] {
             let opacity = number(&svg, class, "fill-opacity");
             assert!(opacity < beside - 0.15, "{class} is as strong as what is beside it: {opacity}");

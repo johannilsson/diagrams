@@ -1,9 +1,10 @@
 //! A node's box, as `flow`, `compare` and `sequence` draw it: how large its text and
 //! its outline make it, and both drawn.
 
-use crate::geom::Rect;
+use crate::geom::{Anchor, Rect, Role};
 use crate::model::{Face, Shape};
-use crate::svg::{self, LABEL, LINE_GAP, NOTE, Svg, TAG};
+use crate::style::{BOX_CORNER, LINE_GAP, NOTE_GAP};
+use crate::svg::{self, Svg};
 
 const PAD_X: f64 = 14.0;
 const PAD_Y: f64 = 10.0;
@@ -12,15 +13,15 @@ const MIN_W: f64 = 64.0;
 /// The size of the box a face is drawn in: its text, padded, inside its outline.
 pub fn size(n: &Face) -> (f64, f64) {
     let label = &n.label;
-    let mut w = svg::block_width(label, LABEL, true);
-    let mut h = svg::block_height(label, LABEL);
+    let mut w = svg::block_width(label, Role::Name);
+    let mut h = svg::block_height(label, Role::Name);
     if let Some(tag) = &n.tag {
-        w = w.max(svg::block_width(&tag.to_uppercase(), TAG, true) * 1.08);
-        h += LINE_GAP + svg::block_height(tag, TAG);
+        w = w.max(svg::block_width(&tag.to_uppercase(), Role::Tag));
+        h += LINE_GAP + svg::block_height(tag, Role::Tag);
     }
     if let Some(note) = &n.note {
-        w = w.max(svg::block_width(note, NOTE, false));
-        h += LINE_GAP + 2.0 + svg::block_height(note, NOTE);
+        w = w.max(svg::block_width(note, Role::Note));
+        h += NOTE_GAP + svg::block_height(note, Role::Note);
     }
     match n.shape {
         Shape::Box => ((w + 2.0 * PAD_X).max(MIN_W), h + 2.0 * PAD_Y),
@@ -58,7 +59,7 @@ pub fn draw(n: &Face, r: &Rect, s: &mut Svg, dx: f64, dy: f64) {
     let p = |a: f64, b: f64| format!("{} {}", svg::n(a), svg::n(b));
     let mut lower = 0.0;
     match n.shape {
-        Shape::Box => s.filled_box([x, y, w, h], 6.0, n.tone),
+        Shape::Box => s.filled_box([x, y, w, h], BOX_CORNER, n.tone),
         Shape::Round => s.filled_box([x, y, w, h], w.min(h) / 2.0, n.tone),
         Shape::Diamond => {
             let d = format!("M{}L{}L{}L{}Z", p(x + w / 2.0, y), p(x + w, y + h / 2.0), p(x + w / 2.0, y + h), p(x, y + h / 2.0));
@@ -76,16 +77,16 @@ pub fn draw(n: &Face, r: &Rect, s: &mut Svg, dx: f64, dy: f64) {
         }
     }
     let label = &n.label;
-    let lh = svg::block_height(label, LABEL);
-    let th = n.tag.as_deref().map_or(0.0, |t| LINE_GAP + svg::block_height(t, TAG));
-    let nh = n.note.as_deref().map_or(0.0, |t| LINE_GAP + 2.0 + svg::block_height(t, NOTE));
+    let lh = svg::block_height(label, Role::Name);
+    let th = n.tag.as_deref().map_or(0.0, |t| LINE_GAP + svg::block_height(t, Role::Tag));
+    let nh = n.note.as_deref().map_or(0.0, |t| NOTE_GAP + svg::block_height(t, Role::Note));
     let top = y + (h - lh - th - nh) / 2.0 + lower;
     let x = r.x + dx + r.w / 2.0;
-    s.text(x, top, label, LABEL, "middle", "label");
+    s.text(x, top, label, Role::Name, Anchor::Middle);
     if let Some(tag) = &n.tag {
-        s.text(x, top + lh + LINE_GAP, &tag.to_uppercase(), TAG, "middle", "tag");
+        s.text(x, top + lh + LINE_GAP, &tag.to_uppercase(), Role::Tag, Anchor::Middle);
     }
     if let Some(note) = &n.note {
-        s.text(x, top + lh + th + LINE_GAP + 2.0, note, NOTE, "middle", "note");
+        s.text(x, top + lh + th + NOTE_GAP, note, Role::Note, Anchor::Middle);
     }
 }

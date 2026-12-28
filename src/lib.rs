@@ -26,6 +26,7 @@ mod shaft;
 mod sheet;
 mod source;
 mod stack;
+mod style;
 mod svg;
 
 pub use error::{Error, InFile, Location};

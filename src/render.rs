@@ -4,11 +4,9 @@
 
 use crate::geom::Picture;
 use crate::model::{Body, Diagram, Look, Scheme};
+use crate::style::MARGIN;
 use crate::svg::Svg;
 use crate::{compare, flow, line, sequence, stack};
-
-/// Space around the whole picture.
-const MARGIN: f64 = 16.0;
 
 impl Diagram {
     /// The diagram as one self-contained SVG document.

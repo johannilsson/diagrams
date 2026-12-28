@@ -15,8 +15,8 @@ thirty seconds writing it.** When a choice is not clear, this decides it:
   crossing. When that can be put as a rule, it becomes a promise the random tests check.
 
 ## Layout
-`src/source.rs` `parse`, from a source to a checked diagram · `src/read_text.rs` the format: lines, what belongs to what, and what each line is · `src/edge.rs` an edge's ids, the arrow between them and the texts at its ends · `src/check.rs` the parts the reader gives, with where each id is, and every check that is not about how it is written · `src/model.rs` the checked diagram the layouts read, plain data; only `source::parse` makes one · `src/render.rs` `Diagram::render`, which hands each kind to its layout · `src/error.rs` `Error`, with the line and column, and `in_file` for the CLI's `file:line:col` · `src/shaft.rs` an edge's line as drawn: where it stops inside its arrowheads, and its dashes · `src/svg.rs` escaping, number
-formatting, text width, the theme and tones · `src/geom.rs` `Rect`, placed `Text` with the
+`src/source.rs` `parse`, from a source to a checked diagram · `src/read_text.rs` the format: lines, what belongs to what, and what each line is · `src/edge.rs` an edge's ids, the arrow between them and the texts at its ends · `src/check.rs` the parts the reader gives, with where each id is, and every check that is not about how it is written · `src/model.rs` the checked diagram the layouts read, plain data; only `source::parse` makes one · `src/render.rs` `Diagram::render`, which hands each kind to its layout · `src/error.rs` `Error`, with the line and column, and `in_file` for the CLI's `file:line:col` · `src/shaft.rs` an edge's line as drawn: where it stops inside its arrowheads, and its dashes · `src/style.rs` the look every kind shares, as named values, which `STYLE.md` lists and says how to use · `src/svg.rs` escaping, number
+formatting, text width, the style sheet, the theme and tones · `src/geom.rs` `Rect`, placed `Text` with the
 `Role` that sets its size, weight and class, and the `Picture` trait every layout implements · `src/flow.rs` the layered layout (`flow`, and each `compare` panel) ·
 `src/compare.rs` · `src/line.rs` · `src/stack.rs` · `src/sequence.rs` · `src/node.rs` a node's box, sized and drawn, and `src/sheet.rs` a note's sheet, for `flow` and `sequence` · `src/lib.rs` the public API · `src/main.rs` the CLI · `examples/` the sources, each with its committed SVG · `site/` the project page (`index.html`) and the docs (`docs.html`), sharing `style.css` and `highlight.js`, no build step; `tests/site.rs` holds their sources to the examples, renders every docs snippet, holds the docs' pictures of arrows to what is drawn and checks the docs name every word. `editor.html` + `editor.mjs` is the live editor, which runs `web/` (the unpublished crate that exports `render` as WebAssembly) through `renderer.mjs`; `site/icon.svg` is the mark, also beside the name on every page; `site/preview/` is what `preview.png`, a shared link's picture, is taken from. `site/llms.txt` tells an AI agent how to write, render and correct a diagram, on its own: keep it in step with the format, the commands and `renderer.mjs`. `site/build.sh` puts the whole site in `_site/`. A new example goes into the editor's list and `site/llms.txt`. A new word goes into `src/read_text.rs`, `Scope::reserves`, `highlight.js`, `site/docs.html` and `site/llms.txt` too.
 
@@ -29,11 +29,13 @@ formatting, text width, the theme and tones · `src/geom.rs` `Rect`, placed `Tex
   look at the diff in `examples/*.svg` (and at the pictures) before committing.
 
 ## Rules
+- A colour, an opacity, a text's size, a line's width, a dash or a corner's radius is a token
+  in `src/style.rs`. Read `STYLE.md` before changing the look or adding a kind.
 - All text from a source goes through `svg::esc`. A test feeds markup through every kind.
 - A picture must also read where CSS variables and dark mode are not known (`librsvg`,
   `resvg`, and so a terminal): a style names its colour before `@supports` names the variable.
 - Output must stay deterministic (`diagrams check` depends on it): no hash-map iteration
-  order, no floats formatted without `svg::n` (or `svg::repeated`, for a dash gap).
+  order, no floats formatted without `svg::n` (or `svg::repeated`, for a dash gap and a `style::Part`).
 - An input the layout cannot draw well is an error with the ids in it, not a wrong picture.
   An error about one place in the source is `Error::at` its span, never a bare message.
 - A word of the format in the wrong place is an error, not a node with that id.
