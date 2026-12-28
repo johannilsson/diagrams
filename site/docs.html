@@ -59,6 +59,7 @@ cache -&gt; db: on a miss</pre>
   loop. Lines that belong together line up.</li>
   <li>A text goes on over several lines when the next line is indented under it. A node, a group, a panel or a
   frame holds other lines, so for several lines of text there, put a <code>label: ...</code> under it.</li>
+  <li>A long line in a node's box is broken between words, so the box does not get wide.</li>
   <li>Blank lines mean nothing. An unknown word or value is an error, not ignored, so a typo shows up at once.</li>
 </ul>
 <p>These lines are settings, about the whole diagram. They come first, above everything that is drawn; a blank
@@ -244,7 +245,7 @@ note on cache [accent]: Misses are about 2 %
 <h2 id="groups">Groups</h2>
 <p>A group is a boundary around nodes: a system, a host, a container. <code>flow</code> and
 <code>compare</code> only. It is <code>group id: Label</code>, with its nodes indented under it; the edges stay
-outside. Groups don't nest.</p>
+outside. A group can hold groups too, indented the same way.</p>
 <pre data-parse>flow
 title: A browser talks to the web app, which stores orders on the host.
 
@@ -255,6 +256,18 @@ group host [accent]: Host
 
 browser -&gt; web
 web -&gt; db</pre>
+<pre data-parse>flow
+title: The app and its database each have a subnet in one private network.
+
+group network [accent]: Private network
+  balancer: Load balancer
+  group app: App subnet
+    api: API
+  group data: Data subnet
+    db [cylinder]: Orders
+
+balancer -&gt; api
+api -&gt; db</pre>
 
 <h2 id="tones">Tones and shapes</h2>
 <p>A tone says what a mark means, and keeps one hue in light and dark. A text in a tone has some of the

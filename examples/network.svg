@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 968 390" width="968" height="390" role="img" aria-label="An online shop in a cloud account: only the CDN is reached from outside, and the databases only from the app subnet; the worker sends receipts through a mail provider." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>An online shop in a cloud account: only the CDN is reached from outside, and the databases only from the app subnet; the worker sends receipts through a mail provider.</title>
+<style>
+.diagrams-auto{--ink:var(--diagrams-ink,#16191d);--bg:var(--diagrams-bg,#ffffff);--accent:var(--diagrams-accent,#0a5cff);--good:var(--diagrams-good,#00a05a);--bad:var(--diagrams-bad,#e6261f);--warn:var(--diagrams-warn,#e09b00);--accent-text:var(--accent);--good-text:var(--good);--bad-text:var(--bad);--warn-text:var(--warn);}
+@media (prefers-color-scheme:dark){.diagrams-auto{--ink:var(--diagrams-ink,#e6e9ee);--bg:var(--diagrams-bg,#0d1117);}}
+.diagrams-auto .bg{fill:#ffffff}
+.diagrams-auto text{fill:#16191d}.diagrams-auto .note,.diagrams-auto .foot,.diagrams-auto .grp-title{fill-opacity:.72}.diagrams-auto .tag{fill-opacity:.63;font-weight:600;letter-spacing:.06em}.diagrams-auto .title{font-weight:700}.diagrams-auto .label,.diagrams-auto .grp-title{font-weight:600}
+.diagrams-auto .box{fill:none;stroke:#16191d;stroke-opacity:.38;stroke-width:1.5}
+.diagrams-auto .grp{fill:none;stroke:#16191d;stroke-opacity:.3;stroke-width:2}
+.diagrams-auto .edge{fill:none;stroke:#16191d;stroke-opacity:.6;stroke-width:2}.diagrams-auto .edge.t-muted{opacity:.75}
+.diagrams-auto .ko{fill:#ffffff}.diagrams-auto .lbl{fill-opacity:.85}.diagrams-auto .lbl.t-muted{fill-opacity:.65}
+.diagrams-auto .rule{stroke:#16191d;stroke-opacity:.2;stroke-width:2}
+.diagrams-auto .stop{fill:#ffffff;stroke-width:7}.diagrams-auto .stop.t-good{fill:#00a05a}.diagrams-auto .track{fill:none;stroke-width:10;stroke-linecap:round}.diagrams-auto .track.t-muted{stroke-width:4}
+.diagrams-auto .stop.t-plain,.diagrams-auto .track.t-plain{stroke:#16191d}.diagrams-auto .stop.t-muted,.diagrams-auto .track.t-muted{stroke:#16191d;stroke-opacity:.45}
+.diagrams-auto .head.t-plain,.diagrams-auto .head.t-muted{fill:#16191d}
+.diagrams-auto .box.t-muted,.diagrams-auto .grp.t-muted{stroke-dasharray:5 4}.diagrams-auto .tint{fill:none}
+.diagrams-auto .box.t-accent,.diagrams-auto .grp.t-accent{stroke:#0a5cff;stroke-opacity:1;fill:#0a5cff;fill-opacity:.13}.diagrams-auto .edge.t-accent,.diagrams-auto .stop.t-accent,.diagrams-auto .track.t-accent{stroke:#0a5cff;stroke-opacity:1}.diagrams-auto .head.t-accent{fill:#0a5cff}.diagrams-auto .tint.t-accent{fill:#0a5cff;fill-opacity:.13}.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:#0f3e99;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-good,.diagrams-auto .grp.t-good{stroke:#00a05a;stroke-opacity:1;fill:#00a05a;fill-opacity:.13}.diagrams-auto .edge.t-good,.diagrams-auto .stop.t-good,.diagrams-auto .track.t-good{stroke:#00a05a;stroke-opacity:1}.diagrams-auto .head.t-good{fill:#00a05a}.diagrams-auto .tint.t-good{fill:#00a05a;fill-opacity:.13}.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:#0a633f;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-bad,.diagrams-auto .grp.t-bad{stroke:#e6261f;stroke-opacity:1;fill:#e6261f;fill-opacity:.13}.diagrams-auto .edge.t-bad,.diagrams-auto .stop.t-bad,.diagrams-auto .track.t-bad{stroke:#e6261f;stroke-opacity:1}.diagrams-auto .head.t-bad{fill:#e6261f}.diagrams-auto .tint.t-bad{fill:#e6261f;fill-opacity:.13}.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:#88201e;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-warn,.diagrams-auto .grp.t-warn{stroke:#e09b00;stroke-opacity:1;fill:#e09b00;fill-opacity:.13}.diagrams-auto .edge.t-warn,.diagrams-auto .stop.t-warn,.diagrams-auto .track.t-warn{stroke:#e09b00;stroke-opacity:1}.diagrams-auto .head.t-warn{fill:#e09b00}.diagrams-auto .tint.t-warn{fill:#e09b00;fill-opacity:.13}.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:#85610d;fill-opacity:1;font-weight:600}
+@supports (fill:var(--ink)){
+.diagrams-auto .bg{fill:var(--bg)}
+.diagrams-auto text{fill:var(--ink)}
+.diagrams-auto .box{stroke:var(--ink)}
+.diagrams-auto .grp{stroke:var(--ink)}
+.diagrams-auto .edge{stroke:var(--ink)}
+.diagrams-auto .ko{fill:var(--bg)}
+.diagrams-auto .rule{stroke:var(--ink)}
+.diagrams-auto .stop{fill:var(--bg)}
+.diagrams-auto .stop.t-good{fill:var(--good)}
+.diagrams-auto .stop.t-plain,.diagrams-auto .track.t-plain{stroke:var(--ink)}
+.diagrams-auto .stop.t-muted,.diagrams-auto .track.t-muted{stroke:var(--ink)}
+.diagrams-auto .head.t-plain,.diagrams-auto .head.t-muted{fill:var(--ink)}
+.diagrams-auto .box.t-accent,.diagrams-auto .grp.t-accent{stroke:var(--accent);fill:var(--accent)}
+.diagrams-auto .edge.t-accent,.diagrams-auto .stop.t-accent,.diagrams-auto .track.t-accent{stroke:var(--accent)}
+.diagrams-auto .head.t-accent{fill:var(--accent)}
+.diagrams-auto .tint.t-accent{fill:var(--accent)}
+.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:var(--accent-text)}
+.diagrams-auto .box.t-good,.diagrams-auto .grp.t-good{stroke:var(--good);fill:var(--good)}
+.diagrams-auto .edge.t-good,.diagrams-auto .stop.t-good,.diagrams-auto .track.t-good{stroke:var(--good)}
+.diagrams-auto .head.t-good{fill:var(--good)}
+.diagrams-auto .tint.t-good{fill:var(--good)}
+.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:var(--good-text)}
+.diagrams-auto .box.t-bad,.diagrams-auto .grp.t-bad{stroke:var(--bad);fill:var(--bad)}
+.diagrams-auto .edge.t-bad,.diagrams-auto .stop.t-bad,.diagrams-auto .track.t-bad{stroke:var(--bad)}
+.diagrams-auto .head.t-bad{fill:var(--bad)}
+.diagrams-auto .tint.t-bad{fill:var(--bad)}
+.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:var(--bad-text)}
+.diagrams-auto .box.t-warn,.diagrams-auto .grp.t-warn{stroke:var(--warn);fill:var(--warn)}
+.diagrams-auto .edge.t-warn,.diagrams-auto .stop.t-warn,.diagrams-auto .track.t-warn{stroke:var(--warn)}
+.diagrams-auto .head.t-warn{fill:var(--warn)}
+.diagrams-auto .tint.t-warn{fill:var(--warn)}
+.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:var(--warn-text)}
+}
+@supports (fill:color-mix(in srgb,red,red)){.diagrams-auto{--accent-text:color-mix(in srgb,var(--accent) 55%,var(--ink));--good-text:color-mix(in srgb,var(--good) 55%,var(--ink));--bad-text:color-mix(in srgb,var(--bad) 55%,var(--ink));--warn-text:color-mix(in srgb,var(--warn) 55%,var(--ink));}}
+</style>
+<defs>
+<marker id="diagrams-auto-plain" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-plain" d="M0 0L13 5L0 10L2 5z"/></marker>
+</defs>
+<rect class="grp t-plain" x="152.3" y="16" width="798.8" height="310.4" rx="10"/>
+<rect class="grp t-accent" x="329.5" y="99" width="609.5" height="215.4" rx="10"/>
+<rect class="grp t-plain" x="515" y="174.4" width="115" height="128" rx="10"/>
+<rect class="grp t-plain" x="798.6" y="135" width="128.4" height="167.2" rx="10"/>
+<path class="edge t-plain" d="M108.3 250.4 C111.6 250.4 114.9 250.4 118.3 250.4 C132.3 250.4 146.3 250.4 160.3 250.4 C162.3 250.4 164.3 250.4 166.3 250.4" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M236.3 250.4 C239.6 250.4 242.9 250.4 246.3 250.4 C261.8 250.4 277.4 250.4 292.9 250.4 C307.8 250.4 322.7 250.4 337.5 250.4 C339.5 250.4 341.5 250.4 343.5 250.4" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M471 239.9 C474.4 239.9 477.7 239.9 481 239.9 C495 239.9 509 226.9 523 226.9 C525 226.9 527 226.9 529 226.9" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M471 260.9 C474.4 260.9 477.7 260.9 481 260.9 C495 260.9 509 273.9 523 273.9 C525 273.9 527 273.9 529 273.9" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M610 226.9 C613.4 226.9 616.7 226.9 620 226.9 C657.1 226.9 694.1 218.2 731.1 212.5 C755.9 208.6 780.6 198.1 805.3 198.1 C807.7 198.1 810.2 198.1 812.6 198.1" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M610 239.4 C613.4 239.4 616.7 239.4 620 239.4 C657.1 239.4 694.1 241.6 731.1 244.5 C755.9 246.5 780.6 264.7 805.3 264.7 C807.7 264.7 810.2 264.7 812.6 264.7" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M610 264.7 C613.4 264.7 616.7 264.7 620 264.7 C657.1 264.7 694.1 264.7 731.1 264.7 C755.9 264.7 780.6 264.7 805.3 264.7"/>
+<path class="edge t-plain" d="M610 214.3 C613.4 214.3 616.7 214.3 620 214.3 C657.1 214.3 694.1 92 731.1 81 C755.7 73.7 780.4 68.5 805 68.5 C807 68.5 809 68.5 811 68.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M610 284.4 C613.4 284.4 616.7 284.4 620 284.4 C657.1 284.4 694.1 340.2 731.1 348.4 C751.9 352.9 772.6 356.9 793.3 356.9 C795.3 356.9 797.3 356.9 799.3 356.9" marker-end="url(#diagrams-auto-plain)"/>
+<rect class="ko ground" x="16" y="233.9" width="92.3" height="33" rx="6"/>
+<rect class="box t-muted" x="16" y="233.9" width="92.3" height="33" rx="6"/>
+<text class="label" x="62.1" y="254.3" font-size="13" text-anchor="middle">Customer</text>
+<rect class="ko ground" x="172.3" y="233.9" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="172.3" y="233.9" width="64" height="33" rx="6"/>
+<text class="label" x="204.3" y="254.3" font-size="13" text-anchor="middle">CDN</text>
+<rect class="ko ground" x="349.5" y="233.9" width="121.5" height="33" rx="6"/>
+<rect class="box t-plain" x="349.5" y="233.9" width="121.5" height="33" rx="6"/>
+<text class="label" x="410.3" y="254.3" font-size="13" text-anchor="middle">Load balancer</text>
+<rect class="ko ground" x="535" y="210.4" width="75" height="33" rx="6"/>
+<rect class="box t-plain" x="535" y="210.4" width="75" height="33" rx="6"/>
+<text class="label" x="572.5" y="230.8" font-size="13" text-anchor="middle">API</text>
+<rect class="ko ground" x="535" y="257.4" width="75" height="33" rx="6"/>
+<rect class="box t-plain" x="535" y="257.4" width="75" height="33" rx="6"/>
+<text class="label" x="572.5" y="277.8" font-size="13" text-anchor="middle">Worker</text>
+<path class="ko ground" d="M818.6 178.1A44.2 7.1 0 0 1 907 178.1V218.1A44.2 7.1 0 0 1 818.6 218.1Z"/>
+<path class="box t-plain" d="M818.6 178.1A44.2 7.1 0 0 1 907 178.1V218.1A44.2 7.1 0 0 1 818.6 218.1Z"/>
+<path class="box t-plain" d="M818.6 178.1A44.2 7.1 0 0 0 907 178.1" style="fill:none"/>
+<text class="label" x="862.8" y="205.5" font-size="13" text-anchor="middle">Sessions</text>
+<path class="ko ground" d="M818.6 246.3A44.2 7.1 0 0 1 907 246.3V283.1A44.2 7.1 0 0 1 818.6 283.1Z"/>
+<path class="box t-plain" d="M818.6 246.3A44.2 7.1 0 0 1 907 246.3V283.1A44.2 7.1 0 0 1 818.6 283.1Z"/>
+<path class="box t-plain" d="M818.6 246.3A44.2 7.1 0 0 0 907 246.3" style="fill:none"/>
+<text class="label" x="862.8" y="272.1" font-size="13" text-anchor="middle">Orders</text>
+<rect class="ko ground" x="817" y="52" width="91.7" height="33" rx="6"/>
+<rect class="box t-plain" x="817" y="52" width="91.7" height="33" rx="6"/>
+<text class="label" x="862.8" y="72.4" font-size="13" text-anchor="middle">Log store</text>
+<rect class="ko ground" x="805.3" y="340.4" width="115.1" height="33" rx="6"/>
+<rect class="box t-muted" x="805.3" y="340.4" width="115.1" height="33" rx="6"/>
+<text class="label" x="862.8" y="360.8" font-size="13" text-anchor="middle">Mail provider</text>
+<rect class="ko" x="168.3" y="22" width="94.3" height="16" rx="3"/>
+<rect class="tint t-plain" x="168.3" y="22" width="94.3" height="16" rx="3"/>
+<text class="grp-title" x="172.3" y="33.6" font-size="12" text-anchor="start">Cloud account</text>
+<rect class="ko" x="345.5" y="105" width="106.9" height="16" rx="3"/>
+<rect class="tint t-accent" x="345.5" y="105" width="106.9" height="16" rx="3"/>
+<text class="grp-title" x="349.5" y="116.6" font-size="12" text-anchor="start">Private network</text>
+<rect class="ko" x="531" y="180.4" width="76.1" height="16" rx="3"/>
+<rect class="tint t-accent" x="531" y="180.4" width="76.1" height="16" rx="3"/>
+<text class="grp-title" x="535" y="192" font-size="12" text-anchor="start">App subnet</text>
+<rect class="ko" x="814.6" y="141" width="81.2" height="16" rx="3"/>
+<rect class="tint t-accent" x="814.6" y="141" width="81.2" height="16" rx="3"/>
+<text class="grp-title" x="818.6" y="152.6" font-size="12" text-anchor="start">Data subnet</text>
+<rect class="ko" x="268.3" y="242.4" width="49.3" height="16" rx="3"/>
+<text class="lbl t-plain" x="292.9" y="254" font-size="12" text-anchor="middle">misses</text>
+<rect class="ko" x="689" y="236.5" width="84.3" height="16" rx="3"/>
+<text class="lbl t-plain" x="731.1" y="248.1" font-size="12" text-anchor="middle">reads, writes</text>
+<rect class="ko" x="703.7" y="340.4" width="54.8" height="16" rx="3"/>
+<text class="lbl t-plain" x="731.1" y="352" font-size="12" text-anchor="middle">receipts</text>
+</svg>

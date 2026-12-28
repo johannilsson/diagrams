@@ -29,6 +29,7 @@ New:
 
 - `sequence`, a fifth kind: messages between participants, with loops, alternatives and notes.
 - Notes beside the nodes of a `flow` and a `compare`.
+- A `group` can hold groups, to any depth.
 - A class diagram's arrows, such as `<|--` and `*--`, and texts at an edge's ends.
 - `colors:` sets a picture's own colours, for light and dark. A page can set them too, with CSS
   variables such as `--diagrams-accent`.
@@ -47,6 +48,9 @@ New:
 - In a `line`, a `good` stop is filled and the track up to a `muted` one is thin, so that how far
   things have come reads without the colours.
 - A `muted` edge, its arrowhead and its label are fainter than a plain one's.
+- A long line in a node's box is broken between words, so that the box does not get wide.
+- Boxes stay in line across groups, except where that would make the whole picture much longer: there each group keeps its own spacing along the arrows.
+- Routed orthogonally, edges into one arrowhead turn there together.
 - A group's title is smaller and fainter than the labels of the nodes in it.
 - An arrowhead that comes into a group no longer lies on the group's border.
 - The label of an edge that leaves a `diamond` stands next to it, however long the edge is, so

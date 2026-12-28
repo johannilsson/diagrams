@@ -33,7 +33,7 @@ Five kinds of diagram, each with a layout of its own rather than one general eng
 
 | Kind | Draws | Example |
 |---|---|---|
-| `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [web](examples/web.diagram), [request](examples/request.diagram), [components](examples/components.diagram), [orthogonal](examples/components-orthogonal.diagram), [decision](examples/decision.diagram), [checkout](examples/checkout.diagram), [states](examples/states.diagram), [terminal](examples/terminal.diagram), [notes](examples/notes.diagram), [classes](examples/classes.diagram), [colours](examples/colors.diagram) |
+| `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [web](examples/web.diagram), [request](examples/request.diagram), [components](examples/components.diagram), [network](examples/network.diagram), [orthogonal](examples/components-orthogonal.diagram), [decision](examples/decision.diagram), [checkout](examples/checkout.diagram), [states](examples/states.diagram), [terminal](examples/terminal.diagram), [notes](examples/notes.diagram), [classes](examples/classes.diagram), [colours](examples/colors.diagram) |
 | `compare` | two or more flows side by side, each under a title, a line under each | [queue](examples/queue.diagram), [before-after](examples/before-after.diagram) |
 | `line` | stops on one track in order, notes under them, arcs between them | [deploy](examples/deploy.diagram), [progress](examples/progress.diagram) |
 | `stack` | layers from top to bottom | [layers](examples/layers.diagram) |
@@ -171,11 +171,12 @@ note on cache [warn]: Misses are about 2 %
 - **The text** is everything after the first colon, as it is: no quotes, and no escapes. It
   can hold colons, brackets and `#`. The brackets and the text are optional where they say
   nothing: `web -> env` is an edge, and `web` alone is a node.
-- **Indentation**, in spaces, means "belongs to": the details of a node, the nodes in a
+- **Indentation**, in spaces, means "belongs to": the details of a node, the nodes and groups in a
   group, the steps in a loop. Lines that belong together line up. A text goes on over
   several lines when the next one is indented under it. The exceptions are the lines that hold
   other lines: `colors:`, a node, a `group`, a `panel`, and the frames of a `sequence`. For
-  several lines of text in the last four, put a `label: ...` under it.
+  several lines of text in the last four, put a `label: ...` under it. In a node's box, a long
+  line of its label or its note is also broken for you, between words.
 - **Blank lines** mean nothing. A `#` with a space after it starts a comment, on a line of
   its own, also in the middle of a text; `#1 slow` is text.
 - **Order**: nodes are drawn in the order they are written, where the edges leave a choice.
@@ -192,7 +193,7 @@ note on cache [warn]: Misses are about 2 %
 | `id [tone, shape]: Label` | a node. The label defaults to the id. For the shapes see [`flow`](#flow), and for the tones [Tones](#tones) |
 | `tag: ...`, under a node | `flow`, `compare` and `sequence`: what it is, in small capitals under the label |
 | `note: ...`, under a node | smaller, muted text under that |
-| `group id [tone]: Label` | `flow` and `compare`: a boundary around the nodes indented under it |
+| `group id [tone]: Label` | `flow` and `compare`: a boundary around the nodes indented under it, and around the groups, to any depth |
 | `a -> b [tone]: text` | an edge; `a ..> b` is dashed. A `flow` and a `compare` also take a class diagram's arrows; see [Markers](#markers) |
 | `note on id [tone]: ...` | `flow` and `compare`: a remark on a sheet beside a node. A node takes one |
 
@@ -212,7 +213,9 @@ at the top of a `flow`. The error says where, and which kinds take it.
 
 Nodes are placed in layers: each node one layer after the longest path that reaches it.
 An edge that closes a cycle does not count for layering; it is routed like any other edge
-and drawn back. Within a layer, nodes are ordered to keep edges short.
+and drawn back. Of two nodes with edges both ways, the one reached first comes first, unless
+something else leads to the other and the edges are shorter the other way around. Within a layer, nodes are ordered to keep edges short and
+to have few of them cross.
 
 - An edge that passes a layer goes around the nodes in it, never through them.
 - An edge stays out of the box of a group that holds neither of its ends: where the first
@@ -235,9 +238,16 @@ and drawn back. Within a layer, nodes are ordered to keep edges short.
   Routed orthogonally, it turns above the box, not behind the title.
 - A group's border stands further from its nodes along the arrows than across them, so the
   arrowhead of an edge that comes into the group is inside it, clear of the border.
+- A group in a group is placed the same way inside it: its box, title and all, is held by the
+  other's as a node is, and an edge that leaves the outer group goes around the inner ones it has
+  nothing to do with. With one group in another that always works; with more, as above.
+- A chain inside a group is evenly spaced where nothing is in the way, though what is beside the
+  group pushes some of its layers further apart than others.
 - Groups then close up: each slides whole toward what it is joined to, as far as the
   nodes, labels and boxes that share its layers allow. A line that runs along its box
   does not pull it: the line goes where the box goes.
+  With groups in groups, so do any number of things at once where that shortens the edges, so what
+  sits between two groups does not keep them apart.
 - A note sits right beside its node, below it or, with `direction: down`, to its right,
   tied to it by a dotted line. It goes where its node goes, inside the same group's box, and
   edges go around it as they go around nodes.
@@ -557,8 +567,8 @@ beside a source has both.
   one can pass behind the inner one's label in the same way. The random-line test checks
   every label against every other arc.
 - What it does not do: minimise edge crossings exactly (it uses the usual barycentre
-  heuristic, so a dense graph can have crossings a person would avoid), nest groups, or
-  put a node in two groups; in a `sequence`, activation bars, parallel frames, or
+  heuristic, so a dense graph can have crossings a person would avoid), join an edge to a
+  group, or put a node in two groups that are not one in the other; in a `sequence`, activation bars, parallel frames, or
   participants that come and go. Graphviz's `dot` does the same kind of layered layout, far
   more refined; this trades that for a small, readable format and one look.
 

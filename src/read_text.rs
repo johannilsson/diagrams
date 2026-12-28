@@ -6,6 +6,7 @@ use crate::check::{BranchAt, ColorAt, EdgeAt, FlowParts, GroupAt, NodeAt, NoteAt
 use crate::edge::{self, Arrow, Ends};
 use crate::error::Error;
 use crate::model::{Direction, Edge, Face, Group, Kind, Node, Paint, Rgb, Routing, Shade, Shape, Stop, Theme, Tone, Word};
+use crate::node;
 use std::iter::Peekable;
 
 /// How deep lines may belong to lines: far past any picture that can be read, and
@@ -593,7 +594,12 @@ impl<'a> Reader<'a> {
         }
         let tone = h.tone.as_ref().map_or(Tone::Plain, |t| t.value);
         let shape = h.shape.as_ref().map_or(Shape::Box, |s| s.value);
-        let node = Face { label: label.map_or_else(|| h.what.to_string(), |l| l.value), tag, note, tone, shape };
+        let face = Face { label: label.map_or_else(|| h.what.to_string(), |l| l.value), tag, note, tone, shape };
+        // A row of a `stack` and a stop on a `line` have the width for their text.
+        let node = match shows {
+            Shows::Face => node::broken(face),
+            Shows::Stop => face,
+        };
         Ok(NodeAt { node, id: h.what.to_string(), span: h.span.clone(), group: None })
     }
 
@@ -617,7 +623,7 @@ impl<'a> Reader<'a> {
             } else if after(&h, "note", "over").is_some() {
                 return Err(self.err(&h.span, "`note over` is for a `sequence`; here a note is on one node: `note on id: ...`"));
             } else if h.what == "group" || h.what.starts_with("group ") {
-                self.group(&h, &item.under, scope, &mut out)?;
+                self.group(&h, &item.under, None, scope, &mut out)?;
             } else {
                 out.nodes.push(in_group(self.node(scope, &h, &item.under, Shows::Face)?, None));
             }
@@ -625,13 +631,17 @@ impl<'a> Reader<'a> {
         Ok(out)
     }
 
-    fn group(&self, h: &Head<'a>, under: &[Item<'a>], scope: Scope, out: &mut FlowParts) -> Result<(), Error> {
+    /// A group, and all in it. `within` is the id of the group it is in.
+    fn group(&self, h: &Head<'a>, under: &[Item<'a>], within: Option<&str>, scope: Scope, out: &mut FlowParts) -> Result<(), Error> {
         let (id, id_at) = trimmed(&h.what["group".len()..], h.span.start + "group".len());
         if !is_id(id) {
             return Err(self.err(&h.span, "a group is `group id: Label`, and its id one word"));
         }
         let label = self.label(h, under)?.map(|l| l.value);
-        out.groups.push(GroupAt { group: Group { id: id.to_string(), label, tone: self.tone(h)? }, id: id_at.clone() });
+        out.groups.push(GroupAt {
+            group: Group { id: id.to_string(), label, tone: self.tone(h)?, within: within.map(str::to_string) },
+            id: id_at.clone(),
+        });
         for item in under {
             let n = self.head(item)?;
             if n.what == "label" {
@@ -648,8 +658,12 @@ impl<'a> Reader<'a> {
                 };
                 return Err(self.err(&n.span, why));
             }
-            if edge::has_arrow(n.what) || ["group", "note"].iter().any(|w| first == Some(w)) {
-                return Err(self.err(&item.span, "a group holds only nodes: line this up with the `group`"));
+            if edge::has_arrow(n.what) || first == Some("note") {
+                return Err(self.err(&item.span, "a group holds only nodes and groups: line this up with the outermost `group`"));
+            }
+            if first == Some("group") {
+                self.group(&n, &item.under, Some(id), scope, out)?;
+                continue;
             }
             let node = self.node(scope, &n, &item.under, Shows::Face)?;
             out.nodes.push(in_group(node, Some(id.to_string())));
@@ -1138,6 +1152,23 @@ a \"n: [1] -> m\" <|.. b
         assert!(ways.iter().all(|w| w.when == "two\nlines" && w.steps.len() == 1), "{ways:?}");
         refused("sequence\ntitle: t\na\nloop: x\n  label: y\n  a -> a\n", (5, 3), "a second `label`");
         refused("sequence\ntitle: t\na\nloop:\n  label: y\n", (4, 1), "nothing happens in");
+    }
+
+    #[test]
+    fn a_group_holds_groups_and_a_node_is_in_the_innermost() {
+        let d = parse("flow\ntitle: t\ngroup g: G\n  a\n  group h [good]\n    label: H\n    group i\n      b\n  c\nd\n").unwrap();
+        let g = d.graph();
+        let nodes: Vec<_> = g.nodes.iter().map(|n| (n.id.as_str(), n.group.as_deref())).collect();
+        assert_eq!(nodes, [("a", Some("g")), ("b", Some("i")), ("c", Some("g")), ("d", None)]);
+        let groups: Vec<_> = g.groups.iter().map(|g| (g.id.as_str(), g.within.as_deref(), g.tone)).collect();
+        assert_eq!(groups, [("g", None, Tone::Plain), ("h", Some("g"), Tone::Good), ("i", Some("h"), Tone::Plain)]);
+        let wrong = |src: &str| parse(src).unwrap_err().to_string();
+        let empty = wrong("flow\ntitle: t\ngroup g\n  a\n  group h\n");
+        assert!(empty.contains("group \"h\" has no nodes"), "{empty}");
+        let twice = wrong("flow\ntitle: t\ngroup g\n  group g\n    a\n");
+        assert!(twice.contains("two groups have the id \"g\""), "{twice}");
+        let edge = wrong("flow\ntitle: t\ngroup g\n  group h\n    a\n    b\n    a -> b\n");
+        assert!(edge.contains("line this up with the outermost `group`"), "{edge}");
     }
 
     #[test]

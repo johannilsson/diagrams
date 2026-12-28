@@ -101,6 +101,12 @@ fn everything_drawn_is_inside_the_picture() {
     }
 }
 
+/// How many texts in a picture say `what`, over the lines it was broken into.
+fn texts_that_say(doc: &roxmltree::Document, what: &str) -> usize {
+    let texts: Vec<&str> = doc.descendants().filter(|n| n.has_tag_name("text")).filter_map(|n| n.text()).collect();
+    texts.join(" ").matches(what).count()
+}
+
 #[test]
 fn text_from_the_source_is_never_markup() {
     let evil = r#"</text><script>alert(1)</script><text x="0" y="0"> & "quotes" 'too'"#;
@@ -111,7 +117,7 @@ fn text_from_the_source_is_never_markup() {
         let doc = roxmltree::Document::parse(&svg).unwrap_or_else(|e| panic!("{kind}: {e}\n{svg}"));
         assert!(!doc.descendants().any(|n| n.has_tag_name("script")), "{kind}: a <script> element appeared");
         assert_eq!(doc.root_element().attribute("aria-label"), Some(evil), "{kind}: the title survives as text");
-        assert!(doc.descendants().filter(|n| n.has_tag_name("text")).any(|n| n.text() == Some(evil)), "{kind}: the label survives as text");
+        assert!(texts_that_say(&doc, evil) > 0, "{kind}: the label survives as text");
     }
     // A node's tag, a group's title and a note, as flow and compare draw them.
     let src = format!("flow\ntitle: t\ngroup g: {evil}\n  a\n    tag: {evil}\nnote on a: {evil}\n");
@@ -126,8 +132,7 @@ fn text_from_the_source_is_never_markup() {
     let svg = diagrams::render(&src).unwrap();
     let doc = roxmltree::Document::parse(&svg).unwrap_or_else(|e| panic!("{e}\n{svg}"));
     assert!(!doc.descendants().any(|n| n.has_tag_name("script")), "a <script> element appeared");
-    let survive = doc.descendants().filter(|n| n.has_tag_name("text") && n.text() == Some(evil)).count();
-    assert_eq!(survive, 5, "the group, the label, both notes and the edge's label survive as text");
+    assert_eq!(texts_that_say(&doc, evil), 5, "the group, the label, both notes and the edge's label survive as text");
     // The texts at an edge's ends are in quotes, so without any of their own.
     let quoted = "</text><script>1</script>&";
     let svg = diagrams::render(&format!("flow\ntitle: t\na\nb\na '{quoted}' -- '{quoted}' b\n")).unwrap();
@@ -281,6 +286,23 @@ fn a_tint_is_never_laid_over_another() {
         }
     }
     assert_eq!(tinted, 4, "two frames and two branches");
+}
+
+/// The same for a group in another, and a title's patch has the one tint its group stands on.
+#[test]
+fn a_groups_tint_is_never_laid_over_another() {
+    let source = "flow\ntitle: t\ngroup a [bad]: A\n  x\n  group b: B\n    y\n    group c [warn]: C\n      z\n";
+    let svg = diagrams::render(source).unwrap();
+    let doc = roxmltree::Document::parse(&svg).unwrap();
+    let drawn: Vec<_> = doc
+        .descendants()
+        .filter_map(|n| n.attribute("class"))
+        .filter(|c| c.starts_with("grp t-") || c.starts_with("tint t-") || c.starts_with("ko"))
+        .collect();
+    let borders = ["grp t-bad", "grp t-plain", "ko ground", "grp t-warn"];
+    let boxes = ["ko ground"; 3];
+    let titles = ["ko", "tint t-bad", "ko", "tint t-bad", "ko", "tint t-warn"];
+    assert_eq!(drawn, [&borders[..], &boxes[..], &titles[..]].concat());
 }
 
 /// The line from a note to its node has the same dashes in every tone. As an attribute they
