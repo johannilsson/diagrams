@@ -261,7 +261,7 @@ ink mixed in, so that it can be read. Use one or two per picture.</p>
 <table>
   <tr><th>Tone</th><th>For</th></tr>
   <tr><td><code>plain</code></td><td>the default: the ink colour</td></tr>
-  <tr><td><code>muted</code></td><td>context, not the point: faded, with a dashed outline on boxes</td></tr>
+  <tr><td><code>muted</code></td><td>context, not the point: faded, edges and their labels too, with a dashed outline on boxes</td></tr>
   <tr><td><code>accent</code></td><td>the thing under discussion</td></tr>
   <tr><td><code>good</code></td><td>what is kept, passes or is chosen</td></tr>
   <tr><td><code>bad</code></td><td>what is removed, fails or is refused</td></tr>
@@ -356,7 +356,7 @@ prod: Production
 staging -&gt; build [bad]: failed checks</pre>
 <table>
   <tr><th>Line</th><th>Text</th><th>For</th></tr>
-  <tr><td><code>tone</code></td><td>a <a href="#tones">tone</a></td><td>the stops that set none, and the track. A stop's own tone also colours the track up to it, to show how far things have come</td></tr>
+  <tr><td><code>tone</code></td><td>a <a href="#tones">tone</a></td><td>the stops that set none, and the track. A stop's own tone also colours the track up to it, to show how far things have come: a <code>good</code> stop is filled, and the track up to a <code>muted</code> one is thin</td></tr>
   <tr><td><code>start</code>, <code>end</code></td><td>text</td><td>a label at that end of the track</td></tr>
 </table>
 

@@ -41,6 +41,10 @@ New:
   on a lifeline, and a dashed arrow starts and ends with a dash, not a gap.
 - A text in a tone, such as an edge's label, has some of the ink mixed in: it is easier to read on
   light, on dark and on a tint. Lines, boxes and arrowheads keep the tone itself.
+- In a `line`, a `good` stop is filled and the track up to a `muted` one is thin, so that how far
+  things have come reads without the colours.
+- A `muted` edge, its arrowhead and its label are fainter than a plain one's.
+- A group's title is smaller and fainter than the labels of the nodes in it.
 - An arrowhead that comes into a group no longer lies on the group's border.
 - The label of an edge that leaves a `diamond` stands next to it, however long the edge is, so
   the answers to a decision are read together.

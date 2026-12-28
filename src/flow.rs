@@ -41,7 +41,7 @@ use crate::model::{Direction, Edge, Graph, LineStyle, Marker, Marks, Node, Routi
 use crate::node::{self, cap};
 use crate::shaft::{self, Curve, Shaft, on_curve};
 use crate::sheet::{self, Sheet};
-use crate::svg::{self, LABEL, Svg};
+use crate::svg::{self, GROUP, Svg};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 use std::ops::Range;
@@ -871,11 +871,11 @@ fn along(v: &Verts, depths: &Depths, id: &str) -> (f64, f64) {
 
 /// What a group's title takes at its top, with every line it has.
 fn title_height(title: &str) -> f64 {
-    GROUP_TITLE + svg::block_height(title, LABEL) - svg::block_height("", LABEL)
+    GROUP_TITLE + svg::block_height(title, GROUP) - svg::block_height("", GROUP)
 }
 
 fn title_width(title: &str) -> f64 {
-    svg::block_width(title, LABEL, true)
+    svg::block_width(title, GROUP, true)
 }
 
 /// From `lo` to `hi`, or as much further to both sides as makes it `width`: what a
@@ -2826,7 +2826,7 @@ impl LaidGroup {
     /// The patch behind the title, which hides what is under it.
     fn title_patch(&self) -> Rect {
         let (x, y) = self.title_at();
-        let [x, y, w, h] = svg::patch_of([x, y, title_width(&self.title), svg::block_height(&self.title, LABEL)]);
+        let [x, y, w, h] = svg::patch_of([x, y, title_width(&self.title), svg::block_height(&self.title, GROUP)]);
         Rect { x, y, w, h }
     }
 }

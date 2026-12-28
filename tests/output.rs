@@ -231,10 +231,26 @@ fn a_page_can_set_every_colour_and_no_colour_needs_a_variable() {
 
 /// The colour the rule for `class` fills with, where there are no variables.
 fn plain_fill<'a>(svg: &'a str, class: &str) -> &'a str {
+    declared(svg, class, "fill")
+}
+
+/// What the first rule for `class` that sets `property` gives it, where there are no variables.
+fn declared<'a>(svg: &'a str, class: &str, property: &str) -> &'a str {
     let css = svg.split_once("@supports").expect("the variables, apart").0;
-    let rules = css.split('}').filter_map(|rule| rule.split_once('{'));
-    let (_, body) = rules.into_iter().find(|(s, _)| s.split(',').any(|one| one.ends_with(class))).unwrap_or_else(|| panic!("no {class}"));
-    body.split(';').find_map(|d| d.strip_prefix("fill:")).expect("a fill")
+    let mut rules = css.split('}').filter_map(|rule| rule.split_once('{')).filter(|(s, _)| s.split(',').any(|one| one.ends_with(class)));
+    rules
+        .find_map(|(_, body)| body.split(';').filter_map(|d| d.split_once(':')).find(|(name, _)| *name == property))
+        .unwrap_or_else(|| panic!("no {property} for {class}"))
+        .1
+}
+
+fn number(svg: &str, class: &str, property: &str) -> f64 {
+    declared(svg, class, property).parse().unwrap()
+}
+
+/// `over` as it looks on `under`, that opaque.
+fn laid_over(over: [f64; 3], under: [f64; 3], opacity: f64) -> [f64; 3] {
+    std::array::from_fn(|i| over[i] * opacity + under[i] * (1.0 - opacity))
 }
 
 /// Red, green and blue of `#rrggbb`, each from 0 to 1.
@@ -265,7 +281,7 @@ fn a_toned_text_reads_on_the_ground_and_on_its_tint() {
             let hue = channels(plain_fill(&svg, &format!(".head.t-{tone}")));
             // As opaque as the style has it.
             assert!(svg.contains(&format!(".tint.t-{tone}{{fill:{};fill-opacity:.13}}", plain_fill(&svg, &format!(".head.t-{tone}")))));
-            let tint: [f64; 3] = std::array::from_fn(|i| hue[i] * 0.13 + ground[i] * 0.87);
+            let tint = laid_over(hue, ground, 0.13);
             for text in [".lbl", ".foot"] {
                 let text = channels(plain_fill(&svg, &format!("{text}.t-{tone}")));
                 for (on, behind) in [("the ground", ground), ("its tint", tint)] {
@@ -275,6 +291,53 @@ fn a_toned_text_reads_on_the_ground_and_on_its_tint() {
             }
         }
     }
+}
+
+/// A muted label and a group's title are fainter than what they stand by, and still read on
+/// the ground and in a group of any tone.
+#[test]
+fn a_faint_text_is_fainter_and_still_reads() {
+    let d = diagrams::parse("flow\ntitle: t\nbackground: true\na: A\n").unwrap();
+    for scheme in [diagrams::Scheme::Light, diagrams::Scheme::Dark] {
+        let svg = d.render_in(scheme);
+        let (ink, ground) = (channels(plain_fill(&svg, "text")), channels(plain_fill(&svg, ".bg")));
+        let tints = TONES.map(|t| laid_over(channels(plain_fill(&svg, &format!(".head.t-{t}"))), ground, 0.13));
+        for (class, beside) in [(".lbl.t-muted", number(&svg, ".lbl", "fill-opacity")), (".grp-title", 1.0)] {
+            let opacity = number(&svg, class, "fill-opacity");
+            assert!(opacity < beside - 0.15, "{class} is as strong as what is beside it: {opacity}");
+            for behind in tints.into_iter().chain([ground]) {
+                let ratio = contrast(laid_over(ink, behind, opacity), behind);
+                assert!(ratio >= 4.5, "{scheme:?}: {class} on {behind:?} is {ratio:.2}:1");
+            }
+        }
+        // The arrowhead fades with its line, to what a muted stop is.
+        let line = number(&svg, ".edge", "stroke-opacity") * number(&svg, ".edge.t-muted", "opacity");
+        assert!((line - number(&svg, ".stop.t-muted", "stroke-opacity")).abs() < 0.001, "{line}");
+    }
+}
+
+/// How far things have come is in the shapes too: a stop that is done is filled, and the
+/// track up to one that is left is thin.
+#[test]
+fn a_lines_progress_reads_without_its_colours() {
+    let svg = diagrams::render("line\ntitle: t\na [good]: A\nb [accent]: B\nc [muted]: C\n").unwrap();
+    assert_eq!(plain_fill(&svg, ".stop.t-good"), declared(&svg, ".stop.t-good", "stroke"), "filled");
+    let ground = plain_fill(&svg, ".stop");
+    assert!(TONES.iter().all(|t| declared(&svg, &format!(".stop.t-{t}"), "stroke") != ground), "a ring is seen on the ground");
+    assert!(!svg.contains(".stop.t-accent{fill") && !svg.contains(".stop.t-muted{fill"), "only what is done is filled");
+    assert!(number(&svg, ".track.t-muted", "stroke-width") <= number(&svg, ".track", "stroke-width") / 2.0, "thin");
+}
+
+/// A group's title is smaller than the labels of what it holds.
+#[test]
+fn a_groups_title_is_smaller_than_the_labels_in_it() {
+    let svg = diagrams::render("flow\ntitle: t\ngroup g: Around\n  a: Inside\n").unwrap();
+    let doc = roxmltree::Document::parse(&svg).unwrap();
+    let size = |s: &str| -> f64 {
+        let text = doc.descendants().find(|n| n.has_tag_name("text") && n.text() == Some(s)).expect("the text");
+        text.attribute("font-size").unwrap().parse().unwrap()
+    };
+    assert!(size("Around") < size("Inside"));
 }
 
 /// A toned text is mixed from the tone and the ink that the page or the source gives it, so

@@ -355,7 +355,8 @@ leave room for. An arc's label sits just above it, between its feet. Where the a
 need more room, the stops move apart until they fit. `tone` at the top is the default for
 stops that set none. A stop's tone also colours the track that leads up to it, so a line can
 show [how far things have come](examples/progress.diagram): `good` for what is done, `accent`
-for what is going on, `muted` for what is left.
+for what is going on, `muted` for what is left. A `good` stop is filled and the track up to a
+`muted` one is thin, so that it reads without the colours too.
 
 ```
 line
@@ -439,7 +440,7 @@ an edge's label or a panel's footer, has some of the ink mixed in, so that it ca
 | Tone | For |
 |---|---|
 | `plain` | the default: the ink colour |
-| `muted` | context, not the point: faded, with a dashed outline on boxes |
+| `muted` | context, not the point: faded, edges and their labels too, with a dashed outline on boxes |
 | `accent` | the thing under discussion |
 | `good` | what is kept, passes or is chosen |
 | `bad` | what is removed, fails or is refused |

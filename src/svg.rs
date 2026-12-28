@@ -11,6 +11,8 @@ use std::ops::RangeInclusive;
 pub const FONT: &str = "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 pub const LABEL: f64 = 13.0;
 pub const NOTE: f64 = 12.0;
+/// A group's title, smaller than the labels in the group: it is the frame around them.
+pub const GROUP: f64 = 12.0;
 /// A node's tag, in small capitals.
 pub const TAG: f64 = 10.0;
 pub const TITLE: f64 = 15.0;
@@ -365,13 +367,15 @@ fn only_variables(rules: &str) -> String {
 /// The styles that are the same in every theme and no tone's own.
 const STYLES: [&str; 11] = [
     ".bg{fill:var(--bg)}",
-    "text{fill:var(--ink)}.note,.foot{fill-opacity:.72}.tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.title{font-weight:700}.label{font-weight:600}",
+    "text{fill:var(--ink)}.note,.foot,.grp-title{fill-opacity:.72}.tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.title{font-weight:700}.label,.grp-title{font-weight:600}",
     ".box{fill:none;stroke:var(--ink);stroke-opacity:.38;stroke-width:1.5}",
     ".grp{fill:none;stroke:var(--ink);stroke-opacity:.3;stroke-width:2}",
-    ".edge{fill:none;stroke:var(--ink);stroke-opacity:.6;stroke-width:2}",
-    ".ko{fill:var(--bg)}.lbl{fill-opacity:.85}",
+    // A muted line, arrowhead and all: 45 % of the ink, as a muted stop is.
+    ".edge{fill:none;stroke:var(--ink);stroke-opacity:.6;stroke-width:2}.edge.t-muted{opacity:.75}",
+    ".ko{fill:var(--bg)}.lbl{fill-opacity:.85}.lbl.t-muted{fill-opacity:.65}",
     ".rule{stroke:var(--ink);stroke-opacity:.2;stroke-width:2}",
-    ".stop{fill:var(--bg);stroke-width:7}.track{fill:none;stroke-width:10;stroke-linecap:round}",
+    // What is done is filled and the way to what is left is thin, so that a line reads without its colours.
+    ".stop{fill:var(--bg);stroke-width:7}.stop.t-good{fill:var(--good)}.track{fill:none;stroke-width:10;stroke-linecap:round}.track.t-muted{stroke-width:4}",
     ".stop.t-plain,.track.t-plain{stroke:var(--ink)}.stop.t-muted,.track.t-muted{stroke:var(--ink);stroke-opacity:.45}",
     ".head.t-plain,.head.t-muted{fill:var(--ink)}",
     ".box.t-muted,.grp.t-muted{stroke-dasharray:5 4}.tint{fill:none}",
@@ -532,10 +536,10 @@ impl Svg {
     /// A group's title, over the edges that pass under it: a patch of the
     /// background with the group's own tint on it, then the text.
     pub fn group_title(&mut self, x: f64, y: f64, s: &str, tone: Tone) {
-        let at = [x, y, block_width(s, LABEL, true), block_height(s, LABEL)];
+        let at = [x, y, block_width(s, GROUP, true), block_height(s, GROUP)];
         self.rect("ko", patch_of(at), PATCH_R);
         self.rect(&format!("tint t-{}", tone_class(tone)), patch_of(at), PATCH_R);
-        self.text(x, y, s, LABEL, "start", "title");
+        self.text(x, y, s, GROUP, "start", "grp-title");
     }
 
     /// A line with its markers, in the tone's colour: the head where it ends,
