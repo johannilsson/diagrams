@@ -97,7 +97,8 @@ word or example has to be added to.
 - [ ] Boxes come from `node::draw` or `Svg::filled_box`, borders from `Svg::border`, notes from
       `src/sheet.rs`, arrows from `Svg::arrow`.
 - [ ] A line that divides or guides has the class `rule`, through `Svg::raw`.
-- [ ] A text on a line is drawn by `Svg::knockout_text`, or over `Svg::patch`.
+- [ ] A text on a line is drawn by `Svg::knockout_text`, which hides the line. `Svg::patch` does
+      not in `theme: inherit`: it is for a text on the page, and a line has to stop for that.
 - [ ] It writes no colour, opacity, width of a line, dash or radius itself: those are tokens.
 - [ ] It takes every tone, and what a tone says there can be told without colour.
 - [ ] It reads with `theme: auto`, with `theme: inherit`, and where there are no CSS variables.
