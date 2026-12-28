@@ -18,6 +18,7 @@
 <link rel="icon" href="icon.png" type="image/png" sizes="180x180">
 <link rel="icon" href="icon.svg" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" href="icon.png">
+<link rel="describedby" href="llms.txt" type="text/markdown">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -230,6 +231,7 @@ diagrams render flow.diagram --scheme dark # its dark colours alone, for a dark 
 diagrams build docs/*.diagram              # each as an SVG beside its source
 diagrams check docs/*.diagram              # exit 1 if an SVG is missing or out of date</pre>
 <p style="margin-top:16px">It is one small program, written in Rust. Every key, briefly, is in the <a href="docs.html">docs</a>; every detail of the layout in the <a href="https://github.com/johannilsson/diagrams#readme">README</a>.</p>
+<p>To have an AI agent draw one, point it to <a href="llms.txt">llms.txt</a>: how to write, render and correct a diagram, in one file.</p>
 
 <footer>diagrams · text in, one SVG out.</footer>
 </main>
