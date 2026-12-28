@@ -31,11 +31,10 @@ layouts and the tables below are made from them.
 
 **Every text can be read.**
 - A text has a contrast of at least 4.5:1, in light and in dark, on the ground and on the tint
-  of its own tone, in the colours below. A text in a tone reaches that by having ink mixed in:
-  use `--accent-text`, not `--accent`. Tests hold both.
-- Elsewhere some fall short, which is a fault to mend and not to copy. In light, a tag in a box
-  with a tone is 4.3:1 at worst, and a `warn` text on the tint of another tone 4.2:1. Frames in
-  a tone, one in another, add up their tints: `warn` in two of `bad` is 3.5:1.
+  of any tone, in the colours below. A text in a tone reaches that by having ink mixed in: use
+  `--accent-text`, not `--accent`. Tests hold both.
+- So a tint is never laid over another: what is tinted has the ground under it, also inside
+  something else that is. Only `theme: inherit`, which leaves the ground out, adds them up.
 - Lines have no such floor. A `muted` edge is 2.9:1 on white, on purpose.
 - A text on a line stands on a patch of the ground, or the line stops for it.
 
@@ -60,9 +59,6 @@ when changing it in one kind and not in the other would look like a mistake.
 These differ on purpose:
 - A layer in a `stack` has more room around its text than a node: it is as wide as the picture.
 - A pill, a diamond and a cylinder have room of their own, as their outline cuts into the box.
-
-A group's corners and a frame's are not the same, and that has no such reason: do not take it
-for a rule.
 
 ## Changing the look
 
@@ -120,7 +116,7 @@ word or example has to be added to.
 | `BAD` | #e6261f | the tone `bad` |
 | `WARN` | #e09b00 | the tone `warn` |
 | `TINT` | .13 | how much of its tone fills a box, a group, a frame or a note's sheet |
-| `TONE_IN_TEXT` | 60 | how much of a toned text is the tone, in percent; the rest is ink, as a tone alone is too pale to read at the size of a label |
+| `TONE_IN_TEXT` | 55 | how much of a toned text is the tone, in percent; the rest is ink, as a tone alone is too pale to read at the size of a label |
 
 ### Text
 
@@ -144,7 +140,7 @@ word or example has to be added to.
 | `LABEL_INK` | .85 | an edge's or a message's label |
 | `NOTE_INK` | .72 | a note, a footer, a group's title |
 | `MUTED_LABEL_INK` | .65 | the label of a `muted` edge |
-| `TAG_INK` | .6 | a tag |
+| `TAG_INK` | .63 | a tag |
 | `EDGE_INK` | .6 | an edge |
 | `MUTED_INK` | .45 | a `muted` edge, stop or track |
 | `OUTLINE_INK` | .38 | the outline of a box or a note's sheet, and the line that ties a note to its node |
@@ -183,8 +179,7 @@ word or example has to be added to.
 |---|---|---|
 | `BOX_CORNER` | 6 | radius of a box's corners, and a layer's |
 | `TURN_CORNER` | 6 | radius of a line's turn |
-| `GROUP_CORNER` | 10 | radius of a group's corners, in `flow` and `compare` |
-| `FRAME_CORNER` | 8 | radius of a sequence's frame's corners |
+| `GROUP_CORNER` | 10 | radius of the corners of a group and of a sequence's frame |
 | `PATCH_CORNER` | 3 | radius of the corners of the patch of ground behind a text |
 | `PATCH_X` | 4 | how far that patch reaches past the text, to the sides |
 | `PATCH_Y` | 2 | and above and below |

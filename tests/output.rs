@@ -270,21 +270,27 @@ fn contrast(a: [f64; 3], b: [f64; 3]) -> f64 {
 
 const TONES: [&str; 4] = ["accent", "good", "bad", "warn"];
 
-/// A label in a tone reads on the ground and on that tone's tint, in light and in dark.
+/// What a tint of each tone comes to on the ground, with the ground itself.
+fn behind_texts(svg: &str) -> Vec<(&'static str, [f64; 3])> {
+    let ground = channels(plain_fill(svg, ".bg"));
+    let tint = |t| {
+        let class = format!(".tint.t-{t}");
+        assert_eq!(plain_fill(svg, &class), plain_fill(svg, &format!(".head.t-{t}")));
+        (t, laid_over(channels(plain_fill(svg, &class)), ground, number(svg, &class, "fill-opacity")))
+    };
+    TONES.map(tint).into_iter().chain([("no tone", ground)]).collect()
+}
+
+/// A label in a tone reads on the ground and on every tone's tint, in light and in dark.
 #[test]
-fn a_toned_text_reads_on_the_ground_and_on_its_tint() {
+fn a_toned_text_reads_on_the_ground_and_on_every_tint() {
     let d = diagrams::parse("flow\ntitle: t\nbackground: true\na: A\n").unwrap();
     for scheme in [diagrams::Scheme::Light, diagrams::Scheme::Dark] {
         let svg = d.render_in(scheme);
-        let ground = channels(plain_fill(&svg, ".bg"));
         for tone in TONES {
-            let hue = channels(plain_fill(&svg, &format!(".head.t-{tone}")));
-            let class = format!(".tint.t-{tone}");
-            assert_eq!(plain_fill(&svg, &class), plain_fill(&svg, &format!(".head.t-{tone}")));
-            let tint = laid_over(hue, ground, number(&svg, &class, "fill-opacity"));
             for text in [".lbl", ".foot"] {
                 let text = channels(plain_fill(&svg, &format!("{text}.t-{tone}")));
-                for (on, behind) in [("the ground", ground), ("its tint", tint)] {
+                for (on, behind) in behind_texts(&svg) {
                     let ratio = contrast(text, behind);
                     assert!(ratio >= 4.5, "{scheme:?}: {tone} on {on} is {ratio:.2}:1");
                 }
@@ -293,34 +299,60 @@ fn a_toned_text_reads_on_the_ground_and_on_its_tint() {
     }
 }
 
-/// A muted label and a group's title are fainter than what they stand by, and still read on
-/// the ground and in a group of any tone.
+/// A text in ink that is made fainter still reads on the ground and on every tint. A muted
+/// label and a group's title are fainter than what they stand by.
 #[test]
 fn a_faint_text_is_fainter_and_still_reads() {
     let d = diagrams::parse("flow\ntitle: t\nbackground: true\na: A\n").unwrap();
     for scheme in [diagrams::Scheme::Light, diagrams::Scheme::Dark] {
         let svg = d.render_in(scheme);
-        let (ink, ground) = (channels(plain_fill(&svg, "text")), channels(plain_fill(&svg, ".bg")));
-        let tints = TONES.map(|t| {
-            let class = format!(".tint.t-{t}");
-            laid_over(channels(plain_fill(&svg, &class)), ground, number(&svg, &class, "fill-opacity"))
-        });
-        for class in [".note", ".foot", ".tag", ".lbl"] {
-            let ratio = contrast(laid_over(ink, ground, number(&svg, class, "fill-opacity")), ground);
-            assert!(ratio >= 4.5, "{scheme:?}: {class} on the ground is {ratio:.2}:1");
+        let ink = channels(plain_fill(&svg, "text"));
+        for class in [".note", ".foot", ".tag", ".lbl", ".lbl.t-muted", ".grp-title"] {
+            for (on, behind) in behind_texts(&svg) {
+                let ratio = contrast(laid_over(ink, behind, number(&svg, class, "fill-opacity")), behind);
+                assert!(ratio >= 4.5, "{scheme:?}: {class} on {on} is {ratio:.2}:1");
+            }
         }
         for (class, beside) in [(".lbl.t-muted", number(&svg, ".lbl", "fill-opacity")), (".grp-title", 1.0)] {
             let opacity = number(&svg, class, "fill-opacity");
             assert!(opacity < beside - 0.15, "{class} is as strong as what is beside it: {opacity}");
-            for behind in tints.into_iter().chain([ground]) {
-                let ratio = contrast(laid_over(ink, behind, opacity), behind);
-                assert!(ratio >= 4.5, "{scheme:?}: {class} on {behind:?} is {ratio:.2}:1");
-            }
         }
         // The line fades to what a muted stop is.
         let line = number(&svg, ".edge", "stroke-opacity") * number(&svg, ".edge.t-muted", "opacity");
         assert!((line - number(&svg, ".stop.t-muted", "stroke-opacity")).abs() < 0.001, "{line}");
     }
+}
+
+/// A frame inside another does not add its tint to that one's: it has the ground under it,
+/// in its own shape. So the texts in it stand on one tint, as the contrasts here take it.
+#[test]
+fn a_tint_is_never_laid_over_another() {
+    let source = "sequence\ntitle: t\na: A\nb: B\nopt [bad]: x\n  a -> b: 1\n  opt [warn]: y\n    a -> b: 2\n  alt [good]: z\n    a -> b: 3\n  else: w\n    a -> b: 4\n  else [bad]: v\n    a -> b: 5\n";
+    let svg = diagrams::render(source).unwrap();
+    let doc = roxmltree::Document::parse(&svg).unwrap();
+    let shape = |n: roxmltree::Node| ["d", "x", "y", "width", "height", "rx"].map(|a| n.attribute(a).map(str::to_string));
+    let (mut grounds, mut tinted) = (vec![], 0);
+    for n in doc.descendants().filter(roxmltree::Node::is_element) {
+        let class = n.attribute("class").unwrap_or("");
+        if class == "ko ground" {
+            grounds.push(shape(n));
+        } else if TONES.iter().any(|t| class == format!("grp t-{t}") || class == format!("tint t-{t}")) {
+            assert!(grounds.contains(&shape(n)), "no ground under {class}: {:?}", shape(n));
+            tinted += 1;
+        }
+    }
+    assert_eq!(tinted, 4, "two frames and two branches");
+}
+
+/// The line from a note to its node has the same dashes in every tone. As an attribute they
+/// would give way to those of a muted outline.
+#[test]
+fn a_notes_line_has_its_own_dashes_in_every_tone() {
+    let svg = diagrams::render("flow\ntitle: t\na: A\nb: B\nnote on a: x\nnote on b [muted]: y\n").unwrap();
+    let doc = roxmltree::Document::parse(&svg).unwrap();
+    let ties: Vec<_> = doc.descendants().filter_map(|n| n.attribute("style").filter(|s| s.starts_with("stroke-dasharray:"))).collect();
+    assert_eq!(ties.len(), 2);
+    assert_eq!(ties[0], ties[1]);
 }
 
 /// How far things have come is in the shapes too: a stop that is done is filled, and the
@@ -354,13 +386,13 @@ fn a_toned_text_is_mixed_from_the_tone_and_the_ink_in_use() {
     let source = |top: &str| diagrams::render(&format!("flow\ntitle: t\n{top}a: A\nb: B\na -> b [good]: yes\n")).unwrap();
     let auto = source("");
     for tone in TONES {
-        let mix = format!("--{tone}-text:color-mix(in srgb,var(--{tone}) 60%,var(--ink));");
+        let mix = format!("--{tone}-text:color-mix(in srgb,var(--{tone}) 55%,var(--ink));");
         let (before, mixing) = auto.split_once("@supports (fill:color-mix(in srgb,red,red)){").expect("where a browser can mix");
         assert!(mixing.contains(&mix) && !before.contains("color-mix"), "{tone}");
         assert!(before.contains(&format!("--{tone}-text:var(--{tone});")), "{tone}: a browser that cannot mix has no colour");
     }
     let own = "colors:\n  ink: #000000, dark #ffffff\n  good: #64c832\n";
-    assert_eq!(plain_fill(&source(own), ".foot.t-good"), "#3c781e");
+    assert_eq!(plain_fill(&source(own), ".foot.t-good"), "#376e1c");
     // The ink is the page's, and not known where there are no variables.
     assert_eq!(plain_fill(&source("theme: inherit\n"), ".foot.t-good"), "#00a05a");
 }
