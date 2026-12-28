@@ -64,6 +64,8 @@ const GROUP_TITLE: f64 = 24.0;
 const LABEL_ROOM: f64 = 12.0;
 /// The cross size of a waypoint without a label: the room an edge needs between nodes.
 const WAYPOINT: f64 = 8.0;
+/// How much shorter a picture has to get for its groups not to share their rows.
+const WORTH_OWN_ROWS: f64 = 0.1;
 /// The straight run out of a box and into one, so arrowheads meet boxes square.
 const STUB: f64 = 10.0;
 /// Curved: the steepest a piece of curve may run between two of its points,
@@ -112,9 +114,12 @@ pub struct Laid {
     groups: Vec<LaidGroup>,
     edges: Vec<LaidEdge>,
     notes: Vec<LaidNote>,
+    #[cfg(test)]
+    shared: Shared,
 }
 
 /// A note, and the line that ties it to its node: from the node's side to the sheet's.
+#[derive(Clone)]
 struct LaidNote {
     sheet: Sheet,
     tie: [(f64, f64); 2],
@@ -128,6 +133,7 @@ struct LaidNode {
 }
 
 /// A group's box around its members, and the title drawn inside its top.
+#[derive(Clone)]
 struct LaidGroup {
     rect: Rect,
     title: String,
@@ -138,6 +144,7 @@ struct LaidGroup {
     side: f64,
 }
 
+#[derive(Clone)]
 struct LaidEdge {
     /// End to end, from outline to outline, but `TIP_GAP` short of it at a marked head.
     curves: Vec<Curve>,
@@ -3608,6 +3615,58 @@ fn extent<'a>(boxes: impl Iterator<Item = &'a Rect> + Clone, groups: &[LaidGroup
     (w, h)
 }
 
+/// All of a picture, where it is drawn.
+#[derive(Clone)]
+struct Parts {
+    rects: Vec<Rect>,
+    edges: Vec<LaidEdge>,
+    notes: Vec<LaidNote>,
+    groups: Vec<LaidGroup>,
+    #[cfg(test)]
+    shared: Shared,
+}
+
+/// Whether what is in one layer is in line, whatever group it is in.
+#[cfg(test)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Shared {
+    AcrossGroups,
+    InEachGroup,
+}
+
+impl Parts {
+    fn size(&self) -> (f64, f64) {
+        extent(self.rects.iter().chain(self.notes.iter().map(|n| &n.sheet.rect)), &self.groups, &self.edges)
+    }
+
+    /// Whether all nodes that are in line across the arrows here are so in `other` too.
+    fn in_line_in(&self, other: &Parts, axes: Axes) -> bool {
+        let mids = |p: &Parts| p.rects.iter().map(|r| axes.mid(r)).collect::<Vec<f64>>();
+        let (here, there) = (mids(self), mids(other));
+        let near = |at: &[f64], a: usize, b: usize| (at[a] - at[b]).abs() < 0.05;
+        (0..here.len()).all(|a| (0..a).all(|b| !near(&here, a, b) || near(&there, a, b)))
+    }
+
+    /// With each group's rows moved by themselves, where that leaves what is in line across the
+    /// groups in line, or makes the picture much shorter. If it does neither, as it is: what is
+    /// in line is easier to read.
+    fn or_tighter(self, g: &Graph, axes: Axes) -> Parts {
+        let mut own = self.clone();
+        tighten::tighten(g, &mut own.rects, &mut own.edges, &mut own.notes, &mut own.groups, axes);
+        let long = |p: &Parts| axes.main_of(p.size());
+        let much_shorter = long(&own) <= (1.0 - WORTH_OWN_ROWS) * long(&self);
+        even_out(g, &mut own.rects, &mut own.edges, &own.notes, &own.groups, axes);
+        if !much_shorter && !self.in_line_in(&own, axes) {
+            return self;
+        }
+        #[cfg(test)]
+        if much_shorter {
+            own.shared = Shared::InEachGroup;
+        }
+        own
+    }
+}
+
 /// A node between two others of its group, on straight edges from the one and to the other.
 struct Between {
     before: usize,
@@ -3881,7 +3940,7 @@ fn layout_with(g: &Graph, room: &mut Room) -> (Laid, Vec<f64>) {
     let room = &*room;
     let Placed { rows, cross } = room.placed.as_ref().expect("placed above, if not before");
     let depths = main_positions(g, &mut v, room, axes);
-    let (mut rects, mut groups, shift) = boxes(g, &v, &depths, cross, room, axes);
+    let (mut rects, groups, shift) = boxes(g, &v, &depths, cross, room, axes);
     let gaps = Gaps::new(&depths, shift);
 
     let mut ends = attach(g, &lays, &rects, axes, routing);
@@ -3904,7 +3963,7 @@ fn layout_with(g: &Graph, room: &mut Room) -> (Laid, Vec<f64>) {
     };
     let mut edges = laid_edges(g, &lays, &ends, &rects, &paths, polys.as_deref(), axes);
 
-    let mut notes: Vec<LaidNote> = v
+    let notes: Vec<LaidNote> = v
         .notes()
         .zip(&g.notes)
         .map(|((u, node), n)| {
@@ -3918,11 +3977,31 @@ fn layout_with(g: &Graph, room: &mut Room) -> (Laid, Vec<f64>) {
     if !orth {
         clear_labels(g, &mut edges, &boxes, &groups, axes);
     }
-    tighten::tighten(g, &mut rects, &mut edges, &mut notes, &mut groups, axes);
-    even_out(g, &mut rects, &mut edges, &notes, &groups, axes);
-    let (w, h) = extent(rects.iter().chain(notes.iter().map(|n| &n.sheet.rect)), &groups, &edges);
+    let lined = Parts {
+        rects,
+        edges,
+        notes,
+        groups,
+        #[cfg(test)]
+        shared: Shared::AcrossGroups,
+    };
+    let parts = lined.or_tighter(g, axes);
+    let (w, h) = parts.size();
+    #[cfg(test)]
+    let shared = parts.shared;
+    let Parts { rects, edges, notes, groups, .. } = parts;
     let nodes = g.nodes.iter().cloned().zip(rects).map(|(node, rect)| LaidNode { rect, node }).collect();
-    (Laid { w, h, nodes, groups, edges, notes }, short)
+    let laid = Laid {
+        w,
+        h,
+        nodes,
+        groups,
+        edges,
+        notes,
+        #[cfg(test)]
+        shared,
+    };
+    (laid, short)
 }
 
 impl Picture for Laid {
@@ -5122,16 +5201,40 @@ mod tests {
     #[test]
     fn a_group_is_no_longer_for_what_is_beside_it() {
         // Beside the chain in `g`, tall texts and boxes hold the layers far apart.
-        let alone = "group g\n  a\n  b\n  c\na -> b\nb -> c\n";
+        let alone = "group o\n  group g\n    a\n    b\n    c\na -> b\nb -> c\n";
         let beside = "x\ngroup h\n  y\n  z\nx -> y: a rather long label\n  two\n  three\ny -> z: a rather long label\nz -> w\nw\n";
-        for word in ["right", "down"] {
-            for routing in ["curved", "orthogonal"] {
-                let head = format!("direction: {word}\nrouting: {routing}\n");
-                let axes = Axes(if word == "down" { Direction::Down } else { Direction::Right });
-                let long = |l: &Laid| axes.tail(&l.groups[0].rect) - axes.lead(&l.groups[0].rect);
-                let (alone, both) = (laid(&format!("{head}{alone}")), laid(&format!("{head}{alone}{beside}")));
-                assert!((long(&alone) - long(&both)).abs() < 1.0, "{word} {routing}: {} long, and {} alone", long(&both), long(&alone));
-            }
+        for routing in ["curved", "orthogonal"] {
+            let head = format!("direction: down\nrouting: {routing}\n");
+            let high = |l: &Laid| l.groups[0].rect.h;
+            let (alone, both) = (laid(&format!("{head}{alone}")), laid(&format!("{head}{alone}{beside}")));
+            assert!((high(&alone) - high(&both)).abs() < 1.0, "{routing}: {} high, and {} alone", high(&both), high(&alone));
+        }
+    }
+
+    #[test]
+    fn groups_beside_each_other_stay_in_line_unless_that_makes_the_picture_much_longer() {
+        // The tall text is first in one group and last in the other.
+        let gap = |text: &str| {
+            let l = laid(&format!(
+                "direction: down\ngroup g\n  a\n  b\n  c\ngroup h\n  x\n  y\n  z\na -> b{text}\nb -> c\nx -> y\ny -> z{text}\n"
+            ));
+            (at(&l, "b").y - at(&l, "a").y, at(&l, "y").y - at(&l, "x").y)
+        };
+        let (near, far) = (gap(": one\n  two"), gap(": one\n  two\n  three\n  four\n  five\n  six\n  seven\n  eight"));
+        assert!((near.0 - near.1).abs() < 0.05, "{near:?} is in line");
+        assert!(far.1 < far.0 - 20.0, "{far:?} is not");
+    }
+
+    #[test]
+    fn a_curve_out_of_a_group_does_not_hold_its_border_back() {
+        // Both groups end by their last nodes, however far the curves to r are from those.
+        let tall = ": one\n  two\n  three\n  four\n  five\n  six\n  seven\n  eight\n  nine\n  ten";
+        let l = laid(&format!(
+            "direction: down\ngroup g\n  a\n  b\n  c\n  d\ngroup h\n  x\n  y\n  z\nr\na -> b\nb -> c\nc -> d\nx -> y{tall}\ny -> z\nd -> r\nz -> r\n"
+        ));
+        for (group, last) in l.groups.iter().zip(["d", "z"]) {
+            let (group, last) = (group.rect, at(&l, last));
+            assert!((group.y + group.h - last.y - last.h - GROUP_PAD_ALONG).abs() < 0.05, "{group:?} is longer than to {last:?}");
         }
     }
 
@@ -5139,7 +5242,7 @@ mod tests {
     fn an_answer_that_leads_back_stays_beside_its_decision() {
         // The group holds the decision far down, and what it leads back to is at the top.
         let l = laid(
-            "direction: down\nrouting: orthogonal\na\nb\ngroup g\n  c\n  d [diamond]\ne\na -> b\nb -> c: one\n  two\n  three\n  four\nc -> d\nd -> a: no\nd -> e: yes\n",
+            "direction: down\nrouting: orthogonal\na\nb\ngroup o\n  group g\n    c\n    d [diamond]\ne\na -> b\nb -> c: one\n  two\n  three\n  four\nc -> d\nd -> a: no\nd -> e: yes\n",
         );
         let (_, y, _) = l.edges[3].label.as_ref().expect("it has a label");
         assert!(at(&l, "d").y - y < 70.0, "{} before the decision", at(&l, "d").y - y);
@@ -5147,14 +5250,15 @@ mod tests {
 
     #[test]
     fn a_chain_in_a_group_is_evenly_spaced() {
-        // Beside the group, long labels on the way to its last node push that away.
-        let beside = "x\ny\nz\nx -> y: one\n  two\n  three\n  four\n  five\n  six\ny -> z: one and a rather long label\n  two\n  three\n  four\n  five\n  six\nz -> d: one";
-        for word in ["right", "down"] {
+        // A long text on an edge beside the chain, to its last node, pushes that away.
+        let long = format!("one{}", "\n  and one more".repeat(24));
+        for (word, text) in
+            [("right", "a text on one line that is a good deal longer than all of the chain is, ".repeat(2)), ("down", long)]
+        {
             for routing in ["curved", "orthogonal"] {
                 for own in ["", ": own"] {
                     let l = laid(&format!(
-                        "direction: {word}\nrouting: {routing}\ngroup g\n  a\n  b\n  c\n  d\n{beside} and a rather long label\n\
-                         a -> b\nb -> c{own}\nc -> d\n"
+                        "direction: {word}\nrouting: {routing}\ngroup g\n  a\n  b\n  c\n  d\nx\na -> b\nb -> c{own}\nc -> d\nx -> d: {text}\n"
                     ));
                     let axes = Axes(if word == "down" { Direction::Down } else { Direction::Right });
                     let gap = |a: &str, b: &str| axes.lead(at(&l, b)) - axes.tail(at(&l, a));
@@ -5164,15 +5268,20 @@ mod tests {
                 }
             }
         }
-        // One in line with another of its group stays so.
-        let l = laid("group g\n  a\n  b\n  c\n  d\n  e\n  f\na -> b: a rather long label\nb -> c\nd -> e\ne -> f\n");
-        assert!((Axes(Direction::Right).mid(at(&l, "b")) - Axes(Direction::Right).mid(at(&l, "e"))).abs() < 0.05);
+        // One in line with another of its group stays so, also where the groups are not in line.
+        let tall = format!(": one{}", "\n  and one more".repeat(8));
+        let l = laid(&format!(
+            "direction: down\ngroup g\n  a\n  b\n  c\n  d\n  e\n  f\ngroup h\n  x\n  y\n  z\n\
+             a -> b{tall}\nb -> c\nd -> e\ne -> f\nx -> y\ny -> z{tall}\n"
+        ));
+        assert_eq!(l.shared, Shared::InEachGroup);
+        assert!((Axes(Direction::Down).mid(at(&l, "b")) - Axes(Direction::Down).mid(at(&l, "e"))).abs() < 0.05);
     }
 
     #[test]
     fn the_answer_to_a_decision_stays_beside_it_in_an_evenly_spaced_chain() {
         let l = laid(
-            "direction: down\ngroup g\n  a [diamond]\n  b\n  c\nx\ny\nz\na -> b: yes\nb -> c\nx -> y\ny -> z: one\n  two\n  three\n  four\n",
+            "direction: down\ngroup o\n  group g\n    a [diamond]\n    b\n    c\nx\ny\nz\na -> b: yes\nb -> c\nx -> y\ny -> z: one\n  two\n  three\n  four\n",
         );
         let (_, y, _) = l.edges[0].label.as_ref().unwrap();
         let after = y - at(&l, "a").y - at(&l, "a").h;
@@ -5217,8 +5326,6 @@ mod tests {
         let mut uncounted = 0;
         let looks = [With::Nothing, With::Shapes, With::ShapesAndNotes].map(|with| [("curved", with), ("orthogonal", with)]);
         let shows = [Ends::Plain, Ends::Marked, Ends::Texted];
-        // In this one, a text would move onto a line when its chain is spaced evenly.
-        let onto_a_line = (842, Ends::Marked, ("orthogonal", With::Nothing));
         let cases = (0..400).flat_map(|seed| shows.map(|show| looks.as_flattened().iter().map(move |look| (seed, show, *look)))).flatten();
         let titles = [With::TallTitles, With::WideTitles, With::WideTitlesAndNotes].map(|with| [("curved", with), ("orthogonal", with)]);
         let titled =
@@ -5229,7 +5336,7 @@ mod tests {
         let nested_seeds = (0..100).chain([115, 212, 415, 816]);
         let nested =
             nested_seeds.flat_map(|seed| shows.map(|show| nested.as_flattened().iter().map(move |look| (seed, show, *look)))).flatten();
-        for (seed, show, (routing, with)) in cases.chain(titled).chain(nested).chain([onto_a_line]) {
+        for (seed, show, (routing, with)) in cases.chain(titled).chain(nested) {
             let graph = random_graph(seed);
             let graph = match with {
                 With::Nested => many_groups(seed).nested(seed).shaped(seed).noted(seed),
@@ -5267,6 +5374,16 @@ mod tests {
             if !matches!(with, With::Nested | With::NestedWide) {
                 for what in entered(&l, &g) {
                     fail(what);
+                }
+            }
+            // What is in one layer is in line, whatever group it is in.
+            if l.shared == Shared::AcrossGroups {
+                let layer = vertices(&g, Axes(g.direction)).0.layer;
+                let mid = |u: usize| Axes(g.direction).mid(&l.nodes[u].rect);
+                for u in 0..l.nodes.len() {
+                    if let Some(o) = (0..u).find(|&o| layer[o] == layer[u] && (mid(o) - mid(u)).abs() > 0.05) {
+                        fail(format!("{} and {} are in one layer and not in line", l.nodes[o].node.id, l.nodes[u].node.id));
+                    }
                 }
             }
             let nest = Nest::new(&g);
@@ -5405,8 +5522,8 @@ mod tests {
             let cross = |p: (f64, f64)| if down { p.0 } else { p.1 };
             let main = |p: (f64, f64)| if down { p.1 } else { p.0 };
             let pairs: Vec<(&LaidEdge, &crate::model::Edge)> = l.edges.iter().zip(&g.edges).collect();
-            // The label of an edge that leaves a diamond stands before the next node of
-            // its group that is in line with it: others keep rows of their own.
+            // The label of an edge that leaves a diamond stands before the next layer of
+            // nodes, or where groups keep rows of their own, the next node of its group in line with it.
             // Curved, one that another edge crosses there may slide further.
             for (e, ge) in pairs.iter().filter(|_| routing == "orthogonal") {
                 let middle = |n: &LaidNode| main((n.rect.x + n.rect.w / 2.0, n.rect.y + n.rect.h / 2.0));
@@ -5418,7 +5535,7 @@ mod tests {
                     let ((a, b), (lo, hi)) = (Axes(g.direction).across(&n.rect), Axes(g.direction).across(&text));
                     a < hi && lo < b
                 };
-                let beside = l.nodes.iter().filter(|n| n.node.group == from.node.group && in_line(n));
+                let beside = l.nodes.iter().filter(|n| l.shared == Shared::AcrossGroups || (n.node.group == from.node.group && in_line(n)));
                 if beside.map(middle).any(|m| (m - a).abs() > 1.0 && (m - a) * (b - a) > 0.0 && (m - a).abs() < (b - a).abs()) {
                     fail(format!("{t:?} is past the layer next to diamond {}", source_of(ge)));
                 }

@@ -2,11 +2,11 @@
 //! needs, so what is beside a group would stretch it. Once all is laid out, each row of a group
 //! moves back along the arrows by itself, as far as what is before it lets it. Nothing moves
 //! across the arrows, and what is before something else in line with it stays so. So nothing new
-//! meets or crosses.
+//! meets or crosses. `Parts::or_tighter` decides whether that is better than how it was.
 
 use super::{Axes, GAP_CROSS, GAP_MAIN, GROUP_PAD, LEVEL, LaidEdge, LaidGroup, LaidNote, Nest, label_rect, source_of, title_height};
 use crate::geom::{Rect, Text};
-use crate::model::{Graph, Marker, Shape};
+use crate::model::{Graph, Marker, Routing, Shape};
 use crate::shaft::Curve;
 use crate::sheet::Sheet;
 use std::collections::BTreeMap;
@@ -27,6 +27,8 @@ enum Kind {
     Text,
     /// The part of an edge that is not straight along the arrows.
     Turn,
+    /// The same of a curved one, by the edge's place in the graph.
+    Curve(usize),
     /// The first border of a group, with its title, or the last one.
     Border(usize),
 }
@@ -140,7 +142,8 @@ pub(super) fn tighten(g: &Graph, rects: &mut [Rect], edges: &mut [LaidEdge], not
     // What goes with something after it, not before: a group's start, and an answer that leads back.
     let mut late: Vec<usize> = borders.iter().map(|b| b[0]).collect();
     let mut points: Vec<((f64, f64), usize)> = vec![];
-    for ((e, ge), &[from, to]) in edges.iter().zip(&g.edges).zip(&ends) {
+    let curved = g.routing != Some(Routing::Orthogonal);
+    for (i, ((e, ge), &[from, to])) in edges.iter().zip(&g.edges).zip(&ends).enumerate() {
         let mut own: Vec<Stretch> = vec![];
         for (k, c) in e.curves.iter().enumerate() {
             let straight = c.iter().all(|&p| (axes.cross_of(p) - axes.cross_of(c[0])).abs() < LEVEL);
@@ -157,7 +160,7 @@ pub(super) fn tighten(g: &Graph, rects: &mut [Rect], edges: &mut [LaidEdge], not
                 (lead, tail) = (lead.min(axes.main_of(p)), tail.max(axes.main_of(p)));
                 (lo, hi) = (lo.min(axes.cross_of(p)), hi.max(axes.cross_of(p)));
             }
-            pieces.push(Piece { kind: Kind::Turn, row, lead, tail, lo, hi });
+            pieces.push(Piece { kind: if curved { Kind::Curve(i) } else { Kind::Turn }, row, lead, tail, lo, hi });
             points.extend([(e.curves[s.from][0], row), (e.curves[s.to][3], row)]);
         }
         stretches.push(own);
@@ -257,16 +260,25 @@ pub(super) fn tighten(g: &Graph, rects: &mut [Rect], edges: &mut [LaidEdge], not
         }
     }
     let mut limits: Vec<Limit> = vec![];
+    // A curve out of a group past its last border crosses that, wherever the border is.
+    let leaves = |a: &Piece, b: &Piece| match (a.kind, b.kind) {
+        (Kind::Curve(e), Kind::Border(gr)) | (Kind::Border(gr), Kind::Curve(e)) => {
+            let last = if matches!(a.kind, Kind::Border(_)) { a.row } else { b.row };
+            let [from, to] = ends[e].map(|u| nest.holds(gr, nest.node[u]));
+            last == borders[gr][1] && from != to
+        }
+        _ => false,
+    };
     let in_line = |a: &Piece, b: &Piece| a.lo < b.hi + NEAR + LEVEL && b.lo < a.hi + NEAR + LEVEL;
     for (i, a) in pieces.iter().enumerate() {
         for b in &pieces[i + 1..] {
-            if rows.of(a.row) == rows.of(b.row) || !in_line(a, b) {
+            if rows.of(a.row) == rows.of(b.row) || !in_line(a, b) || leaves(a, b) {
                 continue;
             }
             let (a, b) = if a.lead + a.tail <= b.lead + b.tail { (a, b) } else { (b, a) };
             // An edge that turns right beside a border runs no further along it than it did.
             let kinds = [a.kind, b.kind];
-            let grazes = kinds.contains(&Kind::Turn)
+            let grazes = kinds.iter().any(|k| matches!(k, Kind::Turn | Kind::Curve(_)))
                 && kinds.iter().any(|k| matches!(k, Kind::Border(_)))
                 && (a.lo > b.hi - LEVEL || b.lo > a.hi - LEVEL);
             if a.tail > b.lead + LEVEL || grazes {
@@ -358,12 +370,15 @@ pub(super) fn tighten(g: &Graph, rects: &mut [Rect], edges: &mut [LaidEdge], not
 
 /// How near two things in line may come along the arrows.
 fn least(a: Kind, b: Kind) -> f64 {
+    let turns = [a, b].map(|k| matches!(k, Kind::Turn | Kind::Curve(_)));
     match (a, b) {
         (Kind::Node, Kind::Node) => GAP_MAIN,
-        (Kind::Turn, Kind::Turn) => LANE_ROOM,
-        (Kind::Text, Kind::Turn | Kind::Border(_)) | (Kind::Turn | Kind::Border(_), Kind::Text) => TEXT_ROOM,
-        (Kind::Turn, _) | (_, Kind::Turn) => TURN_ROOM,
+        _ if turns == [true, true] => LANE_ROOM,
+        (Kind::Text, Kind::Turn | Kind::Curve(_) | Kind::Border(_)) | (Kind::Turn | Kind::Curve(_) | Kind::Border(_), Kind::Text) => {
+            TEXT_ROOM
+        }
         (Kind::Border(_), Kind::Border(_)) => TURN_ROOM,
+        _ if turns != [false, false] => TURN_ROOM,
         _ => GAP_MAIN / 2.0,
     }
 }

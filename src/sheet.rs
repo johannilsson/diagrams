@@ -11,6 +11,7 @@ pub const PAD_Y: f64 = 8.0;
 /// The size of its folded corner.
 const FOLD: f64 = 8.0;
 
+#[derive(Clone)]
 pub struct Sheet {
     pub rect: Rect,
     pub tone: Tone,
