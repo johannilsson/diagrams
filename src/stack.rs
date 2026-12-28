@@ -2,7 +2,8 @@
 
 use crate::geom::{Anchor, Picture, Rect, Role, Text};
 use crate::model::{self, Tone};
-use crate::svg::{self, LABEL, LINE_GAP, NOTE, Svg};
+use crate::style::{BOX_CORNER, NOTE_GAP};
+use crate::svg::{self, Svg};
 
 const PAD_X: f64 = 16.0;
 const PAD_Y: f64 = 12.0;
@@ -28,19 +29,19 @@ pub fn layout(stack: &model::Stack) -> Laid {
     let w = nodes
         .iter()
         .map(|n| {
-            svg::block_width(&n.label, LABEL, true).max(n.note.as_deref().map_or(0.0, |t| svg::block_width(t, NOTE, false))) + 2.0 * PAD_X
+            svg::block_width(&n.label, Role::Name).max(n.note.as_deref().map_or(0.0, |t| svg::block_width(t, Role::Note))) + 2.0 * PAD_X
         })
         .fold(MIN_W, f64::max);
     let mut y = 0.0;
     let mut layers = vec![];
     for n in nodes {
-        let lh = svg::block_height(&n.label, LABEL);
-        let nh = n.note.as_deref().map_or(0.0, |t| LINE_GAP + 2.0 + svg::block_height(t, NOTE));
+        let lh = svg::block_height(&n.label, Role::Name);
+        let nh = n.note.as_deref().map_or(0.0, |t| NOTE_GAP + svg::block_height(t, Role::Note));
         let h = lh + nh + 2.0 * PAD_Y;
-        let label = Text { x: PAD_X, y: y + PAD_Y, content: n.label.clone(), role: Role::Layer, anchor: Anchor::Start };
+        let label = Text { x: PAD_X, y: y + PAD_Y, content: n.label.clone(), role: Role::Name, anchor: Anchor::Start };
         let note = n.note.as_ref().map(|note| Text {
             x: PAD_X,
-            y: y + PAD_Y + lh + LINE_GAP + 2.0,
+            y: y + PAD_Y + lh + NOTE_GAP,
             content: note.clone(),
             role: Role::Note,
             anchor: Anchor::Start,
@@ -60,7 +61,7 @@ impl Picture for Laid {
     fn draw(&self, s: &mut Svg, dx: f64, dy: f64) {
         for layer in &self.layers {
             let r = layer.rect;
-            s.filled_box([r.x + dx, r.y + dy, r.w, r.h], 6.0, layer.tone);
+            s.filled_box([r.x + dx, r.y + dy, r.w, r.h], BOX_CORNER, layer.tone);
             layer.label.draw(s, dx, dy);
             if let Some(note) = &layer.note {
                 note.draw(s, dx, dy);

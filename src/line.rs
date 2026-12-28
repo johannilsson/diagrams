@@ -5,11 +5,11 @@
 use crate::geom::{Anchor, Picture, Rect, Role, Text};
 use crate::model::{self, LineStyle, Marks, Tone};
 use crate::shaft::{self, Shaft};
-use crate::svg::{self, LABEL, NOTE, Svg};
+use crate::style::RING;
+use crate::svg::{self, Svg};
 
+/// To the middle of a stop's ring.
 const R: f64 = 13.0;
-/// The width of a stop's ring, half of it outside `R`: the `.stop` style's stroke.
-const RING: f64 = 7.0;
 const MIN_COL: f64 = 130.0;
 const COL_PAD: f64 = 36.0;
 /// From the bottom of a stop's label to its circle.
@@ -242,7 +242,7 @@ struct Past {
 
 /// The width of a stop's texts.
 fn text_width(stop: &model::Stop) -> f64 {
-    svg::block_width(&stop.label, LABEL, true).max(stop.note.as_deref().map_or(0.0, |t| svg::block_width(t, NOTE, false)))
+    svg::block_width(&stop.label, Role::Stop).max(stop.note.as_deref().map_or(0.0, |t| svg::block_width(t, Role::Note)))
 }
 
 /// What is past `stop`, the first or the last, with `label` at that end of the track.
@@ -253,9 +253,9 @@ fn past(stop: &model::Stop, label: Option<&str>) -> Past {
     };
     let lead = LEAD + LEAD_LABELLED;
     // A label too tall to stand between the stop's label and its note stands past them.
-    let tall = svg::block_height(label, LABEL) / 2.0 + END_ROOM > R + LABEL_DROP.min(NOTE_DROP);
+    let tall = svg::block_height(label, Role::Stop) / 2.0 + END_ROOM > R + LABEL_DROP.min(NOTE_DROP);
     let lead = if tall { lead.max(half) } else { lead };
-    Past { lead, room: half.max(lead + R + svg::block_width(label, LABEL, true) + END_ROOM) }
+    Past { lead, room: half.max(lead + R + svg::block_width(label, Role::Stop) + END_ROOM) }
 }
 
 /// Each link's feet. Every end has a foot of its own, so no arrowhead sits on
@@ -351,16 +351,16 @@ pub fn layout(line: &model::Line) -> Laid {
         let above = label_box(i).map_or(FOOT_LIFT, |h| LABEL_LIFT + h + TOP_ROOM);
         arc_room = f64::max(arc_room, rise[i] + FOOT_LIFT + above);
     }
-    let label_h = line.stops.iter().map(|n| svg::block_height(&n.label, LABEL)).fold(0.0, f64::max);
+    let label_h = line.stops.iter().map(|n| svg::block_height(&n.label, Role::Stop)).fold(0.0, f64::max);
     let above_track = label_h + LABEL_DROP + R;
     // A label at an end of the track is centred on it, and may be the tallest thing here.
-    let ends_h = [&line.start, &line.end].into_iter().flatten().map(|t| svg::block_height(t, LABEL)).fold(0.0, f64::max);
+    let ends_h = [&line.start, &line.end].into_iter().flatten().map(|t| svg::block_height(t, Role::Stop)).fold(0.0, f64::max);
     let track = (arc_room + above_track).max(ends_h / 2.0);
     let label_top = track - above_track;
 
     let (x0, x1) = (cx[0] - before.lead, cx[cx.len() - 1] + after.lead);
     let at_end = |label: &Option<String>, x: f64, anchor: Anchor| {
-        label.as_ref().map(|l| Text { x, y: track - svg::block_height(l, LABEL) / 2.0, content: l.clone(), role: Role::Stop, anchor })
+        label.as_ref().map(|l| Text { x, y: track - svg::block_height(l, Role::Stop) / 2.0, content: l.clone(), role: Role::Stop, anchor })
     };
     let start = at_end(&line.start, x0 - R, Anchor::End);
     let end = at_end(&line.end, x1 + R, Anchor::Start);
@@ -369,7 +369,7 @@ pub fn layout(line: &model::Line) -> Laid {
         .iter()
         .zip(&cx)
         .map(|(n, &cx)| {
-            let lh = svg::block_height(&n.label, LABEL);
+            let lh = svg::block_height(&n.label, Role::Stop);
             let label = Text { x: cx, y: label_top + (label_h - lh), content: n.label.clone(), role: Role::Stop, anchor: Anchor::Middle };
             let note = n.note.as_ref().map(|note| Text {
                 x: cx,
@@ -551,8 +551,6 @@ mod tests {
         let at = |what: &str| svg.find(what).unwrap_or_else(|| panic!("no {what}"));
         let (track, ground, stop) = (at("<path class=\"track"), at("<circle class=\"ko\""), at("<circle class=\"stop t-muted"));
         assert!(track < ground && ground < stop, "the ground is not between the track and the stop");
-        let style = svg.split_once(".stop{").and_then(|(_, rest)| rest.split_once('}')).expect("a style for stops").0;
-        assert!(style.contains(&format!("stroke-width:{RING}")), "the ring is not as wide as its ground takes it to be: {style}");
         assert_eq!(svg.matches("<circle class=\"ko\"").count(), 1, "only a muted stop needs one");
     }
 
