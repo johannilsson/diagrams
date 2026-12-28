@@ -207,12 +207,13 @@ struct ArcLabel {
     cx: f64,
     cy: f64,
     text: String,
+    tone: Tone,
 }
 
 impl ArcLabel {
     /// Its box, as `Svg::knockout_text` draws it.
     fn rect(&self) -> Rect {
-        let (w, h) = svg::knockout_size(&self.text);
+        let (w, h) = svg::knockout_size(&self.text, self.tone);
         Rect { x: self.cx - w / 2.0, y: self.cy - h / 2.0, w, h }
     }
 }
@@ -293,7 +294,7 @@ fn centres(line: &model::Line, first: f64, order: &[usize], feet: &[Feet], reach
         .collect();
     for &i in order {
         let link = &line.links[i];
-        let label = link.label.as_deref().map_or(0.0, |l| svg::knockout_size(l).0 + 2.0 * LABEL_CLEAR);
+        let label = link.label.as_deref().map_or(0.0, |l| svg::knockout_size(l, link.tone).0 + 2.0 * LABEL_CLEAR);
         let need = feet[i].from + feet[i].to + label.max(2.0 * MIN_LEAN);
         let under = &mut gaps[link.from.min(link.to)..link.from.max(link.to)];
         let short = need - under.iter().sum::<f64>();
@@ -340,7 +341,7 @@ pub fn layout(line: &model::Line) -> Laid {
 
     // How high each arc rises above its feet: each has a row of its own, above the
     // one below it, and higher where that one's label needs it.
-    let label_box = |i: usize| line.links[i].label.as_deref().map(|l| svg::knockout_size(l).1);
+    let label_box = |i: usize| line.links[i].label.as_deref().map(|l| svg::knockout_size(l, line.links[i].tone).1);
     let mut rise = vec![0.0; line.links.len()];
     let mut next = FIRST_RISE;
     let mut arc_room = 0.0;
@@ -391,6 +392,7 @@ pub fn layout(line: &model::Line) -> Laid {
             cx: f64::midpoint(from, to),
             cy: top - h / 2.0 - LABEL_LIFT,
             text: l.clone(),
+            tone: e.tone,
         });
         let lean = (LEAN * rise[i]).min((to - from).abs() / 2.0);
         let mut arc = Arc { from, to, foot, top, lean, tone: e.tone, style: e.style, label };
@@ -478,8 +480,8 @@ impl Picture for Laid {
         // Over every arc: an arc whose span crosses a labelled one's must rise
         // through its top, and the label's box hides it there.
         for arc in &l.arcs {
-            if let Some(ArcLabel { cx, cy, text }) = &arc.label {
-                s.knockout_text(cx + dx, cy + dy, text, arc.tone);
+            if let Some(ArcLabel { cx, cy, text, tone }) = &arc.label {
+                s.knockout_text(cx + dx, cy + dy, text, *tone);
             }
         }
     }

@@ -181,32 +181,38 @@ fn declarations(css: &str) -> Vec<(&str, &str)> {
     css.split(['{', '}', ';', '\n']).filter_map(|d| d.split_once(':')).filter(|(k, _)| !k.starts_with('@')).collect()
 }
 
+/// Every fill and stroke `css` sets, but those of a toned text.
+fn painted(css: &str) -> Vec<(&str, &str)> {
+    let rules = css.split('}').filter(|rule| !rule.contains(".lbl.t-"));
+    rules.flat_map(declarations).filter(|(k, v)| ["fill", "stroke"].contains(k) && *v != "none").collect()
+}
+
 /// A page sets `--diagrams-accent` and its like, and the SVGs in it follow. What knows no
 /// variables, as what makes images for a terminal, finds each colour itself.
 #[test]
 fn a_page_can_set_every_colour_and_no_colour_needs_a_variable() {
     for theme in ["auto", "inherit"] {
         // Every tone, and a hollow marker in each.
-        let tones = ["accent", "good", "bad", "warn"];
-        let nodes = tones.map(|t| format!("{t}1 [{t}]: {t}")).join("\n");
-        let edges = tones.map(|t| format!("a <|-- {t}1 [{t}]")).join("\n");
+        let nodes = TONES.map(|t| format!("{t}1 [{t}]: {t}")).join("\n");
+        let edges = TONES.map(|t| format!("a <|-- {t}1 [{t}]")).join("\n");
         let svg = diagrams::render(&format!("flow\ntitle: t\ntheme: {theme}\na: A\n{nodes}\n{edges}\n")).unwrap();
         let doc = roxmltree::Document::parse(&svg).unwrap();
         let css = doc.descendants().find(|n| n.has_tag_name("style")).and_then(|n| n.text()).unwrap();
         let (plain, live) = css.split_once("@supports (fill:var(--ink)){").expect("the variables, apart");
-        // The light colours come first, then `auto`'s two for dark.
+        // The light colours come first, then `auto`'s two for dark. A tone's shade for text is
+        // made of two of them, which has a test of its own.
         let mut colours: Vec<(&str, &str)> = vec![];
         for (property, value) in declarations(plain) {
             let Some(name) = property.strip_prefix("--") else { continue };
+            if name.ends_with("-text") {
+                continue;
+            }
             let default = value.strip_prefix(&format!("var(--diagrams-{name},")).and_then(|v| v.strip_suffix(')'));
             colours.push((name, default.unwrap_or_else(|| panic!("{theme}: a page cannot set {property}: {value}"))));
         }
-        for name in ["ink", "bg"].iter().chain(&tones) {
+        for name in ["ink", "bg"].iter().chain(&TONES) {
             assert!(colours.iter().any(|(n, _)| n == name), "{theme}: no colour {name}");
         }
-        let painted = |css| -> Vec<(&str, &str)> {
-            declarations(css).into_iter().filter(|(k, v)| ["fill", "stroke"].contains(k) && *v != "none").collect()
-        };
         let themselves: Vec<(&str, &str)> = painted(live)
             .into_iter()
             .map(|(property, value)| {
@@ -221,6 +227,135 @@ fn a_page_can_set_every_colour_and_no_colour_needs_a_variable() {
         assert!(themselves.iter().all(|(_, v)| v.starts_with('#') || *v == "currentColor"), "{themselves:?}");
         assert_eq!(painted(plain), themselves, "{theme}: each colour, in light, where there are no variables");
     }
+}
+
+/// The colour the rule for `class` fills with, where there are no variables.
+fn plain_fill<'a>(svg: &'a str, class: &str) -> &'a str {
+    declared(svg, class, "fill")
+}
+
+/// What the first rule for `class` that sets `property` gives it, where there are no variables.
+fn declared<'a>(svg: &'a str, class: &str, property: &str) -> &'a str {
+    let css = svg.split_once("@supports").expect("the variables, apart").0;
+    let mut rules = css.split('}').filter_map(|rule| rule.split_once('{')).filter(|(s, _)| s.split(',').any(|one| one.ends_with(class)));
+    rules
+        .find_map(|(_, body)| body.split(';').filter_map(|d| d.split_once(':')).find(|(name, _)| *name == property))
+        .unwrap_or_else(|| panic!("no {property} for {class}"))
+        .1
+}
+
+fn number(svg: &str, class: &str, property: &str) -> f64 {
+    declared(svg, class, property).parse().unwrap()
+}
+
+/// `over` as it looks on `under`, that opaque.
+fn laid_over(over: [f64; 3], under: [f64; 3], opacity: f64) -> [f64; 3] {
+    std::array::from_fn(|i| over[i] * opacity + under[i] * (1.0 - opacity))
+}
+
+/// Red, green and blue of `#rrggbb`, each from 0 to 1.
+fn channels(hex: &str) -> [f64; 3] {
+    [1, 3, 5].map(|i| f64::from(u8::from_str_radix(&hex[i..i + 2], 16).unwrap()) / 255.0)
+}
+
+/// WCAG's contrast ratio.
+fn contrast(a: [f64; 3], b: [f64; 3]) -> f64 {
+    let luminance = |c: [f64; 3]| {
+        let [r, g, b] = c.map(|v| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) });
+        0.2126 * r + 0.7152 * g + 0.0722 * b
+    };
+    let (a, b) = (luminance(a) + 0.05, luminance(b) + 0.05);
+    a.max(b) / a.min(b)
+}
+
+const TONES: [&str; 4] = ["accent", "good", "bad", "warn"];
+
+/// A label in a tone reads on the ground and on that tone's tint, in light and in dark.
+#[test]
+fn a_toned_text_reads_on_the_ground_and_on_its_tint() {
+    let d = diagrams::parse("flow\ntitle: t\nbackground: true\na: A\n").unwrap();
+    for scheme in [diagrams::Scheme::Light, diagrams::Scheme::Dark] {
+        let svg = d.render_in(scheme);
+        let ground = channels(plain_fill(&svg, ".bg"));
+        for tone in TONES {
+            let hue = channels(plain_fill(&svg, &format!(".head.t-{tone}")));
+            // As opaque as the style has it.
+            assert!(svg.contains(&format!(".tint.t-{tone}{{fill:{};fill-opacity:.13}}", plain_fill(&svg, &format!(".head.t-{tone}")))));
+            let tint = laid_over(hue, ground, 0.13);
+            for text in [".lbl", ".foot"] {
+                let text = channels(plain_fill(&svg, &format!("{text}.t-{tone}")));
+                for (on, behind) in [("the ground", ground), ("its tint", tint)] {
+                    let ratio = contrast(text, behind);
+                    assert!(ratio >= 4.5, "{scheme:?}: {tone} on {on} is {ratio:.2}:1");
+                }
+            }
+        }
+    }
+}
+
+/// A muted label and a group's title are fainter than what they stand by, and still read on
+/// the ground and in a group of any tone.
+#[test]
+fn a_faint_text_is_fainter_and_still_reads() {
+    let d = diagrams::parse("flow\ntitle: t\nbackground: true\na: A\n").unwrap();
+    for scheme in [diagrams::Scheme::Light, diagrams::Scheme::Dark] {
+        let svg = d.render_in(scheme);
+        let (ink, ground) = (channels(plain_fill(&svg, "text")), channels(plain_fill(&svg, ".bg")));
+        let tints = TONES.map(|t| laid_over(channels(plain_fill(&svg, &format!(".head.t-{t}"))), ground, 0.13));
+        for (class, beside) in [(".lbl.t-muted", number(&svg, ".lbl", "fill-opacity")), (".grp-title", 1.0)] {
+            let opacity = number(&svg, class, "fill-opacity");
+            assert!(opacity < beside - 0.15, "{class} is as strong as what is beside it: {opacity}");
+            for behind in tints.into_iter().chain([ground]) {
+                let ratio = contrast(laid_over(ink, behind, opacity), behind);
+                assert!(ratio >= 4.5, "{scheme:?}: {class} on {behind:?} is {ratio:.2}:1");
+            }
+        }
+        // The line fades to what a muted stop is.
+        let line = number(&svg, ".edge", "stroke-opacity") * number(&svg, ".edge.t-muted", "opacity");
+        assert!((line - number(&svg, ".stop.t-muted", "stroke-opacity")).abs() < 0.001, "{line}");
+    }
+}
+
+/// How far things have come is in the shapes too: a stop that is done is filled, and the
+/// track up to one that is left is thin.
+#[test]
+fn a_lines_progress_reads_without_its_colours() {
+    let svg = diagrams::render("line\ntitle: t\na [good]: A\nb [accent]: B\nc [muted]: C\n").unwrap();
+    assert_eq!(plain_fill(&svg, ".stop.t-good"), declared(&svg, ".stop.t-good", "stroke"), "filled");
+    let ground = plain_fill(&svg, ".stop");
+    assert!(TONES.iter().all(|t| declared(&svg, &format!(".stop.t-{t}"), "stroke") != ground), "a ring is seen on the ground");
+    assert!(!svg.contains(".stop.t-accent{fill") && !svg.contains(".stop.t-muted{fill"), "only what is done is filled");
+    assert!(number(&svg, ".track.t-muted", "stroke-width") <= number(&svg, ".track", "stroke-width") / 2.0, "thin");
+}
+
+/// A group's title is smaller than the labels of what it holds.
+#[test]
+fn a_groups_title_is_smaller_than_the_labels_in_it() {
+    let svg = diagrams::render("flow\ntitle: t\ngroup g: Around\n  a: Inside\n").unwrap();
+    let doc = roxmltree::Document::parse(&svg).unwrap();
+    let size = |s: &str| -> f64 {
+        let text = doc.descendants().find(|n| n.has_tag_name("text") && n.text() == Some(s)).expect("the text");
+        text.attribute("font-size").unwrap().parse().unwrap()
+    };
+    assert!(size("Around") < size("Inside"));
+}
+
+/// A toned text is mixed from the tone and the ink that the page or the source gives it, so
+/// that it reads where a page sets its ground and ink and no tone.
+#[test]
+fn a_toned_text_is_mixed_from_the_tone_and_the_ink_in_use() {
+    let source = |top: &str| diagrams::render(&format!("flow\ntitle: t\n{top}a: A\nb: B\na -> b [good]: yes\n")).unwrap();
+    let auto = source("");
+    for tone in TONES {
+        let mix = format!("--{tone}-text:color-mix(in srgb,var(--{tone}) 60%,var(--ink));");
+        let (before, mixing) = auto.split_once("@supports (fill:color-mix(in srgb,red,red)){").expect("where a browser can mix");
+        assert!(mixing.contains(&mix) && !before.contains("color-mix"), "{tone}");
+        assert!(before.contains(&format!("--{tone}-text:var(--{tone});")), "{tone}: a browser that cannot mix has no colour");
+    }
+    let own = "colors:\n  ink: #000000, dark #ffffff\n  good: #64c832\n";
+    assert_eq!(plain_fill(&source(own), ".foot.t-good"), "#3c781e");
+    // The ink is the page's, and not known where there are no variables.
+    assert_eq!(plain_fill(&source("theme: inherit\n"), ".foot.t-good"), "#00a05a");
 }
 
 /// A source's own colours take the place of the defaults, under a class of their own:
@@ -305,6 +440,7 @@ fn nothing_an_svg_brings_reaches_the_page_around_it() {
         assert!(scope.starts_with("diagrams-") && !diagrams::render(&source.replace(theme, other)).unwrap().contains(scope));
         let css = doc.descendants().find(|n| n.has_tag_name("style")).and_then(|n| n.text()).unwrap();
         let css = css.replace("@media (prefers-color-scheme:dark){", "").replace("@supports (fill:var(--ink)){", "");
+        let css = css.replace("@supports (fill:color-mix(in srgb,red,red)){", "");
         let selectors: Vec<&str> = css
             .split('}')
             .filter_map(|rule| rule.split('{').next())
@@ -544,4 +680,48 @@ fn a_dashed_arrow_has_a_dash_at_both_ends() {
         joined += usize::from(!e.arrow_at_start && !e.arrow_at_end);
     }
     assert!(heads > 400 && tails > 100 && joined > 100, "only {heads} heads, {tails} tails and {joined} joined");
+}
+
+/// A character of Chinese or Japanese is as wide as its text is high, and every kind gives
+/// it that room.
+#[test]
+fn wide_characters_fit_where_they_are_put() {
+    let text = "注".repeat(24);
+    let room = |source: &str, class: &str, name: &str| -> Vec<f64> {
+        let svg = diagrams::render(source).unwrap();
+        let doc = roxmltree::Document::parse(&svg).unwrap();
+        let of = |n: roxmltree::Node| n.attribute(name).unwrap().parse::<f64>().unwrap();
+        doc.descendants().filter(|n| n.attribute("class") == Some(class)).map(of).collect()
+    };
+    let label = 24.0 * 13.0;
+    let node = room(&format!("flow\ntitle: t\na: {text}\n"), "box t-plain", "width");
+    assert!(node[0] > label, "a node: {node:?}");
+    let layer = room(&format!("stack\ntitle: t\na: {text}\n"), "box t-plain", "width");
+    assert!(layer[0] > label, "a layer: {layer:?}");
+    let stops = room(&format!("line\ntitle: t\na: {text}\nb: {text}\n"), "stop t-plain", "cx");
+    assert!(stops[1] - stops[0] > label, "stops: {stops:?}");
+    let message = 24.0 * 12.0;
+    let boxes = room(&format!("sequence\ntitle: t\na: A\nb: A\na -> b: {text}\n"), "box t-plain", "x");
+    assert!(boxes[1] - boxes[0] > message, "lifelines: {boxes:?}");
+}
+
+/// The patch behind a label is as much wider than its text in every tone: a toned one is
+/// drawn heavier, and so wider.
+#[test]
+fn a_labels_patch_is_as_wide_as_its_text_is_drawn() {
+    let patch = |source: &str| -> f64 {
+        let svg = diagrams::render(source).unwrap();
+        let doc = roxmltree::Document::parse(&svg).unwrap();
+        let ko = doc.descendants().find(|n| n.attribute("class") == Some("ko")).expect("a patch");
+        ko.attribute("width").unwrap().parse().unwrap()
+    };
+    // Ten letters of 0.56 em, at 12 px, and 4 px on each side.
+    let (text, plain) = ("aaaaaaaaaa", 10.0 * 0.56 * 12.0 + 8.0);
+    for kind in ["flow\ntitle: t\na: A\nb: B\n", "line\ntitle: t\na: A\nb: B\n"] {
+        for tone in ["plain", "muted", "accent", "good", "bad", "warn"] {
+            let bold = if ["plain", "muted"].contains(&tone) { 1.0 } else { 1.07 };
+            let (is, want) = (patch(&format!("{kind}a -> b [{tone}]: {text}\n")), (plain - 8.0) * bold + 8.0);
+            assert!((is - want).abs() < 0.06, "{tone}: {is}, not {want}, in {kind}");
+        }
+    }
 }

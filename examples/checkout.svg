@@ -1,23 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 1271 386" width="1271" height="386" role="img" aria-label="A checkout: a risky payment is reviewed by hand, and an order is shipped through a queue." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 1273 386" width="1273" height="386" role="img" aria-label="A checkout: a risky payment is reviewed by hand, and an order is shipped through a queue." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
 <title>A checkout: a risky payment is reviewed by hand, and an order is shipped through a queue.</title>
 <style>
-.diagrams-auto{--ink:var(--diagrams-ink,#16191d);--bg:var(--diagrams-bg,#ffffff);--accent:var(--diagrams-accent,#0a5cff);--good:var(--diagrams-good,#00a05a);--bad:var(--diagrams-bad,#e6261f);--warn:var(--diagrams-warn,#e09b00);}
+.diagrams-auto{--ink:var(--diagrams-ink,#16191d);--bg:var(--diagrams-bg,#ffffff);--accent:var(--diagrams-accent,#0a5cff);--good:var(--diagrams-good,#00a05a);--bad:var(--diagrams-bad,#e6261f);--warn:var(--diagrams-warn,#e09b00);--accent-text:var(--accent);--good-text:var(--good);--bad-text:var(--bad);--warn-text:var(--warn);}
 @media (prefers-color-scheme:dark){.diagrams-auto{--ink:var(--diagrams-ink,#e6e9ee);--bg:var(--diagrams-bg,#0d1117);}}
 .diagrams-auto .bg{fill:#ffffff}
-.diagrams-auto text{fill:#16191d}.diagrams-auto .note,.diagrams-auto .foot{fill-opacity:.72}.diagrams-auto .tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.diagrams-auto .title{font-weight:700}.diagrams-auto .label{font-weight:600}
+.diagrams-auto text{fill:#16191d}.diagrams-auto .note,.diagrams-auto .foot,.diagrams-auto .grp-title{fill-opacity:.72}.diagrams-auto .tag{fill-opacity:.6;font-weight:600;letter-spacing:.06em}.diagrams-auto .title{font-weight:700}.diagrams-auto .label,.diagrams-auto .grp-title{font-weight:600}
 .diagrams-auto .box{fill:none;stroke:#16191d;stroke-opacity:.38;stroke-width:1.5}
 .diagrams-auto .grp{fill:none;stroke:#16191d;stroke-opacity:.3;stroke-width:2}
-.diagrams-auto .edge{fill:none;stroke:#16191d;stroke-opacity:.6;stroke-width:2}
-.diagrams-auto .ko{fill:#ffffff}.diagrams-auto .lbl{fill-opacity:.85}
+.diagrams-auto .edge{fill:none;stroke:#16191d;stroke-opacity:.6;stroke-width:2}.diagrams-auto .edge.t-muted{opacity:.75}
+.diagrams-auto .ko{fill:#ffffff}.diagrams-auto .lbl{fill-opacity:.85}.diagrams-auto .lbl.t-muted{fill-opacity:.65}
 .diagrams-auto .rule{stroke:#16191d;stroke-opacity:.2;stroke-width:2}
-.diagrams-auto .stop{fill:#ffffff;stroke-width:7}.diagrams-auto .track{fill:none;stroke-width:10;stroke-linecap:round}
+.diagrams-auto .stop{fill:#ffffff;stroke-width:7}.diagrams-auto .stop.t-good{fill:#00a05a}.diagrams-auto .track{fill:none;stroke-width:10;stroke-linecap:round}.diagrams-auto .track.t-muted{stroke-width:4}
 .diagrams-auto .stop.t-plain,.diagrams-auto .track.t-plain{stroke:#16191d}.diagrams-auto .stop.t-muted,.diagrams-auto .track.t-muted{stroke:#16191d;stroke-opacity:.45}
 .diagrams-auto .head.t-plain,.diagrams-auto .head.t-muted{fill:#16191d}
 .diagrams-auto .box.t-muted,.diagrams-auto .grp.t-muted{stroke-dasharray:5 4}.diagrams-auto .tint{fill:none}
-.diagrams-auto .box.t-accent,.diagrams-auto .grp.t-accent{stroke:#0a5cff;stroke-opacity:1;fill:#0a5cff;fill-opacity:.13}.diagrams-auto .edge.t-accent,.diagrams-auto .stop.t-accent,.diagrams-auto .track.t-accent{stroke:#0a5cff;stroke-opacity:1}.diagrams-auto .head.t-accent{fill:#0a5cff}.diagrams-auto .tint.t-accent{fill:#0a5cff;fill-opacity:.13}.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:#0a5cff;fill-opacity:1;font-weight:600}
-.diagrams-auto .box.t-good,.diagrams-auto .grp.t-good{stroke:#00a05a;stroke-opacity:1;fill:#00a05a;fill-opacity:.13}.diagrams-auto .edge.t-good,.diagrams-auto .stop.t-good,.diagrams-auto .track.t-good{stroke:#00a05a;stroke-opacity:1}.diagrams-auto .head.t-good{fill:#00a05a}.diagrams-auto .tint.t-good{fill:#00a05a;fill-opacity:.13}.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:#00a05a;fill-opacity:1;font-weight:600}
-.diagrams-auto .box.t-bad,.diagrams-auto .grp.t-bad{stroke:#e6261f;stroke-opacity:1;fill:#e6261f;fill-opacity:.13}.diagrams-auto .edge.t-bad,.diagrams-auto .stop.t-bad,.diagrams-auto .track.t-bad{stroke:#e6261f;stroke-opacity:1}.diagrams-auto .head.t-bad{fill:#e6261f}.diagrams-auto .tint.t-bad{fill:#e6261f;fill-opacity:.13}.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:#e6261f;fill-opacity:1;font-weight:600}
-.diagrams-auto .box.t-warn,.diagrams-auto .grp.t-warn{stroke:#e09b00;stroke-opacity:1;fill:#e09b00;fill-opacity:.13}.diagrams-auto .edge.t-warn,.diagrams-auto .stop.t-warn,.diagrams-auto .track.t-warn{stroke:#e09b00;stroke-opacity:1}.diagrams-auto .head.t-warn{fill:#e09b00}.diagrams-auto .tint.t-warn{fill:#e09b00;fill-opacity:.13}.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:#e09b00;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-accent,.diagrams-auto .grp.t-accent{stroke:#0a5cff;stroke-opacity:1;fill:#0a5cff;fill-opacity:.13}.diagrams-auto .edge.t-accent,.diagrams-auto .stop.t-accent,.diagrams-auto .track.t-accent{stroke:#0a5cff;stroke-opacity:1}.diagrams-auto .head.t-accent{fill:#0a5cff}.diagrams-auto .tint.t-accent{fill:#0a5cff;fill-opacity:.13}.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:#0f41a5;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-good,.diagrams-auto .grp.t-good{stroke:#00a05a;stroke-opacity:1;fill:#00a05a;fill-opacity:.13}.diagrams-auto .edge.t-good,.diagrams-auto .stop.t-good,.diagrams-auto .track.t-good{stroke:#00a05a;stroke-opacity:1}.diagrams-auto .head.t-good{fill:#00a05a}.diagrams-auto .tint.t-good{fill:#00a05a;fill-opacity:.13}.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:#096a42;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-bad,.diagrams-auto .grp.t-bad{stroke:#e6261f;stroke-opacity:1;fill:#e6261f;fill-opacity:.13}.diagrams-auto .edge.t-bad,.diagrams-auto .stop.t-bad,.diagrams-auto .track.t-bad{stroke:#e6261f;stroke-opacity:1}.diagrams-auto .head.t-bad{fill:#e6261f}.diagrams-auto .tint.t-bad{fill:#e6261f;fill-opacity:.13}.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:#93211e;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-warn,.diagrams-auto .grp.t-warn{stroke:#e09b00;stroke-opacity:1;fill:#e09b00;fill-opacity:.13}.diagrams-auto .edge.t-warn,.diagrams-auto .stop.t-warn,.diagrams-auto .track.t-warn{stroke:#e09b00;stroke-opacity:1}.diagrams-auto .head.t-warn{fill:#e09b00}.diagrams-auto .tint.t-warn{fill:#e09b00;fill-opacity:.13}.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:#8f670c;fill-opacity:1;font-weight:600}
 @supports (fill:var(--ink)){
 .diagrams-auto .bg{fill:var(--bg)}
 .diagrams-auto text{fill:var(--ink)}
@@ -27,6 +27,7 @@
 .diagrams-auto .ko{fill:var(--bg)}
 .diagrams-auto .rule{stroke:var(--ink)}
 .diagrams-auto .stop{fill:var(--bg)}
+.diagrams-auto .stop.t-good{fill:var(--good)}
 .diagrams-auto .stop.t-plain,.diagrams-auto .track.t-plain{stroke:var(--ink)}
 .diagrams-auto .stop.t-muted,.diagrams-auto .track.t-muted{stroke:var(--ink)}
 .diagrams-auto .head.t-plain,.diagrams-auto .head.t-muted{fill:var(--ink)}
@@ -34,23 +35,24 @@
 .diagrams-auto .edge.t-accent,.diagrams-auto .stop.t-accent,.diagrams-auto .track.t-accent{stroke:var(--accent)}
 .diagrams-auto .head.t-accent{fill:var(--accent)}
 .diagrams-auto .tint.t-accent{fill:var(--accent)}
-.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:var(--accent)}
+.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:var(--accent-text)}
 .diagrams-auto .box.t-good,.diagrams-auto .grp.t-good{stroke:var(--good);fill:var(--good)}
 .diagrams-auto .edge.t-good,.diagrams-auto .stop.t-good,.diagrams-auto .track.t-good{stroke:var(--good)}
 .diagrams-auto .head.t-good{fill:var(--good)}
 .diagrams-auto .tint.t-good{fill:var(--good)}
-.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:var(--good)}
+.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:var(--good-text)}
 .diagrams-auto .box.t-bad,.diagrams-auto .grp.t-bad{stroke:var(--bad);fill:var(--bad)}
 .diagrams-auto .edge.t-bad,.diagrams-auto .stop.t-bad,.diagrams-auto .track.t-bad{stroke:var(--bad)}
 .diagrams-auto .head.t-bad{fill:var(--bad)}
 .diagrams-auto .tint.t-bad{fill:var(--bad)}
-.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:var(--bad)}
+.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:var(--bad-text)}
 .diagrams-auto .box.t-warn,.diagrams-auto .grp.t-warn{stroke:var(--warn);fill:var(--warn)}
 .diagrams-auto .edge.t-warn,.diagrams-auto .stop.t-warn,.diagrams-auto .track.t-warn{stroke:var(--warn)}
 .diagrams-auto .head.t-warn{fill:var(--warn)}
 .diagrams-auto .tint.t-warn{fill:var(--warn)}
-.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:var(--warn)}
+.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:var(--warn-text)}
 }
+@supports (fill:color-mix(in srgb,red,red)){.diagrams-auto{--accent-text:color-mix(in srgb,var(--accent) 60%,var(--ink));--good-text:color-mix(in srgb,var(--good) 60%,var(--ink));--bad-text:color-mix(in srgb,var(--bad) 60%,var(--ink));--warn-text:color-mix(in srgb,var(--warn) 60%,var(--ink));}}
 </style>
 <defs>
 <marker id="diagrams-auto-plain" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-plain" d="M0 0L13 5L0 10L2 5z"/></marker>
@@ -58,83 +60,83 @@
 <marker id="diagrams-auto-bad" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-bad" d="M0 0L13 5L0 10L2 5z"/></marker>
 <marker id="diagrams-auto-warn" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-warn" d="M0 0L13 5L0 10L2 5z"/></marker>
 </defs>
-<rect class="grp t-plain" x="224.3" y="38" width="616.8" height="139.5" rx="10"/>
-<rect class="grp t-plain" x="737.3" y="214.8" width="321" height="137" rx="10"/>
+<rect class="grp t-plain" x="216.3" y="38" width="634.3" height="139.5" rx="10"/>
+<rect class="grp t-plain" x="730.8" y="214.8" width="337" height="137" rx="10"/>
 <path class="edge t-plain" d="M110.6 135.5 C110.6 135.5 112.4 135.5 112.4 135.5 C115.8 135.5 119.1 135.5 122.4 135.5 C139.7 135.5 157 124.2 174.3 116.8 C191 109.6 207.6 90.5 224.3 90.5 C226.3 90.5 228.3 90.5 230.3 90.5" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M300.3 78 C303.6 78 306.9 78 310.3 78 C345.4 78 380.5 90.5 415.7 90.5 C430.9 90.5 446.1 90.5 461.3 90.5 C463.3 90.5 465.3 90.5 467.3 90.5" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M300.3 90.5 C303.6 90.5 306.9 90.5 310.3 90.5 C345.4 90.5 380.5 109.2 415.7 120.5 C430.9 125.4 446.1 137.5 461.3 137.5 C463.3 137.5 465.3 137.5 467.3 137.5" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M567.7 143 C571.1 143 574.4 143 577.7 143 C607.5 143 637.2 137.5 666.9 137.5 C686.7 137.5 706.4 137.5 726.2 137.5 C728.2 137.5 730.2 137.5 732.2 137.5" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-good" d="M811.5 126.7 C811.5 126.7 829.1 126.7 829.1 126.7 C832.4 126.7 835.7 126.7 839.1 126.7 C854.4 126.7 869.7 120.5 885.1 117.6 C903.8 114.2 922.5 108 941.1 108 C983 108 1024.9 108 1066.8 108 C1087.4 108 1108.1 108 1128.7 108 C1145.3 108 1162 108 1178.6 108 C1180.6 108 1182.6 108 1184.6 108" marker-end="url(#diagrams-auto-good)"/>
-<path class="edge t-warn" d="M814.8 146.3 C814.8 146.3 829.1 146.3 829.1 146.3 C832.4 146.3 835.7 146.3 839.1 146.3 C854.4 146.3 869.7 146.3 885.1 146.3 C899.8 146.3 914.5 146.3 929.1 146.3 C931.1 146.3 933.1 146.3 935.1 146.3" marker-end="url(#diagrams-auto-warn)"/>
-<path class="edge t-plain" d="M1066.8 151.8 C1070.1 151.8 1073.4 151.8 1076.8 151.8 C1094.1 151.8 1111.4 139.3 1128.7 134 C1145.3 129 1162 120.6 1178.6 120.6 C1180.6 120.6 1182.6 120.6 1184.6 120.6" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-bad" d="M941.1 162.3 C937.8 162.3 934.5 162.3 931.1 162.3 C915.8 162.3 900.4 168.6 885.1 173.6 C870.4 178.5 855.7 195.5 841.1 195.5 C806.8 195.5 772.5 195.5 738.2 195.5 C714.4 195.5 690.7 195.5 666.9 195.5 C633.9 195.5 600.8 195.5 567.7 195.5 C536.2 195.5 504.7 195.5 473.3 195.5 C454.1 195.5 434.9 195.5 415.7 195.5 C377.2 195.5 338.7 195.5 300.3 195.5 C274.9 195.5 249.6 195.5 224.3 195.5 C207.6 195.5 191 176.4 174.3 169.3 C157 161.8 139.7 150.5 122.4 150.5 C120.5 150.5 118.6 150.5 116.6 150.5" stroke-dasharray="6 4.929" marker-end="url(#diagrams-auto-bad)"/>
-<path class="edge t-plain" d="M1190.6 95.5 C1187.3 95.5 1184 95.5 1180.6 95.5 C1163.3 95.5 1146 91.4 1128.7 86 C1108.1 79.6 1087.4 20 1066.8 20 C1024.9 20 983 20 941.1 20 C922.5 20 903.8 20 885.1 20 C866.4 20 847.7 20 829.1 20 C798.8 20 768.5 20 738.2 20 C714.4 20 690.7 20 666.9 20 C637.2 20 607.5 127 577.7 127 C576.4 127 575.1 127 573.7 127" stroke-dasharray="6 4.97" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M300.3 103 C303.6 103 306.9 103 310.3 103 C345.4 103 380.5 195.2 415.7 229.5 C434.6 248 453.6 276.3 472.5 276.3 C474.5 276.3 476.5 276.3 478.5 276.3" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M556.5 273.8 C560.2 273.8 564 273.8 567.7 273.8 C600.8 273.8 633.9 273.8 666.9 273.8 C690.4 273.8 713.8 273.8 737.3 273.8 C739.3 273.8 741.3 273.8 743.3 273.8" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M817.9 273.8 C821.6 273.8 825.3 273.8 829.1 273.8 C847.7 273.8 866.4 273.8 885.1 273.8 C903.8 273.8 922.5 273.8 941.1 273.8 C945.9 273.8 950.8 273.8 955.6 273.8" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M817.9 289.8 C821.6 289.8 825.3 289.8 829.1 289.8 C847.7 289.8 866.4 294.7 885.1 298.3 C903.8 301.9 922.5 312.8 941.1 312.8 C945.9 312.8 950.8 312.8 955.6 312.8" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M961.6 333.8 C954.8 333.8 947.9 333.8 941.1 333.8 C922.5 333.8 903.8 369.8 885.1 369.8 C866.4 369.8 847.7 369.8 829.1 369.8 C798.8 369.8 768.5 369.8 738.2 369.8 C714.4 369.8 690.7 333.6 666.9 323 C633.9 308.4 600.8 289.8 567.7 289.8 C566 289.8 564.2 289.8 562.5 289.8" stroke-dasharray="6 5.069" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M300.3 78 C303.6 78 306.9 78 310.3 78 C345.4 78 380.5 90.5 415.7 90.5 C431.4 90.5 447.1 90.5 462.8 90.5 C464.8 90.5 466.8 90.5 468.8 90.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M300.3 90.5 C303.6 90.5 306.9 90.5 310.3 90.5 C345.4 90.5 380.5 109.3 415.7 120.5 C431.4 125.5 447.1 137.5 462.8 137.5 C464.8 137.5 466.8 137.5 468.8 137.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M569.3 143 C572.6 143 575.9 143 579.3 143 C609 143 638.7 137.5 668.4 137.5 C688.2 137.5 707.9 137.5 727.7 137.5 C729.7 137.5 731.7 137.5 733.7 137.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-good" d="M813 126.7 C813 126.7 830.6 126.7 830.6 126.7 C833.9 126.7 837.2 126.7 840.6 126.7 C855.9 126.7 871.3 120.5 886.6 117.6 C905.3 114.2 924 108 942.6 108 C984.5 108 1026.4 108 1068.3 108 C1088.9 108 1109.6 108 1130.2 108 C1146.9 108 1163.5 108 1180.1 108 C1182.1 108 1184.1 108 1186.1 108" marker-end="url(#diagrams-auto-good)"/>
+<path class="edge t-warn" d="M816.3 146.3 C816.3 146.3 830.6 146.3 830.6 146.3 C833.9 146.3 837.2 146.3 840.6 146.3 C855.9 146.3 871.3 146.3 886.6 146.3 C901.3 146.3 916 146.3 930.6 146.3 C932.6 146.3 934.6 146.3 936.6 146.3" marker-end="url(#diagrams-auto-warn)"/>
+<path class="edge t-plain" d="M1068.3 151.8 C1071.6 151.8 1075 151.8 1078.3 151.8 C1095.6 151.8 1112.9 139.3 1130.2 134 C1146.9 129 1163.5 120.6 1180.1 120.6 C1182.1 120.6 1184.1 120.6 1186.1 120.6" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-bad" d="M942.6 162.3 C939.3 162.3 936 162.3 932.6 162.3 C917.3 162.3 902 168.3 886.6 173.6 C874.6 177.9 862.6 195.5 850.6 195.5 C813.6 195.5 776.7 195.5 739.7 195.5 C715.9 195.5 692.2 195.5 668.4 195.5 C635.4 195.5 602.3 195.5 569.3 195.5 C537.8 195.5 506.3 195.5 474.8 195.5 C455.1 195.5 435.4 195.5 415.7 195.5 C377.2 195.5 338.7 195.5 300.3 195.5 C272.3 195.5 244.3 195.5 216.3 195.5 C202.3 195.5 188.3 175.6 174.3 169.3 C157 161.3 139.7 150.5 122.4 150.5 C120.5 150.5 118.6 150.5 116.6 150.5" stroke-dasharray="6 4.978" marker-end="url(#diagrams-auto-bad)"/>
+<path class="edge t-plain" d="M1192.1 95.5 C1188.8 95.5 1185.5 95.5 1182.1 95.5 C1164.8 95.5 1147.5 91.4 1130.2 86 C1109.6 79.6 1088.9 20 1068.3 20 C1026.4 20 984.5 20 942.6 20 C924 20 905.3 20 886.6 20 C867.9 20 849.2 20 830.6 20 C800.3 20 770 20 739.7 20 C715.9 20 692.2 20 668.4 20 C638.7 20 609 127 579.3 127 C577.9 127 576.6 127 575.3 127" stroke-dasharray="6 4.97" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M300.3 103 C303.6 103 306.9 103 310.3 103 C345.4 103 380.5 195.8 415.7 229.5 C435.1 248.2 454.6 276.3 474 276.3 C476 276.3 478 276.3 480 276.3" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M558 273.8 C561.7 273.8 565.5 273.8 569.3 273.8 C602.3 273.8 635.4 273.8 668.4 273.8 C691.9 273.8 715.4 273.8 738.8 273.8 C740.8 273.8 742.8 273.8 744.8 273.8" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M819.4 273.8 C823.2 273.8 826.9 273.8 830.6 273.8 C849.2 273.8 867.9 273.8 886.6 273.8 C905.3 273.8 924 273.8 942.6 273.8 C947.5 273.8 952.3 273.8 957.1 273.8" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M819.4 289.8 C823.2 289.8 826.9 289.8 830.6 289.8 C849.2 289.8 867.9 294.7 886.6 298.3 C905.3 301.9 924 312.8 942.6 312.8 C947.5 312.8 952.3 312.8 957.1 312.8" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M963.1 333.8 C956.3 333.8 949.5 333.8 942.6 333.8 C924 333.8 905.3 369.8 886.6 369.8 C867.9 369.8 849.2 369.8 830.6 369.8 C800.3 369.8 770 369.8 739.7 369.8 C715.9 369.8 692.2 333.6 668.4 323 C635.4 308.4 602.3 289.8 569.3 289.8 C567.5 289.8 565.7 289.8 564 289.8" stroke-dasharray="6 5.069" marker-end="url(#diagrams-auto-plain)"/>
 <rect class="ko ground" x="16" y="126.5" width="96.4" height="33" rx="16.5"/>
 <rect class="box t-plain" x="16" y="126.5" width="96.4" height="33" rx="16.5"/>
 <text class="label" x="64.2" y="146.9" font-size="13" text-anchor="middle">Web shop</text>
 <rect class="ko ground" x="236.3" y="74" width="64" height="33" rx="6"/>
 <rect class="box t-accent" x="236.3" y="74" width="64" height="33" rx="6"/>
 <text class="label" x="268.3" y="94.4" font-size="13" text-anchor="middle">API</text>
-<rect class="ko ground" x="473.3" y="74" width="94.5" height="33" rx="6"/>
-<rect class="box t-plain" x="473.3" y="74" width="94.5" height="33" rx="6"/>
-<text class="label" x="520.5" y="94.4" font-size="13" text-anchor="middle">Cart</text>
-<rect class="ko ground" x="473.3" y="121" width="94.5" height="33" rx="6"/>
-<rect class="box t-plain" x="473.3" y="121" width="94.5" height="33" rx="6"/>
-<text class="label" x="520.5" y="141.4" font-size="13" text-anchor="middle">Payments</text>
-<path class="ko ground" d="M783.6 109.5L829.1 137.5L783.6 165.5L738.2 137.5Z"/>
-<path class="box t-plain" d="M783.6 109.5L829.1 137.5L783.6 165.5L738.2 137.5Z"/>
-<text class="label" x="783.6" y="141.4" font-size="13" text-anchor="middle">Risky?</text>
-<path class="ko ground" d="M749.3 256.8A34.3 6 0 0 1 817.9 256.8V295.8A34.3 6 0 0 1 749.3 295.8Z"/>
-<path class="box t-plain" d="M749.3 256.8A34.3 6 0 0 1 817.9 256.8V295.8A34.3 6 0 0 1 749.3 295.8Z"/>
-<path class="box t-plain" d="M749.3 256.8A34.3 6 0 0 0 817.9 256.8" style="fill:none"/>
-<text class="label" x="783.6" y="283.2" font-size="13" text-anchor="middle">Queue</text>
-<rect class="ko ground" x="961.6" y="259.8" width="84.8" height="33" rx="6"/>
-<rect class="box t-plain" x="961.6" y="259.8" width="84.8" height="33" rx="6"/>
-<text class="label" x="1004" y="280.2" font-size="13" text-anchor="middle">Email</text>
-<rect class="ko ground" x="961.6" y="306.8" width="84.8" height="33" rx="6"/>
-<rect class="box t-plain" x="961.6" y="306.8" width="84.8" height="33" rx="6"/>
-<text class="label" x="1004" y="327.2" font-size="13" text-anchor="middle">Shipping</text>
-<rect class="ko ground" x="1190.6" y="91.5" width="64" height="33" rx="6"/>
-<rect class="box t-muted" x="1190.6" y="91.5" width="64" height="33" rx="6"/>
-<text class="label" x="1222.6" y="111.9" font-size="13" text-anchor="middle">Bank</text>
-<rect class="ko ground" x="941.1" y="135.3" width="125.6" height="33" rx="6"/>
-<rect class="box t-warn" x="941.1" y="135.3" width="125.6" height="33" rx="6"/>
-<text class="label" x="1004" y="155.7" font-size="13" text-anchor="middle">Manual review</text>
-<path class="ko ground" d="M484.5 256.8A36 6 0 0 1 556.5 256.8V295.8A36 6 0 0 1 484.5 295.8Z"/>
-<path class="box t-plain" d="M484.5 256.8A36 6 0 0 1 556.5 256.8V295.8A36 6 0 0 1 484.5 295.8Z"/>
-<path class="box t-plain" d="M484.5 256.8A36 6 0 0 0 556.5 256.8" style="fill:none"/>
-<text class="label" x="520.5" y="283.2" font-size="13" text-anchor="middle">Orders</text>
-<rect class="ko" x="232.3" y="44" width="69.8" height="17" rx="3"/>
-<rect class="tint t-plain" x="232.3" y="44" width="69.8" height="17" rx="3"/>
-<text class="title" x="236.3" y="56.4" font-size="13" text-anchor="start">Checkout</text>
-<rect class="ko" x="745.3" y="220.8" width="121.2" height="17" rx="3"/>
-<rect class="tint t-plain" x="745.3" y="220.8" width="121.2" height="17" rx="3"/>
-<text class="title" x="749.3" y="233.2" font-size="13" text-anchor="start">Behind the queue</text>
+<rect class="ko ground" x="474.8" y="74" width="94.5" height="33" rx="6"/>
+<rect class="box t-plain" x="474.8" y="74" width="94.5" height="33" rx="6"/>
+<text class="label" x="522" y="94.4" font-size="13" text-anchor="middle">Cart</text>
+<rect class="ko ground" x="474.8" y="121" width="94.5" height="33" rx="6"/>
+<rect class="box t-plain" x="474.8" y="121" width="94.5" height="33" rx="6"/>
+<text class="label" x="522" y="141.4" font-size="13" text-anchor="middle">Payments</text>
+<path class="ko ground" d="M785.1 109.5L830.6 137.5L785.1 165.5L739.7 137.5Z"/>
+<path class="box t-plain" d="M785.1 109.5L830.6 137.5L785.1 165.5L739.7 137.5Z"/>
+<text class="label" x="785.1" y="141.4" font-size="13" text-anchor="middle">Risky?</text>
+<path class="ko ground" d="M750.8 256.8A34.3 6 0 0 1 819.4 256.8V295.8A34.3 6 0 0 1 750.8 295.8Z"/>
+<path class="box t-plain" d="M750.8 256.8A34.3 6 0 0 1 819.4 256.8V295.8A34.3 6 0 0 1 750.8 295.8Z"/>
+<path class="box t-plain" d="M750.8 256.8A34.3 6 0 0 0 819.4 256.8" style="fill:none"/>
+<text class="label" x="785.1" y="283.2" font-size="13" text-anchor="middle">Queue</text>
+<rect class="ko ground" x="963.1" y="259.8" width="84.8" height="33" rx="6"/>
+<rect class="box t-plain" x="963.1" y="259.8" width="84.8" height="33" rx="6"/>
+<text class="label" x="1005.5" y="280.2" font-size="13" text-anchor="middle">Email</text>
+<rect class="ko ground" x="963.1" y="306.8" width="84.8" height="33" rx="6"/>
+<rect class="box t-plain" x="963.1" y="306.8" width="84.8" height="33" rx="6"/>
+<text class="label" x="1005.5" y="327.2" font-size="13" text-anchor="middle">Shipping</text>
+<rect class="ko ground" x="1192.1" y="91.5" width="64" height="33" rx="6"/>
+<rect class="box t-muted" x="1192.1" y="91.5" width="64" height="33" rx="6"/>
+<text class="label" x="1224.1" y="111.9" font-size="13" text-anchor="middle">Bank</text>
+<rect class="ko ground" x="942.6" y="135.3" width="125.6" height="33" rx="6"/>
+<rect class="box t-warn" x="942.6" y="135.3" width="125.6" height="33" rx="6"/>
+<text class="label" x="1005.5" y="155.7" font-size="13" text-anchor="middle">Manual review</text>
+<path class="ko ground" d="M486 256.8A36 6 0 0 1 558 256.8V295.8A36 6 0 0 1 486 295.8Z"/>
+<path class="box t-plain" d="M486 256.8A36 6 0 0 1 558 256.8V295.8A36 6 0 0 1 486 295.8Z"/>
+<path class="box t-plain" d="M486 256.8A36 6 0 0 0 558 256.8" style="fill:none"/>
+<text class="label" x="522" y="283.2" font-size="13" text-anchor="middle">Orders</text>
+<rect class="ko" x="232.3" y="44" width="65" height="16" rx="3"/>
+<rect class="tint t-plain" x="232.3" y="44" width="65" height="16" rx="3"/>
+<text class="grp-title" x="236.3" y="55.6" font-size="12" text-anchor="start">Checkout</text>
+<rect class="ko" x="746.8" y="220.8" width="112.5" height="16" rx="3"/>
+<rect class="tint t-plain" x="746.8" y="220.8" width="112.5" height="16" rx="3"/>
+<text class="grp-title" x="750.8" y="232.4" font-size="12" text-anchor="start">Behind the queue</text>
 <rect class="ko" x="144.4" y="108.8" width="59.8" height="16" rx="3"/>
 <text class="lbl t-plain" x="174.3" y="120.4" font-size="12" text-anchor="middle">checkout</text>
 <rect class="ko" x="399.2" y="82.5" width="33" height="16" rx="3"/>
 <text class="lbl t-plain" x="415.7" y="94.1" font-size="12" text-anchor="middle">read</text>
 <rect class="ko" x="392.5" y="112.5" width="46.4" height="16" rx="3"/>
 <text class="lbl t-plain" x="415.7" y="124.1" font-size="12" text-anchor="middle">charge</text>
-<rect class="ko" x="874.4" y="109.6" width="21.4" height="16" rx="3"/>
-<text class="lbl t-good" x="885.1" y="121.2" font-size="12" text-anchor="middle">no</text>
-<rect class="ko" x="871" y="138.3" width="28.2" height="16" rx="3"/>
-<text class="lbl t-warn" x="885.1" y="149.9" font-size="12" text-anchor="middle">yes</text>
-<rect class="ko" x="1098.8" y="126" width="59.8" height="16" rx="3"/>
-<text class="lbl t-plain" x="1128.7" y="137.6" font-size="12" text-anchor="middle">approved</text>
-<rect class="ko" x="420.8" y="187.5" width="51.2" height="16" rx="3"/>
-<text class="lbl t-bad" x="446.4" y="199.1" font-size="12" text-anchor="middle">refused</text>
-<rect class="ko" x="861.1" y="12" width="48.1" height="16" rx="3"/>
-<text class="lbl t-plain" x="885.1" y="23.6" font-size="12" text-anchor="middle">settled</text>
+<rect class="ko" x="875.4" y="109.6" width="22.4" height="16" rx="3"/>
+<text class="lbl t-good" x="886.6" y="121.2" font-size="12" text-anchor="middle">no</text>
+<rect class="ko" x="871.8" y="138.3" width="29.6" height="16" rx="3"/>
+<text class="lbl t-warn" x="886.6" y="149.9" font-size="12" text-anchor="middle">yes</text>
+<rect class="ko" x="1100.3" y="126" width="59.8" height="16" rx="3"/>
+<text class="lbl t-plain" x="1130.2" y="137.6" font-size="12" text-anchor="middle">approved</text>
+<rect class="ko" x="420.1" y="187.5" width="54.2" height="16" rx="3"/>
+<text class="lbl t-bad" x="447.2" y="199.1" font-size="12" text-anchor="middle">refused</text>
+<rect class="ko" x="862.6" y="12" width="48.1" height="16" rx="3"/>
+<text class="lbl t-plain" x="886.6" y="23.6" font-size="12" text-anchor="middle">settled</text>
 <rect class="ko" x="398.2" y="221.5" width="34.9" height="16" rx="3"/>
 <text class="lbl t-plain" x="415.7" y="233.1" font-size="12" text-anchor="middle">save</text>
-<rect class="ko" x="627.6" y="265.8" width="78.6" height="16" rx="3"/>
-<text class="lbl t-plain" x="666.9" y="277.4" font-size="12" text-anchor="middle">order placed</text>
-<rect class="ko" x="639.5" y="315" width="54.8" height="16" rx="3"/>
-<text class="lbl t-plain" x="666.9" y="326.6" font-size="12" text-anchor="middle">tracking</text>
+<rect class="ko" x="629.1" y="265.8" width="78.6" height="16" rx="3"/>
+<text class="lbl t-plain" x="668.4" y="277.4" font-size="12" text-anchor="middle">order placed</text>
+<rect class="ko" x="641" y="315" width="54.8" height="16" rx="3"/>
+<text class="lbl t-plain" x="668.4" y="326.6" font-size="12" text-anchor="middle">tracking</text>
 </svg>

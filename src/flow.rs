@@ -42,14 +42,19 @@ use crate::model::{Direction, Edge, Graph, Group, LineStyle, Marker, Marks, Node
 use crate::node::{self, cap};
 use crate::shaft::{self, Curve, Shaft, on_curve};
 use crate::sheet::{self, Sheet};
-use crate::svg::{self, LABEL, NOTE, Svg};
+use crate::svg::{self, Svg};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 use std::ops::Range;
 
 const GAP_CROSS: f64 = 14.0;
 const GAP_MAIN: f64 = 64.0;
+/// From a group's border to what it holds, across the arrows. Under its title too, which
+/// gives an arrowhead its room.
 const GROUP_PAD: f64 = 12.0;
+/// The same along the arrows, where arrowheads come in: room for one that ends at a box
+/// to stand clear of the border.
+const GROUP_PAD_ALONG: f64 = 20.0;
 /// What a group's title of one line takes at its top.
 const GROUP_TITLE: f64 = 24.0;
 /// The cross size of a waypoint without a label: the room an edge needs between nodes.
@@ -123,6 +128,8 @@ struct LaidGroup {
     title: String,
     /// Its own tone, after those of the groups around it from the outermost in.
     tones: Vec<Tone>,
+    /// From its left border, and its right one, to what it holds.
+    side: f64,
 }
 
 struct LaidEdge {
@@ -220,6 +227,11 @@ fn end_text(e: &Edge, at: DrawnEnd) -> Option<Text> {
     content.clone().map(|content| Text { x: 0.0, y: 0.0, content, role: Role::Label(e.tone), anchor: Anchor::Start })
 }
 
+/// The node an edge is seen to leave: `a <-- b` is laid out from a, and drawn out of b.
+fn source_of(e: &Edge) -> &str {
+    if e.marks == (Marks { head: None, tail: Some(Marker::Arrow) }) { &e.to } else { &e.from }
+}
+
 fn marker_of(e: &Edge, at: DrawnEnd) -> Option<Marker> {
     match at {
         DrawnEnd::Head => e.marks.head,
@@ -232,13 +244,9 @@ fn marker_at(e: &Edge, at: DrawnEnd) -> (f64, f64) {
     marker_of(e, at).map_or((0.0, 0.0), svg::marker_size)
 }
 
-fn label_size(s: &str) -> (f64, f64) {
-    (svg::block_width(s, NOTE, false) + 8.0, svg::block_height(s, NOTE) + 4.0)
-}
-
 /// The box of a label centred at a point.
-fn label_rect(x: f64, y: f64, s: &str) -> Rect {
-    let (w, h) = label_size(s);
+fn label_rect(x: f64, y: f64, s: &str, tone: Tone) -> Rect {
+    let (w, h) = svg::knockout_size(s, tone);
     Rect { x: x - w / 2.0, y: y - h / 2.0, w, h }
 }
 
@@ -619,21 +627,30 @@ fn vertices(g: &Graph, axes: Axes) -> (Verts, Vec<Lay>) {
     // Every edge is laid out from its earlier end to its later one. It gets a
     // waypoint in each layer it crosses, ordered and placed like a node, so it
     // goes around the nodes there. Its label, if any, is the waypoint in the
-    // middle label layer, and as big as the label.
+    // middle label layer, or in the one next to a diamond it leaves, and as big as
+    // the label.
     let mut segs: Vec<(usize, usize)> = vec![];
     let mut lays = Vec::with_capacity(g.edges.len());
     for (e, (&(from, to), &forward)) in g.edges.iter().zip(ends.iter().zip(&forward)) {
         let (a, b) = if forward { (from, to) } else { (to, from) };
         let span = layer[b] - layer[a];
-        let mid = if (span / 2) % 2 == 1 { span / 2 } else { span / 2 - 1 };
+        let source = at(source_of(e));
+        let label_at = if g.nodes[source].face.shape == Shape::Diamond {
+            // The answer to a decision is read beside it.
+            if source == a { 1 } else { span - 1 }
+        } else if (span / 2) % 2 == 1 {
+            span / 2
+        } else {
+            span / 2 - 1
+        };
         let (mut chain, mut label) = (vec![], None);
         let mut prev = a;
         for k in 1..span {
             let v = size.len();
-            let lab = if k == mid { e.label.as_deref() } else { None };
+            let lab = if k == label_at { e.label.as_deref() } else { None };
             size.push(match lab {
                 Some(l) => {
-                    let (lw, lh) = label_size(l);
+                    let (lw, lh) = svg::knockout_size(l, e.tone);
                     if axes.down() { (lh, lw) } else { (lw, lh) }
                 }
                 None => (0.0, WAYPOINT),
@@ -817,9 +834,6 @@ struct Depths {
     start: Vec<f64>,
     extent: Vec<f64>,
     mid: Vec<f64>,
-    /// Where the last turn before the layer has to be clear of: the layer itself, or
-    /// the top of a group's box there.
-    roof: Vec<f64>,
 }
 
 impl Depths {
@@ -857,9 +871,6 @@ struct Room<'g> {
     gaps: Vec<f64>,
     /// The groups with an edge through their title.
     passed: BTreeSet<&'g str>,
-    /// Routed orthogonally, the groups that edges turn before the box of, where they
-    /// would turn behind its title.
-    unturned: BTreeSet<&'g str>,
     /// Kept once an edge goes through a group that holds neither of its ends.
     sides: Sides,
     /// Placed by the first layout with these `sides`. How far apart the layers are does not
@@ -888,35 +899,27 @@ fn main_positions(g: &Graph, v: &mut Verts, room: &Room, axes: Axes) -> Depths {
         beyond[v.layer[u]] = beyond[v.layer[u]].with(v.beyond[u]);
     }
     let spans: Vec<(usize, usize)> = (0..g.groups.len()).map(|gr| layers_of(v, &members_of(v, gr))).collect();
-    // From a group's first layer up: its own `room`, and that of each group in it that starts there too.
-    let stacked = |own: &dyn Fn(usize) -> f64, between: f64| {
-        let mut up = vec![0.0; g.groups.len()];
-        for gr in (0..up.len()).rev() {
-            let inner = v.nest.inside(gr).filter(|&i| spans[i].0 == spans[gr].0).map(|i| between + up[i]);
-            up[gr] = own(gr) + inner.fold(0.0, f64::max);
+    // When the arrows run down, a group's title sits before its first layer, and under it
+    // those of the groups in it that start there too.
+    let mut titles = vec![0.0; g.groups.len()];
+    if axes.down() {
+        let title_room = title_room(g);
+        for gr in (0..titles.len()).rev() {
+            let inner = v.nest.inside(gr).filter(|&i| spans[i].0 == spans[gr].0).map(|i| GROUP_PAD + titles[i]);
+            titles[gr] = title_room + room.under(&g.groups[gr].id) + inner.fold(0.0, f64::max);
         }
-        up
-    };
-    let title_room = title_room(g);
-    // When the arrows run down, a group's title sits before its first layer.
-    let under = |gr: usize| room.under(&g.groups[gr].id);
-    let titles = stacked(&|gr| if axes.down() { title_room + under(gr) } else { 0.0 }, GROUP_PAD);
-    let tops = stacked(&|gr| GROUP_PAD + title_height(title_of(&g.groups[gr])) + under(gr), 0.0);
-    let most = |up: &[f64], l: usize, of: &dyn Fn(usize) -> bool| {
-        (0..up.len()).filter(|&gr| spans[gr].0 == l && of(gr)).map(|gr| up[gr]).fold(0.0, f64::max)
-    };
+    }
+    let above = |l: usize| spans.iter().zip(&titles).filter(|(s, _)| s.0 == l).map(|(_, t)| *t).fold(0.0, f64::max);
     let place = |margin: &[Beyond], extra: &[f64]| {
         let deep: Vec<f64> =
             (0..v.count).map(|l| margin[l].before + beyond[l].before + extent[l] + beyond[l].after + margin[l].after).collect();
         let mut start = vec![0.0f64; v.count];
         for l in 1..v.count {
             let wider = extra.get(l - 1).copied().unwrap_or(0.0).max(0.0);
-            start[l] = start[l - 1] + deep[l - 1] + GAP_MAIN / 2.0 + wider + most(&titles, l, &|_| true);
+            start[l] = start[l - 1] + deep[l - 1] + GAP_MAIN / 2.0 + wider + above(l);
         }
         let mid = (0..v.count).map(|l| start[l] + margin[l].before + beyond[l].before + extent[l] / 2.0).collect();
-        let turned_before = |gr: usize| room.unturned.contains(g.groups[gr].id.as_str());
-        let roof = (0..v.count).map(|l| start[l] - most(&tops, l, &turned_before)).collect();
-        Depths { start, extent: deep, mid, roof }
+        Depths { start, extent: deep, mid }
     };
     // Where the arrows run right, so does the title. Where it is longer than the group's
     // layers, the first and the last of them make up for it, so that its box ends before
@@ -926,9 +929,9 @@ fn main_positions(g: &Graph, v: &mut Verts, room: &Room, axes: Axes) -> Depths {
     let depths = place(&margin, &[]);
     for (&(l0, l1), r) in spans.iter().zip(group_boxes(g, v, &depths, &vec![0.0; v.len()], room, axes)) {
         if !axes.down() {
-            margin[l0].before = margin[l0].before.max(depths.start[l0] - axes.lead(&r) - GROUP_PAD);
+            margin[l0].before = margin[l0].before.max(depths.start[l0] - axes.lead(&r) - GROUP_PAD_ALONG);
         }
-        margin[l1].after = margin[l1].after.max(axes.tail(&r) - GROUP_PAD - depths.start[l1] - depths.extent[l1]);
+        margin[l1].after = margin[l1].after.max(axes.tail(&r) - GROUP_PAD_ALONG - depths.start[l1] - depths.extent[l1]);
     }
     let depths = place(&margin, &room.gaps);
     // An edge passing a layer runs straight along all of it, clear of its nodes.
@@ -943,6 +946,11 @@ fn main_positions(g: &Graph, v: &mut Verts, room: &Room, axes: Axes) -> Depths {
 /// All that is in a group, at any depth.
 fn members_of(v: &Verts, group: usize) -> Vec<usize> {
     (0..v.len()).filter(|&u| v.nest.holds(group, v.group[u])).collect()
+}
+
+/// From a group's left and right borders to what it holds, and from its bottom one.
+fn sides_of(axes: Axes) -> (f64, f64) {
+    if axes.down() { (GROUP_PAD, GROUP_PAD_ALONG) } else { (GROUP_PAD_ALONG, GROUP_PAD) }
 }
 
 /// Each group's box: around its nodes, with the texts at their edges' ends, its notes, the
@@ -966,9 +974,12 @@ fn group_boxes(g: &Graph, v: &Verts, depths: &Depths, cross: &[f64], room: &Room
         let (y0, y1) = around(|r| r.y, |r| r.y + r.h);
         let (x0, x1) = widened(x0, x1, title_width(title_of(group)));
         let top = GROUP_PAD + title_height(title_of(group)) + room.under(&group.id);
-        let r = Rect { x: x0 - GROUP_PAD, y: y0 - top, w: x1 - x0 + 2.0 * GROUP_PAD, h: y1 - y0 + top + GROUP_PAD };
+        let (side, bottom) = sides_of(axes);
+        let r = Rect { x: x0 - side, y: y0 - top, w: x1 - x0 + 2.0 * side, h: y1 - y0 + top + bottom };
         if let Some(outer) = v.nest.outer[gr] {
-            held[outer].push(r);
+            // No arrowhead ends at a group's box, so it is as near the border around it along the arrows as across them.
+            let (x, y) = (side - GROUP_PAD, bottom - GROUP_PAD);
+            held[outer].push(Rect { x: r.x + x, y: r.y, w: r.w - 2.0 * x, h: r.h - y });
         }
         boxes.push(r);
     }
@@ -978,11 +989,11 @@ fn group_boxes(g: &Graph, v: &Verts, depths: &Depths, cross: &[f64], room: &Room
 
 /// What a group's title takes at its top, with every line it has.
 fn title_height(title: &str) -> f64 {
-    GROUP_TITLE + svg::block_height(title, LABEL) - svg::block_height("", LABEL)
+    GROUP_TITLE + svg::block_size(title, Role::Group).1 - svg::block_size("", Role::Group).1
 }
 
 fn title_width(title: &str) -> f64 {
-    svg::block_width(title, LABEL, true)
+    svg::block_size(title, Role::Group).0
 }
 
 /// From `lo` to `hi`, or as much further to both sides as makes it `width`: what a
@@ -1895,8 +1906,12 @@ fn boxes(g: &Graph, v: &Verts, depths: &Depths, cross: &[f64], room: &Room, axes
         tones
     };
     let all = group_boxes(g, v, depths, cross, room, axes);
-    let laid =
-        all.into_iter().enumerate().map(|(gr, rect)| LaidGroup { rect, title: title_of(&g.groups[gr]).to_string(), tones: tones(gr) });
+    let laid = all.into_iter().enumerate().map(|(gr, rect)| LaidGroup {
+        rect,
+        title: title_of(&g.groups[gr]).to_string(),
+        tones: tones(gr),
+        side: sides_of(axes).0,
+    });
     let mut groups: Vec<LaidGroup> = laid.collect();
     let min_x = rects.iter().map(|r| r.x).chain(groups.iter().map(|g| g.rect.x)).fold(f64::INFINITY, f64::min);
     let min_y = rects.iter().map(|r| r.y).chain(groups.iter().map(|g| g.rect.y)).fold(f64::INFINITY, f64::min);
@@ -1911,8 +1926,6 @@ fn boxes(g: &Graph, v: &Verts, depths: &Depths, cross: &[f64], room: &Room, axes
 struct Gaps {
     lead: Vec<f64>,
     tail: Vec<f64>,
-    /// As in `Depths`.
-    roof: Vec<f64>,
 }
 
 impl Gaps {
@@ -1920,7 +1933,6 @@ impl Gaps {
         Gaps {
             lead: d.start.iter().map(|s| s - shift).collect(),
             tail: d.start.iter().zip(&d.extent).map(|(s, e)| s + e - shift).collect(),
-            roof: d.roof.iter().map(|r| r - shift).collect(),
         }
     }
     /// The gap a main position is in: after the last layer that starts before it.
@@ -2487,7 +2499,14 @@ struct Turn {
 /// turns onto the shared line in the lane of the edge that draws it, so the
 /// two join like branches; it is not given a lane of its own.
 /// (edge, point it leaves) -> main of its turn; and how much each gap falls short.
-fn lanes(g: &Graph, lays: &[Lay], ends: &Ends, paths: &[Vec<Pt>], gaps: &Gaps) -> (BTreeMap<(usize, usize), f64>, Vec<f64>) {
+fn lanes(
+    g: &Graph,
+    lays: &[Lay],
+    ends: &Ends,
+    paths: &[Vec<Pt>],
+    gaps: &Gaps,
+    groups: &[LaidGroup],
+) -> (BTreeMap<(usize, usize), f64>, Vec<f64>) {
     let join = |i: usize, end: End| join(paths, ends, i, end);
     let turns_at = |i: usize, j: usize| (paths[i][j].c - paths[i][j + 1].c).abs() > 0.01;
     let turns_next_to = |i: usize, end: End| turns_at(i, join(i, end));
@@ -2565,16 +2584,12 @@ fn lanes(g: &Graph, lays: &[Lay], ends: &Ends, paths: &[Vec<Pt>], gaps: &Gaps) -
         let into = list.iter().any(|t| marked(t, End::Arriving));
         let out_of = list.iter().any(|t| marked(t, End::Leaving));
         let lo = gaps.tail[l] + if out_of { LANE_HEAD } else { LANE_END };
-        let hi = (gaps.lead[l + 1] - if into { LANE_HEAD } else { LANE_END }).min(gaps.roof[l + 1] - LANE_END);
+        let hi = gaps.lead[l + 1] - if into { LANE_HEAD } else { LANE_END };
         // And clear of the box of a group that an edge turns beside.
-        let lo = list.iter().map(|t| paths[t.edge][t.at].m).filter(|m| *m > gaps.tail[l] + 0.01).fold(lo, |lo, m| lo.max(m + LANE_END));
-        let hi =
+        let mut lo = list.iter().map(|t| paths[t.edge][t.at].m).filter(|m| *m > gaps.tail[l] + 0.01).fold(lo, |lo, m| lo.max(m + LANE_END));
+        let mut hi =
             list.iter().map(|t| paths[t.edge][t.at + 1].m).filter(|m| *m < gaps.lead[l + 1] - 2.01).fold(hi, |hi, m| hi.min(m - LANE_END));
-        // Turns that can never touch share a lane: one whose stretch across
-        // the arrows, the lines of the edges that join it included, keeps a
-        // lane's width clear of another's, as far as two lanes are apart. Each takes the lane after the last of
-        // those it could touch that came before it, so the order holds
-        // wherever it matters, and a fan's two outer turns sit level.
+        // How far each goes across the arrows, the lines of the edges that join it included.
         let spans: Vec<(f64, f64)> = list
             .iter()
             .map(|t| {
@@ -2582,6 +2597,26 @@ fn lanes(g: &Graph, lays: &[Lay], ends: &Ends, paths: &[Vec<Pt>], gaps: &Gaps) -
                 (all().fold(f64::INFINITY, f64::min), all().fold(f64::NEG_INFINITY, f64::max))
             })
             .collect();
+        // And clear of the border of a group that starts or ends in this gap, where one would run along it.
+        let axes = Axes(g.direction);
+        for LaidGroup { rect, .. } in groups {
+            let (c0, c1) = axes.across(rect);
+            if spans.iter().any(|&(a0, a1)| a0 < c1 && c0 < a1) {
+                let here = |border: f64| gaps.tail[l] < border && border < gaps.lead[l + 1];
+                let (starts, ends) = (axes.lead(rect), axes.tail(rect));
+                if here(ends) {
+                    lo = lo.max(ends + LANE_END);
+                }
+                if here(starts) {
+                    hi = hi.min(starts - LANE_END);
+                }
+            }
+        }
+        // Turns that can never touch share a lane: one whose stretch across
+        // the arrows, the lines of the edges that join it included, keeps a
+        // lane's width clear of another's, as far as two lanes are apart. Each takes the lane after the last of
+        // those it could touch that came before it, so the order holds
+        // wherever it matters, and a fan's two outer turns sit level.
         let mut at_lane: Vec<usize> = vec![];
         for k in 0..list.len() {
             let (a0, a1) = spans[k];
@@ -2988,7 +3023,7 @@ fn clear_labels(g: &Graph, edges: &mut [LaidEdge], boxes: &[Rect], groups: &[Lai
         let Some((x, y, text)) = &edges[i].label else { continue };
         let others = || edges.iter().enumerate().filter(|(k, _)| *k != i).map(|(_, e)| e);
         let crossed = |r: &Rect, air: f64| others().flat_map(|e| &e.curves).any(|c| meets(c, &r.grown(air)));
-        if !crossed(&label_rect(*x, *y, text), LABEL_AIR) {
+        if !crossed(&label_rect(*x, *y, text, edges[i].tone), LABEL_AIR) {
             continue;
         }
         let curves = &edges[i].curves;
@@ -3009,7 +3044,9 @@ fn clear_labels(g: &Graph, edges: &mut [LaidEdge], boxes: &[Rect], groups: &[Lai
                 && !ends.iter().any(|&(x, y)| with_line.contains(&Rect { x, y, w: 0.0, h: 0.0 }))
                 && !boxes.iter().chain(&markers).any(|b| b.intersects(&around))
                 && !edges.iter().flat_map(|e| &e.end_labels).any(|t| t.rect().intersects(&around))
-                && !others().filter_map(|e| e.label.as_ref()).any(|(x, y, t)| label_rect(*x, *y, t).intersects(&around))
+                && !others()
+                    .filter_map(|e| Some((e.label.as_ref()?, e.tone)))
+                    .any(|((x, y, t), tone)| label_rect(*x, *y, t, tone).intersects(&around))
         };
         let mut places: Vec<(f64, f64)> = vec![];
         for c in curves {
@@ -3021,7 +3058,7 @@ fn clear_labels(g: &Graph, edges: &mut [LaidEdge], boxes: &[Rect], groups: &[Lai
         places.sort_by(|a, b| far(a).total_cmp(&far(b)));
         let mut place = None;
         for p in places {
-            let r = label_rect(p.0, p.1, text);
+            let r = label_rect(p.0, p.1, text, edges[i].tone);
             if (place.is_some() && crossed(&r, GAP_CROSS)) || crossed(&r, LABEL_AIR) || !free(&r) {
                 continue;
             }
@@ -3049,7 +3086,7 @@ fn extent<'a>(boxes: impl Iterator<Item = &'a Rect> + Clone, groups: &[LaidGroup
             }
         }
         if let Some((x, y, l)) = &e.label {
-            let (lw, lh) = label_size(l);
+            let (lw, lh) = svg::knockout_size(l, e.tone);
             w = w.max(x + lw / 2.0);
             h = h.max(y + lh / 2.0);
         }
@@ -3065,10 +3102,8 @@ pub fn layout(g: &Graph) -> Laid {
     // Where an edge goes through a group it has nothing to do with, the layout runs again
     // with each edge kept on one side of the groups it runs beside. Only there: most edges
     // find their own way around, and a picture without the trouble is better left alone.
-    // Where the arrows run down, one may be drawn through a group's title. Routed
-    // orthogonally, it first turns before the group's box, not behind the title; one
-    // that goes through all the same gets room under the title. The layout runs
-    // again until no more are.
+    // Where the arrows run down, one may be drawn through a group's title, and gets room
+    // under it. The layout runs again until no more are.
     let mut room = Room::default();
     loop {
         let laid = widened_layout(g, &mut room);
@@ -3080,8 +3115,7 @@ pub fn layout(g: &Graph) -> Laid {
         let mut found = false;
         if Axes(g.direction).down() {
             for (gr, _) in g.groups.iter().zip(&laid.groups).filter(|(_, l)| laid.passes(l)) {
-                let turned = g.routing == Some(Routing::Orthogonal) && room.unturned.insert(&gr.id);
-                found |= turned || room.passed.insert(&gr.id);
+                found |= room.passed.insert(&gr.id);
             }
         }
         if !found {
@@ -3107,12 +3141,13 @@ fn widened_layout<'g>(g: &'g Graph, room: &mut Room<'g>) -> Laid {
 impl LaidGroup {
     /// Where the title goes: its top left corner.
     fn title_at(&self) -> (f64, f64) {
-        (self.rect.x + GROUP_PAD, self.rect.y + 8.0)
+        (self.rect.x + self.side, self.rect.y + 8.0)
     }
     /// The patch behind the title, which hides what is under it.
     fn title_patch(&self) -> Rect {
         let (x, y) = self.title_at();
-        let [x, y, w, h] = svg::patch_of([x, y, title_width(&self.title), svg::block_height(&self.title, LABEL)]);
+        let (w, h) = svg::block_size(&self.title, Role::Group);
+        let [x, y, w, h] = svg::patch_of([x, y, w, h]);
         Rect { x, y, w, h }
     }
 }
@@ -3188,7 +3223,7 @@ fn layout_with(g: &Graph, room: &mut Room) -> (Laid, Vec<f64>) {
     let mut paths = points(g, &v, &lays, &ends, &rects, &gaps, axes);
     past_groups(&v.nest, &lays, &ends, &groups, &mut paths, axes);
     let (polys, short) = if orth {
-        let (lane, short) = lanes(g, &lays, &ends, &paths, &gaps);
+        let (lane, short) = lanes(g, &lays, &ends, &paths, &gaps, &groups);
         (Some(polylines(g, &lays, &ends, &paths, &lane)), short)
     } else {
         (None, steepness(&paths, &gaps))
@@ -3434,8 +3469,11 @@ mod tests {
     #[test]
     fn a_label_sits_on_its_edge_and_on_nothing_else() {
         for (l, _) in both_ways() {
-            let labels: Vec<(Rect, &[Curve])> =
-                l.edges.iter().filter_map(|e| e.label.as_ref().map(|(x, y, t)| (label_rect(*x, *y, t), e.curves.as_slice()))).collect();
+            let labels: Vec<(Rect, &[Curve])> = l
+                .edges
+                .iter()
+                .filter_map(|e| e.label.as_ref().map(|(x, y, t)| (label_rect(*x, *y, t, e.tone), e.curves.as_slice())))
+                .collect();
             assert!(labels.len() >= 8);
             for (i, (lr, curves)) in labels.iter().enumerate() {
                 let c = (lr.x + lr.w / 2.0, lr.y + lr.h / 2.0);
@@ -3496,13 +3534,15 @@ mod tests {
 
     #[test]
     fn a_wide_title_makes_room_past_the_text_at_an_edges_end() {
-        // The long text beside a is in the group's box too, so the box reaches further back.
+        // The long text beside a is in the group's box too, so the box reaches further back. What
+        // is left of the gap is the half of it before the group, less what the box takes of it.
         let l = laid(
             "x\ngroup g: A title that is a good deal wider than the one node and the text\n  a\nx -- 'at least one of them' a: owns\n",
         );
         let (x, y, text) = l.edges[0].label.as_ref().expect("the edge has a label");
-        let (label, g) = (label_rect(*x, *y, text), &l.groups[0].rect);
-        assert!(label.x + label.w + GROUP_PAD <= g.x, "{label:?} is clear of {g:?}");
+        let (label, g) = (label_rect(*x, *y, text, l.edges[0].tone), &l.groups[0].rect);
+        let left = GAP_MAIN / 2.0 - GROUP_PAD_ALONG;
+        assert!(label.x + label.w + left <= g.x + 0.01, "{label:?} is clear of {g:?}");
     }
 
     #[test]
@@ -3525,6 +3565,32 @@ mod tests {
         ));
         let (x, g) = (at(&l, "x"), &l.groups[0].rect);
         assert!(x.x + x.w + GROUP_PAD <= g.x, "{x:?} is clear of {g:?}");
+    }
+
+    #[test]
+    fn edges_that_meet_before_a_group_do_it_clear_of_its_border() {
+        for down in ["", "direction: down\n"] {
+            let l = laid(&format!("{down}routing: orthogonal\na\nb\nc\ngroup g\n  d\na -> d\nb -> d\nc -> d\n"));
+            let axes = Axes(if down.is_empty() { Direction::Right } else { Direction::Down });
+            let border = axes.lead(&l.groups[0].rect);
+            let turns: Vec<f64> =
+                l.edges.iter().flat_map(runs).filter(|(a, b)| axes.main_of(*a) == axes.main_of(*b)).map(|(a, _)| axes.main_of(a)).collect();
+            assert!(!turns.is_empty() && turns.iter().all(|t| *t <= border - LANE_END + 0.01), "{turns:?} before {border}");
+        }
+    }
+
+    #[test]
+    fn an_answer_stands_by_its_decision_whichever_end_is_written_first() {
+        // Both edges go past the layer of x, y and z, and are drawn out of q.
+        let long = "q -> x\nx -> y\ny -> z\nz -> end\n";
+        let ahead = laid(&format!("q [diamond]: Q?\nx\ny\nz\nend\n{long}q -> end: no\n"));
+        let back = laid("x\ny\nz\nend\nq [diamond]: Q?\nx -> y\ny -> z\nz -> end\nend -> q\nx <-- q: no\n");
+        for (l, next) in [(&ahead, "x"), (&back, "end")] {
+            let (label, _, _) = l.edges.last().and_then(|e| e.label.as_ref()).expect("the answer");
+            let (q, next) = (at(l, "q"), at(l, next));
+            let (lo, hi) = if q.x < next.x { (q.x, next.x + next.w) } else { (next.x, q.x + q.w) };
+            assert!((lo..=hi).contains(label), "{label} is not between {q:?} and {next:?}");
+        }
     }
 
     #[test]
@@ -4109,7 +4175,7 @@ mod tests {
         let mut found = vec![];
         for (e, ge) in l.edges.iter().zip(&g.edges) {
             let Some((x, y, t)) = &e.label else { continue };
-            let r = label_rect(*x, *y, t);
+            let r = label_rect(*x, *y, t, e.tone);
             if l.edges.iter().flat_map(|o| drawn_markers(o, Axes(g.direction))).any(|m| m.rect.intersects(&r)) {
                 found.push(format!("{}->{}'s label is on a marker", ge.from, ge.to));
             }
@@ -4154,7 +4220,7 @@ mod tests {
     fn labels_on_lines(l: &Laid) -> usize {
         let on_line = |(i, e): (usize, &LaidEdge)| {
             let (x, y, t) = e.label.as_ref()?;
-            let r = label_rect(*x, *y, t);
+            let r = label_rect(*x, *y, t, e.tone);
             l.edges.iter().enumerate().find(|(k, o)| *k != i && line_meets(o, &r)).map(|_| ())
         };
         l.edges.iter().enumerate().filter_map(on_line).count()
@@ -4167,8 +4233,12 @@ mod tests {
         let l = layout(&parse(&src).unwrap().into_graph());
         assert_eq!(labels_on_lines(&l), 0);
         let label = |text: &str| l.edges.iter().position(|e| e.label.as_ref().is_some_and(|(_, _, t)| t == text)).unwrap();
-        let (x, y, t) = l.edges[label("refused")].label.as_ref().unwrap();
-        assert!(!line_meets(&l.edges[label("save")], &label_rect(*x, *y, t).grown(GAP_CROSS - 1.0)), "\"save\" runs close to \"refused\"");
+        let refused = &l.edges[label("refused")];
+        let (x, y, t) = refused.label.as_ref().unwrap();
+        assert!(
+            !line_meets(&l.edges[label("save")], &label_rect(*x, *y, t, refused.tone).grown(GAP_CROSS - 1.0)),
+            "\"save\" runs close to \"refused\""
+        );
         assert!(near_curves(&l.edges[label("refused")], (*x, *y)), "the label is off its edge");
     }
 
@@ -4322,8 +4392,8 @@ mod tests {
                     }
                 }
             }
-            for (j, LaidGroup { rect: r, title, .. }) in l.groups.iter().enumerate() {
-                if r.w < title_width(title) + 2.0 * GROUP_PAD - 0.01 {
+            for (j, LaidGroup { rect: r, title, side, .. }) in l.groups.iter().enumerate() {
+                if r.w < title_width(title) + 2.0 * side - 0.01 {
                     fail(format!("group {j} is narrower than its title"));
                 }
                 for (k, LaidGroup { rect: o, .. }) in l.groups.iter().enumerate().skip(j + 1) {
@@ -4374,6 +4444,23 @@ mod tests {
                     }
                 }
             }
+            // No line runs along a group's border: beside one it stands clear of it.
+            for (j, LaidGroup { rect: gr, .. }) in l.groups.iter().enumerate() {
+                for (e, ge) in l.edges.iter().zip(&g.edges) {
+                    for (a, b) in runs(e) {
+                        let along = |lo: f64, hi: f64, p: f64, q: f64| p.max(q).min(hi) - p.min(q).max(lo) > CORNER;
+                        let off = |at: f64, lo: f64, hi: f64| (at - lo).abs().min((at - hi).abs());
+                        let near = if a.0 == b.0 {
+                            along(gr.y, gr.y + gr.h, a.1, b.1).then(|| off(a.0, gr.x, gr.x + gr.w))
+                        } else {
+                            along(gr.x, gr.x + gr.w, a.0, b.0).then(|| off(a.1, gr.y, gr.y + gr.h))
+                        };
+                        if let Some(d) = near.filter(|d| *d < 6.0) {
+                            fail(format!("{}->{} runs along the border of group {j}, {d} from it", ge.from, ge.to));
+                        }
+                    }
+                }
+            }
             // Boxes drawn together, in one layer (one centre along the arrows) and
             // one group, are one size along the arrows; a diamond keeps its own.
             let along = |r: &Rect| if g.direction == Direction::Down { (r.y + r.h / 2.0, r.h) } else { (r.x + r.w / 2.0, r.w) };
@@ -4386,7 +4473,8 @@ mod tests {
                     }
                 }
             }
-            let labels: Vec<Rect> = l.edges.iter().filter_map(|e| e.label.as_ref().map(|(x, y, t)| label_rect(*x, *y, t))).collect();
+            let labels: Vec<Rect> =
+                l.edges.iter().filter_map(|e| e.label.as_ref().map(|(x, y, t)| label_rect(*x, *y, t, e.tone))).collect();
             for what in wrong_notes(&l, &g, &labels) {
                 fail(what);
             }
@@ -4395,6 +4483,14 @@ mod tests {
             }
             for what in labels_by_markers(&l, &g) {
                 fail(what);
+            }
+            // A marker is in a group or out of it, and not on its border, which is 2 wide.
+            for m in l.edges.iter().flat_map(|e| drawn_markers(e, Axes(g.direction))) {
+                for (j, LaidGroup { rect: gr, .. }) in l.groups.iter().enumerate() {
+                    if gr.grown(1.0).intersects(&m.rect) && !gr.grown(-1.0).contains(&m.rect) {
+                        fail(format!("a {:?} is on the border of group {j}", m.marker));
+                    }
+                }
             }
             for (i, lr) in labels.iter().enumerate() {
                 for LaidNode { rect: r, node: n } in &l.nodes {
@@ -4412,6 +4508,17 @@ mod tests {
             let cross = |p: (f64, f64)| if down { p.0 } else { p.1 };
             let main = |p: (f64, f64)| if down { p.1 } else { p.0 };
             let pairs: Vec<(&LaidEdge, &crate::model::Edge)> = l.edges.iter().zip(&g.edges).collect();
+            // The label of an edge that leaves a diamond stands before the next layer of nodes.
+            // Curved, one that another edge crosses there may slide further.
+            for (e, ge) in pairs.iter().filter(|_| routing == "orthogonal") {
+                let middle = |n: &LaidNode| main((n.rect.x + n.rect.w / 2.0, n.rect.y + n.rect.h / 2.0));
+                let from = l.nodes.iter().find(|n| n.node.id == source_of(ge)).expect("parse checked that every edge's ends name nodes");
+                let Some((x, y, t)) = e.label.as_ref().filter(|_| from.node.face.shape == Shape::Diamond) else { continue };
+                let (a, b) = (middle(from), main((*x, *y)));
+                if l.nodes.iter().map(middle).any(|m| (m - a).abs() > 1.0 && (m - a) * (b - a) > 0.0 && (m - a).abs() < (b - a).abs()) {
+                    fail(format!("{t:?} is past the layer next to diamond {}", source_of(ge)));
+                }
+            }
             // An end with a marker it does not draw joins the edge that does.
             let draws_head = |(e, ge): &(&LaidEdge, &crate::model::Edge)| e.marks.head == ge.marks.head;
             if routing == "curved" && show == Ends::Plain && matches!(with, With::Nothing | With::Shapes) {
@@ -4594,13 +4701,13 @@ mod tests {
                 // A label sits in a group's box when both its edge's ends are in the
                 // group, and clear of the box when not.
                 if let Some((x, y, t)) = &e.label {
-                    let lr = label_rect(*x, *y, t);
+                    let lr = label_rect(*x, *y, t, e.tone);
                     let both = nest.common(group_of(&g, &ge.from), group_of(&g, &ge.to));
                     for (j, LaidGroup { rect: gr, .. }) in l.groups.iter().enumerate() {
                         let own = nest.holds(j, both);
                         // Along the arrows as clear of the box, however many are around each other, as of a single one.
                         // A label on a curve may have moved.
-                        let clear = GAP_MAIN / 2.0 - GROUP_PAD - 0.01;
+                        let clear = GAP_MAIN / 2.0 - GROUP_PAD_ALONG - 0.01;
                         let along = if down {
                             Rect { y: gr.y - clear, h: gr.h + 2.0 * clear, ..*gr }
                         } else {
@@ -4802,10 +4909,13 @@ mod tests {
         // Whether a point may pass another in its layer does not show in so few
         // graphs, but over seeds 0..5000 it adds 4% to the crossings; the test of
         // a curve beside a group guards it. Ratchets, as the steps below.
-        assert!(swings <= 1189, "{swings} times a curve goes one way across the arrows and then back");
-        assert!(crossings <= 1300, "{crossings} crossings of two curves");
+        assert!(swings <= 1156, "{swings} times a curve goes one way across the arrows and then back");
+        assert!(crossings <= 1238, "{crossings} crossings of two curves");
         // Labels that found no clear place on their edge, mostly short ones: 215 before labels moved. A ratchet too.
-        assert!(on_lines <= 136, "{on_lines} labels with another edge's line behind them");
+        // It was 136 while a label in a tone was measured narrower than it is drawn; as drawn, that was 138.
+        // It was 137 before groups were padded further along the arrows: in seed 55 a line that goes level
+        // past the wider box now touches the corner of a label.
+        assert!(on_lines <= 138, "{on_lines} labels with another edge's line behind them");
         // Routed orthogonally, a step of a pixel or two is left only where both
         // ends and everything between are pinned: 40 of some 3,000 edges (26
         // before jammed nodes moved as blocks, which leaves layouts more even);
@@ -4813,16 +4923,17 @@ mod tests {
         // by medians (a fan sits over its middle branch) took it from 31 to 40
         // here, but over seeds 0..5000 it is level: 433 and 470 with shapes,
         // against 452 and 454 before. Placements that always come to rest took it
-        // to 37. A ratchet: lower it when a change brings the count down.
-        assert!(steps <= 37, "{steps} small steps across");
-        // The first 100 with a tall title: 10.
-        assert!(titled_steps <= 10, "{titled_steps} small steps across, with tall titles");
-        // And with wide ones: 9.
-        assert!(wide_steps <= 9, "{wide_steps} small steps across, with wide titles");
-        // The same graphs with shapes: 38. It was 37 before a group stopped following what
-        // rests against its box; over seeds 0..5000 that took it from 452 to 455, and from
+        // to 37, and measuring labels as they are drawn to 36. A ratchet: lower it when a change
+        // brings the count down.
+        assert!(steps <= 36, "{steps} small steps across");
+        // The first 100 with a tall title.
+        assert!(titled_steps <= 8, "{titled_steps} small steps across, with tall titles");
+        // And with wide ones.
+        assert!(wide_steps <= 7, "{wide_steps} small steps across, with wide titles");
+        // The same graphs with shapes. It went from 37 to 38 when a group stopped following what
+        // rests against its box, and is 36 now; over seeds 0..5000 that took it from 452 to 455, and from
         // 422 to 426 without shapes, for smaller pictures and shorter edges.
-        assert!(shaped_steps <= 38, "{shaped_steps} small steps across, with shapes");
+        assert!(shaped_steps <= 36, "{shaped_steps} small steps across, with shapes");
         // And with notes on them: 41. It was 39 before edges kept to one side of a group,
         // but over seeds 0..5000 that took it from 414 to 405.
         assert!(noted_steps <= 41, "{noted_steps} small steps across, with notes");
@@ -5146,7 +5257,7 @@ mod tests {
                     .filter(|(_, e)| ["checks out", "all partner calls", "message queue"].contains(&e.label.as_deref().unwrap_or("")))
                     .map(|(e, _)| {
                         let (x, y, t) = e.label.clone().unwrap();
-                        let r = label_rect(x, y, &t);
+                        let r = label_rect(x, y, &t, e.tone);
                         if down { r.w } else { r.h }
                     })
                     .fold(0.0, f64::max);

@@ -223,7 +223,8 @@ and drawn back. Within a layer, nodes are ordered to keep edges short.
 - Labels have layers of their own between the node layers, and are placed like small
   nodes, so a label never sits on a node, a group's border or another label. A curve may
   cross the place of another edge's label: the label then slides along its own edge to the
-  nearest clear place, if there is one.
+  nearest clear place, if there is one. A long edge has its label halfway, but one that
+  is drawn out of a `diamond` has it next to that, so the answers to a decision are read together.
 - Each group is one band across the layers it spans, so its box holds its own nodes and
   the labels of its own edges, and no others, even when other nodes share its layers. A
   node joined to a group sits beside it, and the label of an edge between two groups sits
@@ -232,6 +233,8 @@ and drawn back. Within a layer, nodes are ordered to keep edges short.
   under it, and what is outside moves out of the way. Where an arrow goes down through a
   title, there is room under it to see the arrow go on.
   Routed orthogonally, it turns above the box, not behind the title.
+- A group's border stands further from its nodes along the arrows than across them, so the
+  arrowhead of an edge that comes into the group is inside it, clear of the border.
 - A group in a group is placed the same way inside it: its box, title and all, is held by the
   other's as a node is, and an edge that leaves the outer group goes around the inner ones it has
   nothing to do with. With one group in another that always works; with more, as above.
@@ -363,7 +366,8 @@ leave room for. An arc's label sits just above it, between its feet. Where the a
 need more room, the stops move apart until they fit. `tone` at the top is the default for
 stops that set none. A stop's tone also colours the track that leads up to it, so a line can
 show [how far things have come](examples/progress.diagram): `good` for what is done, `accent`
-for what is going on, `muted` for what is left.
+for what is going on, `muted` for what is left. A `good` stop is filled and the track up to a
+`muted` one is thin, so that it reads without the colours too.
 
 ```
 line
@@ -441,12 +445,13 @@ A test lays out hundreds of random sequences and checks each of these.
 ## Tones
 
 A tone says what a mark means. Each has one hue that reads on light and dark grounds;
-boxes get a tinted fill and a stroke in it, edges and their labels the colour itself.
+boxes get a tinted fill and a stroke in it, edges the colour itself. A text in a tone, such as
+an edge's label or a panel's footer, has some of the ink mixed in, so that it can be read.
 
 | Tone | For |
 |---|---|
 | `plain` | the default: the ink colour |
-| `muted` | context, not the point: faded, with a dashed outline on boxes |
+| `muted` | context, not the point: faded, edges and their labels too, with a dashed outline on boxes |
 | `accent` | the thing under discussion |
 | `good` | what is kept, passes or is chosen |
 | `bad` | what is removed, fails or is refused |
@@ -512,8 +517,9 @@ diagrams or for those inside one element. The page's win over the source's:
 ```
 
 They are `--diagrams-ink`, `--diagrams-bg`, `--diagrams-accent`, `--diagrams-good`,
-`--diagrams-bad` and `--diagrams-warn`; one that is not set stays as it was. A colour set
-once is for light and dark both, so set `ink` and `bg` for each. An SVG in an `<img>`, as on
+`--diagrams-bad` and `--diagrams-warn`; one that is not set stays as it was. A text in a
+tone is mixed from that tone and the ink, also when the page sets them. A colour set once
+is for light and dark both, so set `ink` and `bg` for each. An SVG in an `<img>`, as on
 GitHub, does not see the page's colours.
 
 ### In a terminal
@@ -521,7 +527,8 @@ GitHub, does not see the page's colours.
 What turns an SVG into an image, for a terminal or a document, often knows neither CSS
 variables nor dark mode, as `librsvg` and `resvg` do not. It draws the light colours.
 `--scheme dark` gives it the dark ones alone, whatever the `theme`, and `--scheme light` the
-light:
+light. Without a scheme, `theme: inherit` takes its ink from a page that is not there, so texts
+in a tone have none mixed in and are paler:
 
 ```sh
 diagrams render flow.diagram --scheme dark | rsvg-convert -o flow.png
@@ -535,7 +542,9 @@ beside a source has both.
 
 - No font is loaded, so text widths are estimated per character class (`src/svg.rs`). The
   estimate errs wide, so a box fits its text in the usual sans-serif fonts; an unusual font
-  can still be wider.
+  can still be wider. Chinese, Japanese and Korean, emoji, and Latin, Greek and Cyrillic with
+  their accents are measured closely. Other scripts, such as Arabic and Thai, get more room
+  than they take.
 - All text from a source is escaped, and characters XML cannot hold are dropped: a label
   can never become markup (`tests/output.rs`).
 - Output is deterministic: the same source gives the same bytes, so `diagrams check` can

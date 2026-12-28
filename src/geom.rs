@@ -59,6 +59,8 @@ pub enum Role {
     Stop,
     /// A stack layer's label.
     Layer,
+    /// A group's title.
+    Group,
     Note,
     /// A compare panel's footer, in its tone.
     Foot(Tone),
@@ -74,6 +76,7 @@ impl Role {
         match self {
             Role::Heading => svg::TITLE,
             Role::Stop | Role::Layer => svg::LABEL,
+            Role::Group => svg::GROUP,
             Role::Note | Role::Foot(_) | Role::Keyword | Role::Label(_) => svg::NOTE,
         }
     }
@@ -82,16 +85,17 @@ impl Role {
     /// measures wider.
     pub fn bold(self) -> bool {
         match self {
-            Role::Heading | Role::Stop | Role::Layer | Role::Foot(_) | Role::Keyword => true,
+            Role::Heading | Role::Stop | Role::Layer | Role::Group | Role::Foot(_) | Role::Keyword => true,
             Role::Note => false,
             Role::Label(tone) => svg::paint(tone).is_some(),
         }
     }
 
-    fn class(self) -> String {
+    pub fn class(self) -> String {
         match self {
             Role::Heading | Role::Stop | Role::Keyword => "title".to_string(),
             Role::Layer => "label".to_string(),
+            Role::Group => "grp-title".to_string(),
             Role::Note => "note".to_string(),
             Role::Foot(tone) => format!("foot t-{}", svg::tone_class(tone)),
             Role::Label(tone) => format!("lbl t-{}", svg::tone_class(tone)),
@@ -112,13 +116,13 @@ pub struct Text {
 impl Text {
     /// The box the text takes, as `svg::block_width` measures it.
     pub fn rect(&self) -> Rect {
-        let (size, w) = (self.role.size(), svg::block_width(&self.content, self.role.size(), self.role.bold()));
+        let (w, h) = svg::block_size(&self.content, self.role);
         let x = match self.anchor {
             Anchor::Start => self.x,
             Anchor::Middle => self.x - w / 2.0,
             Anchor::End => self.x - w,
         };
-        Rect { x, y: self.y, w, h: svg::block_height(&self.content, size) }
+        Rect { x, y: self.y, w, h }
     }
 
     /// Draws it, moved by (dx, dy).
