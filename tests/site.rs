@@ -1,11 +1,13 @@
 //! The project page, the docs page and the editor in `site/`: their source blocks are the
 //! example files as they are, their pictures are committed SVGs, every snippet
-//! in the docs renders, the docs name every word the format takes, and every
+//! in the docs and in `llms.txt` renders, both name every word the format takes, and every
 //! link within the site goes somewhere. What the editor draws is `web/check.mjs`'s to check.
 
 use std::path::Path;
 
 const PAGES: [&str; 3] = ["site/index.html", "site/docs.html", "site/editor.html"];
+
+const SITE: &str = "https://markupartist.com/diagrams/";
 
 fn read(path: &str) -> String {
     std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"))
@@ -105,10 +107,8 @@ fn every_arrow_in_the_docs_looks_as_it_is_drawn() {
     assert_eq!(shown, ["a -> b", "a ..> b", "a <|-- b", "a ..|> b", "a *-- b", "a o-- b", "a -- b", "a .. b"]);
 }
 
-/// Every word an error lists as one the format takes is in the docs.
-#[test]
-fn the_docs_name_every_value() {
-    let docs = read("site/docs.html");
+/// Every word an error lists as one a setting or a mark takes.
+fn values() -> Vec<String> {
     let mut words = vec![];
     for line in ["direction: zzz", "routing: zzz", "theme: zzz", "background: zzz", "colors:\n  zzz: #fff", "a [zzz]"] {
         let err = diagrams::parse(&format!("flow\ntitle: t\n{line}\n")).unwrap_err();
@@ -117,7 +117,13 @@ fn the_docs_name_every_value() {
         words.extend(listed.filter(|w| !["not", "tone", "shape", "colour", "set"].contains(w)).map(str::to_string));
     }
     assert!(words.len() >= 22, "too few words in the errors: {words:?}");
-    for w in words {
+    words
+}
+
+#[test]
+fn the_docs_name_every_value() {
+    let docs = read("site/docs.html");
+    for w in values() {
         assert!(docs.contains(&format!("<code>{w}</code>")), "the docs do not mention `{w}`");
     }
 }
@@ -216,7 +222,6 @@ fn every_link_within_the_site_goes_somewhere() {
 /// What a shared link shows: the page's own title and description, and a picture of the size it says.
 #[test]
 fn every_page_can_be_shared() {
-    const SITE: &str = "https://markupartist.com/diagrams/";
     let between = |html: &str, start: &str, end: &str| {
         html.split_once(start).and_then(|(_, rest)| rest.split_once(end)).unwrap_or_else(|| panic!("no {start}")).0.to_string()
     };
@@ -238,6 +243,17 @@ fn every_page_can_be_shared() {
     }
 }
 
+/// The names of the example sources, sorted.
+fn examples() -> Vec<String> {
+    let mut names = std::fs::read_dir("examples")
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .filter(|name| Path::new(name).extension().is_some_and(|e| e == "diagram"))
+        .collect::<Vec<_>>();
+    names.sort();
+    names
+}
+
 #[test]
 fn the_editor_offers_every_example() {
     let html = read("site/editor.html");
@@ -245,13 +261,7 @@ fn the_editor_offers_every_example() {
     // The first option is the prompt, with no value.
     let mut offered = tagged(list, "option", "value").into_iter().map(|(path, _)| path).filter(|p| !p.is_empty()).collect::<Vec<_>>();
     offered.sort();
-    let mut examples = std::fs::read_dir("examples")
-        .unwrap()
-        .map(|e| e.unwrap().file_name().into_string().unwrap())
-        .filter(|name| Path::new(name).extension().is_some_and(|e| e == "diagram"))
-        .map(|name| format!("../examples/{name}"))
-        .collect::<Vec<_>>();
-    examples.sort();
+    let examples = examples().iter().map(|name| format!("../examples/{name}")).collect::<Vec<_>>();
     assert_eq!(offered, examples);
 }
 
@@ -291,4 +301,47 @@ fn every_source_in_the_readme_renders() {
     for s in sources {
         diagrams::render(s).unwrap_or_else(|e| panic!("a source in the README does not render: {e}\n{s}"));
     }
+}
+
+/// An agent has only this file to go by: each kind is shown, and what is shown renders.
+#[test]
+fn every_source_in_llms_txt_renders() {
+    let text = read("site/llms.txt");
+    let sources = text.split("```diagram\n").skip(1).map(|rest| rest.split("```").next().unwrap()).collect::<Vec<_>>();
+    for s in &sources {
+        diagrams::render(s).unwrap_or_else(|e| panic!("a source in llms.txt does not render: {e}\n{s}"));
+    }
+    for kind in ["flow", "compare", "sequence", "line", "stack"] {
+        assert!(sources.iter().any(|s| s.lines().next() == Some(kind)), "llms.txt shows no `{kind}`");
+    }
+}
+
+#[test]
+fn llms_txt_names_every_word() {
+    let text = read("site/llms.txt");
+    let ids = text.lines().find(|l| l.starts_with("- No node can have one of these words")).expect("the words that are no ids");
+    for word in RESERVED.iter().chain(&["start", "end"]) {
+        assert!(ids.contains(&format!("`{word}`")), "llms.txt does not say that `{word}` is no id");
+    }
+    for w in values() {
+        assert!(text.contains(&format!("`{w}`")), "llms.txt does not mention `{w}`");
+    }
+}
+
+/// It is read away from the site, so its links are whole; those to the site go somewhere.
+#[test]
+fn llms_txt_links_every_example_and_nothing_missing() {
+    let text = read("site/llms.txt");
+    let links = text.split("](").skip(1).map(|rest| rest.split(')').next().unwrap()).filter(|link| link.starts_with("https://"));
+    let mut linked = vec![];
+    for link in links {
+        let Some(path) = link.strip_prefix(SITE) else { continue };
+        if let Some(name) = path.strip_prefix("examples/") {
+            linked.push(name.to_string());
+        } else {
+            assert!(Path::new("site").join(path).exists(), "llms.txt: {link} goes nowhere");
+        }
+    }
+    linked.sort();
+    assert_eq!(linked, examples());
 }

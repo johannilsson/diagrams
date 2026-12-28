@@ -1,0 +1,304 @@
+# diagrams
+
+> Text in, one self-contained SVG out. Write a short plain-text source, run one command, and get a diagram that is arranged for you and reads in light and dark mode. Five kinds: `flow`, `compare`, `sequence`, `line` and `stack`. This file is all you need to write, render and correct one.
+
+You say what is in the picture and what it means. The layout decides positions, sizes and colours, and there is nothing to set them with. The format is its own: it is not Mermaid, PlantUML or DOT, though some arrows look alike.
+
+### How to work
+
+1. Pick the kind that fits what is being said.
+2. Write the source in a `.diagram` file, such as `docs/request.diagram`.
+3. Run `diagrams build docs/request.diagram`. It writes `docs/request.svg` beside the source.
+4. If it fails, the error has the line, the column and what is wrong. Correct that and run it again. Nothing is ignored or guessed at, so a source that builds has no misspelt word or id in it.
+5. Look at the picture, if you can view images, and ask if it says what was meant.
+6. Keep both files, and show the SVG as an image: `![What the picture shows](docs/request.svg)`. To change the picture, change the source and build again. Never edit the SVG.
+
+### Get the renderer
+
+With Rust 1.88 or later:
+
+```sh
+cargo install --locked --git https://github.com/johannilsson/diagrams diagrams
+```
+
+`cargo install diagrams` gives the latest release on crates.io. Version 0.1 there reads an older TOML format, not the one described here, which needs 0.2 or later.
+
+Without Rust, the same renderer runs in Node 18 or later as WebAssembly. Download two files:
+
+```sh
+curl -fO https://markupartist.com/diagrams/renderer.mjs
+curl -fO https://markupartist.com/diagrams/diagrams.wasm
+```
+
+Save this beside them as `draw.mjs`, and run `node draw.mjs request.diagram request.svg`:
+
+```js
+import { readFile, writeFile } from "node:fs/promises";
+import { load } from "./renderer.mjs";
+
+const [source, out] = process.argv.slice(2);
+const render = await load(await readFile(new URL("diagrams.wasm", import.meta.url)));
+const { svg, error } = render(await readFile(source, "utf8"));
+if (error !== undefined) {
+  console.error(error);
+  process.exit(1);
+}
+await writeFile(out, svg);
+```
+
+If you can run neither, give the person the source and send them to https://markupartist.com/diagrams/editor.html, which draws what is pasted there. Say that you have not rendered it.
+
+### Commands
+
+```sh
+diagrams render a.diagram                 # the SVG on stdout
+diagrams render a.diagram -o a.svg        # or in a file
+diagrams render a.diagram --scheme dark   # only its dark (or light) colours
+diagrams build docs/*.diagram             # each as an SVG beside its source
+diagrams check docs/*.diagram             # fails if an SVG is missing or out of date, for CI
+```
+
+Exit status: 0 done, 1 a diagram is wrong or out of date, 2 a usage error. An error looks like this:
+
+```text
+docs/request.diagram:7:6: edge "a" -> "zz": no node has the id "zz"
+  |
+7 | a -> zz: GET
+  |      ^^
+```
+
+To look at a picture as a PNG: `diagrams render a.diagram --scheme light | rsvg-convert -o a.png`.
+
+### Pick a kind
+
+- `flow`: boxes and arrows. Architecture, components, flowcharts, states, class diagrams.
+- `compare`: two or more flows side by side. Before and after, or one option against another.
+- `sequence`: who says what to whom, in order. API calls, protocols, retries.
+- `line`: stops on one track. A pipeline, a timeline, how far something has come.
+- `stack`: layers from top to bottom, with no arrows.
+
+### The format
+
+The first line is the kind. Every other line is `what [tone]: text`, where the brackets and the text are often optional.
+
+```diagram
+flow
+title: A web request goes through a cache; a miss reads the database.
+
+client [round]: Client
+group backend: Backend
+  api [accent]: API
+    tag: service
+    note: two replicas
+  cache: Cache
+  db [cylinder]: Database
+
+client -> api: GET
+api -> cache [good]: hit
+api ..> db [warn]: miss
+note on cache: Entries live
+  for 30 s
+```
+
+- `title` is required: one sentence saying what the picture shows. It is for screen readers and search, and is not drawn.
+- Settings come first, under the kind. Then nodes and edges, in any order.
+- The text is everything after the first colon, as it is. There are no quotes and no escapes.
+- Indentation, in spaces, means "belongs to". Lines that belong together line up.
+- A text goes on when the next line is indented under it. Lines are not wrapped for you, so break a long text yourself. A node, a group, a panel or a frame holds other lines, so for a label of several lines put `label: ...` under it.
+- A comment is a line of its own that starts with `#` and a space.
+
+Settings:
+
+- `title: ...`: in every kind.
+- `direction`: `right` (default) or `down`. `flow` and `compare`.
+- `routing`: `curved` (default) or `orthogonal`. `flow` and `compare`.
+- `theme`: `auto` (default) or `inherit`. `auto` follows the reader's light or dark mode, and is right for an SVG shown as an image. `inherit` is for SVG pasted into an HTML page, and takes the colour of the text around it.
+- `background`: `true` or `false` (default). Fills the picture's ground.
+- `colors:`: the picture's own colours, one on each line under it, such as `accent: #7a3cff` or `bg: #fffaf0, dark #1a1410`. The names are `ink`, `bg`, `accent`, `good`, `bad` and `warn`; `ink` and `bg` need a colour for dark too. Leave it out unless asked for certain colours.
+- `tone`: the default tone in a `line` or a `stack`.
+- `start` and `end`: texts at the ends of a `line`.
+
+Nodes are `id: Label`, or `id` alone, which is then its label too:
+
+- An id is one word of letters, digits, `-`, `_` and `.`, without `--` or `..`. Edges and notes use the id, never the label.
+- No node can have one of these words as its id: `title`, `theme`, `colors`, `background`, `direction`, `routing`, `tone`, `panel`, `footer`, `group`, `label`, `tag`, `note`, `loop`, `opt`, `alt`, `else`. In a `line` or a `sequence` also `end`, and in a `line` also `start`. A label can be any of them.
+- Under a node, indented: `tag: ...` is what it is, in small capitals (not in a `line` or a `stack`), and `note: ...` is smaller text in its box.
+- In brackets goes a tone, a shape or both, as in `db [cylinder, muted]: Database`.
+
+Tones say what something means. Use one or two per picture: with every box in a colour, none stands out.
+
+- `plain`: the default.
+- `muted`: context, not the point.
+- `accent`: what the picture is about.
+- `good`: what is kept, passes or is chosen.
+- `bad`: what is removed, fails or is refused.
+- `warn`: what needs care.
+
+Shapes, in a `flow`, a `compare` and a `sequence`:
+
+- `box`: the default.
+- `round`: a start, an end or a person.
+- `diamond`: a decision.
+- `cylinder`: a database, a bucket or a queue.
+
+Edges are `a -> b [tone]: text`, one on each line, between nodes that exist. `a ..> b` is dashed.
+
+### flow
+
+- `group id: Label` is a boundary around the nodes indented under it. Edges go outside it, and join nodes, not groups. Groups do not nest.
+- `note on id: ...` is a remark on a sheet beside a node. It is on a line of its own, not under the node, and a node takes one.
+- An edge can go back to an earlier node. An edge from a node to itself is an error.
+
+A class diagram is a `flow` with these arrows, with a space on each side:
+
+- `base <|-- sub`: sub extends base.
+- `class ..|> interface`: class implements interface.
+- `whole *-- part`: whole owns part.
+- `whole o-- part`: whole holds part.
+- `a -- b` and `a .. b`: a line without an arrowhead.
+
+How many there are at an end goes in quotes beside that id. This is the only text in quotes.
+
+```diagram
+flow
+title: An order is a document that owns its lines and refers to a customer.
+
+document: Document
+order: Order
+line: Line
+customer: Customer
+
+document <|-- order
+order '1' *-- '1..*' line: contains
+order '0..*' o-- '1' customer
+```
+
+### compare
+
+Each `panel` is a flow of its own, with everything in it indented. An id only needs to be unique within its panel. `footer` is a line under the panel, such as its conclusion.
+
+```diagram
+compare
+title: Before: two modules call the SDK. After: one does.
+
+panel: Before
+  footer [bad]: 2 modules import the SDK
+  orders: Orders
+  refunds: Refunds
+  sdk: Payment SDK
+  orders -> sdk [bad]
+  refunds -> sdk [bad]
+
+panel: After
+  footer [good]: 1 module imports it
+  payments: Payments
+  sdk: Payment SDK
+  payments -> sdk [good]
+```
+
+### sequence
+
+Nodes are the participants, from left to right. Edges are the messages, from top to bottom: `->` for a call, `..>` for a reply. A node can send a message to itself. Indented under a frame are its steps:
+
+- `loop: ...`: steps that repeat; the text says how often or until when.
+- `opt: ...`: steps that may not happen; the text says when they do.
+- `alt: ...`, then `else: ...` lined up with it: two or more ways it can go.
+- `note over id: ...`, or `note over a, b: ...`: a remark at that point. There is no `note on` here.
+
+```diagram
+sequence
+title: The app polls until the job is done or has failed.
+
+app: App
+api: API
+  tag: service
+
+app -> api: start the job
+loop: every 2 s
+  app -> api: status?
+  api -> api: check the token
+  note over api: the token lasts an hour
+  alt [good]: done
+    api ..> app [good]: the result
+  else [bad]: failed
+    api ..> app [bad]: the reason
+```
+
+### line
+
+Nodes are the stops, in order; the track joins them, so write no edges for that. A stop's tone also colours the track up to it. An edge, `->` or `..>`, is an arc above the track, for what jumps or goes back.
+
+```diagram
+line
+title: The release is built and tested, and is being tried by a few users.
+start: commit
+end: released
+
+build [good]: Build
+test [good]: Test
+beta [accent]: Beta
+  note: 5 % of users
+rollout [muted]: Rollout
+
+beta -> build [bad]: a bug is found
+```
+
+### stack
+
+Nodes are the layers, the first on top. No edges.
+
+```diagram
+stack
+title: A web service in three layers.
+tone: muted
+
+edge: Edge
+  note: TLS and caching
+app [accent]: App
+  note: routes and templates
+data: Data
+```
+
+### Habits from other formats that are errors here
+
+- `a --> b`: write `a -> b`, or `a ..> b` for a dashed one.
+- `a -> b -> c`: write one edge on each line.
+- `a[Label]` or `a["Label"]`: write `a: Label`. Quotes, `<br>` and `\n` in a text are not errors, but are drawn as they stand.
+- An edge to a node that is not written: every node has a line of its own.
+- Styles, classes, colours or positions on one node: say what it means, with a tone.
+
+### Make a good picture
+
+- Show one thing. Past about a dozen boxes, consider two diagrams.
+- Keep labels to a few words, and put the detail in a `note`.
+- Write nodes in the order they should be read. Where the edges leave a choice, that is the order they are drawn in.
+- If a flow comes out too wide, try `direction: down`.
+
+## Docs
+
+- [The format](https://markupartist.com/diagrams/docs.html): every word, with examples
+- [README](https://raw.githubusercontent.com/johannilsson/diagrams/main/README.md): the same in Markdown, with how each kind is laid out, its limits, and use as a Rust library
+- [Editor](https://markupartist.com/diagrams/editor.html): draws a source as it is typed, for a person to try or change one
+
+## Examples
+
+Each is a source; the picture is beside it, with `.svg` for `.diagram`.
+
+- [Web request](https://markupartist.com/diagrams/examples/web.diagram): a small `flow`
+- [Request, step by step](https://markupartist.com/diagrams/examples/request.diagram): a `flow` with labels on its edges
+- [Components](https://markupartist.com/diagrams/examples/components.diagram): a `flow` in the spirit of C4, with groups, tags and notes
+- [Components, orthogonal](https://markupartist.com/diagrams/examples/components-orthogonal.diagram): the same with `routing: orthogonal`
+- [Decision](https://markupartist.com/diagrams/examples/decision.diagram): a flowchart
+- [Checkout](https://markupartist.com/diagrams/examples/checkout.diagram): a larger `flow`, with two groups and arrows that go back
+- [States](https://markupartist.com/diagrams/examples/states.diagram): a state machine, `direction: down`
+- [Classes](https://markupartist.com/diagrams/examples/classes.diagram): a class diagram
+- [Notes](https://markupartist.com/diagrams/examples/notes.diagram): notes beside nodes
+- [Colours](https://markupartist.com/diagrams/examples/colors.diagram): colours of its own
+- [Terminal](https://markupartist.com/diagrams/examples/terminal.diagram): one decision with several ways out, `routing: orthogonal`
+- [Queue](https://markupartist.com/diagrams/examples/queue.diagram): a `compare`
+- [Before and after](https://markupartist.com/diagrams/examples/before-after.diagram): a `compare`
+- [Order](https://markupartist.com/diagrams/examples/order.diagram): a `sequence`
+- [Payment](https://markupartist.com/diagrams/examples/payment.diagram): a `sequence` with loops and alternatives
+- [Deploy](https://markupartist.com/diagrams/examples/deploy.diagram): a `line` with arcs
+- [Progress](https://markupartist.com/diagrams/examples/progress.diagram): a `line` showing how far things have come
+- [Layers](https://markupartist.com/diagrams/examples/layers.diagram): a `stack`

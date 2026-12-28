@@ -134,6 +134,9 @@ docs/flow.diagram:7:6: edge "a" -> "zz": no node has the id "zz"
   |      ^^
 ```
 
+An AI agent can be pointed to [llms.txt](https://markupartist.com/diagrams/llms.txt): how to
+write, render and correct a diagram, in one file.
+
 As a library, `diagrams::render(&source)` gives the SVG, or a `diagrams::Error` with the
 message and, where the error is about one place, its `location()`; `e.in_file(path)`
 displays it as `file:line:column: message`, the way the CLI prints it. `diagrams::parse`
@@ -560,6 +563,10 @@ cargo run -- build examples/*.diagram   # after a change to how anything is draw
 
 `site/index.html` is the project page: plain HTML that shows the committed example SVGs, opened
 as a file or served as it is. `tests/site.rs` fails if a source on it differs from its example.
+
+`site/llms.txt` is the format and the commands for an AI agent, in one file of Markdown as
+[llmstxt.org](https://llmstxt.org) describes it. `tests/site.rs` renders its sources and checks
+that it names every word and every example.
 
 `site/editor.html` is the editor: it draws a source as it is typed, with this same renderer
 compiled to WebAssembly (`web/`), and keeps the source in the address, so a copied link opens
