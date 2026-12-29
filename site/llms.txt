@@ -303,6 +303,7 @@ Each is a source; the picture is beside it, with `.svg` for `.diagram`.
 - [Deploy](https://markupartist.com/diagrams/examples/deploy.diagram): a `line` with arcs
 - [Progress](https://markupartist.com/diagrams/examples/progress.diagram): a `line` showing how far things have come
 - [Layers](https://markupartist.com/diagrams/examples/layers.diagram): a `stack`
+- [Diagrams architecture](https://markupartist.com/diagrams/examples/architecture.diagram): a `stack` showing the shared Rust library
 - [Service](https://markupartist.com/diagrams/examples/service.diagram): a `stack`
 - [Migration](https://markupartist.com/diagrams/examples/migration.diagram): a `stack`
 - [Pipelines](https://markupartist.com/diagrams/examples/pipelines.diagram): a `stack`

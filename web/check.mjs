@@ -13,6 +13,15 @@ const render = await load(await readFile(`${site}/diagrams.wasm`));
 const examples = new URL("../examples/", import.meta.url);
 const sources = (await readdir(examples)).filter(name => name.endsWith(".diagram"));
 const wrong = [];
+// A new editor must not reuse a cached parser from an earlier deployment.
+const home = await readFile(`${site}/index.html`, "utf8");
+const html = await readFile(`${site}/editor.html`, "utf8");
+const editor = await readFile(`${site}/editor.mjs`, "utf8");
+const version = html.match(/src="editor\.mjs\?v=(\d+)"/)?.[1];
+if (!version || !home.includes(`href="editor.html?v=${version}#example=`) || !html.includes(`src="highlight.js?v=${version}"`) ||
+    !editor.includes(`from "./renderer.mjs?v=${version}"`) || !editor.includes(`fetch("diagrams.wasm?v=${version}")`)) {
+  wrong.push("the editor and its renderer must use the same build version");
+}
 for (const name of sources) {
   const answer = render(await readFile(new URL(name, examples), "utf8"));
   const committed = await readFile(new URL(name.replace(/diagram$/, "svg"), examples), "utf8");
