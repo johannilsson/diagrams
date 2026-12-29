@@ -152,12 +152,15 @@ pub fn broken(text: &str, role: Role, longest: f64) -> String {
     lines(text).into_iter().map(|line| broken_line(line, role, longest)).collect::<Vec<_>>().join("\n")
 }
 
+/// Keep no-break spaces with their word, also when sizing a column.
+pub fn breaks(c: char) -> bool {
+    c.is_whitespace() && !matches!(c, '\u{a0}' | '\u{2007}' | '\u{202f}')
+}
+
 fn broken_line(line: &str, role: Role, longest: f64) -> String {
     if block_width(line, role) <= longest {
         return line.to_string();
     }
-    // A no-break space is part of its word.
-    let breaks = |c: char| c.is_whitespace() && !matches!(c, '\u{a0}' | '\u{2007}' | '\u{202f}');
     let words: Vec<&str> = line.split(breaks).filter(|word| !word.is_empty()).collect();
     let filled = |most: f64| {
         let mut out: Vec<String> = vec![];
@@ -481,6 +484,24 @@ pub struct Svg {
     used: BTreeSet<MarkerUse>,
 }
 
+/// A rectangle with radii clockwise from the top left.
+pub fn rounded([x, y, w, h]: [f64; 4], [tl, tr, br, bl]: [f64; 4]) -> String {
+    let corner = |r: f64, x: f64, y: f64| format!("A{r} {r} 0 0 1 {} {}", n(x), n(y));
+    format!(
+        "M{} {}H{}{}V{}{}H{}{}V{}{}Z",
+        n(x + tl),
+        n(y),
+        n(x + w - tr),
+        corner(tr, x + w, y + tr),
+        n(y + h - br),
+        corner(br, x + w - br, y + h),
+        n(x + bl),
+        corner(bl, x, y + h - bl),
+        n(y + tl),
+        corner(tl, x + tl, y)
+    )
+}
+
 impl Svg {
     pub fn new(look: Look, palette: &Palette) -> Svg {
         Svg { look, colours: colours(look, palette), scope: scope(look, palette), body: String::new(), used: BTreeSet::new() }
@@ -530,22 +551,15 @@ impl Svg {
         self.band_of(UNDER_TEXT, at, corners);
     }
 
-    fn band_of(&mut self, class: &str, [x, y, w, h]: [f64; 4], [top, bottom]: [f64; 2]) {
-        let corner = |r: f64, x: f64, y: f64| format!("A{r} {r} 0 0 1 {} {}", n(x), n(y));
-        let _ = writeln!(
-            self.body,
-            r#"<path class="{class}" d="M{} {}H{}{}V{}{}H{}{}V{}{}Z"/>"#,
-            n(x + top),
-            n(y),
-            n(x + w - top),
-            corner(top, x + w, y + top),
-            n(y + h - bottom),
-            corner(bottom, x + w - bottom, y + h),
-            n(x + bottom),
-            corner(bottom, x, y + h - bottom),
-            n(y + top),
-            corner(top, x + top, y)
-        );
+    fn band_of(&mut self, class: &str, at: [f64; 4], [top, bottom]: [f64; 2]) {
+        let d = rounded(at, [top, top, bottom, bottom]);
+        let _ = writeln!(self.body, r#"<path class="{class}" d="{d}"/>"#);
+    }
+
+    /// The tint alone. A Stack cell rounds only corners on the outer contour.
+    pub fn cell(&mut self, at: [f64; 4], corners: [f64; 4], tone: Tone) {
+        let d = rounded(at, corners);
+        let _ = writeln!(self.body, r#"<path class="tint t-{}" d="{d}"/>"#, tone_class(tone));
     }
 
     /// A box of another shape, its outline the closed path `d`, on its own ground like `filled_box`.

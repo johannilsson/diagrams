@@ -5,7 +5,9 @@
 use crate::check::{BranchAt, ColorAt, EdgeAt, FlowParts, GroupAt, NodeAt, NoteAt, PanelParts, Parts, Placed, Span, StepAt, Written};
 use crate::edge::{self, Arrow, Ends};
 use crate::error::Error;
-use crate::model::{Direction, Edge, Face, Group, Kind, Node, Paint, Rgb, Routing, Shade, Shape, Stop, Theme, Tone, Word};
+use crate::model::{
+    Content, Direction, Edge, Face, Group, Kind, Layer, Node, Paint, Rgb, Routing, Shade, Shape, Stack, Stop, Theme, Tone, Word,
+};
 use crate::node;
 use std::iter::Peekable;
 
@@ -32,12 +34,19 @@ pub fn read(src: &str) -> Result<Written, Error> {
             Parts::Compare { panels, direction: set.direction.take(), routing: set.routing.take() }
         }
         Kind::Line => {
-            let (stops, edges) = r.stops(rest, Scope::Line, &mut set)?;
+            let (stops, edges) = r.stops(rest, &mut set)?;
             Parts::Line { stops, edges, start: set.start.take(), end: set.end.take(), tone: set.tone.take().unwrap_or_default() }
         }
         Kind::Stack => {
-            let (layers, _) = r.stops(rest, Scope::Stack, &mut set)?;
-            Parts::Stack { layers, tone: set.tone.take().unwrap_or_default() }
+            let mut ids = vec![];
+            let mut layers = vec![];
+            for item in rest {
+                let h = r.head(item)?;
+                if !r.setting(Scope::Stack, &h, &item.under, &mut set)? {
+                    layers.push(r.layer(&h, &item.under, &mut ids)?);
+                }
+            }
+            Parts::Stack { stack: Stack { layers, tone: set.tone.take().unwrap_or_default() }, ids }
         }
         Kind::Sequence => r.sequence(rest, &mut set)?,
     };
@@ -550,7 +559,7 @@ impl<'a> Reader<'a> {
                 },
                 "tag" => "is part of a node: indent it under the node",
                 "label" => "is for the line it is under: a node, a group, a panel or a frame",
-                "group" => "is only for `flow` and `compare`",
+                "group" => "is only for `flow`, `compare` and `stack`",
                 "panel" => "is only for `compare`",
                 _ => "is a frame around some of the messages of a `sequence`",
             };
@@ -595,7 +604,7 @@ impl<'a> Reader<'a> {
         let tone = h.tone.as_ref().map_or(Tone::Plain, |t| t.value);
         let shape = h.shape.as_ref().map_or(Shape::Box, |s| s.value);
         let face = Face { label: label.map_or_else(|| h.what.to_string(), |l| l.value), tag, note, tone, shape };
-        // A row of a `stack` and a stop on a `line` have the width for their text.
+        // Line and Stack decide how much room to give their text in layout.
         let node = match shows {
             Shows::Face => node::broken(face),
             Shows::Stop => face,
@@ -696,8 +705,56 @@ impl<'a> Reader<'a> {
         Ok(out)
     }
 
-    /// A line's stops, or a stack's layers, and a line's edges.
-    fn stops(&self, items: &[Item<'a>], scope: Scope, set: &mut Settings) -> Result<(Vec<NodeAt<Stop>>, Vec<EdgeAt>), Error> {
+    /// `row` was already a layer id. Only children other than its properties
+    /// turn that id into an anonymous container.
+    fn layer(&self, h: &Head<'a>, under: &[Item<'a>], ids: &mut Vec<Placed<String>>) -> Result<Layer, Error> {
+        if self.edge(h, under)?.is_some() {
+            return Err(self.err(&h.span, "a `stack` draws no edges: its layers are in order"));
+        }
+        let word = h.what.split_whitespace().next().expect("a head has a word");
+        let property = |item: &Item<'a>| self.head(item).is_ok_and(|d| matches!(d.what, "label" | "note"));
+        let direction = match word {
+            "group" => Some(Direction::Down),
+            "row" if h.what != "row" || !under.iter().all(property) => Some(Direction::Right),
+            _ => None,
+        };
+        let tone = h.tone.as_ref().map(|t| t.value);
+        let Some(direction) = direction else {
+            let NodeAt { node, id, span, .. } = self.node(Scope::Stack, h, under, Shows::Stop)?;
+            ids.push(Placed { value: id, span });
+            return Ok(Layer { tone, content: Content::Component { label: node.label, note: node.note } });
+        };
+        self.tone(h)?;
+        let (id, span) = trimmed(&h.what[word.len()..], h.span.start + word.len());
+        let label = self.label(h, under)?;
+        let heading = if id.is_empty() {
+            if label.is_some() {
+                return Err(self.err(&h.span, format!("a heading needs an id: `{word} id: Label`")));
+            }
+            None
+        } else {
+            if !is_id(id) {
+                return Err(self.err(&span, format!("a `{word}` id is one word")));
+            }
+            ids.push(Placed { value: id.to_string(), span });
+            Some(label.map_or_else(|| id.to_string(), |l| l.value))
+        };
+        let mut children = vec![];
+        for item in under {
+            let child = self.head(item)?;
+            if child.what != "label" {
+                children.push(self.layer(&child, &item.under, ids)?);
+            }
+        }
+        if children.is_empty() {
+            return Err(self.err(&h.span, format!("empty `{word}`: indent at least one layer under it")));
+        }
+        Ok(Layer { tone, content: Content::Container { direction, heading, children } })
+    }
+
+    /// A line's stops and edges.
+    fn stops(&self, items: &[Item<'a>], set: &mut Settings) -> Result<(Vec<NodeAt<Stop>>, Vec<EdgeAt>), Error> {
+        let scope = Scope::Line;
         let (mut stops, mut edges) = (vec![], vec![]);
         for item in items {
             let h = self.head(item)?;
@@ -705,9 +762,6 @@ impl<'a> Reader<'a> {
                 continue;
             }
             if let Some(edge) = self.edge(&h, &item.under)? {
-                if scope == Scope::Stack {
-                    return Err(self.err(&h.span, "a `stack` draws no edges: its layers are in order"));
-                }
                 edges.push(edge);
             } else {
                 let NodeAt { node: Face { label, note, tone, .. }, id, span, .. } = self.node(scope, &h, &item.under, Shows::Stop)?;
@@ -801,6 +855,33 @@ fn in_group(n: NodeAt<Face>, group: Option<String>) -> NodeAt<Node> {
 mod tests {
     use crate::model::{Body, Direction, Edge, Frame, LineStyle, Marker, Marks, Routing, Shape, Step, Tone};
     use crate::source::parse;
+
+    #[test]
+    fn stack_containers_validate_their_children_at_the_source() {
+        for (body, place, why) in [
+            ("row clients: Clients", (3, 1), "empty `row`"),
+            ("row\n  group", (4, 3), "empty `group`"),
+            ("group g\n  label: Header", (3, 1), "empty `group`"),
+            ("group g\n  row x\n    g", (5, 5), "two nodes"),
+            ("row\n  a\n  a -> b", (5, 3), "draws no edges"),
+            ("group g\n  title: t", (4, 3), "title"),
+            ("row several words\n  a", (3, 5), "one word"),
+            ("group [round]\n  x", (3, 8), "only a node has a shape"),
+        ] {
+            refused(&format!("stack\ntitle: t\n{body}"), place, why);
+        }
+    }
+
+    #[test]
+    fn row_remains_an_id() {
+        for body in ["row", "row: Old row", "row [good]\n  label: Old row\n  note: Still here"] {
+            for kind in ["stack", "line"] {
+                let svg = parse(&format!("{kind}\ntitle: t\n{body}")).unwrap().render();
+                let other = if body == "row" { "x: row".to_string() } else { body.replacen("row", "x", 1) };
+                assert_eq!(svg, parse(&format!("{kind}\ntitle: t\n{other}")).unwrap().render());
+            }
+        }
+    }
 
     /// That `parse` refuses `src` with `what`, at `place`.
     fn refused(src: &str, place: (usize, usize), what: &str) {
@@ -1277,7 +1358,7 @@ note over b: done
             ("note over b", "note on b", (16, 1), "`note on` is for a `flow`"),
             ("note over b", "note", (16, 1), "`note over id: ...`"),
             ("a -> b: hi", "a -> zz: hi", (7, 6), "no node has the id \"zz\""),
-            ("a: A", "group g: G\n  a: A", (3, 1), "`group` is only for `flow` and `compare`"),
+            ("a: A", "group g: G\n  a: A", (3, 1), "`group` is only for `flow`, `compare` and `stack`"),
             ("title: t", "title: t\ndirection: down", (3, 1), "`direction` is only for `flow` and `compare`"),
         ];
         for (from, to, place, what) in cases {

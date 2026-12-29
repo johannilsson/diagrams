@@ -1,54 +1,179 @@
-//! `stack`: the nodes as layers, the first on top, all one width.
+//! `stack`: one width, with a gap only between top-level blocks.
 
 use crate::geom::{Anchor, Picture, Rect, Role, Text};
-use crate::model::{self, Tone};
+use crate::model::{Content, Direction, Layer, Stack, Tone};
 use crate::style::{BOX_CORNER, NOTE_GAP};
-use crate::svg::{self, Svg};
+use crate::svg::{self, Svg, n};
 
 const PAD_X: f64 = 16.0;
 const PAD_Y: f64 = 12.0;
 const GAP: f64 = 8.0;
 const MIN_W: f64 = 360.0;
 
-/// A stack laid out from (0, 0).
 pub struct Laid {
     pub w: f64,
     pub h: f64,
-    layers: Vec<Layer>,
+    layers: Vec<Block>,
 }
 
-struct Layer {
+struct Block {
+    rect: Rect,
+    tone: Tone,
+    cells: Vec<Cell>,
+    rules: Vec<Rule>,
+}
+
+struct Rule {
+    from: (f64, f64),
+    to: (f64, f64),
+}
+
+struct Cell {
     rect: Rect,
     tone: Tone,
     label: Text,
     note: Option<Text>,
 }
 
-pub fn layout(stack: &model::Stack) -> Laid {
-    let nodes = &stack.layers;
-    let w = nodes
-        .iter()
-        .map(|n| {
-            svg::block_width(&n.label, Role::Name).max(n.note.as_deref().map_or(0.0, |t| svg::block_width(t, Role::Note))) + 2.0 * PAD_X
-        })
-        .fold(MIN_W, f64::max);
+/// Only top-level components keep their authored lines at their full width.
+/// Inside a block the widest word sets the minimum, even in a deeply nested row.
+fn minimum(content: &Content, outer: bool) -> f64 {
+    let width = |s: &str, role| {
+        let w = if outer && matches!(content, Content::Component { .. }) {
+            svg::block_width(s, role)
+        } else {
+            s.split(svg::breaks).map(|word| svg::block_width(word, role)).fold(0.0, f64::max)
+        };
+        w + 2.0 * PAD_X
+    };
+    match content {
+        Content::Component { label, note } => width(label, Role::Name).max(note.as_ref().map_or(0.0, |s| width(s, Role::Note))),
+        Content::Container { heading, direction, children } => {
+            let child = children.iter().map(|l| minimum(&l.content, false)).fold(0.0, f64::max);
+            let body = child * columns(*direction, children.len());
+            body.max(heading.as_ref().map_or(0.0, |s| width(s, Role::Group)))
+        }
+    }
+}
+
+fn columns(direction: Direction, count: usize) -> f64 {
+    match direction {
+        Direction::Right => count as f64,
+        Direction::Down => 1.0,
+    }
+}
+
+/// Measure bottom up at the final column widths, before sharing spare height.
+enum Measured {
+    Cell(Cell),
+    Split { direction: Direction, height: f64, heading: Option<Cell>, children: Vec<Measured> },
+}
+
+impl Cell {
+    fn new(w: f64, tone: Tone, label: &str, role: Role, note: Option<&str>) -> Self {
+        let text =
+            |s: &str, role| Text { x: PAD_X, y: PAD_Y, content: svg::broken(s, role, w - 2.0 * PAD_X + 1e-8), role, anchor: Anchor::Start };
+        let label = text(label, role);
+        let mut h = label.rect().h + 2.0 * PAD_Y;
+        let note = note.map(|s| {
+            let mut t = text(s, Role::Note);
+            t.y = h - PAD_Y + NOTE_GAP;
+            h += NOTE_GAP + t.rect().h;
+            t
+        });
+        Self { rect: Rect { x: 0.0, y: 0.0, w, h }, tone, label, note }
+    }
+
+    fn place(mut self, rect: Rect, block: &mut Block) {
+        let top = rect.y + (rect.h - self.rect.h) / 2.0;
+        for t in std::iter::once(&mut self.label).chain(&mut self.note) {
+            t.x += rect.x;
+            t.y += top;
+        }
+        self.rect = rect;
+        block.cells.push(self);
+    }
+}
+
+impl Measured {
+    fn new(content: &Content, w: f64, tone: Tone) -> Self {
+        match content {
+            Content::Component { label, note } => Self::Cell(Cell::new(w, tone, label, Role::Name, note.as_deref())),
+            Content::Container { heading, direction, children } => {
+                let heading = heading.as_ref().map(|s| Cell::new(w, tone, s, Role::Group, None));
+                let width = w / columns(*direction, children.len());
+                let children: Vec<_> = children.iter().map(|l| Self::new(&l.content, width, l.tone.unwrap_or(tone))).collect();
+                let heights = children.iter().map(Self::height);
+                let body = match direction {
+                    Direction::Right => heights.fold(0.0, f64::max),
+                    Direction::Down => heights.sum(),
+                };
+                Self::Split { direction: *direction, height: body + heading.as_ref().map_or(0.0, |c| c.rect.h), heading, children }
+            }
+        }
+    }
+
+    fn height(&self) -> f64 {
+        match self {
+            Self::Cell(c) => c.rect.h,
+            Self::Split { height, .. } => *height,
+        }
+    }
+
+    fn place(self, mut r: Rect, block: &mut Block) {
+        match self {
+            Self::Cell(cell) => cell.place(r, block),
+            Self::Split { direction, height, heading, children } => {
+                let extra = (r.h - height) / children.len() as f64;
+                if let Some(cell) = heading {
+                    let h = cell.rect.h;
+                    cell.place(Rect { h, ..r }, block);
+                    r.y += h;
+                    r.h -= h;
+                    block.rules.push(Rule { from: (r.x, r.y), to: (r.x + r.w, r.y) });
+                }
+                let width = r.w / columns(direction, children.len());
+                for (i, child) in children.into_iter().enumerate() {
+                    if i > 0 {
+                        let to = match direction {
+                            Direction::Right => (r.x, r.y + r.h),
+                            Direction::Down => (r.x + r.w, r.y),
+                        };
+                        block.rules.push(Rule { from: (r.x, r.y), to });
+                    }
+                    match direction {
+                        Direction::Right => {
+                            child.place(Rect { w: width, ..r }, block);
+                            r.x += width;
+                        }
+                        Direction::Down => {
+                            let h = child.height() + extra;
+                            child.place(Rect { h, ..r }, block);
+                            r.y += h;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+pub fn layout(stack: &Stack) -> Laid {
+    let w = stack.layers.iter().map(|l| minimum(&l.content, true)).fold(MIN_W, f64::max);
     let mut y = 0.0;
     let mut layers = vec![];
-    for n in nodes {
-        let lh = svg::block_height(&n.label, Role::Name);
-        let nh = n.note.as_deref().map_or(0.0, |t| NOTE_GAP + svg::block_height(t, Role::Note));
-        let h = lh + nh + 2.0 * PAD_Y;
-        let label = Text { x: PAD_X, y: y + PAD_Y, content: n.label.clone(), role: Role::Name, anchor: Anchor::Start };
-        let note = n.note.as_ref().map(|note| Text {
-            x: PAD_X,
-            y: y + PAD_Y + lh + NOTE_GAP,
-            content: note.clone(),
-            role: Role::Note,
-            anchor: Anchor::Start,
-        });
-        let tone = n.tone;
-        layers.push(Layer { rect: Rect { x: 0.0, y, w, h }, tone, label, note });
-        y += h + GAP;
+    for Layer { tone, content } in &stack.layers {
+        // Historically even a standalone [plain] layer takes the diagram default.
+        let tone = match (tone, content) {
+            (Some(Tone::Plain), Content::Component { .. }) | (None, _) => stack.tone,
+            (Some(t), _) => *t,
+        };
+        let measured = Measured::new(content, w, tone);
+        let rect = Rect { x: 0.0, y, w, h: measured.height() };
+        let mut block = Block { rect, tone, cells: vec![], rules: vec![] };
+        measured.place(rect, &mut block);
+        layers.push(block);
+        y += rect.h + GAP;
     }
     Laid { w, h: y - GAP, layers }
 }
@@ -59,12 +184,42 @@ impl Picture for Laid {
     }
 
     fn draw(&self, s: &mut Svg, dx: f64, dy: f64) {
-        for layer in &self.layers {
-            let r = layer.rect;
-            s.filled_box([r.x + dx, r.y + dy, r.w, r.h], BOX_CORNER, layer.tone);
-            layer.label.draw(s, dx, dy);
-            if let Some(note) = &layer.note {
-                note.draw(s, dx, dy);
+        let at = |r: Rect| [r.x + dx, r.y + dy, r.w, r.h];
+        for block in &self.layers {
+            let b = block.rect;
+            if block.cells.len() == 1 && block.cells[0].tone == block.tone {
+                s.filled_box(at(b), BOX_CORNER, block.tone);
+            } else {
+                // Paint disjoint surfaces, even on a transparent inherited ground.
+                s.ground(at(b), BOX_CORNER);
+                for cell in &block.cells {
+                    if svg::paint(cell.tone).is_none() {
+                        continue;
+                    }
+                    let r = cell.rect;
+                    let left = r.x == b.x;
+                    let right = (r.x + r.w - b.w).abs() < 0.01;
+                    let top = r.y == b.y;
+                    let bottom = (r.y + r.h - b.y - b.h).abs() < 0.01;
+                    let corners = [top && left, top && right, bottom && right, bottom && left];
+                    s.cell(at(r), corners.map(|outer| if outer { BOX_CORNER } else { 0.0 }), cell.tone);
+                }
+                for rule in &block.rules {
+                    s.raw(&format!(
+                        r#"<line class="rule" x1="{}" y1="{}" x2="{}" y2="{}"/>"#,
+                        n(rule.from.0 + dx),
+                        n(rule.from.1 + dy),
+                        n(rule.to.0 + dx),
+                        n(rule.to.1 + dy)
+                    ));
+                }
+                s.crease(&svg::rounded(at(b), [BOX_CORNER; 4]), block.tone);
+            }
+            for cell in &block.cells {
+                cell.label.draw(s, dx, dy);
+                if let Some(note) = &cell.note {
+                    note.draw(s, dx, dy);
+                }
             }
         }
     }
@@ -75,6 +230,84 @@ mod tests {
     use super::*;
     use crate::geom::testing::{Rng, line};
     use crate::source::parse;
+    fn arranged(body: &str) -> Laid {
+        layout(&parse(&format!("stack\ntitle: t\n{body}")).unwrap().into_stack())
+    }
+
+    #[test]
+    fn unequal_groups_share_height_without_a_common_grid() {
+        let l = arranged("row apps\n  group a: One\n    a1\n    a2\n    a3\n  group b: Two\n    b1\n    b2\n");
+        let block = &l.layers[0];
+        let c = &block.cells;
+        let labels: Vec<_> = c.iter().map(|c| c.label.content.as_str()).collect();
+        assert_eq!(labels, ["apps", "One", "a1", "a2", "a3", "Two", "b1", "b2"]);
+        assert_eq!(c[0].rect.w, l.w);
+        assert_eq!(c[1].rect.w, l.w / 2.0);
+        assert_eq!(c[5].rect.x, l.w / 2.0);
+        assert_eq!(c[6].rect.h, 1.5 * c[2].rect.h);
+        assert_eq!(c[6].rect.h, c[7].rect.h);
+        assert_eq!(c[7].rect.y + c[7].rect.h, l.h);
+        assert_eq!(block.rules.len(), 7);
+    }
+
+    #[test]
+    fn backgrounds_are_local_and_plain_can_clear_a_default() {
+        let l = arranged("tone: good\nold [plain]\ngroup\n  row [accent]\n    a\n    b [plain]\n    c [muted]\n  d\nrow [plain]\n  e");
+        assert_eq!(l.layers[0].tone, Tone::Good);
+        let tones: Vec<_> = l.layers[1].cells.iter().map(|c| c.tone).collect();
+        assert_eq!(tones, [Tone::Accent, Tone::Plain, Tone::Muted, Tone::Good]);
+        assert_eq!(l.layers[2].tone, Tone::Plain);
+    }
+
+    #[test]
+    fn wrapping_keeps_words_and_authored_breaks() {
+        let word = "a_very_long_unbreakable_identifier";
+        let l = arranged(&format!("row\n  a: {word}\n  b\n    label: first\n      second\n"));
+        assert!(l.w > MIN_W);
+        assert_eq!(l.layers[0].cells[0].label.content, word);
+        assert_eq!(l.layers[0].cells[1].label.content, "first\nsecond");
+        let l = arranged(
+            "group\n  row\n    x: a much longer name than fits on one line\n      note: a long note that also needs several lines of its own\n    y",
+        );
+        let cell = &l.layers[0].cells[0];
+        assert_eq!(l.w, MIN_W);
+        assert!(cell.label.content.contains('\n'));
+        assert!(cell.note.as_ref().unwrap().content.contains('\n'));
+    }
+
+    #[test]
+    fn random_columns_tile_the_block_and_keep_their_padding() {
+        for seed in 0..100 {
+            let mut rng = Rng::new(seed);
+            let mut body = String::from("row\n");
+            for i in 0..2 + rng.below(3) {
+                body += "  group\n";
+                for j in 0..=rng.below(4) {
+                    body += &format!("    n{i}_{j}: several words for a label\n");
+                    if rng.below(2) == 1 {
+                        body += "      note: enough words to wrap the note across several lines\n";
+                    }
+                }
+            }
+            let l = arranged(&body);
+            let block = &l.layers[0];
+            let mut area = 0.0;
+            for (i, c) in block.cells.iter().enumerate() {
+                let r = c.rect;
+                area += r.w * r.h;
+                assert!(block.rect.grown(0.01).contains(&r));
+                assert!(block.cells[..i].iter().all(|other| !other.rect.intersects(&r.grown(-0.01))));
+                let inner = Rect { x: r.x + PAD_X, y: r.y + PAD_Y, w: r.w - 2.0 * PAD_X, h: r.h - 2.0 * PAD_Y }.grown(0.01);
+                for t in std::iter::once(&c.label).chain(&c.note) {
+                    assert!(inner.contains(&t.rect()), "seed {seed}: {t:?} outside {inner:?}");
+                }
+                if let Some(note) = &c.note {
+                    assert!(!note.rect().intersects(&c.label.rect()));
+                }
+            }
+            assert!((area - l.w * l.h).abs() < 0.01);
+        }
+    }
 
     #[test]
     fn random_stacks_keep_every_invariant() {
@@ -109,6 +342,7 @@ mod tests {
                 {
                     fail(format!("layer {i} is not below the one above it, with a gap"));
                 }
+                let layer = &layer.cells[0];
                 let inner = Rect { x: r.x + PAD_X, y: r.y + PAD_Y - 0.01, w: r.w - 2.0 * PAD_X + 0.01, h: r.h - 2.0 * PAD_Y + 0.02 };
                 for t in std::iter::once(&layer.label).chain(&layer.note) {
                     if !inner.contains(&t.rect()) {

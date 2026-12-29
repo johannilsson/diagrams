@@ -725,3 +725,17 @@ fn a_labels_patch_is_as_wide_as_its_text_is_drawn() {
         }
     }
 }
+
+#[test]
+fn stack_surfaces_have_one_contour_and_only_neutral_dividers() {
+    let source = "stack\ntitle: Not a heading\ntheme: inherit\ngroup g [accent]: A & B\n  row\n    a: First\n    b [warn]: Second\n  c [plain]: Last";
+    let svg = diagrams::render(source).unwrap();
+    let doc = roxmltree::Document::parse(&svg).unwrap();
+    let classes: Vec<_> = doc.descendants().filter_map(|n| n.attribute("class")).collect();
+    let shapes: Vec<_> = classes.into_iter().filter(|s| s.starts_with("box ") || s.starts_with("tint ") || *s == "rule").collect();
+    assert_eq!(shapes, ["tint t-accent", "tint t-accent", "tint t-warn", "rule", "rule", "rule", "box t-accent"]);
+    let texts: Vec<_> = doc.descendants().filter(|n| n.has_tag_name("text")).filter_map(|n| n.text()).collect();
+    assert_eq!(texts, ["A & B", "First", "Second", "Last"]);
+    let outline = doc.descendants().find(|n| n.attribute("class") == Some("box t-accent")).unwrap();
+    assert_eq!(outline.attribute("style"), Some("fill:none"));
+}

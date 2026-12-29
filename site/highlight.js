@@ -10,25 +10,32 @@ const highlight = (() => {
   // An edge's ends, with the texts in quotes there.
   const ends = s => s.split(/(?<=\s)('[^']*'|"[^"]*")(?=\s)/).map((part, i) => (i % 2 ? span("str", part) : arrows(part))).join("");
 
-  const words = /^(?:title|theme|colors|background|direction|routing|tone|start|end|footer|label|tag|panel|group|note(?: +(?:on|over))?|loop|opt|alt|else)(?![\w.-])/;
+  const words = /^(?:title|theme|colors|background|direction|routing|tone|start|end|footer|label|tag|panel|group|row|note(?: +(?:on|over))?|loop|opt|alt|else)(?![\w.-])/;
   // The word a line starts with, if it is one in this kind: elsewhere, these are ids.
-  const only = { start: ["line"], end: ["line", "sequence"] };
+  const only = { row: ["stack"], start: ["line"], end: ["line", "sequence"] };
   const wordOf = (what, kind) => {
     const word = what.match(words)?.[0] ?? "";
     return only[word]?.includes(kind) === false ? "" : word;
   };
   // What holds lines of its own. Under anything else, a line goes on with its text.
-  const holds = (what, word) => /^(?:colors|group|panel|loop|opt|alt|else)\b/.test(what) || !(word || arrow.test(what));
+  const holds = (what, word) => /^(?:colors|group|row|panel|loop|opt|alt|else)\b/.test(what) || !(word || arrow.test(what));
   const source = text => {
     let kind = "", within = Infinity;
-    return text.split("\n").map(line => {
+    return text.split("\n").map((line, index, lines) => {
       const indent = line.search(/\S/);
       if (indent < 0) return esc(line);
       if (/^\s*#(\s|$)/.test(line)) return span("com", line);
       if (!kind) { kind = line.trim(); return span("head", line); }
       if (indent > within) return span("str", line);
       const [, space, what, marks = "", colon = "", rest] = line.match(/^(\s*)((?:(?<=\s)(?:'[^']*'|"[^"]*")(?=\s)|[^:[])*)(\[[^\]]*\]?\s*)?(:)?([^]*)$/);
-      const word = wordOf(what, kind);
+      let word = wordOf(what, kind);
+      // A bare row is still a node id unless it holds children of its own.
+      if (word === "row" && what.trim() === "row") {
+        let i = index + 1;
+        while (i < lines.length && /^\s*(?:$|#(?:\s|$))/.test(lines[i])) i++;
+        const next = lines[i] ?? "";
+        if (colon || next.search(/\S/) <= indent || /^\s*(?:label|note)\s*:/.test(next)) word = "";
+      }
       within = holds(what.trim(), word) ? Infinity : indent;
       return space + span("key", word) + ends(what.slice(word.length)) + span("lit", marks) + colon + span("str", rest);
     }).join("\n");

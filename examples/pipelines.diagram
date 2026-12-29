@@ -1,0 +1,19 @@
+stack
+title: Data pipeline migration
+
+row pipelines [accent]: Processing
+  group live: Streaming
+    ingest: Kafka
+    row
+      clean: Filter
+      check [warn]: Check
+        note: Review due
+    metrics: Live metrics
+  group batch: Batch
+    lake: Object store
+    row jobs [good]: Completed jobs
+      join: Join
+      sum: Sum
+    history: Daily reports
+
+dash: Dashboard

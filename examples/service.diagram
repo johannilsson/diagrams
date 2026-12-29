@@ -1,0 +1,20 @@
+stack
+title: Web service
+
+row
+  web: Web
+  mobile: Mobile
+  cli: CLI
+
+group backend: Backend
+  api: Application
+  row
+    orders: Orders
+    payments: Payments
+    stock: Inventory
+  domain: Domain
+    note: Shared business rules
+
+row
+  db: PostgreSQL
+  cache: Redis
