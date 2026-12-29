@@ -5,7 +5,7 @@
 use crate::geom::{Anchor, Picture, Rect, Role, Text};
 use crate::model::{self, LineStyle, Marks, Tone};
 use crate::shaft::{self, Shaft};
-use crate::style::{ACTIVE_RADIUS, RING, STOP_RADIUS};
+use crate::style::{RING, STOP_RADIUS};
 use crate::svg::{self, Svg};
 
 /// Keep text and track ends in place independently of the painted ring.
@@ -61,7 +61,6 @@ pub struct Laid {
     pub h: f64,
     track: Track,
     stops: Vec<Stop>,
-    active: Option<usize>,
     arcs: Vec<Arc>,
     /// The label before the first stop.
     start: Option<Text>,
@@ -412,7 +411,7 @@ pub fn layout(line: &model::Line) -> Laid {
     let notes = stops.iter().filter_map(|s| s.note.as_ref()).chain(&start).chain(&end).map(Text::rect);
     let h = notes.map(|r| r.y + r.h).fold(track + R, f64::max);
     let runs = runs(&stops, x0, x1);
-    Laid { w, h, track: Track { y: track, runs }, stops, active: line.active, arcs, start, end }
+    Laid { w, h, track: Track { y: track, runs }, stops, arcs, start, end }
 }
 
 impl Picture for Laid {
@@ -437,7 +436,7 @@ impl Picture for Laid {
                 svg::n(y + dy)
             ));
         }
-        for (i, stop) in l.stops.iter().enumerate() {
+        for stop in &l.stops {
             // A muted ring lets through what is under it, so the track stops short of it.
             if stop.tone == Tone::Muted {
                 s.raw(&format!(
@@ -447,15 +446,13 @@ impl Picture for Laid {
                     svg::n(STOP_RADIUS + RING / 2.0)
                 ));
             }
-            let tone = svg::tone_class(stop.tone);
-            let (cx, cy) = (svg::n(stop.cx + dx), svg::n(y + dy));
-            let circle = |class: &str, radius| format!(r#"<circle class="{class} t-{tone}" cx="{cx}" cy="{cy}" r="{}"/>"#, svg::n(radius));
-            if l.active == Some(i) {
-                s.raw(&circle("stop active", STOP_RADIUS));
-                s.raw(&circle("dot", ACTIVE_RADIUS));
-            } else {
-                s.raw(&circle("stop", STOP_RADIUS));
-            }
+            s.raw(&format!(
+                r#"<circle class="stop t-{}" cx="{}" cy="{}" r="{}"/>"#,
+                svg::tone_class(stop.tone),
+                svg::n(stop.cx + dx),
+                svg::n(y + dy),
+                svg::n(STOP_RADIUS)
+            ));
             stop.label.draw(s, dx, dy);
             if let Some(note) = &stop.note {
                 note.draw(s, dx, dy);

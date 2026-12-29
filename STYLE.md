@@ -23,7 +23,7 @@ layouts and the tables below are made from them.
 - A tone means the same in every kind: `accent` is the thing under discussion, `good` what is
   kept or done, `bad` what fails or is removed, `warn` what needs care, `muted` context.
 - A picture printed in grey must still say what matters. `muted` has a dashed outline on a box
-  and a fainter line on an edge; on a line, a completed stop is filled, the active one has a centre dot, and the track to what
+  and a fainter line on an edge; on a line, a stop that is done is filled, and the track to what
   is left is thin. The other tones look much alike in grey, and a `muted` footer looks like a
   plain one even in colour, so what those mean has to be in the text too.
 - `muted` is ink made fainter, not a hue. The other four are a hue at full strength on lines
@@ -172,7 +172,6 @@ word or example has to be added to.
 | `TRACK_LEFT` | 4 | width of the track up to what is left |
 | `RING` | 5 | width of a stop's ring |
 | `STOP_RADIUS` | 11 | radius to the middle of a stop's ring |
-| `ACTIVE_RADIUS` | 3.5 | radius of the dot in the active stop |
 | `DASH` | 6 | a dash of a dashed edge |
 | `DASH_GAP` | 5 | between two of them, a little more or less where an arrowhead has to meet a dash |
 | `OUTLINE_DASH` | 5 4 | the dashes of a `muted` box or group, and of the line between a frame's branches |

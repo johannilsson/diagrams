@@ -8,7 +8,7 @@ build [good]: Build
   note: done Monday
 test [good]: Test
   note: done Tuesday
-beta [accent, active]: Beta
+beta [accent]: Beta · now
   note: 5 % of users,
     until Friday
 rollout [muted]: Rollout

@@ -123,7 +123,7 @@ Nodes are `id: Label`, or `id` alone, which is then its label too:
 - An id is one word of letters, digits, `-`, `_` and `.`, without `--` or `..`. Edges and notes use the id, never the label.
 - No node can have one of these words as its id: `title`, `theme`, `colors`, `background`, `direction`, `routing`, `tone`, `panel`, `footer`, `group`, `label`, `tag`, `note`, `loop`, `opt`, `alt`, `else`. In a `line` or a `sequence` also `end`, and in a `line` also `start`. A label can be any of them.
 - Under a node, indented: `tag: ...` is what it is, in small capitals (not in a `line` or a `stack`), and `note: ...` is smaller text in its box.
-- In brackets goes a tone, a shape or both, as in `db [cylinder, muted]: Database`. A `line` stop can also take `active`.
+- In brackets goes a tone, a shape or both, as in `db [cylinder, muted]: Database`.
 
 Tones say what something means. Use one or two per picture: with every box in a colour, none stands out.
 
@@ -226,8 +226,6 @@ loop: every 2 s
 
 ### line
 
-On at most one stop, write `[active]` or `[accent, active]` to draw a centre dot in its ring. It keeps its tone, even for `good`.
-
 Nodes are the stops, in order; the track joins them, so write no edges for that. A stop's tone also colours the track up to it. An edge, `->` or `..>`, is an arc above the track, for what jumps or goes back.
 
 ```diagram
@@ -238,7 +236,7 @@ end: released
 
 build [good]: Build
 test [good]: Test
-beta [accent, active]: Beta
+beta [accent]: Beta · now
   note: 5 % of users
 rollout [muted]: Rollout
 

@@ -376,21 +376,8 @@ need more room, the stops move apart until they fit. `tone` at the top is the de
 stops that set none. A stop's tone also colours the track that leads up to it, so a line can
 show [how far things have come](examples/progress.diagram): `good` for what is done, `accent`
 for what is going on, `muted` for what is left. A `good` stop is filled and the track up to a
-`muted` one is thin.
-
-Add `active` to one stop's brackets to put a dot in its centre. Write `[active]` on its
-own to use the line's tone, or combine it with a tone in either order. The active stop
-shows a ring with a dot even when its tone is `good`. Leave out `active` when no step is current.
-
-```
-line
-title: The release is now in beta.
-
-build [good]: Build
-test [good]: Test
-beta [accent, active]: Beta
-rollout [muted]: Rollout
-```
+`muted` one is thin. To make the current step explicit even in grey, write it in
+the label, as in `beta [accent]: Beta · now`.
 
 ```
 line

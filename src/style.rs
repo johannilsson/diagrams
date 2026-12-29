@@ -114,8 +114,6 @@ tokens! {
         RING: f64 = 5.0;
         /// radius to the middle of a stop's ring
         STOP_RADIUS: f64 = 11.0;
-        /// radius of the dot in the active stop
-        ACTIVE_RADIUS: f64 = 3.5;
         /// a dash of a dashed edge
         DASH: f64 = 6.0;
         /// between two of them, a little more or less where an arrowhead has to meet a dash

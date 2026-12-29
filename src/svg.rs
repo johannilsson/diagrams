@@ -411,12 +411,12 @@ fn styles() -> [String; 11] {
         format!(".rule{{stroke:var(--ink);stroke-opacity:{RULE_INK};stroke-width:{rule}}}"),
         // What is done is filled and the way to what is left is thin, so that a line reads without its colours.
         format!(
-            ".stop{{fill:var(--bg);stroke-width:{ring}}}.stop.t-good{{fill:var(--good)}}.stop.active{{fill:var(--bg)}}.track{{fill:none;stroke-width:{track};stroke-linecap:round}}.track.t-muted{{stroke-width:{track_left}}}"
+            ".stop{{fill:var(--bg);stroke-width:{ring}}}.stop.t-good{{fill:var(--good)}}.track{{fill:none;stroke-width:{track};stroke-linecap:round}}.track.t-muted{{stroke-width:{track_left}}}"
         ),
         format!(
             ".stop.t-plain,.track.t-plain{{stroke:var(--ink)}}.stop.t-muted,.track.t-muted{{stroke:var(--ink);stroke-opacity:{MUTED_INK}}}"
         ),
-        format!(".dot.t-plain,.dot.t-muted,.head.t-plain,.head.t-muted{{fill:var(--ink)}}.dot.t-muted{{fill-opacity:{MUTED_INK}}}"),
+        ".head.t-plain,.head.t-muted{fill:var(--ink)}".to_string(),
         format!(".box.t-muted,.grp.t-muted{{stroke-dasharray:{OUTLINE_DASH}}}.tint{{fill:none}}"),
     ]
 }
@@ -636,7 +636,7 @@ impl Svg {
             if paint(t).is_some() {
                 let k = tone_class(t);
                 let toned = format!(
-                    ".box.t-{k},.grp.t-{k}{{stroke:var(--{k});stroke-opacity:1;fill:var(--{k});fill-opacity:{TINT}}}.edge.t-{k},.stop.t-{k},.track.t-{k}{{stroke:var(--{k});stroke-opacity:1}}.dot.t-{k},.head.t-{k}{{fill:var(--{k})}}.tint.t-{k}{{fill:var(--{k});fill-opacity:{TINT}}}.lbl.t-{k},.foot.t-{k}{{fill:var(--{k}-text);fill-opacity:1;font-weight:{BOLD}}}"
+                    ".box.t-{k},.grp.t-{k}{{stroke:var(--{k});stroke-opacity:1;fill:var(--{k});fill-opacity:{TINT}}}.edge.t-{k},.stop.t-{k},.track.t-{k}{{stroke:var(--{k});stroke-opacity:1}}.head.t-{k}{{fill:var(--{k})}}.tint.t-{k}{{fill:var(--{k});fill-opacity:{TINT}}}.lbl.t-{k},.foot.t-{k}{{fill:var(--{k}-text);fill-opacity:1;font-weight:{BOLD}}}"
                 );
                 let _ = writeln!(rules, "{}", scoped(&toned, scope));
             }
