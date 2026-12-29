@@ -31,14 +31,8 @@ pub fn read(src: &str) -> Result<Written, Error> {
             let panels = r.panels(rest, &mut set)?;
             Parts::Compare { panels, direction: set.direction.take(), routing: set.routing.take() }
         }
-        Kind::Line => {
-            let (stops, edges) = r.stops(rest, Scope::Line, &mut set)?;
-            Parts::Line { stops, edges, start: set.start.take(), end: set.end.take(), tone: set.tone.take().unwrap_or_default() }
-        }
-        Kind::Stack => {
-            let (layers, _) = r.stops(rest, Scope::Stack, &mut set)?;
-            Parts::Stack { layers, tone: set.tone.take().unwrap_or_default() }
-        }
+        Kind::Line => r.stops(rest, Scope::Line, &mut set)?,
+        Kind::Stack => r.stops(rest, Scope::Stack, &mut set)?,
         Kind::Sequence => r.sequence(rest, &mut set)?,
     };
     let title = set.title.ok_or_else(|| r.err(&first.span, "no `title`: add a line `title: ...` that says what the picture shows"))?;
@@ -67,6 +61,7 @@ struct Head<'a> {
     span: Span,
     tone: Option<Placed<Tone>>,
     shape: Option<Placed<Shape>>,
+    active: Option<Span>,
     /// What follows the first colon, when there is one. It may be empty.
     text: Option<Placed<&'a str>>,
 }
@@ -271,7 +266,7 @@ impl<'a> Reader<'a> {
         if what.is_empty() {
             return Err(self.err(&item.span, "a line starts with what it is about: `id: Label`, `a -> b: text`"));
         }
-        let mut head = Head { what, span, tone: None, shape: None, text: None };
+        let mut head = Head { what, span, tone: None, shape: None, active: None, text: None };
         let mut rest_at = end;
         if line[end..].starts_with('[') {
             let open = end + 1;
@@ -291,7 +286,7 @@ impl<'a> Reader<'a> {
         Ok(head)
     }
 
-    /// The words in a line's brackets: a tone, a shape, or one of each.
+    /// The words in a line's brackets: a tone, a shape or a line stop's `active` mark.
     fn marks(&self, inside: &str, at: usize, head: &mut Head) -> Result<(), Error> {
         let mut from = at;
         for part in inside.split(',') {
@@ -303,6 +298,10 @@ impl<'a> Reader<'a> {
                     return twice("tone");
                 }
                 head.tone = Some(Placed { value, span });
+            } else if mark == "active" {
+                if head.active.replace(span.clone()).is_some() {
+                    return twice("`active`");
+                }
             } else if let Some(value) = Shape::from_word(mark) {
                 if head.shape.is_some() {
                     return twice("shape");
@@ -320,6 +319,9 @@ impl<'a> Reader<'a> {
 
     /// A line's tone, where a shape means nothing.
     fn tone(&self, h: &Head) -> Result<Tone, Error> {
+        if let Some(span) = &h.active {
+            return Err(self.err(span, "only a stop on a `line` can be `active`"));
+        }
         match &h.shape {
             Some(shape) => Err(self.err(&shape.span, "only a node has a shape")),
             None => Ok(h.tone.as_ref().map_or(Tone::Plain, |t| t.value)),
@@ -328,7 +330,7 @@ impl<'a> Reader<'a> {
 
     /// That a line has no brackets, where they mean nothing.
     fn unmarked(&self, h: &Head) -> Result<(), Error> {
-        let marks = h.tone.as_ref().map(|t| &t.span).into_iter().chain(h.shape.as_ref().map(|s| &s.span));
+        let marks = h.tone.as_ref().map(|t| &t.span).into_iter().chain(h.shape.as_ref().map(|s| &s.span)).chain(&h.active);
         match marks.min_by_key(|s| s.start) {
             Some(span) => Err(self.err(span, format!("`{}` takes no brackets", h.what))),
             None => Ok(()),
@@ -564,6 +566,11 @@ impl<'a> Reader<'a> {
             let why = "is not an id: an id is one word of letters, digits, `-`, `_` and `.`, and a node is `id: Label`";
             return Err(self.err(&h.span, format!("{:?} {why}", h.what)));
         }
+        if scope != Scope::Line
+            && let Some(span) = &h.active
+        {
+            return Err(self.err(span, "only a stop on a `line` can be `active`"));
+        }
         if let (Shows::Stop, Some(shape)) = (shows, &h.shape) {
             return Err(self.err(&shape.span, "a shape is only for `flow`, `compare` and `sequence`"));
         }
@@ -697,8 +704,8 @@ impl<'a> Reader<'a> {
     }
 
     /// A line's stops, or a stack's layers, and a line's edges.
-    fn stops(&self, items: &[Item<'a>], scope: Scope, set: &mut Settings) -> Result<(Vec<NodeAt<Stop>>, Vec<EdgeAt>), Error> {
-        let (mut stops, mut edges) = (vec![], vec![]);
+    fn stops(&self, items: &[Item<'a>], scope: Scope, set: &mut Settings) -> Result<Parts, Error> {
+        let (mut stops, mut edges, mut active) = (vec![], vec![], None);
         for item in items {
             let h = self.head(item)?;
             if self.setting(scope, &h, &item.under, set)? {
@@ -711,10 +718,20 @@ impl<'a> Reader<'a> {
                 edges.push(edge);
             } else {
                 let NodeAt { node: Face { label, note, tone, .. }, id, span, .. } = self.node(scope, &h, &item.under, Shows::Stop)?;
+                if let Some(mark) = h.active
+                    && active.replace(stops.len()).is_some()
+                {
+                    return Err(self.err(&mark, "a second active stop: only one stop can be `active`"));
+                }
                 stops.push(NodeAt { node: Stop { label, note, tone }, id, span, group: None });
             }
         }
-        Ok((stops, edges))
+        let tone = set.tone.take().unwrap_or_default();
+        if scope == Scope::Stack {
+            Ok(Parts::Stack { layers: stops, tone })
+        } else {
+            Ok(Parts::Line { stops, edges, active, start: set.start.take(), end: set.end.take(), tone })
+        }
     }
 
     fn sequence(&self, items: &[Item<'a>], set: &mut Settings) -> Result<Parts, Error> {
@@ -1306,6 +1323,22 @@ note over b: done
         let stack = with(&stack, "b ..> a: undo\n", "");
         let Body::Stack(s) = parse(&stack).unwrap().body else { panic!("not a stack") };
         assert_eq!(s.layers.len(), 2);
+    }
+
+    #[test]
+    fn active_marks_one_line_stop_and_is_still_an_id() {
+        for marks in ["active", "active, accent", "accent, active"] {
+            let src = format!("line\ntitle: t\ntone: accent\nactive: First\nb [{marks}]: Beta\nb -> active\n");
+            let svg = parse(&src).unwrap().render();
+            assert!(svg.contains("class=\"stop active t-accent\""));
+        }
+        refused("line\ntitle: t\na [active]\nb [warn, active]\n", (4, 10), "a second active stop");
+        refused("line\ntitle: t\na [active, active]\n", (3, 12), "a second `active`");
+        refused("line\ntitle: t\na\nb\na -> b [active]\n", (5, 9), "only a stop");
+        refused("line\ntitle: t\nstart [active]: here\na\n", (3, 8), "takes no brackets");
+        for kind in ["stack", "flow", "sequence"] {
+            refused(&format!("{kind}\ntitle: t\na [active]\n"), (3, 4), "only a stop");
+        }
     }
 
     #[test]

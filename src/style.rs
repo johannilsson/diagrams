@@ -107,11 +107,15 @@ tokens! {
         /// width of a line that only divides or guides
         RULE: f64 = 2.0;
         /// width of a line's track
-        TRACK: f64 = 10.0;
+        TRACK: f64 = 8.0;
         /// width of the track up to what is left
         TRACK_LEFT: f64 = 4.0;
         /// width of a stop's ring
-        RING: f64 = 7.0;
+        RING: f64 = 5.0;
+        /// radius to the middle of a stop's ring
+        STOP_RADIUS: f64 = 11.0;
+        /// radius of the dot in the active stop
+        ACTIVE_RADIUS: f64 = 3.5;
         /// a dash of a dashed edge
         DASH: f64 = 6.0;
         /// between two of them, a little more or less where an arrowhead has to meet a dash

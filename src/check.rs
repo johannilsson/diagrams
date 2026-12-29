@@ -96,7 +96,7 @@ pub struct BranchAt {
 pub enum Parts {
     Flow { flow: FlowParts, direction: Direction, routing: Option<Routing> },
     Compare { panels: Vec<PanelParts>, direction: Option<Direction>, routing: Option<Routing> },
-    Line { stops: Vec<NodeAt<Stop>>, edges: Vec<EdgeAt>, start: Option<String>, end: Option<String>, tone: Tone },
+    Line { stops: Vec<NodeAt<Stop>>, edges: Vec<EdgeAt>, active: Option<usize>, start: Option<String>, end: Option<String>, tone: Tone },
     Stack { layers: Vec<NodeAt<Stop>>, tone: Tone },
     Sequence { participants: Vec<NodeAt<Face>>, steps: Vec<StepAt> },
 }
@@ -128,10 +128,10 @@ pub fn diagram(src: &str, written: Written) -> Result<Diagram, Error> {
     let body = match parts {
         Parts::Flow { flow, direction, routing } => Body::Flow(c.graph(flow, direction, routing)?),
         Parts::Compare { panels, direction, routing } => Body::Compare(c.panels(panels, direction, routing)?),
-        Parts::Line { stops: nodes, edges, start, end, tone } => {
+        Parts::Line { stops: nodes, edges, active, start, end, tone } => {
             let stops = c.stops(&nodes, &edges, tone)?;
             let links = c.links(&nodes, edges)?;
-            Body::Line(Line { stops, links, start, end })
+            Body::Line(Line { stops, links, active, start, end })
         }
         Parts::Stack { layers, tone } => Body::Stack(Stack { layers: c.stops(&layers, &[], tone)? }),
         Parts::Sequence { participants, steps } => Body::Sequence(c.sequence(participants, steps)?),

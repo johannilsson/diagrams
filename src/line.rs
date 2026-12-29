@@ -5,10 +5,10 @@
 use crate::geom::{Anchor, Picture, Rect, Role, Text};
 use crate::model::{self, LineStyle, Marks, Tone};
 use crate::shaft::{self, Shaft};
-use crate::style::RING;
+use crate::style::{ACTIVE_RADIUS, RING, STOP_RADIUS};
 use crate::svg::{self, Svg};
 
-/// To the middle of a stop's ring.
+/// Keep text and track ends in place independently of the painted ring.
 const R: f64 = 13.0;
 const MIN_COL: f64 = 130.0;
 const COL_PAD: f64 = 36.0;
@@ -61,6 +61,7 @@ pub struct Laid {
     pub h: f64,
     track: Track,
     stops: Vec<Stop>,
+    active: Option<usize>,
     arcs: Vec<Arc>,
     /// The label before the first stop.
     start: Option<Text>,
@@ -339,15 +340,18 @@ pub fn layout(line: &model::Line) -> Laid {
     let (before, after) = (past(first, line.start.as_deref()), past(last, line.end.as_deref()));
     let cx = centres(line, before.room, &order, &feet, &reach);
 
-    // How high each arc rises above its feet: each has a row of its own, above the
-    // one below it, and higher where that one's label needs it.
+    // Keep the next free height over each gap between stops. Both the arc and
+    // its label fit between its feet, so disjoint spans can share a height.
     let label_box = |i: usize| line.links[i].label.as_deref().map(|l| svg::knockout_size(l, line.links[i].tone).1);
     let mut rise = vec![0.0; line.links.len()];
-    let mut next = FIRST_RISE;
+    let mut next = vec![FIRST_RISE; cx.len() - 1];
     let mut arc_room = 0.0;
     for &i in &order {
-        rise[i] = next;
-        next += label_box(i).map_or(ARC_STEP, |h| ARC_STEP.max(LABEL_LIFT + h + LABEL_GAP));
+        let link = &line.links[i];
+        let under = &mut next[link.from.min(link.to)..link.from.max(link.to)];
+        rise[i] = under.iter().copied().fold(FIRST_RISE, f64::max);
+        let step = label_box(i).map_or(ARC_STEP, |h| ARC_STEP.max(LABEL_LIFT + h + LABEL_GAP));
+        under.fill(rise[i] + step);
         let above = label_box(i).map_or(FOOT_LIFT, |h| LABEL_LIFT + h + TOP_ROOM);
         arc_room = f64::max(arc_room, rise[i] + FOOT_LIFT + above);
     }
@@ -408,7 +412,7 @@ pub fn layout(line: &model::Line) -> Laid {
     let notes = stops.iter().filter_map(|s| s.note.as_ref()).chain(&start).chain(&end).map(Text::rect);
     let h = notes.map(|r| r.y + r.h).fold(track + R, f64::max);
     let runs = runs(&stops, x0, x1);
-    Laid { w, h, track: Track { y: track, runs }, stops, arcs, start, end }
+    Laid { w, h, track: Track { y: track, runs }, stops, active: line.active, arcs, start, end }
 }
 
 impl Picture for Laid {
@@ -433,23 +437,25 @@ impl Picture for Laid {
                 svg::n(y + dy)
             ));
         }
-        for stop in &l.stops {
+        for (i, stop) in l.stops.iter().enumerate() {
             // A muted ring lets through what is under it, so the track stops short of it.
             if stop.tone == Tone::Muted {
                 s.raw(&format!(
                     r#"<circle class="ko" cx="{}" cy="{}" r="{}"/>"#,
                     svg::n(stop.cx + dx),
                     svg::n(y + dy),
-                    svg::n(R + RING / 2.0)
+                    svg::n(STOP_RADIUS + RING / 2.0)
                 ));
             }
-            s.raw(&format!(
-                r#"<circle class="stop t-{}" cx="{}" cy="{}" r="{}"/>"#,
-                svg::tone_class(stop.tone),
-                svg::n(stop.cx + dx),
-                svg::n(y + dy),
-                svg::n(R)
-            ));
+            let tone = svg::tone_class(stop.tone);
+            let (cx, cy) = (svg::n(stop.cx + dx), svg::n(y + dy));
+            let circle = |class: &str, radius| format!(r#"<circle class="{class} t-{tone}" cx="{cx}" cy="{cy}" r="{}"/>"#, svg::n(radius));
+            if l.active == Some(i) {
+                s.raw(&circle("stop active", STOP_RADIUS));
+                s.raw(&circle("dot", ACTIVE_RADIUS));
+            } else {
+                s.raw(&circle("stop", STOP_RADIUS));
+            }
             stop.label.draw(s, dx, dy);
             if let Some(note) = &stop.note {
                 note.draw(s, dx, dy);
@@ -553,7 +559,7 @@ mod tests {
         assert!(track < ground && ground < stop, "the ground is not between the track and the stop");
         assert_eq!(svg.matches("<circle class=\"ko\"").count(), 1, "only a muted stop needs one");
         let radius = svg[ground..].split_once(" r=\"").and_then(|(_, r)| r.split_once('"')).expect("the ground's radius").0;
-        assert_eq!(radius, svg::n(R + RING / 2.0), "the ground reaches to the ring's outer edge");
+        assert_eq!(radius, svg::n(STOP_RADIUS + RING / 2.0), "the ground reaches to the ring's outer edge");
     }
 
     #[test]
@@ -578,6 +584,16 @@ mod tests {
         let svg = s.finish(1.0, 1.0, "t", false);
         let (last_arc, first_label) = (svg.rfind("class=\"edge").unwrap(), svg.find("class=\"ko\"").unwrap());
         assert!(first_label > last_arc, "a label is drawn under an arc");
+    }
+
+    #[test]
+    fn separate_returns_share_a_height_below_a_return_over_both() {
+        let src = "line\ntitle: t\na: A\nb: B\nc: C\nd: D\nb ..> a: fix\nd ..> c: try\n  again\nd ..> a: reset\n";
+        let l = layout(&parse(src).unwrap().into_line());
+        let [left, right, outer] = &l.arcs[..] else { panic!("expected three returns") };
+        assert_eq!(left.top, right.top);
+        assert!(outer.top + LABEL_GAP <= right.label.as_ref().unwrap().rect().y + 0.01);
+        assert!(outer.to < left.to && outer.from > right.from);
     }
 
     #[test]
@@ -626,6 +642,17 @@ mod tests {
                 let nearest = |x: f64, own: usize| l.stops.iter().all(|s| (x - l.stops[own].cx).abs() <= (x - s.cx).abs());
                 if !nearest(lo, a) || !nearest(hi, b) {
                     fail(format!("arc {i} from {lo} to {hi} ends nearer another stop than its own"));
+                }
+                // Only an earlier arc over a common gap can force this one higher.
+                let mut expected = FIRST_RISE;
+                for (other, &(c, d)) in l.arcs[..i].iter().zip(&spans) {
+                    if a < d && c < b {
+                        let top = other.label.as_ref().map_or(other.top, |label| label.rect().y);
+                        expected = expected.max(other.foot - other.top + ARC_STEP).max(other.foot - top + LABEL_GAP);
+                    }
+                }
+                if (arc.foot - arc.top - expected).abs() > 0.01 {
+                    fail(format!("arc {i} should rise {expected}"));
                 }
                 // It leans in as far as it can: a little more, and it is too near one under it.
                 let more = Arc { lean: arc.lean / LEAN_LESS, ..arc.clone() };

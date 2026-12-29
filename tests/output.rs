@@ -328,6 +328,32 @@ fn a_lines_progress_reads_without_its_colours() {
     assert!(number(&svg, ".track.t-muted", "stroke-width") <= number(&svg, ".track", "stroke-width") / 2.0, "thin");
 }
 
+#[test]
+fn only_the_marked_stop_has_a_centre_dot() {
+    let source = "line\ntitle: t\ntone: accent\na: A\nb: Beta\nc: C\n";
+    assert!(!diagrams::render(source).unwrap().contains("<circle class=\"dot "));
+    for tone in ["accent", "warn", "bad", "muted", "good", "plain"] {
+        let src = source.replace("tone: accent", &format!("tone: {tone}")).replace("b: Beta", "b [active]: Beta");
+        let svg = diagrams::render(&src).unwrap();
+        let doc = roxmltree::Document::parse(&svg).unwrap();
+        let circles = || doc.descendants().filter(|n| n.has_tag_name("circle"));
+        let stops: Vec<_> = circles().filter(|n| n.attribute("class").unwrap_or_default().starts_with("stop ")).collect();
+        let dots: Vec<_> = circles().filter(|n| n.attribute("class").unwrap_or_default().starts_with("dot ")).collect();
+        assert_eq!((stops.len(), dots.len()), (3, 1));
+        assert_eq!(dots[0].attribute("class"), Some(format!("dot t-{tone}").as_str()));
+        assert_eq!(stops[1].attribute("class"), Some(format!("stop active t-{tone}").as_str()));
+        assert_eq!(plain_fill(&svg, &format!(".dot.t-{tone}")), declared(&svg, &format!(".stop.t-{tone}"), "stroke"));
+        for axis in ["cx", "cy"] {
+            assert_eq!(dots[0].attribute(axis), stops[1].attribute(axis));
+        }
+        assert_eq!(stops[1].attribute("r"), Some("11"));
+        assert_eq!(dots[0].attribute("r"), Some("3.5"));
+        assert_eq!(number(&svg, ".track", "stroke-width"), 8.0);
+        assert_eq!(number(&svg, ".stop", "stroke-width"), 5.0);
+        assert_eq!(plain_fill(&svg, ".stop.active"), plain_fill(&svg, ".stop"));
+    }
+}
+
 /// A group's title is smaller than the labels of what it holds.
 #[test]
 fn a_groups_title_is_smaller_than_the_labels_in_it() {

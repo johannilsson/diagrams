@@ -331,6 +331,8 @@ pub struct Link {
 pub struct Line {
     pub stops: Vec<Stop>,
     pub links: Vec<Link>,
+    /// Index of the one stop marked as current, if any.
+    pub active: Option<usize>,
     /// A label before the first stop, at the start of the track.
     pub start: Option<String>,
     /// A label after the last stop, at the end of the track.

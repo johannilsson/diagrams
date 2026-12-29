@@ -355,15 +355,18 @@ panel: After
 <h2 id="line">line</h2>
 <p>Stops on one track, in the order written. A node's label goes above its stop, its
 <code>note</code> below. An edge is an arc above the labels.</p>
+<p>Mark one stop with <code>[active]</code> to draw a dot in its centre. You can combine
+it with a tone, as in <code>beta [accent, active]: Beta</code>. A <code>good</code> stop
+then shows a ring with a dot. Omit <code>active</code> when no step is current.</p>
 <pre data-parse>line
-title: A release goes from build to staging to production.
+title: The release is in staging on its way to production.
 tone: accent
 start: commit
 end: live
 
 build: Build
   note: tests and image
-staging: Staging
+staging [active]: Staging
   note: a day of traffic
 prod: Production
 
