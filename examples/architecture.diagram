@@ -1,0 +1,13 @@
+stack
+title: The command line and browser editor share the same Diagrams library.
+
+row
+  cli: Command line
+    note: Native binary
+  editor: Browser editor
+    note: WebAssembly
+
+group core [accent]: Diagrams · Rust library
+  parser: Parsing and validation
+  layout: One layout per diagram kind
+  svg: SVG writer
