@@ -43,9 +43,10 @@ const OFF_SLOPE: f64 = 0.5;
 const GAIN: f64 = 0.5;
 /// The most rounds over all boxes.
 const ROUNDS: usize = 24;
-/// The most work for one picture, in boxes and points looked at. Some of 40 boxes and more would
-/// take more, and stop where they are then: in order and clear of each other, but less balanced.
-pub(super) const MOST_WORK: usize = 6_000_000;
+/// The most work for one picture, in boxes and points looked at, over all the placements that are
+/// tried for it. Some of 40 boxes and more would take more, and stop where they are then: in order
+/// and clear of each other, but less balanced.
+pub(super) const MOST_WORK: usize = 12_000_000;
 
 /// What a line that goes so far across the arrows in one go costs beside its length.
 fn bend(far: f64) -> f64 {
@@ -190,6 +191,8 @@ struct PartOf {
     even: Vec<usize>,
     /// It by itself, or the groups that hold it, or both.
     items: Vec<usize>,
+    /// Its note, or the node it is the note of.
+    tied: Option<usize>,
 }
 
 struct Balance<'a> {
@@ -219,7 +222,7 @@ fn note_moves(was: &[f64], cross: &[f64], went: &mut [usize], moves_made: &mut u
     true
 }
 
-/// What is arranged, and what is left of `MOST_WORK` for it.
+/// What is arranged, and what of `MOST_WORK` it may take, less what it took after.
 pub(super) struct Arranging<'a> {
     pub(super) cross: &'a mut [f64],
     pub(super) work: &'a mut usize,
@@ -288,6 +291,10 @@ pub(super) fn balance(
     }
     for (i, e) in even.iter().enumerate() {
         e.0.iter().for_each(|&u| at[u].even.push(i));
+    }
+    for (note, node) in v.notes() {
+        at[note].tied = Some(node);
+        at[node].tied = Some(note);
     }
     let mut all = Balance { v, title_room, routing, items: vec![], pairs: vec![], ways, branches, even, at };
     all.keep_apart(bands, cross);
@@ -744,9 +751,8 @@ impl<'a> Balance<'a> {
                 let mut goes: Vec<usize> = self.members(item).iter().copied().chain(line).collect();
                 // A note and its node go together too.
                 if matches!(self.items[item], Item::One(_)) {
-                    let tied = self.v.notes().filter(|(note, node)| goes.contains(note) != goes.contains(node));
-                    let others: Vec<usize> = tied.map(|(note, node)| if goes.contains(&note) { node } else { note }).collect();
-                    goes.extend(others);
+                    let tied: Vec<usize> = goes.iter().filter_map(|&u| self.at[u].tied).collect();
+                    goes.extend(tied);
                 }
                 goes.sort_unstable();
                 goes.dedup();
