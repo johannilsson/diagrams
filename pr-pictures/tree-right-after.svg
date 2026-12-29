@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 352 253" width="352" height="253" role="img" aria-label="tree right orthogonal" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>tree right orthogonal</title>
+<style>
+.diagrams-auto{--ink:var(--diagrams-ink,#16191d);--bg:var(--diagrams-bg,#ffffff);--accent:var(--diagrams-accent,#0a5cff);--good:var(--diagrams-good,#00a05a);--bad:var(--diagrams-bad,#e6261f);--warn:var(--diagrams-warn,#e09b00);--accent-text:var(--accent);--good-text:var(--good);--bad-text:var(--bad);--warn-text:var(--warn);}
+@media (prefers-color-scheme:dark){.diagrams-auto{--ink:var(--diagrams-ink,#e6e9ee);--bg:var(--diagrams-bg,#0d1117);}}
+.diagrams-auto .bg{fill:#ffffff}
+.diagrams-auto text{fill:#16191d}.diagrams-auto .note,.diagrams-auto .foot,.diagrams-auto .grp-title{fill-opacity:.72}.diagrams-auto .tag{fill-opacity:.63;font-weight:600;letter-spacing:.06em}.diagrams-auto .title{font-weight:700}.diagrams-auto .label,.diagrams-auto .grp-title{font-weight:600}
+.diagrams-auto .box{fill:none;stroke:#16191d;stroke-opacity:.38;stroke-width:1.5}
+.diagrams-auto .grp{fill:none;stroke:#16191d;stroke-opacity:.3;stroke-width:2}
+.diagrams-auto .edge{fill:none;stroke:#16191d;stroke-opacity:.6;stroke-width:2}.diagrams-auto .edge.t-muted{opacity:.75}
+.diagrams-auto .ko{fill:#ffffff}.diagrams-auto .lbl{fill-opacity:.85}.diagrams-auto .lbl.t-muted{fill-opacity:.65}
+.diagrams-auto .rule{stroke:#16191d;stroke-opacity:.2;stroke-width:2}
+.diagrams-auto .stop{fill:#ffffff;stroke-width:7}.diagrams-auto .stop.t-good{fill:#00a05a}.diagrams-auto .track{fill:none;stroke-width:10;stroke-linecap:round}.diagrams-auto .track.t-muted{stroke-width:4}
+.diagrams-auto .stop.t-plain,.diagrams-auto .track.t-plain{stroke:#16191d}.diagrams-auto .stop.t-muted,.diagrams-auto .track.t-muted{stroke:#16191d;stroke-opacity:.45}
+.diagrams-auto .head.t-plain,.diagrams-auto .head.t-muted{fill:#16191d}
+.diagrams-auto .box.t-muted,.diagrams-auto .grp.t-muted{stroke-dasharray:5 4}.diagrams-auto .tint{fill:none}
+.diagrams-auto .box.t-accent,.diagrams-auto .grp.t-accent{stroke:#0a5cff;stroke-opacity:1;fill:#0a5cff;fill-opacity:.13}.diagrams-auto .edge.t-accent,.diagrams-auto .stop.t-accent,.diagrams-auto .track.t-accent{stroke:#0a5cff;stroke-opacity:1}.diagrams-auto .head.t-accent{fill:#0a5cff}.diagrams-auto .tint.t-accent{fill:#0a5cff;fill-opacity:.13}.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:#0f3e99;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-good,.diagrams-auto .grp.t-good{stroke:#00a05a;stroke-opacity:1;fill:#00a05a;fill-opacity:.13}.diagrams-auto .edge.t-good,.diagrams-auto .stop.t-good,.diagrams-auto .track.t-good{stroke:#00a05a;stroke-opacity:1}.diagrams-auto .head.t-good{fill:#00a05a}.diagrams-auto .tint.t-good{fill:#00a05a;fill-opacity:.13}.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:#0a633f;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-bad,.diagrams-auto .grp.t-bad{stroke:#e6261f;stroke-opacity:1;fill:#e6261f;fill-opacity:.13}.diagrams-auto .edge.t-bad,.diagrams-auto .stop.t-bad,.diagrams-auto .track.t-bad{stroke:#e6261f;stroke-opacity:1}.diagrams-auto .head.t-bad{fill:#e6261f}.diagrams-auto .tint.t-bad{fill:#e6261f;fill-opacity:.13}.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:#88201e;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-warn,.diagrams-auto .grp.t-warn{stroke:#e09b00;stroke-opacity:1;fill:#e09b00;fill-opacity:.13}.diagrams-auto .edge.t-warn,.diagrams-auto .stop.t-warn,.diagrams-auto .track.t-warn{stroke:#e09b00;stroke-opacity:1}.diagrams-auto .head.t-warn{fill:#e09b00}.diagrams-auto .tint.t-warn{fill:#e09b00;fill-opacity:.13}.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:#85610d;fill-opacity:1;font-weight:600}
+@supports (fill:var(--ink)){
+.diagrams-auto .bg{fill:var(--bg)}
+.diagrams-auto text{fill:var(--ink)}
+.diagrams-auto .box{stroke:var(--ink)}
+.diagrams-auto .grp{stroke:var(--ink)}
+.diagrams-auto .edge{stroke:var(--ink)}
+.diagrams-auto .ko{fill:var(--bg)}
+.diagrams-auto .rule{stroke:var(--ink)}
+.diagrams-auto .stop{fill:var(--bg)}
+.diagrams-auto .stop.t-good{fill:var(--good)}
+.diagrams-auto .stop.t-plain,.diagrams-auto .track.t-plain{stroke:var(--ink)}
+.diagrams-auto .stop.t-muted,.diagrams-auto .track.t-muted{stroke:var(--ink)}
+.diagrams-auto .head.t-plain,.diagrams-auto .head.t-muted{fill:var(--ink)}
+.diagrams-auto .box.t-accent,.diagrams-auto .grp.t-accent{stroke:var(--accent);fill:var(--accent)}
+.diagrams-auto .edge.t-accent,.diagrams-auto .stop.t-accent,.diagrams-auto .track.t-accent{stroke:var(--accent)}
+.diagrams-auto .head.t-accent{fill:var(--accent)}
+.diagrams-auto .tint.t-accent{fill:var(--accent)}
+.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:var(--accent-text)}
+.diagrams-auto .box.t-good,.diagrams-auto .grp.t-good{stroke:var(--good);fill:var(--good)}
+.diagrams-auto .edge.t-good,.diagrams-auto .stop.t-good,.diagrams-auto .track.t-good{stroke:var(--good)}
+.diagrams-auto .head.t-good{fill:var(--good)}
+.diagrams-auto .tint.t-good{fill:var(--good)}
+.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:var(--good-text)}
+.diagrams-auto .box.t-bad,.diagrams-auto .grp.t-bad{stroke:var(--bad);fill:var(--bad)}
+.diagrams-auto .edge.t-bad,.diagrams-auto .stop.t-bad,.diagrams-auto .track.t-bad{stroke:var(--bad)}
+.diagrams-auto .head.t-bad{fill:var(--bad)}
+.diagrams-auto .tint.t-bad{fill:var(--bad)}
+.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:var(--bad-text)}
+.diagrams-auto .box.t-warn,.diagrams-auto .grp.t-warn{stroke:var(--warn);fill:var(--warn)}
+.diagrams-auto .edge.t-warn,.diagrams-auto .stop.t-warn,.diagrams-auto .track.t-warn{stroke:var(--warn)}
+.diagrams-auto .head.t-warn{fill:var(--warn)}
+.diagrams-auto .tint.t-warn{fill:var(--warn)}
+.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:var(--warn-text)}
+}
+@supports (fill:color-mix(in srgb,red,red)){.diagrams-auto{--accent-text:color-mix(in srgb,var(--accent) 55%,var(--ink));--good-text:color-mix(in srgb,var(--good) 55%,var(--ink));--bad-text:color-mix(in srgb,var(--bad) 55%,var(--ink));--warn-text:color-mix(in srgb,var(--warn) 55%,var(--ink));}}
+</style>
+<defs>
+<marker id="diagrams-auto-plain" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-plain" d="M0 0L13 5L0 10L2 5z"/></marker>
+</defs>
+<path class="edge t-plain" d="M80 104.2 C80 104.2 90 104.2 90 104.2 C93.3 104.2 96 101.6 96 98.2 C96 98.2 96 62 96 62 C96 58.7 98.7 56 102 56 C102 56 112 56 112 56 C112 56 138 56 138 56" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M80 125.2 C80 125.2 90 125.2 90 125.2 C93.3 125.2 96 127.9 96 131.3 C96 131.3 96 167.5 96 167.5 C96 170.8 98.7 173.5 102 173.5 C102 173.5 112 173.5 112 173.5 C112 173.5 138 173.5 138 173.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M208 45.5 C208 45.5 218 45.5 218 45.5 C221.3 45.5 224 42.8 224 39.5 C224 39.5 224 38.5 224 38.5 C224 35.2 226.7 32.5 230 32.5 C230 32.5 240 32.5 240 32.5 C240 32.5 266 32.5 266 32.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M208 66.5 C208 66.5 218 66.5 218 66.5 C221.3 66.5 224 69.2 224 72.5 C224 72.5 224 73.5 224 73.5 C224 76.8 226.7 79.5 230 79.5 C230 79.5 240 79.5 240 79.5 C240 79.5 266 79.5 266 79.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M208 161 C208 161 218 161 218 161 C221.3 161 224 158.3 224 155 C224 155 224 132.5 224 132.5 C224 129.2 226.7 126.5 230 126.5 C230 126.5 240 126.5 240 126.5 C240 126.5 266 126.5 266 126.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M208 173.5 C208 173.5 240 173.5 240 173.5 C240 173.5 266 173.5 266 173.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M208 186 C208 186 218 186 218 186 C221.3 186 224 188.7 224 192 C224 192 224 214.5 224 214.5 C224 217.8 226.7 220.5 230 220.5 C230 220.5 240 220.5 240 220.5 C240 220.5 266 220.5 266 220.5" marker-end="url(#diagrams-auto-plain)"/>
+<rect class="ko ground" x="16" y="98.2" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="16" y="98.2" width="64" height="33" rx="6"/>
+<text class="label" x="48" y="118.7" font-size="13" text-anchor="middle">root</text>
+<rect class="ko ground" x="144" y="39.5" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="144" y="39.5" width="64" height="33" rx="6"/>
+<text class="label" x="176" y="59.9" font-size="13" text-anchor="middle">a</text>
+<rect class="ko ground" x="144" y="157" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="144" y="157" width="64" height="33" rx="6"/>
+<text class="label" x="176" y="177.4" font-size="13" text-anchor="middle">b</text>
+<rect class="ko ground" x="272" y="16" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="272" y="16" width="64" height="33" rx="6"/>
+<text class="label" x="304" y="36.4" font-size="13" text-anchor="middle">a1</text>
+<rect class="ko ground" x="272" y="63" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="272" y="63" width="64" height="33" rx="6"/>
+<text class="label" x="304" y="83.4" font-size="13" text-anchor="middle">a2</text>
+<rect class="ko ground" x="272" y="110" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="272" y="110" width="64" height="33" rx="6"/>
+<text class="label" x="304" y="130.4" font-size="13" text-anchor="middle">b1</text>
+<rect class="ko ground" x="272" y="157" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="272" y="157" width="64" height="33" rx="6"/>
+<text class="label" x="304" y="177.4" font-size="13" text-anchor="middle">b2</text>
+<rect class="ko ground" x="272" y="204" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="272" y="204" width="64" height="33" rx="6"/>
+<text class="label" x="304" y="224.4" font-size="13" text-anchor="middle">b3</text>
+</svg>
