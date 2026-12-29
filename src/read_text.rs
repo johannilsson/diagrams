@@ -255,6 +255,10 @@ impl<'a> Reader<'a> {
     }
 
     fn head(&self, item: &Item<'a>) -> Result<Head<'a>, Error> {
+        self.head_in(item, None)
+    }
+
+    fn head_in(&self, item: &Item<'a>, scope: Option<Scope>) -> Result<Head<'a>, Error> {
         let (line, at) = (item.text, item.span.start);
         if line.starts_with('#') {
             return Err(self.err(&item.span, HASH));
@@ -273,7 +277,7 @@ impl<'a> Reader<'a> {
             let Some(len) = line[open..].find(']') else {
                 return Err(self.err(&(at + end..item.span.end), "this `[` has no `]` after it"));
             };
-            self.marks(&line[open..open + len], at + open, &mut head)?;
+            self.marks(&line[open..open + len], at + open, &mut head, scope)?;
             rest_at = open + len + 1;
         }
         let (rest, rest_span) = trimmed(&line[rest_at..], at + rest_at);
@@ -287,7 +291,7 @@ impl<'a> Reader<'a> {
     }
 
     /// The words in a line's brackets: a tone, a shape or a line stop's `active` mark.
-    fn marks(&self, inside: &str, at: usize, head: &mut Head) -> Result<(), Error> {
+    fn marks(&self, inside: &str, at: usize, head: &mut Head, scope: Option<Scope>) -> Result<(), Error> {
         let mut from = at;
         for part in inside.split(',') {
             let (mark, span) = trimmed(part, from);
@@ -308,7 +312,11 @@ impl<'a> Reader<'a> {
                 }
                 head.shape = Some(Placed { value, span });
             } else {
-                let why = format!("is not a tone ({}) or a shape ({})", Tone::WORDS.join(", "), Shape::WORDS.join(", "));
+                let why = if scope == Some(Scope::Line) && is_id(head.what) && !Scope::Line.reserves(head.what) {
+                    format!("is not a stop mark. Use a tone ({}) or `active`", Tone::WORDS.join(", "))
+                } else {
+                    format!("is not a tone ({}) or a shape ({})", Tone::WORDS.join(", "), Shape::WORDS.join(", "))
+                };
                 // Empty brackets have nothing to mark but themselves.
                 let span = if mark.is_empty() { at - 1..at + inside.len() + 1 } else { span };
                 return Err(self.err(&span, format!("{mark:?} {why}")));
@@ -707,7 +715,7 @@ impl<'a> Reader<'a> {
     fn stops(&self, items: &[Item<'a>], scope: Scope, set: &mut Settings) -> Result<Parts, Error> {
         let (mut stops, mut edges, mut active) = (vec![], vec![], None);
         for item in items {
-            let h = self.head(item)?;
+            let h = self.head_in(item, Some(scope))?;
             if self.setting(scope, &h, &item.under, set)? {
                 continue;
             }
@@ -1323,6 +1331,20 @@ note over b: done
         let stack = with(&stack, "b ..> a: undo\n", "");
         let Body::Stack(s) = parse(&stack).unwrap().body else { panic!("not a stack") };
         assert_eq!(s.layers.len(), 2);
+    }
+
+    #[test]
+    fn an_unknown_mark_suggests_active_only_on_line_stops() {
+        refused("line\ntitle: t\na [actve]\n", (3, 4), "or `active`");
+        refused("line\ntitle: t\nbeta [accent, actve]: Beta\n", (3, 15), "or `active`");
+        for src in [
+            "flow\ntitle: t\na [actve]",
+            "stack\ntitle: t\na [actve]",
+            "line\ntitle: t\na -> b [actve]",
+            "line\ntitle: t\nstart [actve]: x",
+        ] {
+            assert!(!parse(src).unwrap_err().message().contains("`active`"));
+        }
     }
 
     #[test]
