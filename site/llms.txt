@@ -236,7 +236,7 @@ end: released
 
 build [good]: Build
 test [good]: Test
-beta [accent]: Beta
+beta [accent]: Beta · now
   note: 5 % of users
 rollout [muted]: Rollout
 

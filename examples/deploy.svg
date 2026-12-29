@@ -10,7 +10,7 @@
 .diagrams-auto .edge{fill:none;stroke:#16191d;stroke-opacity:.6;stroke-width:2}.diagrams-auto .edge.t-muted{opacity:.75}
 .diagrams-auto .ko{fill:#ffffff}.diagrams-auto .lbl{fill-opacity:.85}.diagrams-auto .lbl.t-muted{fill-opacity:.65}
 .diagrams-auto .rule{stroke:#16191d;stroke-opacity:.2;stroke-width:2}
-.diagrams-auto .stop{fill:#ffffff;stroke-width:7}.diagrams-auto .stop.t-good{fill:#00a05a}.diagrams-auto .track{fill:none;stroke-width:10;stroke-linecap:round}.diagrams-auto .track.t-muted{stroke-width:4}
+.diagrams-auto .stop{fill:#ffffff;stroke-width:5}.diagrams-auto .stop.t-good{fill:#00a05a}.diagrams-auto .track{fill:none;stroke-width:8;stroke-linecap:round}.diagrams-auto .track.t-muted{stroke-width:4}
 .diagrams-auto .stop.t-plain,.diagrams-auto .track.t-plain{stroke:#16191d}.diagrams-auto .stop.t-muted,.diagrams-auto .track.t-muted{stroke:#16191d;stroke-opacity:.45}
 .diagrams-auto .head.t-plain,.diagrams-auto .head.t-muted{fill:#16191d}
 .diagrams-auto .box.t-muted,.diagrams-auto .grp.t-muted{stroke-dasharray:5 4}.diagrams-auto .tint{fill:none}
@@ -60,15 +60,15 @@
 <text class="title" x="72.4" y="119.9" font-size="13" text-anchor="end">commit</text>
 <text class="title" x="531.3" y="119.9" font-size="13" text-anchor="start">live</text>
 <path class="track t-accent" d="M85.4 116 L518.3 116"/>
-<circle class="stop t-accent" cx="125.4" cy="116" r="13"/>
+<circle class="stop t-accent" cx="125.4" cy="116" r="11"/>
 <text class="title" x="125.4" y="86.4" font-size="13" text-anchor="middle">1 · Build</text>
 <text class="note" x="125.4" y="150.6" font-size="12" text-anchor="middle">tests and the image</text>
 <text class="note" x="125.4" y="166.6" font-size="12" text-anchor="middle">10 minute budget</text>
-<circle class="stop t-accent" cx="321.1" cy="116" r="13"/>
+<circle class="stop t-accent" cx="321.1" cy="116" r="11"/>
 <text class="title" x="321.1" y="86.4" font-size="13" text-anchor="middle">2 · Migrate</text>
 <text class="note" x="321.1" y="150.6" font-size="12" text-anchor="middle">schema changes,</text>
 <text class="note" x="321.1" y="166.6" font-size="12" text-anchor="middle">backward compatible</text>
-<circle class="stop t-accent" cx="478.3" cy="116" r="13"/>
+<circle class="stop t-accent" cx="478.3" cy="116" r="11"/>
 <text class="title" x="478.3" y="86.4" font-size="13" text-anchor="middle">3 · Switch traffic</text>
 <text class="note" x="478.3" y="150.6" font-size="12" text-anchor="middle">blue to green</text>
 <text class="note" x="478.3" y="166.6" font-size="12" text-anchor="middle">health checks gate it</text>

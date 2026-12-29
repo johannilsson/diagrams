@@ -168,9 +168,10 @@ word or example has to be added to.
 | `BORDER` | 2 | width of a group's or a frame's border |
 | `EDGE` | 2 | width of an edge; the arrowhead is measured in it |
 | `RULE` | 2 | width of a line that only divides or guides |
-| `TRACK` | 10 | width of a line's track |
+| `TRACK` | 8 | width of a line's track |
 | `TRACK_LEFT` | 4 | width of the track up to what is left |
-| `RING` | 7 | width of a stop's ring |
+| `RING` | 5 | width of a stop's ring |
+| `STOP_RADIUS` | 11 | radius to the middle of a stop's ring |
 | `DASH` | 6 | a dash of a dashed edge |
 | `DASH_GAP` | 5 | between two of them, a little more or less where an arrowhead has to meet a dash |
 | `OUTLINE_DASH` | 5 4 | the dashes of a `muted` box or group, and of the line between a frame's branches |

@@ -10,7 +10,7 @@
 .diagrams-auto .edge{fill:none;stroke:#16191d;stroke-opacity:.6;stroke-width:2}.diagrams-auto .edge.t-muted{opacity:.75}
 .diagrams-auto .ko{fill:#ffffff}.diagrams-auto .lbl{fill-opacity:.85}.diagrams-auto .lbl.t-muted{fill-opacity:.65}
 .diagrams-auto .rule{stroke:#16191d;stroke-opacity:.2;stroke-width:2}
-.diagrams-auto .stop{fill:#ffffff;stroke-width:7}.diagrams-auto .stop.t-good{fill:#00a05a}.diagrams-auto .track{fill:none;stroke-width:10;stroke-linecap:round}.diagrams-auto .track.t-muted{stroke-width:4}
+.diagrams-auto .stop{fill:#ffffff;stroke-width:5}.diagrams-auto .stop.t-good{fill:#00a05a}.diagrams-auto .track{fill:none;stroke-width:8;stroke-linecap:round}.diagrams-auto .track.t-muted{stroke-width:4}
 .diagrams-auto .stop.t-plain,.diagrams-auto .track.t-plain{stroke:#16191d}.diagrams-auto .stop.t-muted,.diagrams-auto .track.t-muted{stroke:#16191d;stroke-opacity:.45}
 .diagrams-auto .head.t-plain,.diagrams-auto .head.t-muted{fill:#16191d}
 .diagrams-auto .box.t-muted,.diagrams-auto .grp.t-muted{stroke-dasharray:5 4}.diagrams-auto .tint{fill:none}
