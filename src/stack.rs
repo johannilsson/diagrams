@@ -35,6 +35,12 @@ struct Cell {
     note: Option<Text>,
 }
 
+/// Equal-width rows multiply the required width at each level. Below 2^48
+/// even the far edge can still be positioned more finely than SVG's tenths.
+pub fn fits(layer: &Layer) -> bool {
+    minimum(&layer.content, true) < (1_u64 << 48) as f64
+}
+
 /// Only top-level components keep their authored lines at their full width.
 /// Inside a block the widest word sets the minimum, even in a deeply nested row.
 fn minimum(content: &Content, outer: bool) -> f64 {
@@ -71,8 +77,13 @@ enum Measured {
 
 impl Cell {
     fn new(w: f64, tone: Tone, label: &str, role: Role, note: Option<&str>) -> Self {
-        let text =
-            |s: &str, role| Text { x: PAD_X, y: PAD_Y, content: svg::broken(s, role, w - 2.0 * PAD_X + 1e-8), role, anchor: Anchor::Start };
+        let text = |s: &str, role| Text {
+            x: PAD_X,
+            y: PAD_Y,
+            content: svg::in_column(s, role, w - 2.0 * PAD_X + 1e-8),
+            role,
+            anchor: Anchor::Start,
+        };
         let label = text(label, role);
         let mut h = label.rect().h + 2.0 * PAD_Y;
         let note = note.map(|s| {

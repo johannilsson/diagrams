@@ -46,6 +46,8 @@ for (const [kind, body, marked] of [["stack", "row\n  a", true], ["stack", "row 
   const shown = highlight(`${kind}\ntitle: t\n${body}`);
   if (shown.includes('<span class="tk-key">row</span>') !== marked) wrong.push(`unexpected row highlighting: ${shown}`);
 }
+const edge = highlight("line\ntitle: T\nrow\nb\nrow -> b: first\n  note: last");
+if (!edge.includes('<span class="tk-str">  note: last</span>')) wrong.push(`lost edge continuation: ${edge}`);
 if (sources.length === 0) wrong.push("no examples found");
 if (wrong.length > 0) {
   console.error(wrong.join("\n"));

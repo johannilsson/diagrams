@@ -245,7 +245,7 @@ beta -> build [bad]: a bug is found
 
 ### stack
 
-Nodes are the layers, the first on top. No edges. Indent peers under `row` for equal columns or layers under `group` for a shared outline. Nest either in the other. Give each at least one child. Add a unique id for a heading (`row clients: Clients`, or just `row clients` to show the id). A bare `row` without children remains a node. Inside, text wraps between words and the nearest explicit tone supplies the background. Use `[plain]` or `[muted]` inside to clear it. A standalone node marked `[plain]` still takes the diagram default.
+Nodes are the layers, the first on top. No edges. Indent peers under `row` for equal columns or layers under `group` for a shared outline. Nest either in the other up to eight container levels, including the outer block. Use fewer columns or levels if the result is too wide to draw accurately. Give each at least one child. Add a unique id for a heading (`row clients: Clients`, or just `row clients` to show the id). A bare `row` without children remains a node. Inside, text wraps between words and the nearest explicit tone supplies the background. Use `[plain]` or `[muted]` inside to clear it. A standalone node marked `[plain]` still takes the diagram default.
 
 ```diagram
 stack

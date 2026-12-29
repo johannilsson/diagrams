@@ -15,6 +15,9 @@ use std::iter::Peekable;
 /// little enough to walk by recursion.
 const DEEPEST: usize = 40;
 
+/// Count only Stack containers. A component's properties can still follow.
+const STACK_DEPTH: usize = 8;
+
 /// The parts of a diagram written as text.
 pub fn read(src: &str) -> Result<Written, Error> {
     let r = Reader { src };
@@ -43,7 +46,11 @@ pub fn read(src: &str) -> Result<Written, Error> {
             for item in rest {
                 let h = r.head(item)?;
                 if !r.setting(Scope::Stack, &h, &item.under, &mut set)? {
-                    layers.push(r.layer(&h, &item.under, &mut ids)?);
+                    let layer = r.layer(&h, &item.under, &mut ids, 0)?;
+                    if !crate::stack::fits(&layer) {
+                        return Err(r.err(&h.span, "this block is too wide to draw accurately: use fewer columns or nested rows"));
+                    }
+                    layers.push(layer);
                 }
             }
             Parts::Stack { stack: Stack { layers, tone: set.tone.take().unwrap_or_default() }, ids }
@@ -707,11 +714,19 @@ impl<'a> Reader<'a> {
 
     /// `row` was already a layer id. Only children other than its properties
     /// turn that id into an anonymous container.
-    fn layer(&self, h: &Head<'a>, under: &[Item<'a>], ids: &mut Vec<Placed<String>>) -> Result<Layer, Error> {
+    fn layer(&self, h: &Head<'a>, under: &[Item<'a>], ids: &mut Vec<Placed<String>>, depth: usize) -> Result<Layer, Error> {
         if self.edge(h, under)?.is_some() {
             return Err(self.err(&h.span, "a `stack` draws no edges: its layers are in order"));
         }
         let word = h.what.split_whitespace().next().expect("a head has a word");
+        if Scope::Stack.reserves(word) && SETTINGS.contains(&word) {
+            let why = match word {
+                "tone" => "put `tone` at the top of the stack or use brackets on the container, as in `row [good]`".to_string(),
+                _ if Scope::Stack.takes(word) => format!("put `{word}` at the top of the stack, before its layers"),
+                _ => refusal(word),
+            };
+            return Err(self.err(&h.span, why));
+        }
         let property = |item: &Item<'a>| self.head(item).is_ok_and(|d| matches!(d.what, "label" | "note"));
         let direction = match word {
             "group" => Some(Direction::Down),
@@ -724,6 +739,9 @@ impl<'a> Reader<'a> {
             ids.push(Placed { value: id, span });
             return Ok(Layer { tone, content: Content::Component { label: node.label, note: node.note } });
         };
+        if depth == STACK_DEPTH {
+            return Err(self.err(&h.span, format!("a stack takes at most {STACK_DEPTH} levels of rows and groups")));
+        }
         self.tone(h)?;
         let (id, span) = trimmed(&h.what[word.len()..], h.span.start + word.len());
         let label = self.label(h, under)?;
@@ -743,7 +761,7 @@ impl<'a> Reader<'a> {
         for item in under {
             let child = self.head(item)?;
             if child.what != "label" {
-                children.push(self.layer(&child, &item.under, ids)?);
+                children.push(self.layer(&child, &item.under, ids, depth + 1)?);
             }
         }
         if children.is_empty() {
@@ -864,12 +882,40 @@ mod tests {
             ("group g\n  label: Header", (3, 1), "empty `group`"),
             ("group g\n  row x\n    g", (5, 5), "two nodes"),
             ("row\n  a\n  a -> b", (5, 3), "draws no edges"),
-            ("group g\n  title: t", (4, 3), "title"),
+            ("group g\n  title: t", (4, 3), "put `title` at the top of the stack"),
+            ("row\n  tone: good\n  b", (4, 3), "use brackets on the container"),
+            ("group\n  row\n    theme: light", (5, 5), "put `theme` at the top of the stack"),
+            ("group\n  direction: down", (4, 3), "only for `flow` and `compare`"),
             ("row several words\n  a", (3, 5), "one word"),
             ("group [round]\n  x", (3, 8), "only a node has a shape"),
         ] {
             refused(&format!("stack\ntitle: t\n{body}"), place, why);
         }
+    }
+
+    #[test]
+    fn only_containers_count_towards_stack_depth() {
+        let mut src = String::from("stack\ntitle: T\n");
+        for i in 0..8 {
+            let word = if i % 2 == 0 { "row" } else { "group" };
+            src += &format!("{}{word}\n", " ".repeat(i));
+        }
+        let leaf = "        row\n         label: Last\n         note: Still fits";
+        assert!(parse(&format!("{src}{leaf}")).unwrap().render().contains("Still fits"));
+        refused(&format!("{src}        row\n         a"), (11, 9), "at most 8 levels");
+    }
+
+    #[test]
+    fn rows_can_exhaust_coordinate_precision_even_within_the_depth_limit() {
+        let mut src = String::from("stack\ntitle: T\n");
+        for i in 0..8 {
+            let indent = " ".repeat(i);
+            src += &format!("{indent}row\n");
+            for j in 0..50 {
+                src += &format!("{indent} n{i}_{j}\n");
+            }
+        }
+        refused(&src, (3, 1), "too wide to draw accurately");
     }
 
     #[test]

@@ -18,7 +18,7 @@ const highlight = (() => {
     return only[word]?.includes(kind) === false ? "" : word;
   };
   // What holds lines of its own. Under anything else, a line goes on with its text.
-  const holds = (what, word) => /^(?:colors|group|row|panel|loop|opt|alt|else)\b/.test(what) || !(word || arrow.test(what));
+  const holds = (what, word) => /^(?:colors|group|panel|loop|opt|alt|else)\b/.test(what) || word === "row" || !(word || arrow.test(what));
   const source = text => {
     let kind = "", within = Infinity;
     return text.split("\n").map((line, index, lines) => {

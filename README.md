@@ -436,6 +436,9 @@ row
 
 - Indent children in reading order. A row gives each child the same width. A group
   gives each the full width. Either can hold the other. Each needs at least one child.
+  Nest up to eight rows and groups in total along any path, counting the outer block.
+  Components and their properties do not count. Rows multiply the space needed for
+  columns. If the result is too wide to draw accurately, use fewer columns or levels.
 - A bare keyword has no heading. In `row clients: Clients` or `group core: Core`, the
   heading spans the block. Omit the label to show the id, or use an indented `label:`
   for several lines. Named containers and components share one set of unique ids.
