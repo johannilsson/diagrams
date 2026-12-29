@@ -259,9 +259,12 @@ to have few of them cross.
   and the node sits over it, whatever the widths of the boxes and labels beside it.
 - A placement that has closed up is then balanced, though the picture may get a little larger:
   a line that can run straight does, a box sits over the middle of its branches, or on the
-  middle line of what leads to it, and boxes on the branches of one box keep even gaps. A box
-  also changes places along its layer where fewer lines cross for it. Where balance would
-  make more lines cross, the picture keeps the closed-up placement.
+  middle line of what leads to it, and boxes on the branches of one box keep even gaps. An
+  edge that leads back counts for less, so it bends rather than the way there, and a group
+  does not get wider only for a line to go straight. A box also changes places along its
+  layer where fewer lines cross for it. Where balance would make more lines cross, the
+  picture keeps the closed-up placement. A picture of 40 boxes or more may be balanced only
+  in part, so that it is still drawn at once.
 - The placement always comes to rest. Where boxes and labels packed together would push
   each other along for good, it goes back to the shortest placement it passed and slides
   things only where that shortens the edges, so the picture is not stretched.

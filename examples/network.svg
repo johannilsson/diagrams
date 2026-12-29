@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 956 442" width="956" height="442" role="img" aria-label="An online shop in a cloud account: only the CDN is reached from outside, and the databases only from the app subnet; the worker sends receipts through a mail provider." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 967 390" width="967" height="390" role="img" aria-label="An online shop in a cloud account: only the CDN is reached from outside, and the databases only from the app subnet; the worker sends receipts through a mail provider." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
 <title>An online shop in a cloud account: only the CDN is reached from outside, and the databases only from the app subnet; the worker sends receipts through a mail provider.</title>
 <style>
 .diagrams-auto{--ink:var(--diagrams-ink,#16191d);--bg:var(--diagrams-bg,#ffffff);--accent:var(--diagrams-accent,#0a5cff);--good:var(--diagrams-good,#00a05a);--bad:var(--diagrams-bad,#e6261f);--warn:var(--diagrams-warn,#e09b00);--accent-text:var(--accent);--good-text:var(--good);--bad-text:var(--bad);--warn-text:var(--warn);}
@@ -57,64 +57,64 @@
 <defs>
 <marker id="diagrams-auto-plain" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-plain" d="M0 0L13 5L0 10L2 5z"/></marker>
 </defs>
-<rect class="grp t-plain" x="152.3" y="16" width="787.1" height="362.1" rx="10"/>
-<rect class="grp t-accent" x="329.5" y="101.3" width="597.8" height="264.8" rx="10"/>
-<rect class="grp t-plain" x="515" y="155.9" width="115" height="198.2" rx="10"/>
-<rect class="grp t-plain" x="787" y="137.3" width="128.4" height="167.2" rx="10"/>
-<path class="edge t-plain" d="M108.3 267 C111.6 267 114.9 267 118.3 267 C132.3 267 146.3 267 160.3 267 C162.3 267 164.3 267 166.3 267" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M236.3 267 C239.6 267 242.9 267 246.3 267 C261.8 267 277.4 267 292.9 267 C307.8 267 322.7 267 337.5 267 C339.5 267 341.5 267 343.5 267" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M471 256.5 C474.4 256.5 477.7 256.5 481 256.5 C495 256.5 509 208.4 523 208.4 C525 208.4 527 208.4 529 208.4" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M471 277.5 C474.4 277.5 477.7 277.5 481 277.5 C495 277.5 509 325.6 523 325.6 C525 325.6 527 325.6 529 325.6" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M610 208.4 C613.4 208.4 616.7 208.4 620 208.4 C653.2 208.4 686.3 208.4 719.5 208.4 C744.2 208.4 768.9 208.4 793.6 208.4 C796.1 208.4 798.5 208.4 801 208.4" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M610 220.9 C613.4 220.9 616.7 220.9 620 220.9 C653.2 220.9 686.3 235.1 719.5 243.9 C744.2 250.5 768.9 267 793.6 267 C796.1 267 798.5 267 801 267" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M610 315.1 C613.4 315.1 616.7 315.1 620 315.1 C653.2 315.1 686.3 300.2 719.5 291 C744.2 284.2 768.9 267 793.6 267"/>
-<path class="edge t-plain" d="M610 195.8 C613.4 195.8 616.7 195.8 620 195.8 C653.2 195.8 686.3 83.1 719.5 76.5 C744.1 71.6 768.7 68.5 793.3 68.5 C795.3 68.5 797.3 68.5 799.3 68.5" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M610 336.1 C613.4 336.1 616.7 336.1 620 336.1 C653.2 336.1 686.3 393.4 719.5 400.6 C740.2 405 760.9 408.6 781.6 408.6 C783.6 408.6 785.6 408.6 787.6 408.6" marker-end="url(#diagrams-auto-plain)"/>
-<rect class="ko ground" x="16" y="250.5" width="92.3" height="33" rx="6"/>
-<rect class="box t-muted" x="16" y="250.5" width="92.3" height="33" rx="6"/>
-<text class="label" x="62.1" y="270.9" font-size="13" text-anchor="middle">Customer</text>
-<rect class="ko ground" x="172.3" y="250.5" width="64" height="33" rx="6"/>
-<rect class="box t-plain" x="172.3" y="250.5" width="64" height="33" rx="6"/>
-<text class="label" x="204.3" y="270.9" font-size="13" text-anchor="middle">CDN</text>
-<rect class="ko ground" x="349.5" y="250.5" width="121.5" height="33" rx="6"/>
-<rect class="box t-plain" x="349.5" y="250.5" width="121.5" height="33" rx="6"/>
-<text class="label" x="410.3" y="270.9" font-size="13" text-anchor="middle">Load balancer</text>
-<rect class="ko ground" x="535" y="191.9" width="75" height="33" rx="6"/>
-<rect class="box t-plain" x="535" y="191.9" width="75" height="33" rx="6"/>
-<text class="label" x="572.5" y="212.3" font-size="13" text-anchor="middle">API</text>
-<rect class="ko ground" x="535" y="309.1" width="75" height="33" rx="6"/>
-<rect class="box t-plain" x="535" y="309.1" width="75" height="33" rx="6"/>
-<text class="label" x="572.5" y="329.5" font-size="13" text-anchor="middle">Worker</text>
-<path class="ko ground" d="M807 180.3A44.2 7.1 0 0 1 895.3 180.3V220.4A44.2 7.1 0 0 1 807 220.4Z"/>
-<path class="box t-plain" d="M807 180.3A44.2 7.1 0 0 1 895.3 180.3V220.4A44.2 7.1 0 0 1 807 220.4Z"/>
-<path class="box t-plain" d="M807 180.3A44.2 7.1 0 0 0 895.3 180.3" style="fill:none"/>
-<text class="label" x="851.2" y="207.8" font-size="13" text-anchor="middle">Sessions</text>
-<path class="ko ground" d="M807 248.5A44.2 7.1 0 0 1 895.3 248.5V285.4A44.2 7.1 0 0 1 807 285.4Z"/>
-<path class="box t-plain" d="M807 248.5A44.2 7.1 0 0 1 895.3 248.5V285.4A44.2 7.1 0 0 1 807 285.4Z"/>
-<path class="box t-plain" d="M807 248.5A44.2 7.1 0 0 0 895.3 248.5" style="fill:none"/>
-<text class="label" x="851.2" y="274.4" font-size="13" text-anchor="middle">Orders</text>
-<rect class="ko ground" x="805.3" y="52" width="91.7" height="33" rx="6"/>
-<rect class="box t-plain" x="805.3" y="52" width="91.7" height="33" rx="6"/>
-<text class="label" x="851.2" y="72.4" font-size="13" text-anchor="middle">Log store</text>
-<rect class="ko ground" x="793.6" y="392.1" width="115.1" height="33" rx="6"/>
-<rect class="box t-muted" x="793.6" y="392.1" width="115.1" height="33" rx="6"/>
-<text class="label" x="851.2" y="412.5" font-size="13" text-anchor="middle">Mail provider</text>
+<rect class="grp t-plain" x="152.3" y="16" width="798.1" height="310.2" rx="10"/>
+<rect class="grp t-accent" x="329.5" y="99" width="608.8" height="215.2" rx="10"/>
+<rect class="grp t-plain" x="515" y="173.5" width="115" height="128.5" rx="10"/>
+<rect class="grp t-plain" x="798" y="135" width="128.4" height="167.2" rx="10"/>
+<path class="edge t-plain" d="M108.3 249.8 C111.6 249.8 114.9 249.8 118.3 249.8 C132.3 249.8 146.3 249.8 160.3 249.8 C162.3 249.8 164.3 249.8 166.3 249.8" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M236.3 249.8 C239.6 249.8 242.9 249.8 246.3 249.8 C261.8 249.8 277.4 249.8 292.9 249.8 C307.8 249.8 322.7 249.8 337.5 249.8 C339.5 249.8 341.5 249.8 343.5 249.8" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M471 239.3 C474.4 239.3 477.7 239.3 481 239.3 C495 239.3 509 226 523 226 C525 226 527 226 529 226" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M471 260.3 C474.4 260.3 477.7 260.3 481 260.3 C495 260.3 509 273.5 523 273.5 C525 273.5 527 273.5 529 273.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M610 226 C613.4 226 616.7 226 620 226 C656.8 226 693.6 218.1 730.5 212.6 C755.2 208.9 779.9 198.1 804.6 198.1 C807.1 198.1 809.5 198.1 812 198.1" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M610 238.6 C613.4 238.6 616.7 238.6 620 238.6 C656.8 238.6 693.6 238.6 730.5 238.6 C755.2 238.6 779.9 264.7 804.6 264.7 C807.1 264.7 809.5 264.7 812 264.7" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M610 264.7 C613.4 264.7 616.7 264.7 620 264.7 C656.8 264.7 693.6 264.7 730.5 264.7 C755.2 264.7 779.9 264.7 804.6 264.7"/>
+<path class="edge t-plain" d="M610 213.5 C613.4 213.5 616.7 213.5 620 213.5 C656.8 213.5 693.6 91.9 730.5 81 C755.1 73.7 779.7 68.5 804.3 68.5 C806.3 68.5 808.3 68.5 810.3 68.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M610 284 C613.4 284 616.7 284 620 284 C656.8 284 693.6 339.7 730.5 348.2 C751.2 353 771.9 357.2 792.6 357.2 C794.6 357.2 796.6 357.2 798.6 357.2" marker-end="url(#diagrams-auto-plain)"/>
+<rect class="ko ground" x="16" y="233.3" width="92.3" height="33" rx="6"/>
+<rect class="box t-muted" x="16" y="233.3" width="92.3" height="33" rx="6"/>
+<text class="label" x="62.1" y="253.7" font-size="13" text-anchor="middle">Customer</text>
+<rect class="ko ground" x="172.3" y="233.3" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="172.3" y="233.3" width="64" height="33" rx="6"/>
+<text class="label" x="204.3" y="253.7" font-size="13" text-anchor="middle">CDN</text>
+<rect class="ko ground" x="349.5" y="233.3" width="121.5" height="33" rx="6"/>
+<rect class="box t-plain" x="349.5" y="233.3" width="121.5" height="33" rx="6"/>
+<text class="label" x="410.3" y="253.7" font-size="13" text-anchor="middle">Load balancer</text>
+<rect class="ko ground" x="535" y="209.5" width="75" height="33" rx="6"/>
+<rect class="box t-plain" x="535" y="209.5" width="75" height="33" rx="6"/>
+<text class="label" x="572.5" y="229.9" font-size="13" text-anchor="middle">API</text>
+<rect class="ko ground" x="535" y="257" width="75" height="33" rx="6"/>
+<rect class="box t-plain" x="535" y="257" width="75" height="33" rx="6"/>
+<text class="label" x="572.5" y="277.4" font-size="13" text-anchor="middle">Worker</text>
+<path class="ko ground" d="M818 178.1A44.2 7.1 0 0 1 906.3 178.1V218.1A44.2 7.1 0 0 1 818 218.1Z"/>
+<path class="box t-plain" d="M818 178.1A44.2 7.1 0 0 1 906.3 178.1V218.1A44.2 7.1 0 0 1 818 218.1Z"/>
+<path class="box t-plain" d="M818 178.1A44.2 7.1 0 0 0 906.3 178.1" style="fill:none"/>
+<text class="label" x="862.2" y="205.5" font-size="13" text-anchor="middle">Sessions</text>
+<path class="ko ground" d="M818 246.3A44.2 7.1 0 0 1 906.3 246.3V283.1A44.2 7.1 0 0 1 818 283.1Z"/>
+<path class="box t-plain" d="M818 246.3A44.2 7.1 0 0 1 906.3 246.3V283.1A44.2 7.1 0 0 1 818 283.1Z"/>
+<path class="box t-plain" d="M818 246.3A44.2 7.1 0 0 0 906.3 246.3" style="fill:none"/>
+<text class="label" x="862.2" y="272.1" font-size="13" text-anchor="middle">Orders</text>
+<rect class="ko ground" x="816.3" y="52" width="91.7" height="33" rx="6"/>
+<rect class="box t-plain" x="816.3" y="52" width="91.7" height="33" rx="6"/>
+<text class="label" x="862.2" y="72.4" font-size="13" text-anchor="middle">Log store</text>
+<rect class="ko ground" x="804.6" y="340.7" width="115.1" height="33" rx="6"/>
+<rect class="box t-muted" x="804.6" y="340.7" width="115.1" height="33" rx="6"/>
+<text class="label" x="862.2" y="361.1" font-size="13" text-anchor="middle">Mail provider</text>
 <rect class="ko" x="168.3" y="22" width="94.3" height="16" rx="3"/>
 <rect class="tint t-plain" x="168.3" y="22" width="94.3" height="16" rx="3"/>
 <text class="grp-title" x="172.3" y="33.6" font-size="12" text-anchor="start">Cloud account</text>
-<rect class="ko" x="345.5" y="107.3" width="106.9" height="16" rx="3"/>
-<rect class="tint t-accent" x="345.5" y="107.3" width="106.9" height="16" rx="3"/>
-<text class="grp-title" x="349.5" y="118.9" font-size="12" text-anchor="start">Private network</text>
-<rect class="ko" x="531" y="161.9" width="76.1" height="16" rx="3"/>
-<rect class="tint t-accent" x="531" y="161.9" width="76.1" height="16" rx="3"/>
-<text class="grp-title" x="535" y="173.5" font-size="12" text-anchor="start">App subnet</text>
-<rect class="ko" x="803" y="143.3" width="81.2" height="16" rx="3"/>
-<rect class="tint t-accent" x="803" y="143.3" width="81.2" height="16" rx="3"/>
-<text class="grp-title" x="807" y="154.9" font-size="12" text-anchor="start">Data subnet</text>
-<rect class="ko" x="268.3" y="259" width="49.3" height="16" rx="3"/>
-<text class="lbl t-plain" x="292.9" y="270.6" font-size="12" text-anchor="middle">misses</text>
-<rect class="ko" x="677.3" y="235.9" width="84.3" height="16" rx="3"/>
-<text class="lbl t-plain" x="719.5" y="247.5" font-size="12" text-anchor="middle">reads, writes</text>
-<rect class="ko" x="692.1" y="392.6" width="54.8" height="16" rx="3"/>
-<text class="lbl t-plain" x="719.5" y="404.2" font-size="12" text-anchor="middle">receipts</text>
+<rect class="ko" x="345.5" y="105" width="106.9" height="16" rx="3"/>
+<rect class="tint t-accent" x="345.5" y="105" width="106.9" height="16" rx="3"/>
+<text class="grp-title" x="349.5" y="116.6" font-size="12" text-anchor="start">Private network</text>
+<rect class="ko" x="531" y="179.5" width="76.1" height="16" rx="3"/>
+<rect class="tint t-accent" x="531" y="179.5" width="76.1" height="16" rx="3"/>
+<text class="grp-title" x="535" y="191.1" font-size="12" text-anchor="start">App subnet</text>
+<rect class="ko" x="814" y="141" width="81.2" height="16" rx="3"/>
+<rect class="tint t-accent" x="814" y="141" width="81.2" height="16" rx="3"/>
+<text class="grp-title" x="818" y="152.6" font-size="12" text-anchor="start">Data subnet</text>
+<rect class="ko" x="268.3" y="241.8" width="49.3" height="16" rx="3"/>
+<text class="lbl t-plain" x="292.9" y="253.4" font-size="12" text-anchor="middle">misses</text>
+<rect class="ko" x="688.3" y="230.6" width="84.3" height="16" rx="3"/>
+<text class="lbl t-plain" x="730.5" y="242.2" font-size="12" text-anchor="middle">reads, writes</text>
+<rect class="ko" x="703.1" y="340.2" width="54.8" height="16" rx="3"/>
+<text class="lbl t-plain" x="730.5" y="351.8" font-size="12" text-anchor="middle">receipts</text>
 </svg>

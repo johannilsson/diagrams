@@ -78,25 +78,25 @@
 <text class="foot t-bad" x="127.2" y="201.6" font-size="12" text-anchor="middle">The customer waits for all three</text>
 <line class="rule" x1="266.5" y1="16" x2="266.5" y2="204"/>
 <text class="title" x="294.5" y="28" font-size="15" text-anchor="start">After</text>
-<path class="edge t-plain" d="M358.5 81 C361.8 81 365.2 81 368.5 81 C382.5 81 396.5 63.5 410.5 63.5 C412.5 63.5 414.5 63.5 416.5 63.5" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-accent" d="M358.5 102 C361.8 102 365.2 102 368.5 102 C382.5 102 396.5 119.5 410.5 119.5 C412.5 119.5 414.5 119.5 416.5 119.5" marker-end="url(#diagrams-auto-accent)"/>
-<path class="edge t-plain" d="M517 107.6 C520.3 107.6 523.6 107.6 527 107.6 C541 107.6 555 96 569 96 C571 96 573 96 575 96" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M517 131.5 C520.3 131.5 523.6 131.5 527 131.5 C541 131.5 555 143 569 143 C571 143 573 143 575 143" marker-end="url(#diagrams-auto-plain)"/>
-<rect class="ko ground" x="294.5" y="75" width="64" height="33" rx="6"/>
-<rect class="box t-plain" x="294.5" y="75" width="64" height="33" rx="6"/>
-<text class="label" x="326.5" y="95.4" font-size="13" text-anchor="middle">Shop</text>
+<path class="edge t-plain" d="M358.5 81.9 C361.8 81.9 365.2 81.9 368.5 81.9 C382.5 81.9 396.5 63.5 410.5 63.5 C412.5 63.5 414.5 63.5 416.5 63.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-accent" d="M358.5 102.9 C361.8 102.9 365.2 102.9 368.5 102.9 C382.5 102.9 396.5 121.4 410.5 121.4 C412.5 121.4 414.5 121.4 416.5 121.4" marker-end="url(#diagrams-auto-accent)"/>
+<path class="edge t-plain" d="M517 109.4 C520.3 109.4 523.6 109.4 527 109.4 C541 109.4 555 97.9 569 97.9 C571 97.9 573 97.9 575 97.9" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M517 133.3 C520.3 133.3 523.6 133.3 527 133.3 C541 133.3 555 144.9 569 144.9 C571 144.9 573 144.9 575 144.9" marker-end="url(#diagrams-auto-plain)"/>
+<rect class="ko ground" x="294.5" y="75.9" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="294.5" y="75.9" width="64" height="33" rx="6"/>
+<text class="label" x="326.5" y="96.3" font-size="13" text-anchor="middle">Shop</text>
 <rect class="ko ground" x="422.5" y="47" width="94.5" height="33" rx="6"/>
 <rect class="box t-plain" x="422.5" y="47" width="94.5" height="33" rx="6"/>
 <text class="label" x="469.7" y="67.4" font-size="13" text-anchor="middle">Payments</text>
-<path class="ko ground" d="M422.5 101.6A47.2 7.6 0 0 1 517 101.6V137.5A47.2 7.6 0 0 1 422.5 137.5Z"/>
-<path class="box t-accent" d="M422.5 101.6A47.2 7.6 0 0 1 517 101.6V137.5A47.2 7.6 0 0 1 422.5 137.5Z"/>
-<path class="box t-accent" d="M422.5 101.6A47.2 7.6 0 0 0 517 101.6" style="fill:none"/>
-<text class="label" x="469.7" y="127.2" font-size="13" text-anchor="middle">Queue</text>
-<rect class="ko ground" x="581" y="79.5" width="84.8" height="33" rx="6"/>
-<rect class="box t-plain" x="581" y="79.5" width="84.8" height="33" rx="6"/>
-<text class="label" x="623.4" y="99.9" font-size="13" text-anchor="middle">Email</text>
-<rect class="ko ground" x="581" y="126.5" width="84.8" height="33" rx="6"/>
-<rect class="box t-plain" x="581" y="126.5" width="84.8" height="33" rx="6"/>
-<text class="label" x="623.4" y="146.9" font-size="13" text-anchor="middle">Shipping</text>
+<path class="ko ground" d="M422.5 103.4A47.2 7.6 0 0 1 517 103.4V139.3A47.2 7.6 0 0 1 422.5 139.3Z"/>
+<path class="box t-accent" d="M422.5 103.4A47.2 7.6 0 0 1 517 103.4V139.3A47.2 7.6 0 0 1 422.5 139.3Z"/>
+<path class="box t-accent" d="M422.5 103.4A47.2 7.6 0 0 0 517 103.4" style="fill:none"/>
+<text class="label" x="469.7" y="129.1" font-size="13" text-anchor="middle">Queue</text>
+<rect class="ko ground" x="581" y="81.4" width="84.8" height="33" rx="6"/>
+<rect class="box t-plain" x="581" y="81.4" width="84.8" height="33" rx="6"/>
+<text class="label" x="623.4" y="101.8" font-size="13" text-anchor="middle">Email</text>
+<rect class="ko ground" x="581" y="128.4" width="84.8" height="33" rx="6"/>
+<rect class="box t-plain" x="581" y="128.4" width="84.8" height="33" rx="6"/>
+<text class="label" x="623.4" y="148.8" font-size="13" text-anchor="middle">Shipping</text>
 <text class="foot t-good" x="480.1" y="201.6" font-size="12" text-anchor="middle">Email and shipping happen later</text>
 </svg>

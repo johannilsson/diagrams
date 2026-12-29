@@ -57,18 +57,18 @@
 <defs>
 <marker id="diagrams-auto-plain" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-plain" d="M0 0L13 5L0 10L2 5z"/></marker>
 </defs>
-<path class="edge t-plain" d="M55 49 C55 52.3 55 55.7 55 59 C55 73 55 87 55 101 C55 103 55 105 55 107" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M35.4 146 C35.4 149.3 35.4 152.7 35.4 156 C35.4 174 20 192 20 210 C20 221 20 232 20 243 C20 264.3 20 285.7 20 307 C20 318 20 329 20 340 C20 357.3 75.9 374.7 75.9 392 C75.9 394 75.9 396 75.9 398" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M55 146 C55 149.3 55 152.7 55 156 C55 170 55 184 55 198 C55 200 55 202 55 204" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M77 210 C77 206.7 77 203.3 77 200 C77 185.3 77 170.7 77 156 C77 154.7 77 153.3 77 152" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M64.9 49 C64.9 52.3 64.9 55.7 64.9 59 C64.9 73 64.9 87 64.9 101 C64.9 103 64.9 105 64.9 107" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M42.5 146 C42.5 149.3 42.5 152.7 42.5 156 C42.5 174 20 192 20 210 C20 221 20 232 20 243 C20 264.3 20 285.7 20 307 C20 318 20 329 20 340 C20 357.3 75.9 374.7 75.9 392 C75.9 394 75.9 396 75.9 398" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M64.9 146 C64.9 149.3 64.9 152.7 64.9 156 C64.9 170 64.9 184 64.9 198 C64.9 200 64.9 202 64.9 204" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M86.9 210 C86.9 206.7 86.9 203.3 86.9 200 C86.9 185.3 86.9 170.7 86.9 156 C86.9 154.7 86.9 153.3 86.9 152" marker-end="url(#diagrams-auto-plain)"/>
 <path class="edge t-plain" d="M75.9 243 C75.9 246.3 75.9 249.7 75.9 253 C75.9 267 75.9 281 75.9 295 C75.9 297 75.9 299 75.9 301" marker-end="url(#diagrams-auto-plain)"/>
 <path class="edge t-plain" d="M75.9 340 C75.9 343.3 75.9 346.7 75.9 350 C75.9 364 75.9 378 75.9 392"/>
-<rect class="ko ground" x="21.5" y="16" width="66.9" height="33" rx="16.5"/>
-<rect class="box t-plain" x="21.5" y="16" width="66.9" height="33" rx="16.5"/>
-<text class="label" x="55" y="36.4" font-size="13" text-anchor="middle">Start</text>
-<rect class="ko ground" x="23" y="113" width="64" height="33" rx="6"/>
-<rect class="box t-plain" x="23" y="113" width="64" height="33" rx="6"/>
-<text class="label" x="55" y="133.4" font-size="13" text-anchor="middle">Still</text>
+<rect class="ko ground" x="31.5" y="16" width="66.9" height="33" rx="16.5"/>
+<rect class="box t-plain" x="31.5" y="16" width="66.9" height="33" rx="16.5"/>
+<text class="label" x="64.9" y="36.4" font-size="13" text-anchor="middle">Start</text>
+<rect class="ko ground" x="32.9" y="113" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="32.9" y="113" width="64" height="33" rx="6"/>
+<text class="label" x="64.9" y="133.4" font-size="13" text-anchor="middle">Still</text>
 <rect class="ko ground" x="38" y="210" width="75.9" height="33" rx="6"/>
 <rect class="box t-plain" x="38" y="210" width="75.9" height="33" rx="6"/>
 <text class="label" x="75.9" y="230.4" font-size="13" text-anchor="middle">Moving</text>
