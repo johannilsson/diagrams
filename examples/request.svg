@@ -61,8 +61,8 @@
 </defs>
 <path class="edge t-plain" d="M82.9 49.7 C86.3 49.7 89.6 49.7 92.9 49.7 C105.7 49.7 118.4 49.7 131.2 49.7 C143.3 49.7 155.3 49.7 167.4 49.7 C169.4 49.7 171.4 49.7 173.4 49.7" marker-end="url(#diagrams-auto-plain)"/>
 <path class="edge t-accent" d="M259.7 32.5 C263.1 32.5 266.4 32.5 269.7 32.5 C283.4 32.5 297 32.5 310.6 32.5 C323.6 32.5 336.6 32.5 349.5 32.5 C351.5 32.5 353.5 32.5 355.5 32.5" marker-end="url(#diagrams-auto-accent)"/>
-<path class="edge t-warn" d="M451.3 39.3 C454.6 39.3 458 39.3 461.3 39.3 C477.8 39.3 494.4 39.3 510.9 39.3 C526.8 39.3 542.7 39.3 558.5 39.3 C560.5 39.3 562.5 39.3 564.5 39.3" stroke-dasharray="6 5.25" marker-end="url(#diagrams-auto-warn)"/>
-<path class="edge t-warn" d="M570.5 60.3 C567.2 60.3 563.9 60.3 560.5 60.3 C544 60.3 527.5 60.3 510.9 60.3 C491 60.3 471.2 60.3 451.3 60.3 C421.4 60.3 391.5 60.3 361.5 60.3 C344.6 60.3 327.6 60.3 310.6 60.3 C297 60.3 283.4 60.3 269.7 60.3 C268.4 60.3 267.1 60.3 265.7 60.3" stroke-dasharray="6 4.844" marker-end="url(#diagrams-auto-warn)"/>
+<path class="edge t-warn" d="M451.3 40.5 C454.6 40.5 458 40.5 461.3 40.5 C477.8 40.5 494.4 40.5 510.9 40.5 C526.8 40.5 542.7 40.5 558.5 40.5 C560.5 40.5 562.5 40.5 564.5 40.5" stroke-dasharray="6 5.25" marker-end="url(#diagrams-auto-warn)"/>
+<path class="edge t-warn" d="M570.5 60.2 C567.2 60.2 563.9 60.2 560.5 60.2 C544 60.2 527.5 60.2 510.9 60.2 C491 60.2 471.2 60.2 451.3 60.2 C421.4 60.2 391.5 60.2 361.5 60.2 C344.6 60.2 327.6 60.2 310.6 60.2 C297 60.2 283.4 60.2 269.7 60.2 C268.4 60.2 267.1 60.2 265.7 60.2" stroke-dasharray="6 4.844" marker-end="url(#diagrams-auto-warn)"/>
 <rect class="ko ground" x="16" y="33.2" width="66.9" height="33" rx="6"/>
 <rect class="box t-plain" x="16" y="33.2" width="66.9" height="33" rx="6"/>
 <text class="label" x="49.5" y="53.6" font-size="13" text-anchor="middle">Client</text>
@@ -73,15 +73,15 @@
 <rect class="ko ground" x="361.5" y="16" width="89.8" height="33" rx="6"/>
 <rect class="box t-plain" x="361.5" y="16" width="89.8" height="33" rx="6"/>
 <text class="label" x="406.4" y="36.4" font-size="13" text-anchor="middle">Database</text>
-<rect class="ko ground" x="570.5" y="33.3" width="107.3" height="33" rx="6"/>
-<rect class="box t-warn" x="570.5" y="33.3" width="107.3" height="33" rx="6"/>
-<text class="label" x="624.2" y="53.7" font-size="13" text-anchor="middle">Retry queue</text>
+<rect class="ko ground" x="570.5" y="33.2" width="107.3" height="33" rx="6"/>
+<rect class="box t-warn" x="570.5" y="33.2" width="107.3" height="33" rx="6"/>
+<text class="label" x="624.2" y="53.6" font-size="13" text-anchor="middle">Retry queue</text>
 <rect class="ko" x="114.9" y="41.7" width="32.5" height="16" rx="3"/>
 <text class="lbl t-plain" x="131.2" y="53.3" font-size="12" text-anchor="middle">GET</text>
 <rect class="ko" x="291.7" y="24.5" width="37.8" height="16" rx="3"/>
 <text class="lbl t-accent" x="310.6" y="36.1" font-size="12" text-anchor="middle">miss</text>
-<rect class="ko" x="483.3" y="31.3" width="55.3" height="16" rx="3"/>
-<text class="lbl t-warn" x="510.9" y="42.9" font-size="12" text-anchor="middle">timeout</text>
-<rect class="ko" x="291.7" y="52.3" width="37.8" height="16" rx="3"/>
-<text class="lbl t-warn" x="310.6" y="63.9" font-size="12" text-anchor="middle">retry</text>
+<rect class="ko" x="483.3" y="32.5" width="55.3" height="16" rx="3"/>
+<text class="lbl t-warn" x="510.9" y="44.1" font-size="12" text-anchor="middle">timeout</text>
+<rect class="ko" x="291.7" y="52.2" width="37.8" height="16" rx="3"/>
+<text class="lbl t-warn" x="310.6" y="63.8" font-size="12" text-anchor="middle">retry</text>
 </svg>

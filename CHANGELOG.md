@@ -51,6 +51,9 @@ New:
 - A long line in a node's box is broken between words, so that the box does not get wide.
 - Boxes stay in line across groups, except where that would make the whole picture much longer: there each group keeps its own spacing along the arrows.
 - Routed orthogonally, edges into one arrowhead turn there together.
+- A `flow` and each side of a `compare` is balanced: a box sits over the middle of its branches,
+  lines run straight where they can, fewer lines cross, and routed orthogonally an edge alone on
+  a side of its box leaves from the middle.
 - A group's title is smaller and fainter than the labels of the nodes in it.
 - An arrowhead that comes into a group no longer lies on the group's border.
 - The label of an edge that leaves a `diamond` stands next to it, however long the edge is, so

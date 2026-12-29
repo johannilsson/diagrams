@@ -61,7 +61,7 @@
 </defs>
 <path class="edge t-plain" d="M87.9 74.9 C91.3 74.9 94.6 74.9 97.9 74.9 C111.9 74.9 125.9 74.9 139.9 74.9 C141.9 74.9 143.9 74.9 145.9 74.9" marker-end="url(#diagrams-auto-plain)"/>
 <path class="edge t-good" d="M215.9 64.4 C219.3 64.4 222.6 64.4 225.9 64.4 C239.6 64.4 253.2 61.2 266.8 58.2 C279.8 55.3 292.8 41.5 305.7 41.5 C307.7 41.5 309.7 41.5 311.7 41.5" marker-end="url(#diagrams-auto-good)"/>
-<path class="edge t-warn" d="M215.9 85.4 C219.3 85.4 222.6 85.4 225.9 85.4 C239.6 85.4 253.2 88.5 266.8 91.6 C279.8 94.5 292.8 108.3 305.7 108.3 C307.7 108.3 309.7 108.3 311.7 108.3" marker-end="url(#diagrams-auto-warn)"/>
+<path class="edge t-warn" d="M215.9 85.4 C219.3 85.4 222.6 85.4 225.9 85.4 C239.6 85.4 253.2 89.4 266.8 92.8 C279.8 96.1 292.8 108.3 305.7 108.3 C307.7 108.3 309.7 108.3 311.7 108.3" marker-end="url(#diagrams-auto-warn)"/>
 <rect class="ko ground" x="16" y="58.4" width="71.9" height="33" rx="16.5"/>
 <rect class="box t-plain" x="16" y="58.4" width="71.9" height="33" rx="16.5"/>
 <text class="label" x="52" y="78.8" font-size="13" text-anchor="middle">Client</text>
@@ -78,6 +78,6 @@
 <text class="label" x="362.6" y="115.8" font-size="13" text-anchor="middle">Database</text>
 <rect class="ko" x="254.8" y="50.2" width="24.2" height="16" rx="3"/>
 <text class="lbl t-good" x="266.8" y="61.8" font-size="12" text-anchor="middle">hit</text>
-<rect class="ko" x="247.9" y="83.6" width="37.8" height="16" rx="3"/>
-<text class="lbl t-warn" x="266.8" y="95.2" font-size="12" text-anchor="middle">miss</text>
+<rect class="ko" x="247.9" y="84.8" width="37.8" height="16" rx="3"/>
+<text class="lbl t-warn" x="266.8" y="96.4" font-size="12" text-anchor="middle">miss</text>
 </svg>

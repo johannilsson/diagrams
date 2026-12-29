@@ -21,6 +21,10 @@ members = ["tune", "web"]
 [dev-dependencies]
 roxmltree = "0.21.3"
 
+# The random tests lay out thousands of graphs: several times faster this way, with every check on still.
+[profile.test]
+opt-level = 1
+
 # The editor downloads what this builds, so it is built small.
 [profile.web]
 inherits = "release"
