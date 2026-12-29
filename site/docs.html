@@ -388,7 +388,39 @@ app [accent]: App
   note: routes and templates
 data: Data
   note: the database and the queue</pre>
-<p><code>tone</code> at the top is the default for layers that set none.</p>
+<p>Use a <code>row</code> for peers of equal width and a <code>group</code> for layers sharing
+one outline. Indent their children in order. Either can hold the other.
+Count up to eight levels of rows and groups together, including the outer block.
+If a stack is too wide to draw accurately, use fewer columns or levels. A row is as tall
+as its tallest child. Shorter groups share spare height evenly among their children.</p>
+<pre data-parse>stack
+title: Web service
+
+row
+  web: Web
+  mobile: Mobile
+  cli: CLI
+
+group backend: Backend
+  api: Application
+  row
+    orders: Orders
+    payments: Payments
+    stock: Inventory
+  domain: Domain
+    note: Shared business rules
+
+row
+  db: PostgreSQL
+  cache: Redis</pre>
+<p>Give a container an id for a heading, as in <code>row clients: Clients</code>. Without
+a label it shows its id. A bare keyword has no heading. Each container needs children.
+<code>row</code> with none, or just a label or note, is still a node id. Named containers
+and nodes have unique ids. Text inside wraps between words. A long word widens the stack.</p>
+<p><code>tone</code> at the top sets the default for top-level blocks, including standalone
+nodes marked <code>[plain]</code>. A container’s tint covers its heading and children.
+A tone inside replaces it. Use <code>[plain]</code> or <code>[muted]</code> to clear the tint.
+Only a top-level muted block has a dashed outline. Include each status in words.</p>
 
 <h2 id="sequence">sequence</h2>
 <p>Participants from left to right, and the messages between them from top to bottom, both in the order

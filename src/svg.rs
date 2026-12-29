@@ -149,36 +149,75 @@ pub fn block_width(text: &str, role: Role) -> f64 {
 /// `text` with each line wider than `longest` broken between words, into as few lines as that
 /// takes and those as even as they can be. A word is never broken.
 pub fn broken(text: &str, role: Role, longest: f64) -> String {
-    lines(text).into_iter().map(|line| broken_line(line, role, longest)).collect::<Vec<_>>().join("\n")
+    lines(text).into_iter().map(|line| broken_line(line, role, longest, Wrap::Node)).collect::<Vec<_>>().join("\n")
 }
 
-fn broken_line(line: &str, role: Role, longest: f64) -> String {
+/// Keep no-break spaces with their word, also when sizing a column.
+pub fn breaks(c: char) -> bool {
+    c.is_whitespace() && !matches!(c, '\u{a0}' | '\u{2007}' | '\u{202f}')
+}
+
+/// A Stack column already has room for its widest word. Unlike a node's
+/// preferred line length, that width is a lower bound when balancing lines.
+pub fn in_column(text: &str, role: Role, width: f64) -> String {
+    lines(text).into_iter().map(|line| broken_line(line, role, width, Wrap::Column)).collect::<Vec<_>>().join("\n")
+}
+
+#[derive(Clone, Copy)]
+enum Wrap {
+    Node,
+    Column,
+}
+
+fn broken_line(line: &str, role: Role, longest: f64, wrap: Wrap) -> String {
     if block_width(line, role) <= longest {
         return line.to_string();
     }
-    // A no-break space is part of its word.
-    let breaks = |c: char| c.is_whitespace() && !matches!(c, '\u{a0}' | '\u{2007}' | '\u{202f}');
     let words: Vec<&str> = line.split(breaks).filter(|word| !word.is_empty()).collect();
-    let filled = |most: f64| {
-        let mut out: Vec<String> = vec![];
-        for word in &words {
-            match out.last_mut() {
-                Some(last) if block_width(&format!("{last} {word}"), role) <= most => {
-                    last.push(' ');
-                    last.push_str(word);
-                }
-                _ => out.push(word.to_string()),
-            }
-        }
-        out
+    // Measure each word once. A Stack column can be as wide as an arbitrary
+    // identifier, so neither the number of pixels nor each growing prefix
+    // should determine how often we measure the text.
+    let widths: Vec<_> = words.iter().map(|word| block_width(word, role)).collect();
+    let space = block_width(" ", role);
+    let least = match wrap {
+        Wrap::Node => 1.0,
+        Wrap::Column => widths.iter().copied().fold(0.0, f64::max),
     };
-    let few = filled(longest).len();
-    // The narrowest that takes no more lines, to a pixel.
-    let mut most = longest;
-    while most > 1.0 && filled(most - 1.0).len() == few {
-        most -= 1.0;
+    let starts = |limit: f64| {
+        let mut used = 0.0;
+        widths.iter().enumerate().filter_map(move |(i, &width)| {
+            if i == 0 || used + space + width > limit {
+                used = width;
+                Some(i)
+            } else {
+                used += space + width;
+                None
+            }
+        })
+    };
+    // Find the greatest whole-pixel reduction that keeps the line count.
+    // Fixed-width boxes can already have an overlong word.
+    let few = starts(longest).count();
+    let mut lo = 0;
+    let mut hi = (longest - least).floor() as usize;
+    while lo < hi {
+        let mid = lo + (hi - lo).div_ceil(2);
+        if starts(longest - mid as f64).count() == few {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
     }
-    filled(most).join("\n")
+    let mut out = String::new();
+    let mut start = 0;
+    for end in starts(longest - lo as f64).skip(1).chain([words.len()]) {
+        if start > 0 {
+            out.push('\n');
+        }
+        out.push_str(&words[start..end].join(" "));
+        start = end;
+    }
+    out
 }
 
 /// The class of a ground under text. A `ko` alone also hides a line, in every theme.
@@ -481,6 +520,24 @@ pub struct Svg {
     used: BTreeSet<MarkerUse>,
 }
 
+/// A rectangle with radii clockwise from the top left.
+pub fn rounded([x, y, w, h]: [f64; 4], [tl, tr, br, bl]: [f64; 4]) -> String {
+    let corner = |r: f64, x: f64, y: f64| format!("A{r} {r} 0 0 1 {} {}", n(x), n(y));
+    format!(
+        "M{} {}H{}{}V{}{}H{}{}V{}{}Z",
+        n(x + tl),
+        n(y),
+        n(x + w - tr),
+        corner(tr, x + w, y + tr),
+        n(y + h - br),
+        corner(br, x + w - br, y + h),
+        n(x + bl),
+        corner(bl, x, y + h - bl),
+        n(y + tl),
+        corner(tl, x + tl, y)
+    )
+}
+
 impl Svg {
     pub fn new(look: Look, palette: &Palette) -> Svg {
         Svg { look, colours: colours(look, palette), scope: scope(look, palette), body: String::new(), used: BTreeSet::new() }
@@ -530,22 +587,15 @@ impl Svg {
         self.band_of(UNDER_TEXT, at, corners);
     }
 
-    fn band_of(&mut self, class: &str, [x, y, w, h]: [f64; 4], [top, bottom]: [f64; 2]) {
-        let corner = |r: f64, x: f64, y: f64| format!("A{r} {r} 0 0 1 {} {}", n(x), n(y));
-        let _ = writeln!(
-            self.body,
-            r#"<path class="{class}" d="M{} {}H{}{}V{}{}H{}{}V{}{}Z"/>"#,
-            n(x + top),
-            n(y),
-            n(x + w - top),
-            corner(top, x + w, y + top),
-            n(y + h - bottom),
-            corner(bottom, x + w - bottom, y + h),
-            n(x + bottom),
-            corner(bottom, x, y + h - bottom),
-            n(y + top),
-            corner(top, x + top, y)
-        );
+    fn band_of(&mut self, class: &str, at: [f64; 4], [top, bottom]: [f64; 2]) {
+        let d = rounded(at, [top, top, bottom, bottom]);
+        let _ = writeln!(self.body, r#"<path class="{class}" d="{d}"/>"#);
+    }
+
+    /// The tint alone. A Stack cell rounds only corners on the outer contour.
+    pub fn cell(&mut self, at: [f64; 4], corners: [f64; 4], tone: Tone) {
+        let d = rounded(at, corners);
+        let _ = writeln!(self.body, r#"<path class="tint t-{}" d="{d}"/>"#, tone_class(tone));
     }
 
     /// A box of another shape, its outline the closed path `d`, on its own ground like `filled_box`.
@@ -770,6 +820,21 @@ mod tests {
         let price = "1\u{a0}000\u{a0}000\u{a0}kr";
         let kept = broken(&format!("the price for a whole year is {price} with the tax included"), Role::Note, 160.0);
         assert!(kept.contains(price), "{kept:?}: a no-break space is no place to break");
+    }
+
+    #[test]
+    fn a_long_word_in_a_node_does_not_prevent_balancing_the_other_lines() {
+        let word = "W".repeat(20);
+        let half = ["i"; 14].join(" ");
+        assert_eq!(broken(&format!("{word} {half} {half}"), Role::Name, 160.0), format!("{word}\n{half}\n{half}"));
+    }
+
+    #[test]
+    fn a_wide_column_wraps_without_scanning_each_pixel() {
+        let word = "W".repeat(4096);
+        let tail = vec!["i"; 4096].join(" ");
+        let width = block_width(&word, Role::Name);
+        assert_eq!(in_column(&format!("{word} {tail}"), Role::Name, width), format!("{word}\n{tail}"));
     }
 
     #[test]

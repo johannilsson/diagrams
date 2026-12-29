@@ -1,0 +1,24 @@
+stack
+title: Backend migration
+
+row clients [muted]: Clients
+  web: Web
+  mobile: Mobile
+  cli: CLI
+
+group backend [accent]: Backend
+  api: Application
+  row
+    orders: Orders
+      note: Migrated
+    pay [warn]: Payments
+      note: Review due
+    stock [bad]: Inventory
+      note: Tests failed
+  domain: Domain
+
+row [good]
+  db: PostgreSQL
+    note: Retained
+  cache: Redis
+    note: Retained

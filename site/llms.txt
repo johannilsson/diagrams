@@ -104,7 +104,7 @@ note on cache: Entries live
 - Settings come first, under the kind. Then nodes and edges, in any order.
 - The text is everything after the first colon, as it is. There are no quotes and no escapes.
 - Indentation, in spaces, means "belongs to". Lines that belong together line up.
-- A text goes on when the next line is indented under it. A long line of a node's label or note is broken for you in `flow`, `compare` and `sequence`; other texts are not, so break a long one yourself. A node, a group, a panel or a frame holds other lines, so for a label of several lines put `label: ...` under it.
+- A text goes on when the next line is indented under it. A long line of a node's label or note is broken for you in `flow`, `compare` and `sequence` and inside Stack containers; other texts are not, so break a long one yourself. A node, a group, a panel or a frame holds other lines, so for a label of several lines put `label: ...` under it.
 - A comment is a line of its own that starts with `#` and a space.
 
 Settings:
@@ -245,7 +245,7 @@ beta -> build [bad]: a bug is found
 
 ### stack
 
-Nodes are the layers, the first on top. No edges.
+Nodes are the layers, the first on top. No edges. Indent peers under `row` for equal columns or layers under `group` for a shared outline. Nest either in the other up to eight container levels, including the outer block. Use fewer columns or levels if the result is too wide to draw accurately. Give each at least one child. Add a unique id for a heading (`row clients: Clients`, or just `row clients` to show the id). A bare `row` without children remains a node. Inside, text wraps between words and the nearest explicit tone supplies the background. Use `[plain]` or `[muted]` inside to clear it. A standalone node marked `[plain]` still takes the diagram default.
 
 ```diagram
 stack
@@ -303,3 +303,6 @@ Each is a source; the picture is beside it, with `.svg` for `.diagram`.
 - [Deploy](https://markupartist.com/diagrams/examples/deploy.diagram): a `line` with arcs
 - [Progress](https://markupartist.com/diagrams/examples/progress.diagram): a `line` showing how far things have come
 - [Layers](https://markupartist.com/diagrams/examples/layers.diagram): a `stack`
+- [Service](https://markupartist.com/diagrams/examples/service.diagram): a `stack`
+- [Migration](https://markupartist.com/diagrams/examples/migration.diagram): a `stack`
+- [Pipelines](https://markupartist.com/diagrams/examples/pipelines.diagram): a `stack`

@@ -305,7 +305,7 @@ pub struct Panel {
     pub graph: Graph,
 }
 
-/// A stop of a `line`, or a layer of a `stack`.
+/// A stop of a `line`.
 #[derive(Debug, Clone)]
 pub struct Stop {
     /// Its own `label`, or its id. A `\n` starts a new line.
@@ -340,7 +340,21 @@ pub struct Line {
 /// `stack`: layers from top to bottom.
 #[derive(Debug, Clone)]
 pub struct Stack {
-    pub layers: Vec<Stop>,
+    pub layers: Vec<Layer>,
+    pub tone: Tone,
+}
+
+/// No mark and an explicit plain surface differ inside a tinted block.
+#[derive(Debug, Clone)]
+pub struct Layer {
+    pub tone: Option<Tone>,
+    pub content: Content,
+}
+
+#[derive(Debug, Clone)]
+pub enum Content {
+    Component { label: String, note: Option<String> },
+    Container { direction: Direction, heading: Option<String>, children: Vec<Layer> },
 }
 
 /// A message of a `sequence`.

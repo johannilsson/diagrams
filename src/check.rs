@@ -97,7 +97,7 @@ pub enum Parts {
     Flow { flow: FlowParts, direction: Direction, routing: Option<Routing> },
     Compare { panels: Vec<PanelParts>, direction: Option<Direction>, routing: Option<Routing> },
     Line { stops: Vec<NodeAt<Stop>>, edges: Vec<EdgeAt>, start: Option<String>, end: Option<String>, tone: Tone },
-    Stack { layers: Vec<NodeAt<Stop>>, tone: Tone },
+    Stack { stack: Stack, ids: Vec<Placed<String>> },
     Sequence { participants: Vec<NodeAt<Face>>, steps: Vec<StepAt> },
 }
 
@@ -133,7 +133,18 @@ pub fn diagram(src: &str, written: Written) -> Result<Diagram, Error> {
             let links = c.links(&nodes, edges)?;
             Body::Line(Line { stops, links, start, end })
         }
-        Parts::Stack { layers, tone } => Body::Stack(Stack { layers: c.stops(&layers, &[], tone)? }),
+        Parts::Stack { stack, ids } => {
+            if stack.layers.is_empty() {
+                return Err(Error::new("no nodes"));
+            }
+            let mut seen = BTreeSet::new();
+            for id in ids {
+                if !seen.insert(id.value.clone()) {
+                    return Err(c.err(id.span, format!("two nodes have the id {:?}", id.value)));
+                }
+            }
+            Body::Stack(stack)
+        }
         Parts::Sequence { participants, steps } => Body::Sequence(c.sequence(participants, steps)?),
     };
     Ok(Diagram { title, theme, palette, background, body })
@@ -275,7 +286,7 @@ impl Checker<'_> {
         Ok(out)
     }
 
-    /// A line's stops or a stack's layers, checked, each in the diagram's tone where it sets none.
+    /// A line's stops, checked, each in the diagram's tone where it sets none.
     fn stops(&self, nodes: &[NodeAt<Stop>], edges: &[EdgeAt], tone: Tone) -> Result<Vec<Stop>, Error> {
         self.check(nodes, edges, &[])?;
         Ok(nodes.iter().map(|n| Stop { tone: if n.node.tone == Tone::Plain { tone } else { n.node.tone }, ..n.node.clone() }).collect())
