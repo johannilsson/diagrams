@@ -25,8 +25,9 @@ formatting, text width, the style sheet, the theme and tones · `src/geom.rs` `R
   warnings. `cargo fmt --all` before committing; CI runs it with `--check`.
 - `site/build.sh && node web/check.mjs _site` — after a change to `web/` or the editor; then
   `python3 -m http.server -d _site` and try it in a browser: no test drives the page.
-- `cargo run -- build examples/*.diagram` — after any change to how something is drawn, then
-  look at the diff in `examples/*.svg` (and at the pictures) before committing.
+- `cargo run -- build examples/*.diagram golden/*.diagram` — after any change to how something is
+  drawn, then look at the diff in the SVGs (and at the pictures) before committing. `golden/` has
+  one small picture for each rule of `flow`, in both routings; its `README.md` says which are not good yet.
 
 - `cargo run -p tune -- track-left=6,8 label=14` — the examples with other values of the
   tokens beside what they are now, with no change to the code: a picture and a report in
@@ -43,7 +44,7 @@ that holds it. The example and its measurements go in the pull request.
    Keep the starting SVG for comparison. For a PR, use `main` as the baseline.
 2. Change one thing at a time. Read the relevant functions and run focused tests
    with `cargo test --lib <filter>` while iterating.
-3. Run `cargo run -- check examples/*.diagram` before rebuilding to list stale
+3. Run `cargo run -- check examples/*.diagram golden/*.diagram` before rebuilding to list stale
    SVGs. Compare the same sources and settings across revisions. For flow
    changes, try both curved and orthogonal routing on the affected cases.
 4. Inspect changed drawings side by side at the same scale. Check the reading

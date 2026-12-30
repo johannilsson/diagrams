@@ -7851,4 +7851,92 @@ mod tests {
             }
         }
     }
+
+    /// A golden picture, laid out. Its source and what to see in it are in `golden/`.
+    struct Golden {
+        graph: Graph,
+        laid: Laid,
+    }
+
+    impl Golden {
+        fn edge(&self, from: &str, to: &str) -> &LaidEdge {
+            let i = self.graph.edges.iter().position(|e| e.from == from && e.to == to).expect("the source has the edge");
+            &self.laid.edges[i]
+        }
+
+        fn centre(&self, id: &str) -> f64 {
+            Axes(self.graph.direction).centre(at(&self.laid, id))
+        }
+
+        /// Whether the boxes share one middle line, and each arrow to the next is straight.
+        fn in_line(&self, ids: &[&str]) -> bool {
+            let level = ids.iter().all(|id| (self.centre(id) - self.centre(ids[0])).abs() < LEVEL);
+            level && ids.windows(2).all(|w| runs_straight(self.edge(w[0], w[1]), Axes(self.graph.direction)))
+        }
+
+        /// Whether the two edges are each other's mirror image about the middle of the box. Where they
+        /// share an arrowhead, one of them stops at the join, and the rest of the other is on the middle.
+        fn mirrored(&self, about: &str, one: (&str, &str), other: (&str, &str)) -> bool {
+            let [one, other] = [one, other].map(|(from, to)| self.edge(from, to).curves.concat());
+            let middle = self.centre(about);
+            let both = one.len().min(other.len());
+            let mirrored = one.iter().zip(&other).all(|(p, q)| (p.0 - q.0).abs() < LEVEL && (p.1.midpoint(q.1) - middle).abs() < LEVEL);
+            mirrored && one[both..].iter().chain(&other[both..]).all(|p| (p.1 - middle).abs() < LEVEL)
+        }
+
+        /// Whether the edge's label is halfway along the level stretch of the edge that it sits on.
+        fn labelled_halfway(&self, from: &str, to: &str) -> bool {
+            let e = self.edge(from, to);
+            let (x, y, _) = e.label.as_ref().expect("the edge has a label");
+            let level: Vec<f64> = e.curves.iter().filter(|c| c.iter().all(|p| (p.1 - y).abs() < LEVEL)).flatten().map(|p| p.0).collect();
+            let (least, most) = level.iter().fold((f64::MAX, f64::MIN), |(a, b), &x| (a.min(x), b.max(x)));
+            (x - least.midpoint(most)).abs() < LEVEL
+        }
+
+        /// Whether the edge has no point inside the box of the only group.
+        fn clear_of_the_group(&self, from: &str, to: &str) -> bool {
+            let group = &self.laid.groups[0].rect;
+            self.edge(from, to).curves.iter().all(|c| (0..=20).all(|k| !inside(group, on_curve(c, f64::from(k) / 20.0))))
+        }
+    }
+
+    /// Each picture in `golden/` with its rules, one a line so that a known failure hides no other, and
+    /// the routings that do not keep it yet. A failure
+    /// here is known, not wanted: when a change mends one, take it off the list and change its
+    /// verdict in `golden/README.md`.
+    #[test]
+    fn golden_pictures_keep_their_rules() {
+        type Rule = fn(&Golden) -> bool;
+        let pictures: [(&str, Rule, &[&str]); 8] = [
+            ("main-route-keeps-the-line", |p| p.in_line(&["shop", "large", "pack", "home"]), &["orthogonal"]),
+            ("chain-before-shortcut", |p| p.in_line(&["parse", "check", "layout", "draw"]), &["orthogonal"]),
+            (
+                "routes-join-as-a-pair",
+                |p| {
+                    p.in_line(&["receipt", "done"])
+                        && p.mirrored("order", ("order", "card"), ("order", "invoice"))
+                        && p.mirrored("receipt", ("card", "receipt"), ("invoice", "receipt"))
+                },
+                &["orthogonal"],
+            ),
+            ("fan-of-three", |p| p.in_line(&["app", "event", "search"]) && p.mirrored("event", ("event", "mail"), ("event", "audit")), &[]),
+            ("return-goes-around", |p| p.in_line(&["draft", "check", "review", "publish"]), &["orthogonal"]),
+            ("return-goes-around", |p| p.labelled_halfway("review", "draft"), &["orthogonal"]),
+            ("group-out-of-the-way", |p| p.in_line(&["app", "scan", "resize", "store"]), &["curved", "orthogonal"]),
+            ("group-out-of-the-way", |p| p.clear_of_the_group("app", "store"), &[]),
+        ];
+        for (name, keeps, not_yet) in pictures {
+            for (routing, file) in [("curved", name.to_owned()), ("orthogonal", format!("{name}-orthogonal"))] {
+                let path = format!("{}/golden/{file}.diagram", env!("CARGO_MANIFEST_DIR"));
+                let graph = parse(&std::fs::read_to_string(&path).expect(&path)).expect(&path).into_graph();
+                let laid = layout(&graph);
+                let kept = keeps(&Golden { graph, laid });
+                assert_eq!(
+                    kept,
+                    !not_yet.contains(&routing),
+                    "{file}: whether it keeps its rule, against the list of those that do not yet"
+                );
+            }
+        }
+    }
 }

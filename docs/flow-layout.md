@@ -112,6 +112,11 @@ other (seed 17 of the random graphs).
 - Routed orthogonally, a direct answer that shares its arrowhead with the detour
   turns onto the detour's line. Two plain arrows into one box do share it, so this
   is the usual case.
+- Where a second arrow leaves or arrives at a box of the chain, for a step skipped or a
+  return, that box can sit off the line. Routed orthogonally, the chain then bends. The
+  [golden diagrams](../golden/README.md) marked *Not yet* show it.
+- Routed orthogonally, two mirrored routes into one arrowhead round their last corners
+  differently.
 - Routed curved, a direct answer can still bend where a third arrow leaves the
   choice, and in some pictures with an arrow back.
 - Going down, a detour of wide boxes can need more room than the height of one.

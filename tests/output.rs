@@ -8,7 +8,12 @@ use contrast::{LEAST, Reading, TONES, declared, number, plain_fill};
 use std::path::PathBuf;
 
 fn examples() -> Vec<PathBuf> {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples");
+    sources("examples")
+}
+
+/// The sources in a folder of the project, in order.
+fn sources(folder: &str) -> Vec<PathBuf> {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(folder);
     let mut v: Vec<PathBuf> =
         std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "diagram")).collect();
     v.sort();
@@ -28,13 +33,28 @@ fn every_kind_has_an_example() {
 }
 
 #[test]
-fn each_committed_example_svg_is_what_its_source_renders() {
-    for src in examples() {
+fn each_committed_svg_is_what_its_source_renders() {
+    for src in examples().into_iter().chain(sources("golden")) {
         let want = diagrams::render(&std::fs::read_to_string(&src).unwrap()).unwrap();
         let svg = src.with_extension("svg");
         let have =
-            std::fs::read_to_string(&svg).unwrap_or_else(|_| panic!("{} is missing: cargo run -- build examples/*.diagram", svg.display()));
-        assert!(have == want, "{} is out of date: cargo run -- build examples/*.diagram", svg.display());
+            std::fs::read_to_string(&svg).unwrap_or_else(|_| panic!("{} is missing: cargo run -- build {}", svg.display(), src.display()));
+        assert!(have == want, "{} is out of date: cargo run -- build {}", svg.display(), src.display());
+    }
+}
+
+#[test]
+fn each_golden_picture_has_both_routings_and_is_shown() {
+    let shown = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/golden/README.md")).unwrap();
+    let (orthogonal, curved): (Vec<_>, Vec<_>) =
+        sources("golden").into_iter().partition(|p| p.file_stem().unwrap().to_str().unwrap().ends_with("-orthogonal"));
+    assert_eq!(orthogonal.len(), curved.len());
+    for src in curved {
+        let name = src.file_stem().unwrap().to_str().unwrap();
+        let other = std::fs::read_to_string(src.with_file_name(format!("{name}-orthogonal.diagram"))).unwrap();
+        let routed = std::fs::read_to_string(&src).unwrap().replacen("\nflow\n", "\nflow\nrouting: orthogonal\n", 1);
+        assert_eq!(other, routed, "{name}: the two sources differ in more than their routing");
+        assert!(shown.contains(&format!("({name}.svg)")) && shown.contains(&format!("({name}-orthogonal.svg)")), "{name} is not shown");
     }
 }
 

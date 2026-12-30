@@ -1,13 +1,14 @@
-# Golden diagrams for `flow` (draft)
+# Golden diagrams for `flow`
 
 Small pictures with one rule each, to say what a good layout is. The rules are those of
 [Flow layout decisions](../docs/flow-layout.md). [examples/](../examples) shows what the
 format can do; this shows what the layout has to get right.
 
-**This is a draft.** The pictures are what the layout draws now, not what it should draw, and
-the verdicts are proposals. No test or CI step reads this folder yet. Once a picture is
-approved, it gets a test of its rule as well as of its SVG, so that a rebuild cannot hide a
-broken rule.
+Both routings are held to the same rules. A picture marked **Not yet** breaks its rule: it
+shows what the layout draws now, not what it should draw. `golden_pictures_keep_their_rules`
+in [flow.rs](../src/flow.rs) checks each rule and lists those pictures, and fails when one of
+them gets good too, so that its verdict here is changed with it. An SVG that differs is for
+looking at; a broken rule is for mending.
 
 After a change to a source or the layout: `cargo run -- build golden/*.diagram`. The
 `-orthogonal` source is the same one with `routing: orthogonal`.
@@ -37,7 +38,7 @@ Two routes of the same length mirror each other, out and back in.
 | Curved | Orthogonal |
 | --- | --- |
 | ![Curved](routes-join-as-a-pair.svg) | ![Orthogonal](routes-join-as-a-pair-orthogonal.svg) |
-| Good. | Good. |
+| Good. | **Not yet.** At the shared arrowhead one corner is 6 px and the other 3. |
 
 ## Fan of three
 
@@ -64,4 +65,4 @@ The chain runs straight through the group, and the arrow that skips it stays out
 | Curved | Orthogonal |
 | --- | --- |
 | ![Curved](group-out-of-the-way.svg) | ![Orthogonal](group-out-of-the-way-orthogonal.svg) |
-| Rule kept, but App is 13 px below the chain. | **Not yet.** The arrow around stays outside, but App is below the chain, so its first arrow bends. |
+| **Not yet.** The arrow around stays outside, but App is 13 px below the chain. | **Not yet.** The arrow around stays outside, but App is below the chain, so its first arrow bends. |

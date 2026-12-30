@@ -656,7 +656,7 @@ beside a source has both.
 ```sh
 cargo test --workspace         # unit tests, the examples, the CLI
 cargo clippy --workspace --all-targets   # keep it at zero warnings
-cargo run -- build examples/*.diagram   # after a change to how anything is drawn
+cargo run -- build examples/*.diagram golden/*.diagram   # after a change to how anything is drawn
 ```
 
 `site/index.html` is the project page: plain HTML that shows the committed example SVGs, opened
