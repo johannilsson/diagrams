@@ -253,11 +253,6 @@ fn end_text(e: &Edge, at: DrawnEnd) -> Option<Text> {
     content.clone().map(|content| Text { x: 0.0, y: 0.0, content, role: Role::Label(e.tone), anchor: Anchor::Start })
 }
 
-/// The node an edge is seen to leave: `a <-- b` is laid out from a, and drawn out of b.
-fn source_of(e: &Edge) -> &str {
-    if e.marks == (Marks { head: None, tail: Some(Marker::Arrow) }) { &e.to } else { &e.from }
-}
-
 fn marker_of(e: &Edge, at: DrawnEnd) -> Option<Marker> {
     match at {
         DrawnEnd::Head => e.marks.head,
@@ -700,10 +695,9 @@ fn vertices(g: &Graph, axes: Axes) -> (Verts, Vec<Lay>) {
     for (e, (&(from, to), &forward)) in g.edges.iter().zip(ends.iter().zip(&forward)) {
         let (a, b) = if forward { (from, to) } else { (to, from) };
         let span = layer[b] - layer[a];
-        let source = at(source_of(e));
-        let label_at = if g.nodes[source].face.shape == Shape::Diamond {
+        let label_at = if g.nodes[from].face.shape == Shape::Diamond {
             // The answer to a decision is read beside it.
-            if source == a { 1 } else { span - 1 }
+            if forward { 1 } else { span - 1 }
         } else if (span / 2) % 2 == 1 {
             span / 2
         } else {
@@ -3390,14 +3384,11 @@ fn untangle(clear: &Clear, lays: &[Lay], ends: &mut Ends, rects: &mut [Rect]) {
     let lines = |rects: &[Rect], ends: &Ends, i: usize| -> Vec<Line> {
         let lay = &lays[i];
         let line = |end: End, node: usize| Line { layer: layer[node], owner: Owner::End(end), c: ends.get(i, end) };
-        let mut out = vec![];
-        if ends.draws(i, End::Leaving) {
-            out.push(line(End::Leaving, lay.a));
-        }
+        // A branch still turns onto the shared line even when another
+        // edge draws the marker. Include that turn when looking for swaps.
+        let mut out = vec![line(End::Leaving, lay.a)];
         out.extend(lay.chain.iter().map(|&u| Line { layer: layer[u], owner: Owner::Point(u), c: axes.centre(&rects[u]) }));
-        if ends.draws(i, End::Arriving) {
-            out.push(line(End::Arriving, lay.b));
-        }
+        out.push(line(End::Arriving, lay.b));
         out
     };
     for _ in 0..4 {
@@ -4289,7 +4280,7 @@ fn even_out(g: &Graph, rects: &mut [Rect], edges: &mut [LaidEdge], notes: &[Laid
         let e = &edges[i];
         let c = axes.cross_of(e.curves[0][0]);
         // The answer to a decision stays beside it.
-        let answer = e.label.is_some() && g.nodes[index[source_of(&g.edges[i])]].face.shape == Shape::Diamond;
+        let answer = e.label.is_some() && g.nodes[ends[i][0]].face.shape == Shape::Diamond;
         !answer && e.end_labels.is_empty() && e.curves.iter().flatten().all(|&p| (axes.cross_of(p) - c).abs() < LEVEL)
     };
     let between = |u: usize| {
@@ -6655,7 +6646,7 @@ mod tests {
             // Curved, one that another edge crosses there may slide further.
             for (e, ge) in pairs.iter().filter(|_| routing == "orthogonal") {
                 let middle = |n: &LaidNode| main((n.rect.x + n.rect.w / 2.0, n.rect.y + n.rect.h / 2.0));
-                let from = l.nodes.iter().find(|n| n.node.id == source_of(ge)).expect("parse checked that every edge's ends name nodes");
+                let from = l.nodes.iter().find(|n| n.node.id == ge.from).expect("parse checked that every edge's ends name nodes");
                 let Some((x, y, t)) = e.label.as_ref().filter(|_| from.node.face.shape == Shape::Diamond) else { continue };
                 let (a, b) = (middle(from), main((*x, *y)));
                 let text = label_rect(*x, *y, t, e.tone);
@@ -6665,7 +6656,7 @@ mod tests {
                 };
                 let beside = l.nodes.iter().filter(|n| l.shared == Shared::AcrossGroups || (n.node.group == from.node.group && in_line(n)));
                 if beside.map(middle).any(|m| (m - a).abs() > 1.0 && (m - a) * (b - a) > 0.0 && (m - a).abs() < (b - a).abs()) {
-                    fail(format!("{t:?} is past the layer next to diamond {}", source_of(ge)));
+                    fail(format!("{t:?} is past the layer next to diamond {}", ge.from));
                 }
             }
             // An end with a marker it does not draw joins the edge that does.
@@ -7332,6 +7323,16 @@ mod tests {
     }
 
     #[test]
+    fn only_a_lone_left_arrowhead_reverses_the_endpoints() {
+        for arrow in ["<-", "<--", "<..", "--", "..", "<|--", "o--", "*--", "<-->", "<..>", "<--o", "<--|>"] {
+            let g = parse(&format!("flow\ntitle: t\na\nb\na {arrow} b\n")).unwrap().into_graph();
+            let e = &g.edges[0];
+            let expected = if matches!(arrow, "<-" | "<--" | "<..") { ("b", "a") } else { ("a", "b") };
+            assert_eq!((e.from.as_str(), e.to.as_str()), expected, "{arrow}");
+        }
+    }
+
+    #[test]
     fn a_base_class_shows_one_triangle_and_makes_room_for_what_differs() {
         let fan = |arrows: [&str; 5]| {
             let edges: Vec<String> = arrows.iter().enumerate().map(|(i, a)| format!("base {a} s{i}\n")).collect();
@@ -7346,7 +7347,7 @@ mod tests {
                 assert_eq!(alike.edges.iter().filter(|e| e.marks.tail.is_some()).count(), 1, "{routing} {direction}");
                 assert_eq!((at(&alike, "base").w, at(&alike, "base").h), (at(&plain, "base").w, at(&plain, "base").h));
                 // Five that differ: none shared, and a longer side.
-                let differ = laid(["<|--", "<|..", "o--", "*--", "<--"]);
+                let differ = laid(["<|--", "<|..", "o--", "*--", "o.."]);
                 assert_eq!(differ.edges.iter().filter(|e| e.marks.tail.is_some()).count(), 5, "{routing} {direction}");
                 let side = |l: &Laid| if direction == "down" { at(l, "base").w } else { at(l, "base").h };
                 assert!(side(&differ) > 5.0 * 9.0, "{routing} {direction}: {}", side(&differ));

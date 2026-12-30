@@ -149,6 +149,8 @@ Edges are `a -> b [tone]: text`, one on each line, between nodes that exist. `a 
 - `note on id: ...` is a remark on a sheet beside a node. It is on a line of its own, not under the node, and a node takes one.
 - An edge can go back to an earlier node. An edge from a node to itself is an error.
 
+In `flow` and `compare`, `b <-- a` draws exactly like `a -> b`, and `b <.. a` like `a ..> b`. Leave spaces around the left-pointing arrows. Keep each quoted end label beside its id.
+
 A class diagram is a `flow` with these arrows, with a space on each side:
 
 - `base <|-- sub`: sub extends base.

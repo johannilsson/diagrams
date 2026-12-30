@@ -265,6 +265,19 @@ pub struct Edge {
     pub end_labels: EndLabels,
 }
 
+impl Edge {
+    /// Lay out ordinary arrows in the direction they point. Other markers
+    /// retain written order so a base class or owner can come first.
+    pub fn into_flow_edge(mut self) -> Self {
+        if self.marks.tail == Some(Marker::Arrow) && self.marks.head.is_none() {
+            std::mem::swap(&mut self.from, &mut self.to);
+            std::mem::swap(&mut self.end_labels.tail, &mut self.end_labels.head);
+            self.marks = Marks::default();
+        }
+        self
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Group {
     pub id: String,

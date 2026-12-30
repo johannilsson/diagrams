@@ -345,9 +345,11 @@ triangle, `o` a diamond and `*` a filled one, and at the first their mirror imag
 | `a o-- b` | diamond, solid, none | a holds b (aggregation) |
 | `a -- b`, `a .. b` | none, solid or dashed, none | a is associated with b |
 
-The edge is still laid out from the first id to the second, whatever its ends show, so write
-the base class or the whole first and it comes first. `-->` is an error: other formats draw it
-solid in one kind of diagram and dashed in another.
+In `flow` and `compare`, `a -> b` and `b <-- a` draw the same picture. So do `a ..> b`
+and `b <.. a`. Leave spaces around a left-pointing arrow. For class markers, lines
+without an arrowhead and double-headed arrows, the first id still comes first in
+layout. Write the base class or the whole first. `-->` is an error because other
+formats draw it solid in one kind of diagram and dashed in another.
 
 Text in single (or double) quotes between the arrow and an id stands beside that id's box: in a
 class diagram, how many of it there are. It is the only text in quotes; what is after the `:`
