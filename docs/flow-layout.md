@@ -1,140 +1,118 @@
 # Flow layout decisions
 
-[PR #40](https://github.com/johannilsson/diagrams/pull/40) compared with
-`main` at `95b6047`. The measurements below are for `e2f5565`. For the current
-format, see the [README](../README.md). For the review process, see
-[Reviewing layout changes](../CLAUDE.md#reviewing-layout-changes).
+Why `flow` arranges a picture as it does, where more than one way would have
+been reasonable. The [README](../README.md#flow) says what the layout does, and
+[Reviewing layout changes](../CLAUDE.md#reviewing-layout-changes) how to change it.
 
-## What should run straight?
+Each decision has its rule, the reason, its limits and the tests that hold it.
+The code is in [flow.rs](../src/flow.rs).
 
-In [Checkout](../examples/checkout.diagram), follow Web shop → API → Payments
-→ Risky? → Bank. The direct payment goes through three intermediate boxes.
-A risky payment takes a detour through Manual review. Counting straight
-arrows alone misses whether the reader can follow the whole payment route
-along one line.
+## Principles
 
-**Keep the direct route centred when the whole drawing improves.** For
-fewer than 40 nodes, the layout can try a second placement where a direct
-edge and a longer forward route meet again. The cutoff limits the cost of
-trying both. Compare the routed results and keep the original on a tie.
+### The main route keeps the line
 
-- More boxes must carry a straight line through them. Crossings, labels on
-  other lines, turning segments and small steps or reversals cannot increase.
-- The trial must fit the original dimensions. For curves, aligning at least
-  two more boxes allows up to 2% growth in each dimension. This lets Checkout
-  gain three aligned boxes for 23 px of width and 4 px of height. The limit
-  applies to this placement decision alone.
+A reader should be able to follow the main route along one straight line. What
+leaves it and comes back goes around.
 
-**Give the main route its line, whatever the size of the picture.** Where a
-choice has a direct answer and a detour, a reader follows the direct one, so it
-runs straight and the detour gets a row of its own. A limit on growth as a share
-of the picture hides this in small ones, which never have room to spare. The
-room is therefore a fixed amount, about the height of a box.
+- **The graph says which route it is.** Where a direct edge and a longer route
+  meet again, the direct one is the main route. A tone does not decide it: a
+  colour can stand for a warning as well as for the usual way.
+- **A choice gets room for it, whatever the size of the picture.** The room is a
+  fixed amount across the arrows, about the height of a box (`DETOUR_ROOM`). A
+  share of the picture would leave small ones with none. A choice is a diamond,
+  or a box with a label on every arrow out of it.
+- **Elsewhere it has to fit.** The picture keeps its size, or for curves grows by
+  up to 2% when at least two more boxes line up.
+- **A chain comes before a shortcut.** An arrow that only skips a step gets no
+  extra room, so where space is short it goes around and the chain keeps the line.
 
-- **Only a choice asks for it.** A choice is a diamond, or a box with a label on
-  every arrow out of it. In a chain, an arrow that skips a step is the exception:
-  the chain keeps the line, and the arrow goes around.
-- **Only a bend is worth the room.** An answer that is straight already changes
-  nothing, as growing the picture then only moves other boxes out of line.
-- **Nothing else gets harder to follow.** Crossings, labels on lines and
-  reversals cannot increase. The detour may take one more turn.
+**Limits.** The layout draws the picture both ways and keeps the ordinary one
+unless the other is better. Crossings, labels on lines and reversals cannot
+increase; a detour may take one more turn. A direct answer that is straight
+already asks for no extra room. The second drawing is tried below 40 nodes, to
+limit the time it takes.
 
-Two cases still bend: an orthogonal answer that shares its arrowhead with the
-detour, and some curved ones where an arrow leads back from the join to a box
-before the choice.
+**Tests.** `checkout_continues_straight`, `the_direct_answer`,
+`a_chain_keeps_the_line`, `a_detour_keeps_the_ordinary_placement`,
+`a_route_through_two_review_boxes`
 
-To check it again, render a chain with one choice in it, with `DETOUR_ROOM` in
-[flow.rs](../src/flow.rs) as it is and at 0.
+### A bend goes when removing it costs nothing nearby
 
-**Rejected after testing.** Add Fraud check before Manual review. Forcing
-Risky? → Bank straight in the orthogonal drawing saved four turns but added
-ten elsewhere. Six landed on the review branch, two between Orders and Queue
-and two on tracking. Both versions had three crossings. The curved candidate
-grew over 7% wider. We kept the bends into Bank. The regression case is
-`a_route_through_two_review_boxes_can_leave_the_direct_line_clear` in
-[flow.rs](../src/flow.rs).
+Two arrows that arrive side by side, or leave as a pair, should look like a pair.
 
-**Deferred.** The draft main-path branch was a design reference. We found
-no need for a new path keyword in these examples. Authors can use `[accent]`
-for emphasis. A colour change alone gives no reliable indication of which
-branch should take the centre. The placement trial uses graph structure.
+- **A box where two routes join may grow to span both**, so that each arrives
+  straight. It grows by up to a quarter, or a short label would get a box that
+  looks more important than it is.
+- **A branch may arrive a little off the middle of its box** to mirror its
+  neighbour, clear of the corners, where no line goes on from there.
+- **Otherwise matching bends stay.** Two even bends look arranged. One straight
+  arrow beside a bent one does not.
 
-## When is a bend worth keeping?
+**Limits.** These adjust one join or one pair of branches. They do not change box
+sizes or spacing elsewhere.
 
-| Case | Decision and reason |
+**Tests.** `a_join_with_room`, `checkout_mirrors_the_two_queue_branches`
+
+### A label sits where its arrow is easiest to follow
+
+- **On a return, that is halfway along its straight stretch**, away from the
+  bends and from what crosses it there.
+- **On an answer, it is beside the diamond**, so that the answers are read together.
+- **Boxes come first.** A return's label moves after the boxes are placed, and only
+  to where it fits. Making room for it earlier bent the main route.
+
+**Limits.** A picture may get slightly larger for a clearer label. A crossing under
+the arrow stays where it is.
+
+**Tests.** `checkout_return_labels`, `an_answer_that_leads_back`
+
+### The same meaning gives the same picture
+
+`a -> b` and `b <-- a` say the same thing, so they draw the same picture. How an
+arrow is spelled must not move a box.
+
+**Limits.** This holds for a lone arrowhead. Class markers, double-headed arrows and
+lines without a head keep the order they are written in, so that a base class or
+an owner can come first.
+
+**Tests.** `writing_checkout_returns`, `reversing_an_arrow`, both in
+[output.rs](../tests/output.rs)
+
+## Tried and dropped
+
+| Idea | Why not |
 | --- | --- |
-| [Decision](../examples/decision.svg) | Let Answer span its two incoming lines. An isolated orthogonal join can grow up to 25% across the flow if the continuation fits. This removes two turns without enlarging the drawing. The cap keeps a short label from gaining too much visual weight. |
-| [Checkout](../examples/checkout.svg) | Shipping shares a side with tracking. Mirror its straight arrow at Email, where there is no outgoing line to break. Allow the terminal arrival up to 12 px off centre while preserving corner clearance. Both Queue arrows now run straight. |
-| [Network](../examples/network.diagram) | Keep the matching bends from Load balancer. In the orthogonal drawing, API and Worker are 47 px apart centre to centre. With 6 px corner clearance, moving both arrivals inward still leaves 26 px between them. The source offers only 21 px. |
+| Always run the direct route straight | With a longer detour it can move more bends elsewhere than it removes, or make the picture much wider. |
+| A word in the format for the main route | The graph is enough in the examples we have. A writer can use `[accent]` for emphasis. |
+| Give any direct edge the extra room | A shortcut past one step then pushed the chain itself off the line. |
+| Give the room to an answer that is straight already | It only moved other boxes out of line. |
+| Move a return's label while placing boxes | It bent the main route. |
 
-These are local decisions. See `straighten_join` and `mirror_branch` in
-[flow.rs](../src/flow.rs). A global change to box sizes or spacing remains
-untested here. In particular, we have no general guarantee that adding a
-branch or lengthening a label will leave unrelated nodes in place.
+## Still open
 
-## Where should return labels sit?
+- Routed orthogonally, a direct answer that shares its arrowhead with the detour
+  turns onto the detour's line.
+- Routed curved, a direct answer can bend where an arrow leads back from the join
+  to a box before the choice.
+- Adding a branch or lengthening a label can move boxes that have nothing to do
+  with it.
+- We check geometry and compare pictures by eye. We have not measured how well
+  readers follow them.
 
-Moving labels to the other middle gap during placement broke the straight
-payment route in curved Checkout. Instead, `level_returns` uses the available
-space after the boxes have been placed. `return_middle` finds the midpoint of
-a straight stretch between bends. The label moves there only if it fits and
-clears the surrounding drawing. A decision's answer stays by the diamond.
+## Checking a decision again
 
-This moved **refused** away from the crossing with **save** and put
-**tracking** below Queue. The latter cost another 8 px of height. We accepted
-that cost because the boxes stayed put and the two labels became easier to
-associate with their arrows. The crossing itself remains.
+Run its tests by name, such as `cargo test --lib the_direct_answer`, or
+`cargo test --test output reversing_an_arrow` for those in output.rs. Then compare
+pictures with both routings: [Checkout](../examples/checkout.svg) has a choice, a
+detour, returns and paired branches, and [Decision](../examples/decision.svg) a
+join. Try a chain with a single choice too, as a small picture has the least room
+to spare.
 
-## Should spelling an arrow backwards change the picture?
+Measurements belong in the pull request that made them, such as those for
+[Checkout, Decision and Network](https://github.com/johannilsson/diagrams/pull/40).
 
-We rewrote Checkout’s three return arrows with the destination first.
-For example, `bank ..> pay` became `pay <.. bank`. The payment still
-settles from Bank to Payments, but the old layout assigned layers in
-written order. With curved routing, Payments → Risky? gained a bend.
-With orthogonal routing, Web shop moved below the main payment route.
+## Adding a decision
 
-**Keep equivalent spellings identical.** After source validation,
-[`Edge::into_flow_edge`](../src/model.rs) swaps the endpoints and their
-quoted labels for a lone left-pointing arrowhead. This takes constant work
-per edge during graph construction. It applies to `flow` and `compare`.
-Class markers, double-headed arrows and unmarked lines retain written order
-so authors can still put a base class or owner first.
-
-Changing the graph exposed an existing routing assumption. In the random
-suite, seed 17 with nested groups, markers and orthogonal routing put two
-opposing lines on top of each other. A branch still turns onto a shared line
-even when another edge draws its marker. `untangle` now checks that turn.
-The original overlap assertion passes.
-
-## Evidence and checks
-
-The comparison used the same sources on both revisions. Sizes are SVG
-width × height in pixels. Each pair reads from baseline to PR.
-
-| Drawing | Size | Straight arrows | Crossings | Orthogonal turns |
-| --- | --- | --- | --- | --- |
-| Checkout, curved | 1233 × 376 → 1256 × 388 | 5 → 7 | 1 → 1 | — |
-| Checkout, orthogonal | 1192 × 443 → 1192 × 411 | 6 → 7 | 1 → 1 | 20 → 18 |
-| Decision, orthogonal | 212 × 625 → 212 × 625 | 5 → 6 | 0 → 0 | 2 → 0 |
-| Network, orthogonal | 933 × 404 → 933 × 404 | 2 → 2 | 0 → 0 | 14 → 14 |
-
-We compared 39 renders across 23 examples and two Checkout variations
-(downward flow and the extra review step). We also reversed 89 arrows in
-13 examples and got byte-identical SVGs. Checkout matched in both directions
-with both routing modes. All 224 workspace tests passed. These checks cover
-geometry and output stability. We did not measure reader comprehension.
-
-To revisit the decisions, start with the focused tests below. The first
-command covers payment alignment, Queue and return labels. The last two
-exercise SVG equality and endpoint labels in [output.rs](../tests/output.rs).
-
-```sh
-cargo test --lib checkout_
-cargo test --lib a_join_with_room
-cargo test --lib the_direct_answer
-cargo test --lib a_chain_keeps_the_line
-cargo test --lib a_route_through_two_review_boxes
-cargo test --lib a_detour_keeps_the_ordinary_placement
-cargo test --test output writing_checkout_returns
-cargo test --test output reversing_an_arrow
-```
+Put it under the principle it serves, and write a new principle only when none
+fits. Say what the rule is and why, without the one diagram that led to it. Name a
+test for that. An idea that did not work goes in the table, with what went wrong.

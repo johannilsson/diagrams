@@ -35,8 +35,9 @@ formatting, text width, the style sheet, the theme and tones · `src/geom.rs` `R
 ## Reviewing layout changes
 
 For earlier trade-offs, see [Flow layout decisions](docs/flow-layout.md).
-When a trial changes a rule or rules out a likely alternative, record the
-example, what changed, why we kept or dropped it and how to check it again.
+When a trial changes a rule or rules out a likely alternative, record it there
+under the principle it serves: the rule, why we kept or dropped it, and the test
+that holds it. The example and its measurements go in the pull request.
 
 1. Pick an example and state what should improve and what should stay fixed.
    Keep the starting SVG for comparison. For a PR, use `main` as the baseline.
