@@ -1,0 +1,16 @@
+# Three branches of different sizes: the middle one runs straight through.
+flow
+title: A build is tested in three ways, then released.
+
+build: Build
+unit: Unit tests
+e2e: End-to-end tests in a browser
+lint: Lint
+ship [good]: Release
+
+build -> unit
+build -> e2e
+build -> lint
+unit -> ship
+e2e -> ship
+lint -> ship

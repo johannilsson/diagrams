@@ -53,6 +53,20 @@ header .install { font-size: 14px; margin-top: 16px; }
 .under p { font-size: 14px; margin: 0; }
 .under small { display: block; color: var(--muted); font-size: 13px; }
 .under .routes { display: flex; flex: none; gap: 24px; font-size: 15px; font-weight: 600; }
+/* ---- What the layout does by itself, gone over with a marker pen. ---- */
+.fiddly { --pen: #ffe48f; --blend: multiply; }
+.marked { position: relative; flex: 0 1 auto; margin: 0 auto; isolation: isolate; }
+.pen { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: var(--blend); pointer-events: none; }
+.pen path { fill: none; stroke: var(--pen); stroke-width: 14; stroke-linecap: round; }
+.pen :is(rect, circle) { fill: var(--pen); }
+.told { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 24px; align-items: center; }
+.fiddly + p { margin-top: 20px; }
+@media (prefers-color-scheme: dark) { .fiddly { --pen: #5a4716; --blend: lighten; } }
+@media (max-width: 760px) {
+  .told { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  /* A little wider than the text, as the pictures are scaled to fit. */
+  .fiddly figure { margin: 0 -12px; max-width: none; }
+}
 /* ---- The sections that start folded. ---- */
 .more { margin: 24px 0; }
 .more > summary { width: max-content; font-size: 18px; font-weight: 600; cursor: pointer; }
