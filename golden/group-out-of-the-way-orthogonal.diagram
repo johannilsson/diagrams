@@ -1,0 +1,15 @@
+# What has nothing to do with a group goes around its box, and the chain through it is straight.
+flow
+routing: orthogonal
+title: An upload is scanned and resized in the worker, and its record is saved without it.
+
+app: App
+group worker: Worker
+  scan: Scan
+  resize: Resize
+store [cylinder]: Store
+
+app -> scan
+scan -> resize
+resize -> store
+app -> store: record

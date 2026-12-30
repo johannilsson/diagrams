@@ -1,0 +1,15 @@
+# The direct answer runs straight, and the review goes around it.
+flow
+title: A small order is packed at once, and a large one is reviewed first.
+
+shop [round]: Shop
+large [diamond]: Large?
+review: Review
+pack: Pack
+home [round]: Home
+
+shop -> large
+large -> pack: no
+large -> review: yes
+review -> pack
+pack -> home

@@ -1,0 +1,13 @@
+# The way forward is straight; the return goes around it, with its label halfway along.
+flow
+title: A draft is checked, reviewed and published, or sent back to be changed.
+
+draft: Draft
+check: Check
+review: Review
+publish: Publish
+
+draft -> check
+check -> review
+review -> publish
+review ..> draft [warn]: changes
