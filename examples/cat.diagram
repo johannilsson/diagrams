@@ -1,0 +1,11 @@
+flow
+title: Where should the cat sit?
+
+cat [round]: Cat
+busy [diamond]: Working?
+keys [accent]: Keyboard
+lap [good]: Lap
+
+cat -> busy
+busy -> keys: yes
+busy -> lap: no

@@ -1,0 +1,114 @@
+// The playground: draws the source as it is typed, with the renderer the editor uses.
+import { pack } from "./links.mjs";
+import { load } from "./renderer.mjs";
+
+const $ = id => document.getElementById(id);
+const input = $("input"), feedback = $("feedback"), canvas = $("canvas");
+const paint = document.querySelector(".demo pre"), image = canvas.querySelector("img");
+// The least a picture is scaled to: smaller, its text is hard to read, and the pane scrolls.
+const LEAST = 0.62;
+// What is written in each example, and the last of it that could be drawn.
+const drafts = new Map([["cat", paint.textContent]]), drawable = new Map();
+let mode = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+let current = "cat", render, shown;
+
+const titleOf = text => text.match(/^title: *(.*)/m)?.[1] || "Untitled diagram";
+const svgFile = svg => URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+
+function say(text, wrong = false) {
+  // Set only when it changes, so that a screen reader does not repeat it at every key.
+  if (feedback.textContent !== text) feedback.textContent = text;
+  feedback.classList.toggle("wrong", wrong);
+}
+
+function draw() {
+  const text = input.value;
+  const { error, line: wrong } = render(text);
+  drafts.set(current, text);
+  if (error === undefined) drawable.set(current, text);
+  paint.innerHTML = highlight(text).split("\n").map((line, i) =>
+    `<span class="line${i + 1 === wrong ? " wrong" : ""}">${line}\n</span>`).join("");
+  // Only the message: the source marks the line itself.
+  say(error === undefined ? "Live preview" : error.split("\n")[0], error !== undefined);
+  $("save").disabled = error !== undefined;
+  // While the source is wrong, the last picture stays, faded.
+  canvas.classList.toggle("stale", error !== undefined);
+  canvas.dataset.mode = mode;
+  for (const button of $("themes").children) button.setAttribute("aria-pressed", button.dataset.mode === mode);
+  const last = drawable.get(current), { svg } = render(last, mode);
+  const [, width, height] = svg.match(/ width="([\d.]+)" height="([\d.]+)"/);
+  image.style.minWidth = `${width * LEAST}px`;
+  image.style.minHeight = `${height * LEAST}px`;
+  URL.revokeObjectURL(shown);
+  image.src = shown = svgFile(svg);
+  image.alt = $("caption").textContent = titleOf(last);
+}
+
+for (const button of $("themes").children) button.onclick = () => {
+  mode = button.dataset.mode;
+  draw();
+};
+
+for (const button of $("choices").children) button.onclick = async () => {
+  const { name, hint } = button.dataset;
+  if (!drafts.has(name)) {
+    $("choices").inert = true;
+    try {
+      const answer = await fetch(`examples/${name}.diagram`);
+      if (!answer.ok) throw new Error(`${name}: ${answer.status}`);
+      drafts.set(name, (await answer.text()).trimEnd());
+    } catch {
+      say("The example did not load. Try again.", true);
+      return;
+    } finally {
+      $("choices").inert = false;
+      button.focus();
+    }
+  }
+  current = name;
+  for (const other of $("choices").children) other.setAttribute("aria-pressed", other === button);
+  $("hint").textContent = hint;
+  input.value = drafts.get(name);
+  document.querySelector(".scroll").scrollTop = 0;
+  draw();
+};
+
+$("copy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(input.value);
+    say("Source copied");
+  } catch {
+    input.select();
+    say("The source is selected: copy it with your device’s own command.");
+  }
+};
+
+$("save").onclick = () => {
+  const link = document.createElement("a");
+  link.href = svgFile(render(input.value).svg);
+  link.download = `${current}.svg`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+};
+
+// The editor opens with what is written here, not the example as it was.
+$("expand").onclick = async event => {
+  if (!render) return;
+  event.preventDefault();
+  location.assign($("expand").href.split("#")[0] + await pack(input.value));
+};
+
+try {
+  const answer = await fetch("diagrams.wasm");
+  if (!answer.ok) throw new Error(`diagrams.wasm: ${answer.status}`);
+  render = await load(await answer.arrayBuffer());
+  input.value = drafts.get(current);
+  input.oninput = draw;
+  draw();
+  paint.setAttribute("aria-hidden", "true");
+  for (const part of document.querySelectorAll(".demo [hidden]")) part.hidden = false;
+} catch (e) {
+  // The example and its picture are in the page, and stay.
+  say("The live preview did not load.", true);
+  console.error(e);
+}

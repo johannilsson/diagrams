@@ -20,83 +20,90 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="describedby" href="llms.txt" type="text/markdown">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="home.css">
 </head>
 <body>
 <main>
-
-<nav class="top"><a href="./" aria-current="page">diagrams</a><a href="editor.html">Editor</a><a href="docs.html">Docs</a><a href="https://crates.io/crates/diagrams">crates.io</a><a href="https://github.com/johannilsson/diagrams">GitHub</a></nav>
+<nav class="top"><a href="./" aria-current="page">diagrams</a><a href="#examples">Examples</a><a href="editor.html">Editor</a><a href="docs.html">Docs</a><a href="https://github.com/johannilsson/diagrams">GitHub</a></nav>
 
 <header>
-  <h1>Beautiful diagrams from plain text.</h1>
-  <p class="lede">Write a few lines of text. Get one self-contained SVG that looks right in a README, in documentation
-  and in a proposal, in light and in dark.</p>
-  <p class="start"><a href="editor.html" class="button">Try the editor</a><a href="docs.html">Read the docs</a><code>cargo install diagrams</code></p>
+<div>
+  <h1>You type.<br>We <em>connect</em><br>the dots.</h1>
+  <p>Turn plain text into a diagram you can save as a single SVG.</p>
+  <p class="install"><code>cargo install diagrams</code></p>
+</div>
+<!-- The cat is in the page's ink, and its face in the ground: black in light, white in dark. -->
+<svg class="cat" viewBox="0 0 540 360" role="img" aria-label="A cat lying on a diagram, batting at a dangling arrow">
+<g stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+<path d="M75 186H198Q260 186 260 121Q260 90 322 90L379 60Q386 56 394 56H433M198 186Q260 186 260 248Q260 310 322 310H398"/>
+<path d="M418 45l16 11-16 11M383 299l16 11-16 11"/>
+<circle cx="60" cy="186" r="44" fill="#ffb632"/>
+<rect x="440" y="12" width="89" height="89" rx="7" fill="#ff7659" transform="rotate(9 484 56)"/>
+<path d="M456 261l53 49-53 47-53-47Z" fill="#b09bff"/>
+<path d="M275 105C214 119 156 152 140 107C130 75 182 66 165 38C152 16 111 33 120 59" stroke-width="19"/>
+<g fill="currentColor">
+<path d="M232 162Q226 82 291 68Q323 63 357 67L381 42L389 82Q414 109 399 145Q385 171 344 167L300 165Q294 216 270 213Q251 210 267 163Z"/>
+<path d="M326 101L306 69L343 78"/>
+<path d="M331 154Q337 222 365 211Q375 206 365 164"/>
+<path d="M387 153Q407 180 419 162Q425 151 399 136"/>
+</g>
+<path class="face" d="M343 111q4 10 13 3m21-6q4 8 11 0m-26 14 6 3 3-5" stroke-width="3"/>
+<path d="M403 114l25-8m-24 16 26 2" stroke-width="3"/>
+<path class="string" d="M480 112C490 185 434 226 397 222C355 217 368 261 411 240m-18-5 20 4-9 16" stroke-dasharray="6 8" stroke-width="4"/>
+<path d="M191 268q24 0 24-28 0 28 24 28-24 0-24 28 0-28-24-28Z" fill="#ffb632" stroke-width="3"/>
+<path d="M82 112l-7-21m-7 29-20-15m48 9 10-16" stroke-width="4"/>
+</g></svg>
 </header>
 
-<div class="pair first">
-  <details class="source" open><summary>Source</summary>
-  <pre data-source="examples/web.diagram">flow
-title: A web request, through a cache.
-
-client [round]: Client
-api [accent]: API
-cache [good]: Cache
-  note: 30 s TTL
-db [cylinder]: Database
-
-client -&gt; api
-api -&gt; cache [good]: hit
-api -&gt; db [warn]: miss</pre></details>
-  <figure>
-    <img src="../examples/web.svg" width="424" height="152" alt="A web request, through a cache.">
-    <figcaption><a href="editor.html#example=web" class="open">Open in the editor</a></figcaption>
-  </figure>
+<section class="demo" aria-label="Diagram playground">
+<div id="choices" role="group" aria-label="Kind" hidden>
+  <button type="button" data-name="cat" data-hint="Try changing “Keyboard” to “Laptop”." aria-pressed="true">Flow</button>
+  <button type="button" data-name="queue" data-hint="Try changing “After” to “Proposal”." aria-pressed="false">Compare</button>
+  <button type="button" data-name="deploy" data-hint="Try changing “accent” to “good”." aria-pressed="false">Line</button>
+  <button type="button" data-name="architecture" data-hint="Try changing “accent” to “good”." aria-pressed="false">Stack</button>
+  <button type="button" data-name="order" data-hint="Try changing “200 OK” to “404 Not Found”." aria-pressed="false">Sequence</button>
 </div>
-<p class="status"><strong>Experimental.</strong> The format and the pictures can still change between versions, so pin the
-version you install. <a href="#why">Why it exists</a> says what is being tried.</p>
+<div class="bottom"><span id="feedback" role="status"></span><button type="button" id="save" hidden>Download SVG</button></div>
+<div class="split">
+  <div class="writing">
+    <div class="tools">Plain text <button type="button" id="copy" hidden>Copy source</button></div>
+    <div class="scroll"><div class="code">
+<pre data-source="examples/cat.diagram">flow
+title: Where should the cat sit?
+
+cat [round]: Cat
+busy [diamond]: Working?
+keys [accent]: Keyboard
+lap [good]: Lap
+
+cat -&gt; busy
+busy -&gt; keys: yes
+busy -&gt; lap: no</pre>
+<textarea hidden id="input" aria-label="Diagram source" aria-describedby="feedback" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    </div></div>
+  </div>
+  <div class="drawing">
+    <div class="tools">Live SVG
+      <div id="themes" role="group" aria-label="Preview" hidden>
+        <button type="button" aria-label="Light preview" data-mode="light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <button type="button" aria-label="Dark preview" data-mode="dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13A9 9 0 1 1 11 3a8 8 0 0 0 10 10Z"/></svg></button>
+      </div>
+    </div>
+    <div id="canvas"><img src="../examples/cat.svg" width="460" height="112" alt="Where should the cat sit?"></div>
+  </div>
+</div>
+<div class="under">
+  <p><span id="caption">Where should the cat sit?</span> <small id="hint" hidden>Try changing “Keyboard” to “Laptop”.</small></p>
+  <p class="routes"><a href="editor.html#example=cat" id="expand">Open in the editor</a><a href="docs.html">Read the docs</a></p>
+</div>
+</section>
 
 <div class="points">
-  <div><h3>Laid out the way you'd draw it</h3><p>You write no positions, sizes or spacing. Nodes stand in line, arrows take no needless bends, and labels never sit on a box or on each other.</p></div>
-  <div><h3>Light and dark</h3><p>One SVG follows its reader's setting, also as an image on GitHub.</p></div>
-  <div><h3>Nothing to load</h3><p>No browser, no JavaScript, no fonts. The SVG is the whole picture, drawn on your own machine in milliseconds.</p></div>
-  <div><h3>Reviewed like code</h3><p>The source is short plain text, so a change to a diagram can be read in a diff.</p></div>
-  <div><h3>Mistakes that show</h3><p>A misspelt name is an error with its line and column, not an extra box in the picture. That helps a person, and an AI that writes the source.</p></div>
-  <div><h3>Checked in CI</h3><p>The same source always gives the same bytes, so <code>diagrams check</code> fails when a committed SVG is out of date.</p></div>
+<div><h3>Automatic layout</h3><p>Write the connections. Boxes, labels and arrows arrange themselves.</p></div>
+<div><h3>One SVG, two themes</h3><p>The same file follows your reader’s light or dark setting, even on GitHub.</p></div>
+<div><h3>Ready for code review</h3><p>Review changes in a text diff. Run <code>diagrams check</code> in CI to catch stale SVGs.</p></div>
 </div>
-
-<h2>Show what changed</h2>
-<p>A <code>compare</code> draws two or more versions side by side, at one scale: for a proposal, or for the pull
-request that makes the change.</p>
-<div class="pair">
-  <figure>
-    <img src="../examples/queue.svg" class="own" width="682" height="220" alt="Checkout before and after a queue: the shop no longer waits for email and shipping.">
-    <figcaption><a href="editor.html#example=queue" class="open">Open in the editor</a></figcaption>
-  </figure>
-</div>
-
-<h2>What the layout promises</h2>
-<p>Eleven boxes, two groups, fourteen arrows and three of them going back. The source says what is connected to
-what, and nothing about where it goes.</p>
-<div class="pair">
-  <figure>
-    <img src="../examples/checkout.svg" class="own" width="1256" height="388" alt="A checkout: a risky payment is reviewed by hand, and an order is shipped through a queue.">
-    <figcaption><a href="editor.html#example=checkout" class="open">Open in the editor</a></figcaption>
-  </figure>
-</div>
-<p class="after">These hold for every graph, not only the examples: a test lays out hundreds of random graphs, with both
-routings, and checks each of them. Two edges can still cross.</p>
-<ul>
-  <li>An edge goes around the nodes it passes, never through them.</li>
-  <li>An edge stays out of a group that holds neither of its ends. With three groups or more, one can
-  still be in the way.</li>
-  <li>A label never sits on a node, a group's border or another label.</li>
-  <li>A group's box holds its own nodes and the labels of its own edges, and no others.</li>
-  <li>Arrows leave and meet boxes square; curves never overshoot.</li>
-  <li>Routed orthogonally, two edges never run along one line, and a fan never crosses itself.</li>
-  <li>A fan of three sits over its middle branch, which runs straight.</li>
-</ul>
-
-<h2>Five kinds</h2>
+<h2 id="examples">Examples</h2>
 <p>Each kind has a layout of its own, rather than one general engine. Open any of them in the editor to read its
 source and change it.</p>
 <div class="kinds">
@@ -138,6 +145,41 @@ source and change it.</p>
   </section>
 </div>
 
+<h2>Build and check diagrams in Git</h2>
+<p>Commit each SVG beside its source. Run the same version locally and in CI so the output stays consistent.</p>
+<pre class="sh">cargo install diagrams --version 0.2.0
+diagrams render flow.diagram -o flow.svg   # one diagram
+diagrams render flow.diagram --scheme dark # its dark colours alone, for a dark terminal
+diagrams build docs/*.diagram              # each as an SVG beside its source
+diagrams check docs/*.diagram              # exit 1 if an SVG is missing or out of date</pre>
+<p class="status"><strong>Experimental.</strong> The format and the pictures can still change between versions, so pin the
+version you install. <a href="#why">Why it exists</a> says what is being tried.</p>
+
+<details class="more"><summary>Layout guarantees</summary>
+<h2>What the layout promises</h2>
+<p>Eleven boxes, two groups, fourteen arrows and three of them going back. The source says what is connected to
+what, and nothing about where it goes.</p>
+<div class="pair">
+  <figure>
+    <img src="../examples/checkout.svg" class="own" width="1256" height="388" alt="A checkout: a risky payment is reviewed by hand, and an order is shipped through a queue.">
+    <figcaption><a href="editor.html#example=checkout" class="open">Open in the editor</a></figcaption>
+  </figure>
+</div>
+<p class="after">These hold for every graph, not only the examples: a test lays out hundreds of random graphs, with both
+routings, and checks each of them. Two edges can still cross.</p>
+<ul>
+  <li>An edge goes around the nodes it passes, never through them.</li>
+  <li>An edge stays out of a group that holds neither of its ends. With three groups or more, one can
+  still be in the way.</li>
+  <li>A label never sits on a node, a group's border or another label.</li>
+  <li>A group's box holds its own nodes and the labels of its own edges, and no others.</li>
+  <li>Arrows leave and meet boxes square; curves never overshoot.</li>
+  <li>Routed orthogonally, two edges never run along one line, and a fan never crosses itself.</li>
+  <li>A fan of three sits over its middle branch, which runs straight.</li>
+</ul>
+
+</details>
+<details class="more"><summary>Shapes, tones and colours</summary>
 <h2>Shapes and tones</h2>
 <p>A node's <code>shape</code> is its outline: a pill to start and end, a diamond for a decision, a cylinder
 for a store. A <code>tone</code> says what a mark means (accent, good, bad, warn, muted) and keeps one hue in
@@ -208,6 +250,7 @@ resize -&gt; queue [warn]: failed</pre></details>
   <div><h3>Never unreadable by mistake</h3><p>Text and background need a colour for both modes. Leaving one out is an error, not a picture nobody can read at night.</p></div>
 </div>
 
+</details>
 <h2 id="why">Why it exists</h2>
 <p>I used to draw my diagrams by hand. Then I moved to Mermaid, and later to PlantUML, because I liked how it
 spreads things out and its more compact style. Today I use both, and sometimes have an agent write the SVG
@@ -223,13 +266,6 @@ kinds of diagram and takes almost no styling?</p>
   <a href="#colours">set once for the picture</a>, never for one box.</li>
 </ul>
 <p>For something settled, or a kind of diagram that is not here, use one of the others.</p>
-
-<h2>Use</h2>
-<pre class="sh">cargo install diagrams
-diagrams render flow.diagram -o flow.svg   # one diagram
-diagrams render flow.diagram --scheme dark # its dark colours alone, for a dark terminal
-diagrams build docs/*.diagram              # each as an SVG beside its source
-diagrams check docs/*.diagram              # exit 1 if an SVG is missing or out of date</pre>
 <p style="margin-top:16px">It is one small program, written in Rust. Every key, briefly, is in the <a href="docs.html">docs</a>; every detail of the layout in the <a href="https://github.com/johannilsson/diagrams#readme">README</a>.</p>
 <p>To have an AI agent draw one, point it to <a href="llms.txt">llms.txt</a>: how to write, render and correct a diagram, in one file.</p>
 
@@ -241,7 +277,16 @@ diagrams check docs/*.diagram              # exit 1 if an SVG is missing or out 
   const fold = () => { for (const source of document.querySelectorAll("details.source")) source.open = !phone.matches; };
   phone.addEventListener("change", fold);
   fold();
+  // A link into a folded section opens it, also where the browser does not.
+  const unfold = () => {
+    const target = location.hash && document.getElementById(location.hash.slice(1));
+    const folded = target && target.closest("details.more");
+    if (folded && !folded.open) { folded.open = true; target.scrollIntoView(); }
+  };
+  addEventListener("hashchange", unfold);
+  unfold();
 </script>
 <script src="highlight.js"></script>
+<script type="module" src="home.mjs"></script>
 </body>
 </html>
