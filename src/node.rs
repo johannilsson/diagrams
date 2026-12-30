@@ -20,6 +20,16 @@ pub fn broken(face: Face) -> Face {
     Face { label, note, ..face }
 }
 
+/// How high a box is with this height of text in it.
+fn padded(h: f64) -> f64 {
+    h + 2.0 * PAD_Y
+}
+
+/// How high a box is with one line in it, its name.
+pub fn one_line() -> f64 {
+    padded(Role::Name.size())
+}
+
 /// The size of the box a face is drawn in: its text, padded, inside its outline.
 pub fn size(n: &Face) -> (f64, f64) {
     let label = &n.label;
@@ -34,10 +44,10 @@ pub fn size(n: &Face) -> (f64, f64) {
         h += NOTE_GAP + svg::block_height(note, Role::Note);
     }
     match n.shape {
-        Shape::Box => ((w + 2.0 * PAD_X).max(MIN_W), h + 2.0 * PAD_Y),
+        Shape::Box => ((w + 2.0 * PAD_X).max(MIN_W), padded(h)),
         // The text on the straight stretch, the ends half circles beyond it.
         Shape::Round => {
-            let h = h + 2.0 * PAD_Y;
+            let h = padded(h);
             ((w + h).max(MIN_W), h)
         }
         // The text's box, padded, inside the diamond: its corners on the
@@ -49,7 +59,7 @@ pub fn size(n: &Face) -> (f64, f64) {
         // Room for the top's whole ellipse and the bottom's front half.
         Shape::Cylinder => {
             let w = (w + 2.0 * PAD_X).max(MIN_W);
-            (w, h + 2.0 * PAD_Y + 3.0 * cap(w))
+            (w, padded(h) + 3.0 * cap(w))
         }
     }
 }

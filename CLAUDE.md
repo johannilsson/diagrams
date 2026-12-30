@@ -35,8 +35,9 @@ formatting, text width, the style sheet, the theme and tones · `src/geom.rs` `R
 ## Reviewing layout changes
 
 For earlier trade-offs, see [Flow layout decisions](docs/flow-layout.md).
-When a trial changes a rule or rules out a likely alternative, record the
-example, what changed, why we kept or dropped it and how to check it again.
+When a trial changes a rule or rules out a likely alternative, record it there
+under the principle it serves: the rule, why we kept or dropped it, and the test
+that holds it. The example and its measurements go in the pull request.
 
 1. Pick an example and state what should improve and what should stay fixed.
    Keep the starting SVG for comparison. For a PR, use `main` as the baseline.
@@ -68,7 +69,7 @@ example, what changed, why we kept or dropped it and how to check it again.
   in `layout`, and `draw` only writes it.
 - Each kind's geometry promises are checked on random input: `flow` in
   `random_graphs_keep_every_invariant` (no edge through a node, or, with up to two groups, through one that holds neither of its ends, a group in another inside its box, labels clear, no marker on another, each end's text by its own node, groups hold
-  only their own nodes, square arrowheads, no overshoot, orthogonal ends evenly about the middle of their side, no box off the middle of its branches with nothing in the way), and `random_lines_…`,
+  only their own nodes, square arrowheads, no overshoot, orthogonal ends evenly about the middle of their side, no box off the middle of its branches with nothing in the way), and `random_choices_…` (no straight arrow bends for a direct answer but on the ways around it), `random_lines_…`,
   `random_stacks_…`, `random_sequences_…`, `random_compares_keep_every_invariant`. A layout
   change keeps them passing; a new promise goes into them.
 - A passing new test proves nothing until the code it guards has been broken and the test
