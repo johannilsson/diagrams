@@ -265,6 +265,11 @@ to have few of them cross.
   layer where fewer lines cross for it. Where balance would make more lines cross, the
   picture keeps the closed-up placement. A picture of 40 boxes or more may be balanced only
   in part, so that it is still drawn at once.
+- If a direct edge and a longer route meet again, the direct edge can run through the
+  middle of the fork or join. For fewer than 40 nodes, the layout tries this and keeps
+  it only when more boxes have a straight line through them, with no extra crossings
+  or lines behind labels. Orthogonal routes must fit the original space. Curved routes
+  can use up to 2% more in either dimension if at least two more boxes line up.
 - The placement always comes to rest. Where boxes and labels packed together would push
   each other along for good, it goes back to the shortest placement it passed and slides
   things only where that shortens the edges, so the picture is not stretched.
@@ -275,16 +280,25 @@ to have few of them cross.
   with what they head for where the side of the box allows. Routed curved, an edge keeps
   its place among the others in a layer as it does. It crosses a gap that holds no labels
   in one curve, and a label it bends at stays on the slope.
+- A curved return with a label can run level past the boxes it goes around. Where
+  there is room, the label sits halfway along the straight stretch between the
+  bends. An answer to a decision stays by its diamond.
 - Edges that arrive at one node in the same tone and style meet just before it and share
   one arrowhead; an edge in another tone or style keeps its own, so colour keeps its meaning.
+- When two branches lead to boxes equally far either side of the source, one straight
+  arrow can set the position of the other. An unlabelled arrow into a terminal box can
+  meet it up to 12 px off centre to mirror its neighbour, clear of the corners. In
+  Checkout this keeps both arrows from Queue straight beside the tracking return.
 - Routed orthogonally, edges run along the axes, and each turn in a gap between layers
   has a lane of its own, so two edges never run along one line; turns that could never
   touch share one, so a fan's outer branches turn level. Nested turns that head the same
   way take the outer one first, so a fan never crosses itself. A gap too narrow for its
   lanes is widened. Every arrowhead has a straight run before it. An edge that is alone
-  on a side of a box leaves or meets it in the middle, and several are spread evenly about
-  the middle; one moves off its place by less than 4 px only where that saves its line
-  a step. Edges that share an arrowhead join like branches: one turns onto the other's
+  on a side of a box normally leaves or meets it in the middle. Several spread evenly
+  about the middle. Beside a direct route through the middle, a detour or return
+  can take one side. Apart from mirrored branches, a centred end can shift less than
+  4 px to save its line a step.
+  Edges that share an arrowhead join like branches: one turns onto the other's
   line and stops there. Two edges that trade lines in one gap, each turning onto the line
   the other leaves, would run together on one of them in any order of lanes; one of the
   lines moves a lane over first, so they cross once instead.
