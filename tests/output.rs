@@ -739,3 +739,21 @@ fn stack_surfaces_have_one_contour_and_only_neutral_dividers() {
     let outline = doc.descendants().find(|n| n.attribute("class") == Some("box t-accent")).unwrap();
     assert_eq!(outline.attribute("style"), Some("fill:none"));
 }
+
+#[test]
+fn writing_checkout_returns_destination_first_preserves_the_svg() {
+    for routing in ["curved", "orthogonal"] {
+        let src = include_str!("../examples/checkout.diagram").replace("flow\n", &format!("flow\nrouting: {routing}\n"));
+        let reversed =
+            src.replace("review ..> web", "web <.. review").replace("bank ..> pay", "pay <.. bank").replace("ship ..> db", "db <.. ship");
+        assert_ne!(src, reversed);
+        assert_eq!(diagrams::render(&src).unwrap(), diagrams::render(&reversed).unwrap());
+    }
+}
+
+#[test]
+fn reversing_an_arrow_keeps_each_end_label_with_its_node() {
+    let src = "compare\ntitle: Calls\npanel: One\n  a\n  b\n  a 'one' -> 'many' b [accent]: calls\npanel: Two\n  a\n  b\n  a 'one' ..> 'many' b: replies\n";
+    let reversed = src.replace("a 'one' -> 'many' b", "b 'many' <-- 'one' a").replace("a 'one' ..> 'many' b", "b 'many' <.. 'one' a");
+    assert_eq!(diagrams::render(src).unwrap(), diagrams::render(&reversed).unwrap());
+}

@@ -252,7 +252,7 @@ impl Checker<'_> {
         let notes = self.asides(notes, &nodes)?;
         Ok(Graph {
             nodes: nodes.into_iter().map(|n| n.node).collect(),
-            edges: edges.into_iter().map(|e| e.edge).collect(),
+            edges: edges.into_iter().map(|e| e.edge.into_flow_edge()).collect(),
             groups: groups.into_iter().map(|g| g.group).collect(),
             notes,
             direction,

@@ -4,7 +4,7 @@
 //! across the arrows, and what is before something else in line with it stays so. So nothing new
 //! meets or crosses. `Parts::or_tighter` decides whether that is better than how it was.
 
-use super::{Axes, GAP_CROSS, GAP_MAIN, GROUP_PAD, LEVEL, LaidEdge, LaidGroup, LaidNote, Nest, label_rect, source_of, title_height};
+use super::{Axes, GAP_CROSS, GAP_MAIN, GROUP_PAD, LEVEL, LaidEdge, LaidGroup, LaidNote, Nest, label_rect, title_height};
 use crate::geom::{Rect, Text};
 use crate::model::{Graph, Marker, Routing, Shape};
 use crate::shaft::Curve;
@@ -143,7 +143,7 @@ pub(super) fn tighten(g: &Graph, rects: &mut [Rect], edges: &mut [LaidEdge], not
     let mut late: Vec<usize> = borders.iter().map(|b| b[0]).collect();
     let mut points: Vec<((f64, f64), usize)> = vec![];
     let curved = g.routing != Some(Routing::Orthogonal);
-    for (i, ((e, ge), &[from, to])) in edges.iter().zip(&g.edges).zip(&ends).enumerate() {
+    for (i, (e, &[from, to])) in edges.iter().zip(&ends).enumerate() {
         let mut own: Vec<Stretch> = vec![];
         for (k, c) in e.curves.iter().enumerate() {
             let straight = c.iter().all(|&p| (axes.cross_of(p) - axes.cross_of(c[0])).abs() < LEVEL);
@@ -166,13 +166,12 @@ pub(super) fn tighten(g: &Graph, rects: &mut [Rect], edges: &mut [LaidEdge], not
         stretches.push(own);
         let row = e.label.as_ref().map(|(x, y, text)| {
             let r = label_rect(*x, *y, text, e.tone);
-            let source = index[source_of(ge)];
-            let line = match g.nodes[source].face.shape {
-                Shape::Diamond => Line::Answers(source),
+            let line = match g.nodes[from].face.shape {
+                Shape::Diamond => Line::Answers(from),
                 _ => Line::Texts(nest.common(nest.node[from], nest.node[to])),
             };
             let row = row_at(&mut rows, line, axes.mid(&r));
-            if matches!(line, Line::Answers(_)) && axes.mid(&r) < axes.mid(&rects[source]) {
+            if matches!(line, Line::Answers(_)) && axes.mid(&r) < axes.mid(&rects[from]) {
                 late.push(row);
             }
             pieces.push(piece(Kind::Text, row, &r));

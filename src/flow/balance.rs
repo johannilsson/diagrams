@@ -244,7 +244,7 @@ pub(super) fn balance(
         .map(|(lay, &off)| Way {
             by: [lay.a].into_iter().chain(lay.chain.iter().copied()).chain([lay.b]).collect(),
             off,
-            weight: weight(lay),
+            weight: weight(lay) * if routing == Routing::Curved && lay.through.contains(&true) { 2.0 } else { 1.0 },
         })
         .collect();
     let mut branches = vec![];

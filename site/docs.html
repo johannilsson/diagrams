@@ -114,8 +114,11 @@ db -&gt; client [bad]</pre>
 <p>Edges into one node in the same tone and style share one arrowhead. An edge that closes a cycle is
 drawn back. An edge from a node to itself is an error, except in a
 <a href="#sequence"><code>sequence</code></a>.</p>
-<p>In a <code>flow</code> and a <code>compare</code>, an edge can also have a class diagram's arrow, with a
-space on each side of it. The first id is still laid out first, so write the base class or the whole there.
+<p>In a <code>flow</code> and a <code>compare</code>, <code>a -&gt; b</code> and <code>b &lt;-- a</code>
+draw the same picture. So do <code>a ..&gt; b</code> and <code>b &lt;.. a</code>. Leave spaces around
+a left-pointing arrow.</p>
+<p>In both kinds, an edge can also have a class diagram's arrow, with a space on each side of it.
+For class markers the first id is still laid out first, so write the base class or the whole there.
 How many there are at an end goes in single quotes between the arrow and that id, and is drawn beside its
 box.</p>
 <pre data-parse>flow

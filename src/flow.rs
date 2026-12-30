@@ -34,7 +34,7 @@
 //!    layers (shared by turns that could never touch, the outer of nested turns
 //!    first), and a gap too narrow for its lanes is widened in a second pass.
 //!    Two edges that trade lines in one gap first have one line moved a lane over.
-//!    The ends on a side are evenly about its middle, and one alone is in it.
+//!    A direct route beside a detour may take the middle. Other ends are spread evenly.
 //!
 //! The text at an edge's end sits just past its marker, beside the line and
 //! within its own box's side, so nothing else can be there: a layer is deep
@@ -45,7 +45,7 @@ mod balance;
 mod tighten;
 
 use crate::geom::{Anchor, Picture, Rect, Role, Text};
-use crate::model::{Direction, Edge, Graph, Group, LineStyle, Marker, Marks, Node, Routing, Shape, Tone};
+use crate::model::{Direction, Edge, EndLabels, Graph, Group, LineStyle, Marker, Marks, Node, Routing, Shape, Tone};
 use crate::node::{self, cap};
 use crate::shaft::{self, Curve, Shaft, on_curve};
 use crate::sheet::{self, Sheet};
@@ -128,7 +128,7 @@ pub struct Laid {
     shared: Shared,
     /// How it was placed, and on which side of the groups its edges go.
     #[cfg(test)]
-    placed_by: (Ordering, Placing, Sides),
+    placed_by: (Ordering, Placing, Sides, bool),
 }
 
 /// A note, and the line that ties it to its node: from the node's side to the sheet's.
@@ -251,11 +251,6 @@ fn end_text(e: &Edge, at: DrawnEnd) -> Option<Text> {
         DrawnEnd::Tail => &e.end_labels.tail,
     };
     content.clone().map(|content| Text { x: 0.0, y: 0.0, content, role: Role::Label(e.tone), anchor: Anchor::Start })
-}
-
-/// The node an edge is seen to leave: `a <-- b` is laid out from a, and drawn out of b.
-fn source_of(e: &Edge) -> &str {
-    if e.marks == (Marks { head: None, tail: Some(Marker::Arrow) }) { &e.to } else { &e.from }
 }
 
 fn marker_of(e: &Edge, at: DrawnEnd) -> Option<Marker> {
@@ -517,6 +512,8 @@ impl Crowd {
 
 /// An edge as laid out: from its earlier end to its later one.
 struct Lay {
+    /// At each end in layout order, whether to try the middle beside a detour.
+    through: [bool; 2],
     a: usize,
     b: usize,
     /// False for an edge that closes a cycle: laid out reversed, then drawn the
@@ -529,6 +526,11 @@ struct Lay {
 }
 
 impl Lay {
+    /// Keep a decision's answer by the diamond, even on a return.
+    fn long_return(&self, g: &Graph) -> bool {
+        !self.forward && self.chain.len() >= 3 && g.nodes[self.b].face.shape != Shape::Diamond
+    }
+
     /// Its ends as drawn: from, to.
     fn ends(&self) -> (usize, usize) {
         if self.forward { (self.a, self.b) } else { (self.b, self.a) }
@@ -693,10 +695,9 @@ fn vertices(g: &Graph, axes: Axes) -> (Verts, Vec<Lay>) {
     for (e, (&(from, to), &forward)) in g.edges.iter().zip(ends.iter().zip(&forward)) {
         let (a, b) = if forward { (from, to) } else { (to, from) };
         let span = layer[b] - layer[a];
-        let source = at(source_of(e));
-        let label_at = if g.nodes[source].face.shape == Shape::Diamond {
+        let label_at = if g.nodes[from].face.shape == Shape::Diamond {
             // The answer to a decision is read beside it.
-            if source == a { 1 } else { span - 1 }
+            if forward { 1 } else { span - 1 }
         } else if (span / 2) % 2 == 1 {
             span / 2
         } else {
@@ -725,7 +726,7 @@ fn vertices(g: &Graph, axes: Axes) -> (Verts, Vec<Lay>) {
             prev = v;
         }
         segs.push((prev, b));
-        lays.push(Lay { a, b, forward, chain, label });
+        lays.push(Lay { through: [false; 2], a, b, forward, chain, label });
     }
     for n in &g.notes {
         let (w, h) = sheet::size(&n.text);
@@ -1160,6 +1161,8 @@ struct Placed {
 
 /// What the layouts of one picture, of which one is drawn, have between them.
 struct Orders {
+    middle: BTreeMap<SideKey, usize>,
+    try_middle: bool,
     /// The order in the layers, closed up, for each `Ordering` and `Sides`: the same however it is arranged after.
     closed_up: BTreeMap<(Ordering, Sides), Ordered>,
     /// What balancing may still do.
@@ -1168,7 +1171,7 @@ struct Orders {
 
 impl Default for Orders {
     fn default() -> Orders {
-        Orders { closed_up: BTreeMap::new(), work: balance::MOST_WORK }
+        Orders { middle: BTreeMap::new(), try_middle: false, closed_up: BTreeMap::new(), work: balance::MOST_WORK }
     }
 }
 
@@ -2781,13 +2784,13 @@ impl Ends {
         SlotAt { side, place }
     }
     /// Whether an end may move to `c`, along its side.
-    fn may_take(&self, SlotAt { side, place: j }: SlotAt, c: f64) -> bool {
-        let Side { lo, hi, gap, slots, pinned } = &self.sides[&side];
-        // A centred end moves off the middle only by less than a step, to
-        // save its line one; other ends move freely.
-        if *pinned && (c - slots[j].at).abs() >= JOG {
-            return false;
-        }
+    fn may_take(&self, at: SlotAt, c: f64) -> bool {
+        let side = &self.sides[&at.side];
+        (!side.pinned || (c - side.slots[at.place].at).abs() < JOG) && self.fits(at, c)
+    }
+    /// Physical clearance, independent of the preference for centred ends.
+    fn fits(&self, SlotAt { side, place: j }: SlotAt, c: f64) -> bool {
+        let Side { lo, hi, gap, slots, .. } = &self.sides[&side];
         slots[j].edges.len() == 1
             && *lo - 0.01 <= c
             && c <= *hi + 0.01
@@ -2823,17 +2826,75 @@ fn slots_on(g: &Graph, lays: &[Lay], side: SideKey, edges: &[usize]) -> Vec<Vec<
     slots
 }
 
-/// Step 5, edges: each side of a node spreads its edges by where their next point is.
-/// Edges that share a marker meet just before it: they are one slot. The first of them
-/// draws the shared run and the marker; the others end where they meet it.
-fn attach(g: &Graph, lays: &[Lay], rects: &[Rect], axes: Axes, routing: Routing) -> Ends {
-    let orth = routing == Routing::Orthogonal;
+fn edges_by_side(lays: &[Lay]) -> BTreeMap<SideKey, Vec<usize>> {
     let mut on_side: BTreeMap<SideKey, Vec<usize>> = BTreeMap::new();
     for (i, lay) in lays.iter().enumerate() {
         for side in lay.sides() {
             on_side.entry(side).or_default().push(i);
         }
     }
+    on_side
+}
+
+/// A direct edge and a longer route between the same boxes give the
+/// fork and join a common axis. Keep the direct route in the middle on
+/// both sides, including the approach and exit beside a returning edge.
+fn continuations(g: &Graph, lays: &[Lay], sides: &BTreeMap<SideKey, Vec<usize>>) -> BTreeMap<SideKey, usize> {
+    let mut middle = BTreeMap::new();
+    let pair = |side: SideKey, i: usize| {
+        let &[a, b] = sides.get(&side)?.as_slice() else { return None };
+        let other = if a == i { b } else { a };
+        let plain = |j: usize| g.edges[j].marks == Marks::default() && g.edges[j].end_labels == EndLabels::default();
+        (plain(i) && plain(other) && !shares(g, lays, side, i, other)).then_some(other)
+    };
+    // Look for a longer route from the fork to the join, or in reverse.
+    // Only follow forward edges, so a retry never establishes a shortcut.
+    for (i, lay) in lays.iter().enumerate().filter(|(_, l)| l.forward && l.chain.len() > 1) {
+        let [fork, join] = lay.sides();
+        for (side, far) in [(fork, join), (join, fork)] {
+            let Some(other) = pair(side, i) else { continue };
+            if !lays[other].forward {
+                continue;
+            }
+            let next = |e: &Lay| if side.end == End::Leaving { e.b } else { e.a };
+            if next(&lays[other]) == far.node {
+                continue;
+            }
+            let mut seen = BTreeSet::new();
+            let mut stack = vec![next(&lays[other])];
+            while let Some(node) = stack.pop() {
+                if node == far.node {
+                    middle.insert(side, i);
+                    break;
+                }
+                if seen.insert(node) {
+                    let onward = sides.get(&SideKey { node, end: side.end }).into_iter().flatten();
+                    stack.extend(onward.map(|&j| &lays[j]).filter(|l| l.forward).map(next));
+                }
+            }
+        }
+    }
+    for (i, lay) in lays.iter().enumerate().filter(|(_, l)| l.forward && l.chain.len() == 1) {
+        let [start, end] = lay.sides();
+        for (side, far) in [(start, end), (end, start)] {
+            let other = SideKey { node: far.node, end: far.end.other() };
+            if middle.get(&other).is_some_and(|&j| lays[j].chain.len() > 1) && pair(side, i).is_some_and(|j| !lays[j].forward) {
+                middle.insert(side, i);
+            }
+        }
+    }
+    middle
+}
+
+/// Step 5, edges: each side of a node spreads its edges by where their next point is.
+/// Edges that share a marker meet just before it: they are one slot. The first of them
+/// draws the shared run and the marker; the others end where they meet it.
+fn attach(g: &Graph, lays: &[Lay], rects: &[Rect], axes: Axes, routing: Routing) -> Ends {
+    let orth = routing == Routing::Orthogonal;
+    // When trying a continuation, centre the other ports too. This lets
+    // neighbouring curves line up on opposite sides of the same box.
+    let align = orth || lays.iter().any(|l| l.through.contains(&true));
+    let on_side = edges_by_side(lays);
     let n = lays.len();
     let mut ends = Ends { sides: BTreeMap::new(), at: vec![[0.0; 2]; n], drawn_by: (0..n).map(|i| [i; 2]).collect() };
     let far_of = |e: usize, side: SideKey| if side.end == End::Leaving { lays[e].b } else { lays[e].a };
@@ -2859,16 +2920,17 @@ fn attach(g: &Graph, lays: &[Lay], rects: &[Rect], axes: Axes, routing: Routing)
         let (lo, len) = room(g.nodes[v].face.shape, &rects[v], axes);
         let k = slots.len();
         let span = crowd.map_or(len * 0.76, |c| (len * 0.76).min(len - 2.0 * c.margin).max((k - 1) as f64 * c.gap));
+        let through = edges.iter().find(|&&i| lays[i].through[side.end.index()] && len * 0.38 >= SLOT_GAP);
         let gap = match crowd {
+            None if through.is_some() && !edges.iter().all(|&i| lays[i].arrives(side)) => SLOT_GAP,
             Some(c) => c.gap,
             None if orth || k == 1 => SLOT_GAP,
             None => CURVED_SLOT_GAP.min(span / (k - 1) as f64),
         };
         // Curved, each end sits level with the point it heads for where the side allows,
         // so a straight line stays straight; ends keep their order and `gap`
-        // apart, and one alone on its side starts in the middle. Routed
-        // orthogonally, one is in the middle and several are evenly about it: the line
-        // bends on its way, not at the box.
+        // apart. Orthogonal routes and the trial with aligned continuations
+        // centre the ports instead, with room beside the direct route.
         // Clear of the corners by a share of the side.
         let margin = crowd.map_or((len * 0.15).max(SLOT_GAP / 2.0), |c| c.margin);
         // To stay level with what it heads for, an end may come nearer a corner.
@@ -2887,8 +2949,11 @@ fn attach(g: &Graph, lays: &[Lay], rects: &[Rect], axes: Axes, routing: Routing)
                 let least = if crowd.is_some() || slots.windows(2).any(heads) { gap } else { SLOT_GAP };
                 (least..=most(near)).contains(step)
             });
-        let centred = orth || given.is_some();
-        let (level, fits) = if centred {
+        let centred = align || given.is_some();
+        let (level, fits) = if let Some(&i) = through.filter(|_| len * 0.38 >= gap) {
+            let mid = lo + len / 2.0;
+            (if slots[0].edges[0] == i { vec![mid, mid + gap] } else { vec![mid - gap, mid] }, true)
+        } else if centred {
             let step = if let Some(step) = given {
                 step
             } else if k > 1 {
@@ -2963,6 +3028,83 @@ fn off_middle(g: &Graph, v: &Verts, lays: &[Lay], cross: &[f64], axes: Axes, rou
         })
     };
     lays.iter().enumerate().map(off).collect()
+}
+
+/// Two separate arrivals can continue straight if the box can span both lines.
+/// Try only an isolated finish: from the join onwards each layer holds just
+/// the continuation, so moving it sideways cannot displace or cross anything.
+fn straighten_join(clear: &Clear, lays: &[Lay], ends: &mut Ends, rects: &mut [Rect]) {
+    let (g, axes, rows) = (clear.g, clear.axes, clear.rows);
+    if !g.groups.is_empty() || !g.notes.is_empty() {
+        return;
+    }
+    let Some(layer) = rows.iter().rposition(|row| row.len() > 1) else { return };
+    let Some([node]) = rows.get(layer + 1).map(Vec::as_slice) else { return };
+    let node = *node;
+    if node >= g.nodes.len() || g.nodes[node].face.shape != Shape::Box || rows[layer].len() != 2 {
+        return;
+    }
+    let key = SideKey { node, end: End::Arriving };
+    let Some(side) = ends.sides.get(&key) else { return };
+    let [left, right] = side.slots.as_slice() else { return };
+    let ([a], [b]) = (left.edges.as_slice(), right.edges.as_slice()) else { return };
+    let plain = |i: usize| {
+        let e = &g.edges[i];
+        lays[i].forward && e.marks == Marks::default() && e.end_labels == EndLabels::default()
+    };
+    let inputs = [*a, *b];
+    if inputs.iter().any(|&i| !plain(i)) || lays[*a].a == lays[*b].a {
+        return;
+    }
+    // Leave labels and every earlier waypoint in place. Only the last,
+    // unlabelled point in the gap may need to slide.
+    let [lo, hi] = inputs.map(|i| ends.get(i, End::Leaving));
+    if hi - lo < side.gap || inputs.iter().all(|&i| (ends.at[i][0] - ends.at[i][1]).abs() < JOG) {
+        return;
+    }
+    for i in inputs {
+        let lay = &lays[i];
+        if lay.label == Some(lay.prev())
+            || lay.chain.iter().any(|&u| u != lay.prev() && (axes.centre(&rects[u]) - ends.at[i][0]).abs() > LEVEL)
+        {
+            return;
+        }
+    }
+    let tail = &rows[layer + 1..];
+    if tail.iter().any(|r| r.len() != 1)
+        || lays.iter().enumerate().any(|(i, l)| clear.v.layer[l.a] > layer && (!plain(i) || l.label.is_some() || l.chain.len() != 1))
+    {
+        return;
+    }
+    let width = |r: &Rect| axes.across(r).1 - axes.across(r).0;
+    let old = width(&rects[node]);
+    let span = (hi - lo + 2.0 * CORNER_ROOM).max(old);
+    // Keep a short label from gaining undue emphasis.
+    if span > 1.25 * old {
+        return;
+    }
+    let mid = f64::midpoint(lo, hi);
+    let limit = rects[..g.nodes.len()].iter().map(|r| axes.across(r).1).fold(0., f64::max);
+    if tail.iter().any(|r| width(&rects[r[0]]).max(span) / 2.0 > mid.min(limit - mid)) {
+        return;
+    }
+    let mut trial = rects.to_vec();
+    if axes.down() {
+        trial[node].w = span;
+    } else {
+        trial[node].h = span;
+    }
+    for row in tail {
+        axes.set(&mut trial[row[0]], mid);
+    }
+    for i in inputs {
+        axes.set(&mut trial[lays[i].prev()], ends.at[i][0]);
+    }
+    let next = attach(g, lays, &trial, axes, Routing::Orthogonal);
+    if inputs.iter().all(|&i| (next.at[i][1] - ends.at[i][0]).abs() < LEVEL && (next.at[i][0] - ends.at[i][0]).abs() < LEVEL) {
+        rects.copy_from_slice(&trial);
+        *ends = next;
+    }
 }
 
 /// Where a waypoint may go across the arrows.
@@ -3089,6 +3231,58 @@ fn level_ends(clear: &Clear, lays: &[Lay], ends: &mut Ends, rects: &mut [Rect]) 
     }
 }
 
+/// If one branch already runs straight to the inner edge of its box,
+/// mirror it on the other branch. Only a terminal box can give up its
+/// centred arrival without breaking a continuation.
+fn mirror_branch(clear: &Clear, lays: &[Lay], ends: &mut Ends, rects: &mut [Rect]) {
+    let (g, axes) = (clear.g, clear.axes);
+    for (i, lay) in lays.iter().enumerate() {
+        let [source, target] = lay.sides();
+        if lay.chain.len() != 1
+            || ends.sides[&target].slots.len() != 1
+            || ends.sides.contains_key(&SideKey { node: lay.b, end: End::Leaving })
+        {
+            continue;
+        }
+        let [first, second] = ends.sides[&source].slots.as_slice() else { continue };
+        let ([a], [b]) = (first.edges.as_slice(), second.edges.as_slice()) else { continue };
+        let j = if *a == i { *b } else { *a };
+        let plain = |k: usize| {
+            let e = &g.edges[k];
+            let l = &lays[k];
+            l.forward
+                && l.chain.len() == 1
+                && l.label.is_none()
+                && g.nodes[l.b].face.shape == Shape::Box
+                && e.marks == Marks::default()
+                && e.end_labels == EndLabels::default()
+        };
+        if !plain(i) || !plain(j) || lay.b == lays[j].b || clear.v.group[lay.b] != clear.v.group[lays[j].b] {
+            continue;
+        }
+        let mid = axes.centre(&rects[lay.a]);
+        let other = ends.at[j][1];
+        let c = 2.0 * mid - other;
+        let centre = axes.centre(&rects[lay.b]);
+        let from = ends.slot_of(lays, i, End::Leaving);
+        let to = ends.slot_of(lays, i, End::Arriving);
+        if (ends.at[j][0] - other).abs() > LEVEL
+            || (axes.centre(&rects[lays[j].next()]) - other).abs() > LEVEL
+            || (ends.at[i][0] - ends.at[i][1]).abs() < JOG
+            || (centre + axes.centre(&rects[lays[j].b]) - 2.0 * mid).abs() > LEVEL
+            || (c - centre).abs() > SLOT_GAP
+            || !ends.fits(to, c)
+            || !ends.may_take(from, c)
+            || !clear.free(rects, lay.next(), c)
+        {
+            continue;
+        }
+        ends.take(from, i, c);
+        ends.take(to, i, c);
+        axes.set(&mut rects[lay.next()], c);
+    }
+}
+
 /// Curved: in a layer with a label in it, each point goes back to where it was
 /// `placed`, when that is still free and between the points before and after it.
 /// So a curve bends on both sides of its label instead of all on one, never
@@ -3115,6 +3309,40 @@ fn points_on_slopes(clear: &Clear, lays: &[Lay], ends: &Ends, placed: &[f64], re
         }
         if !moved {
             break;
+        }
+    }
+}
+
+/// Carry a curved return past the intervening boxes at one level when
+/// there is room. Leave the approaches free to bend at either end.
+fn level_returns(clear: &Clear, lays: &[Lay], ends: &Ends, rects: &mut [Rect]) {
+    let axes = clear.axes;
+    for (i, lay) in lays.iter().enumerate() {
+        let Some(label) = lay.label else { continue };
+        if !lay.long_return(clear.g) {
+            continue;
+        }
+        // Include the label, even if it is in the first or last gap.
+        let first = usize::from(label != lay.next());
+        let last = lay.chain.len() - usize::from(label != lay.prev());
+        let span = &lay.chain[first..last];
+        let [a, b] = ends.at[i];
+        let at = |&u: &usize| axes.centre(&rects[u]);
+        let lo = span.iter().map(at).fold(f64::INFINITY, f64::min);
+        let hi = span.iter().map(at).fold(f64::NEG_INFINITY, f64::max);
+        // Keep the existing outermost level. A route going round both
+        // sides, or simply sloping between its ends, stays as placed.
+        let c = match (lo < a.min(b) - LEVEL, hi > a.max(b) + LEVEL) {
+            (true, false) => lo,
+            (false, true) => hi,
+            _ => continue,
+        };
+        let r = &rects[label];
+        if c < axes.centre(r) - axes.across(r).0 || !span.iter().all(|&u| clear.free(rects, u, c)) {
+            continue;
+        }
+        for &u in span {
+            axes.set(&mut rects[u], c);
         }
     }
 }
@@ -3156,14 +3384,11 @@ fn untangle(clear: &Clear, lays: &[Lay], ends: &mut Ends, rects: &mut [Rect]) {
     let lines = |rects: &[Rect], ends: &Ends, i: usize| -> Vec<Line> {
         let lay = &lays[i];
         let line = |end: End, node: usize| Line { layer: layer[node], owner: Owner::End(end), c: ends.get(i, end) };
-        let mut out = vec![];
-        if ends.draws(i, End::Leaving) {
-            out.push(line(End::Leaving, lay.a));
-        }
+        // A branch still turns onto the shared line even when another
+        // edge draws the marker. Include that turn when looking for swaps.
+        let mut out = vec![line(End::Leaving, lay.a)];
         out.extend(lay.chain.iter().map(|&u| Line { layer: layer[u], owner: Owner::Point(u), c: axes.centre(&rects[u]) }));
-        if ends.draws(i, End::Arriving) {
-            out.push(line(End::Arriving, lay.b));
-        }
+        out.push(line(End::Arriving, lay.b));
         out
     };
     for _ in 0..4 {
@@ -3858,11 +4083,28 @@ fn marker_rects(e: &LaidEdge, axes: Axes) -> Vec<Rect> {
     head.into_iter().chain(tail).map(boxed).collect()
 }
 
+/// The middle of the straight run between the bends of a return.
+/// Leave enough visible line on both sides of the label.
+fn return_middle(curves: &[Curve], label: &Rect, axes: Axes) -> Option<(f64, f64)> {
+    let level = axes.centre(label);
+    let offset = |p| axes.cross_of(p) - level;
+    if offset(curves.first()?[0]) * offset(curves.last()?[3]) <= 0.0 {
+        return None;
+    }
+    let flat = |c: &&Curve| c.iter().all(|&p| offset(p).abs() < LEVEL);
+    let mut run = curves.iter().skip_while(|c| !flat(c)).take_while(flat);
+    let first = run.next()?;
+    let start = axes.main_of(first[0]);
+    let end = axes.main_of(run.last().unwrap_or(first)[3]);
+    let need = axes.tail(label) - axes.lead(label) + 2.0 * LABEL_AIR;
+    (start - end >= need).then(|| axes.pt(start.midpoint(end), level))
+}
+
 /// Curved, another edge may cross the place a label was given, and the label would hide
 /// it, or sit so close that it seems to be that edge's. Such a label slides along its own
 /// edge, to the nearest place well clear of the other edges, or else just clear of them,
 /// and clear of all else; where there is none, it stays.
-fn clear_labels(g: &Graph, edges: &mut [LaidEdge], boxes: &[Rect], groups: &[LaidGroup], axes: Axes) {
+fn clear_labels(g: &Graph, lays: &[Lay], edges: &mut [LaidEdge], boxes: &[Rect], groups: &[LaidGroup], axes: Axes) {
     let markers: Vec<Rect> = edges.iter().flat_map(|e| marker_rects(e, axes)).collect();
     let nest = Nest::new(g);
     let group_of: BTreeMap<&str, Option<usize>> = g.nodes.iter().zip(&nest.node).map(|(n, gr)| (n.id.as_str(), *gr)).collect();
@@ -3870,9 +4112,6 @@ fn clear_labels(g: &Graph, edges: &mut [LaidEdge], boxes: &[Rect], groups: &[Lai
         let Some((x, y, text)) = &edges[i].label else { continue };
         let others = || edges.iter().enumerate().filter(|(k, _)| *k != i).map(|(_, e)| e);
         let crossed = |r: &Rect, air: f64| others().flat_map(|e| &e.curves).any(|c| meets(c, &r.grown(air)));
-        if !crossed(&label_rect(*x, *y, text, edges[i].tone), LABEL_AIR) {
-            continue;
-        }
         let curves = &edges[i].curves;
         let ends = [curves[0][0], curves[curves.len() - 1][3]];
         let both = nest.common(group_of[g.edges[i].from.as_str()], group_of[g.edges[i].to.as_str()]);
@@ -3895,6 +4134,21 @@ fn clear_labels(g: &Graph, edges: &mut [LaidEdge], boxes: &[Rect], groups: &[Lai
                     .filter_map(|e| Some((e.label.as_ref()?, e.tone)))
                     .any(|((x, y, t), tone)| label_rect(*x, *y, t, tone).intersects(&around))
         };
+        let current = label_rect(*x, *y, text, edges[i].tone);
+        if lays[i].long_return(g)
+            && let Some(p) = return_middle(curves, &current, axes)
+        {
+            let r = label_rect(p.0, p.1, text, edges[i].tone);
+            if !crossed(&r, GAP_CROSS) && free(&r) {
+                if let Some(label) = &mut edges[i].label {
+                    (label.0, label.1) = p;
+                }
+                continue;
+            }
+        }
+        if !crossed(&current, LABEL_AIR) {
+            continue;
+        }
         let mut places: Vec<(f64, f64)> = vec![];
         for c in curves {
             let long = (c[3].0 - c[0].0).hypot(c[3].1 - c[0].1);
@@ -4026,7 +4280,7 @@ fn even_out(g: &Graph, rects: &mut [Rect], edges: &mut [LaidEdge], notes: &[Laid
         let e = &edges[i];
         let c = axes.cross_of(e.curves[0][0]);
         // The answer to a decision stays beside it.
-        let answer = e.label.is_some() && g.nodes[index[source_of(&g.edges[i])]].face.shape == Shape::Diamond;
+        let answer = e.label.is_some() && g.nodes[ends[i][0]].face.shape == Shape::Diamond;
         !answer && e.end_labels.is_empty() && e.curves.iter().flatten().all(|&p| (axes.cross_of(p) - c).abs() < LEVEL)
     };
     let between = |u: usize| {
@@ -4173,9 +4427,89 @@ fn stretched(e: &LaidEdge, [first, last]: [f64; 2], joints: &[f64], axes: Axes) 
     (grows > 0.0).then_some(LaidLine { curves, label })
 }
 
+/// Direction reversals across the flow, ignoring straight runs.
+fn swings_back(e: &LaidEdge, down: bool) -> usize {
+    let across: Vec<f64> =
+        e.curves.iter().map(|c| if down { c[3].0 - c[0].0 } else { c[3].1 - c[0].1 }).filter(|d| d.abs() > 0.01).collect();
+    across.windows(2).filter(|w| w[0] * w[1] < 0.0).count()
+}
+
+/// Short lateral steps can look like rounding errors even on a route with few turns.
+fn small_steps(e: &LaidEdge, axes: Axes) -> usize {
+    let mut across = 0.0_f64;
+    let mut count = 0;
+    for c in &e.curves {
+        let d = axes.cross_of(c[3]) - axes.cross_of(c[0]);
+        if c[1] == c[0] && c[2] == c[3] && d == 0.0 {
+            if across.abs() > LEVEL && across.abs() < JOG {
+                count += 1;
+            }
+            across = 0.0;
+        } else {
+            across += d;
+        }
+    }
+    count
+}
+
 pub fn layout(g: &Graph) -> Laid {
     let mut orders = Orders::default();
-    let mut counted = |ordering: Ordering, placing: Placing| Counted::new(laid_with(g, ordering, placing, &mut orders));
+    let original = arranged(g, &mut orders);
+    if orders.middle.is_empty() {
+        return original;
+    }
+    // Try the same ordering with the direct route centred. A straight
+    // continuation is worth keeping only if it survives routing.
+    orders.try_middle = true;
+    let trial = arranged(g, &mut orders);
+    let turns = |l: &Laid| {
+        l.edges.iter().flat_map(|e| &e.curves).filter(|c| (c[0].0 - c[3].0).abs() > LEVEL && (c[0].1 - c[3].1).abs() > LEVEL).count()
+    };
+    let before = straight_through(g, &original);
+    let after = straight_through(g, &trial);
+    // Two newly aligned boxes can justify slightly wider gaps for gentle
+    // curves. Keep the existing size bound for orthogonal routes.
+    let curved = g.routing != Some(Routing::Orthogonal);
+    let axes = Axes(g.direction);
+    let disruptions =
+        |l: &Laid| l.edges.iter().map(|e| if curved { swings_back(e, axes.down()) } else { small_steps(e, axes) }).sum::<usize>();
+    let limit = if curved && after >= before + 2 { 1.02 } else { 1.0 };
+    if trial.w <= original.w * limit + LEVEL
+        && trial.h <= original.h * limit + LEVEL
+        && turns(&trial) <= turns(&original)
+        && after > before
+        && disruptions(&trial) <= disruptions(&original)
+        && trial.labels_on_lines() <= original.labels_on_lines()
+        && trial.crossings() <= original.crossings()
+    {
+        trial
+    } else {
+        original
+    }
+}
+
+/// Count boxes where the incoming and outgoing arrows share one straight line.
+fn straight_through(g: &Graph, l: &Laid) -> usize {
+    let axes = Axes(g.direction);
+    let mut entering = BTreeMap::new();
+    let mut leaving = BTreeMap::new();
+    for (edge, line) in g.edges.iter().zip(&l.edges) {
+        let start = line.curves[0][0];
+        let last = line.curves.last().unwrap()[3];
+        let at = axes.cross_of(start);
+        if axes.main_of(last) > axes.main_of(start) && line.curves.iter().flatten().all(|&p| (axes.cross_of(p) - at).abs() < LEVEL) {
+            entering.entry(&edge.to).or_insert_with(Vec::new).push(at);
+            leaving.entry(&edge.from).or_insert_with(Vec::new).push(at);
+        }
+    }
+    entering
+        .into_iter()
+        .filter(|(u, ins)| leaving.get(u).is_some_and(|outs| ins.iter().any(|a| outs.iter().any(|b| (a - b).abs() < LEVEL))))
+        .count()
+}
+
+fn arranged(g: &Graph, orders: &mut Orders) -> Laid {
+    let mut counted = |ordering: Ordering, placing: Placing| Counted::new(laid_with(g, ordering, placing, orders));
     let best = counted(Ordering::Moved, Placing::Balanced);
     if best.tangles == 0 {
         return best.laid;
@@ -4391,7 +4725,14 @@ fn layout_with(g: &Graph, room: &mut Room, orders: &mut Orders) -> (Laid, Vec<f6
     // right (above them); when they run down, the band must be as wide as it.
     let title_room = if axes.down() { 0.0 } else { title_room(g) };
 
-    let (mut v, lays) = vertices(g, axes);
+    let (mut v, mut lays) = vertices(g, axes);
+    if orders.try_middle {
+        for (side, &i) in &orders.middle {
+            lays[i].through[side.end.index()] = true;
+        }
+    } else if orders.closed_up.is_empty() && g.nodes.len() < 40 {
+        orders.middle = continuations(g, &lays, &edges_by_side(&lays));
+    }
     if room.placed.is_none() {
         // It may take half of what is left, so that there is some for each that comes after it.
         let given = orders.work / 2;
@@ -4425,11 +4766,16 @@ fn layout_with(g: &Graph, room: &mut Room, orders: &mut Orders) -> (Laid, Vec<f6
     let clear = Clear { g, v: &v, rows, groups: &groups, axes, title_room, sides: room.sides };
     let placed: Vec<f64> = rects.iter().map(|r| axes.centre(r)).collect();
     level_waypoints(&clear, &lays, &ends, &mut rects);
+    if orth {
+        straighten_join(&clear, &lays, &mut ends, &mut rects);
+    }
     level_ends(&clear, &lays, &mut ends, &mut rects);
+    mirror_branch(&clear, &lays, &mut ends, &mut rects);
     if orth {
         untangle(&clear, &lays, &mut ends, &mut rects);
     } else {
         points_on_slopes(&clear, &lays, &ends, &placed, &mut rects);
+        level_returns(&clear, &lays, &ends, &mut rects);
     }
     let mut paths = points(g, &v, &lays, &ends, &rects, &gaps, axes);
     past_groups(&v.nest, &lays, &ends, &groups, &mut paths, axes);
@@ -4453,7 +4799,7 @@ fn layout_with(g: &Graph, room: &mut Room, orders: &mut Orders) -> (Laid, Vec<f6
     rects.truncate(v.real);
     let boxes: Vec<Rect> = rects.iter().chain(notes.iter().map(|n| &n.sheet.rect)).copied().collect();
     if !orth {
-        clear_labels(g, &mut edges, &boxes, &groups, axes);
+        clear_labels(g, &lays, &mut edges, &boxes, &groups, axes);
     }
     let lined = Parts {
         rects,
@@ -4479,7 +4825,7 @@ fn layout_with(g: &Graph, room: &mut Room, orders: &mut Orders) -> (Laid, Vec<f6
         #[cfg(test)]
         shared,
         #[cfg(test)]
-        placed_by: (room.ordering, room.placing, room.sides),
+        placed_by: (room.ordering, room.placing, room.sides, orders.try_middle),
     };
     (laid, short)
 }
@@ -4567,7 +4913,109 @@ mod tests {
         &l.nodes.iter().find(|n| n.node.id == id).unwrap().rect
     }
 
+    #[test]
+    fn checkout_continues_straight_beside_the_review_and_settlement() {
+        for routing in ["curved", "orthogonal"] {
+            let src = include_str!("../examples/checkout.diagram").replace("flow\n", &format!("flow\nrouting: {routing}\n"));
+            let g = parse(&src).unwrap().into_graph();
+            let l = layout(&g);
+            let y = Axes(g.direction).centre(at(&l, "api"));
+            for (from, to) in [("web", "api"), ("api", "pay"), ("pay", "risk"), ("risk", "bank")] {
+                let i = g.edges.iter().position(|e| e.from == from && e.to == to).unwrap();
+                assert!(l.edges[i].curves.iter().flatten().all(|p| (p.1 - y).abs() < LEVEL), "{from} -> {to}");
+            }
+            assert!(l.crossings() <= 1);
+        }
+    }
+
+    #[test]
+    fn checkout_return_labels_sit_between_the_bends() {
+        let g = parse(include_str!("../examples/checkout.diagram")).unwrap().into_graph();
+        let l = layout(&g);
+        for name in ["refused", "tracking", "settled"] {
+            let i = g.edges.iter().position(|e| e.label.as_deref() == Some(name)).unwrap();
+            let e = &l.edges[i];
+            let (x, y, _) = e.label.as_ref().unwrap();
+            let mut flat = e.curves.iter().filter(|c| c.iter().all(|p| (p.1 - y).abs() < LEVEL));
+            let start = flat.next().expect(name)[0].0;
+            let end = flat.next_back().expect(name)[3].0;
+            assert!((x - start.midpoint(end)).abs() < LEVEL, "{name}");
+            assert!(start - end > at(&l, "queue").w, "{name}");
+            assert_eq!(swings_back(e, false), 1, "{name}");
+        }
+        assert_eq!(l.labels_on_lines(), 0);
+    }
+
+    #[test]
+    fn checkout_mirrors_the_two_queue_branches_beside_the_tracking_return() {
+        for routing in ["curved", "orthogonal"] {
+            let src = include_str!("../examples/checkout.diagram").replace("flow\n", &format!("flow\nrouting: {routing}\n"));
+            let g = parse(&src).unwrap().into_graph();
+            let l = layout(&g);
+            let centre = |id| Axes(g.direction).centre(at(&l, id));
+            let [mail, ship] = ["mail", "ship"].map(|id| {
+                let i = g.edges.iter().position(|e| e.from == "queue" && e.to == id).unwrap();
+                let curves = &l.edges[i].curves;
+                let y = curves[0][0].1;
+                assert!(curves.iter().flatten().all(|p| (p.1 - y).abs() < LEVEL));
+                assert!((centre(id) - y).abs() <= at(&l, id).h / 2.0 - 6.0 + LEVEL);
+                y
+            });
+            assert!((mail.midpoint(ship) - centre("queue")).abs() < LEVEL);
+        }
+    }
+
+    #[test]
+    fn a_route_through_two_review_boxes_can_leave_the_direct_line_clear() {
+        let src = include_str!("../examples/checkout.diagram")
+            .replace("flow\n", "flow\nrouting: orthogonal\n")
+            .replace("\nreview [warn]:", "\nfraud: Fraud check\nreview [warn]:")
+            .replace("risk -> review", "risk -> fraud")
+            .replace("review -> bank", "fraud -> review\nreview -> bank");
+        let g = parse(&src).unwrap().into_graph();
+        let normal = arranged(&g, &mut Orders::default());
+        let trial = layout(&g);
+        assert!(straight_through(&g, &trial) > straight_through(&g, &normal));
+        assert!(trial.crossings() <= normal.crossings());
+    }
+
+    #[test]
+    fn a_detour_keeps_the_ordinary_placement_when_centring_would_grow_it() {
+        let src = "flow\ntitle: Review\ndirection: down\nrouting: orthogonal\nstart: Request\ncheck [diamond]: Verify\n\
+            review: Manual review\napproved: Approved\nend: Complete\nstart -> check\ncheck -> approved [good]: yes\n\
+            check -> review [warn]: no\nreview -> approved\napproved -> end\n";
+        let g = parse(src).unwrap().into_graph();
+        let mut orders = Orders::default();
+        let normal = arranged(&g, &mut orders);
+        assert_eq!(orders.middle.len(), 2);
+        orders.try_middle = true;
+        let trial = arranged(&g, &mut orders);
+        assert!(trial.w > normal.w);
+        assert!(!layout(&g).placed_by.3);
+    }
+
     const CHAIN: &str = "a\nb\nc\na -> b\nb -> c\n";
+
+    #[test]
+    fn a_join_with_room_keeps_both_arrivals_and_its_continuation_straight() {
+        let src = include_str!("../examples/decision.diagram");
+        for text in [
+            src.to_owned(),
+            src.replace("cached -> hit [good]: yes\ncached -> db [accent]: no", "cached -> db [accent]: no\ncached -> hit [good]: yes"),
+        ] {
+            let g = parse(&text).unwrap().into_graph();
+            let l = layout(&g);
+            let centre = |id| Axes(g.direction).centre(at(&l, id));
+            let hit = at(&l, "hit");
+            assert!((centre("hit") - centre("done")).abs() < LEVEL);
+            for (edge, line) in g.edges.iter().zip(&l.edges).filter(|(e, _)| e.to == "hit") {
+                let x = line.curves[0][0].0;
+                assert!(line.curves.iter().flatten().all(|p| (p.0 - x).abs() < LEVEL), "{edge:?}");
+                assert!(hit.w / 2.0 - (x - centre("hit")).abs() >= CORNER_ROOM - LEVEL);
+            }
+            assert_eq!(l.crossings(), 0);
+        }
+    }
 
     #[test]
     fn a_chain_runs_left_to_right_one_layer_each() {
@@ -6025,7 +6473,7 @@ mod tests {
                 (Ends::Plain, With::ShapesAndNotes) => &mut noted_steps,
             };
             let mut fail = |what: String| broken.push(format!("seed {seed} {routing} {with:?} {show:?}: {what}"));
-            let (ordering, placing, sides) = l.placed_by;
+            let (ordering, placing, sides, try_middle) = l.placed_by;
             if !settles(&g, sides) {
                 fail("the placement does not settle".into());
             }
@@ -6086,7 +6534,13 @@ mod tests {
                     }
                 }
             }
-            let without = widened_layout(&g, &mut Room { sides, ordering, placing, ..Room::default() }, &mut Orders::default());
+            let mut orders = Orders::default();
+            if try_middle {
+                let lays = vertices(&g, Axes(g.direction)).1;
+                orders.middle = continuations(&g, &lays, &edges_by_side(&lays));
+                orders.try_middle = true;
+            }
+            let without = widened_layout(&g, &mut Room { sides, ordering, placing, ..Room::default() }, &mut orders);
             // Down through a group's title, there is line to see between it and the marker.
             for (j, gr) in l.groups.iter().enumerate() {
                 let boxes = l.nodes.iter().map(|n| &n.rect).chain(l.notes.iter().map(|n| &n.sheet.rect));
@@ -6192,7 +6646,7 @@ mod tests {
             // Curved, one that another edge crosses there may slide further.
             for (e, ge) in pairs.iter().filter(|_| routing == "orthogonal") {
                 let middle = |n: &LaidNode| main((n.rect.x + n.rect.w / 2.0, n.rect.y + n.rect.h / 2.0));
-                let from = l.nodes.iter().find(|n| n.node.id == source_of(ge)).expect("parse checked that every edge's ends name nodes");
+                let from = l.nodes.iter().find(|n| n.node.id == ge.from).expect("parse checked that every edge's ends name nodes");
                 let Some((x, y, t)) = e.label.as_ref().filter(|_| from.node.face.shape == Shape::Diamond) else { continue };
                 let (a, b) = (middle(from), main((*x, *y)));
                 let text = label_rect(*x, *y, t, e.tone);
@@ -6202,7 +6656,7 @@ mod tests {
                 };
                 let beside = l.nodes.iter().filter(|n| l.shared == Shared::AcrossGroups || (n.node.group == from.node.group && in_line(n)));
                 if beside.map(middle).any(|m| (m - a).abs() > 1.0 && (m - a) * (b - a) > 0.0 && (m - a).abs() < (b - a).abs()) {
-                    fail(format!("{t:?} is past the layer next to diamond {}", source_of(ge)));
+                    fail(format!("{t:?} is past the layer next to diamond {}", ge.from));
                 }
             }
             // An end with a marker it does not draw joins the edge that does.
@@ -6318,17 +6772,7 @@ mod tests {
                         }
                     }
                     // A step across shorter than JOG, between two runs along the arrows: counted.
-                    let mut across = 0.0f64;
-                    for c in &e.curves {
-                        if c[1] == c[0] && c[2] == c[3] && cross(c[0]) == cross(c[3]) {
-                            if across.abs() > 0.01 && across.abs() < JOG {
-                                *steps += 1;
-                            }
-                            across = 0.0;
-                        } else {
-                            across += cross(c[3]) - cross(c[0]);
-                        }
-                    }
+                    *steps += small_steps(e, Axes(g.direction));
                     // An edge without a head joins the one that draws it: they share no
                     // more than a corner's length of line.
                     if !draws_head(&(e, ge)) {
@@ -6561,7 +7005,7 @@ mod tests {
                     sides.entry((k, tail)).or_default().push(cross(p));
                 }
             }
-            for ((k, _), mut ends) in sides {
+            for ((k, leaving), mut ends) in sides {
                 // The stretch of the side that ends may use: all of a box's.
                 let (lo, len) = room(l.nodes[k].node.face.shape, &l.nodes[k].rect, Axes(g.direction));
                 ends.sort_by(f64::total_cmp);
@@ -6590,7 +7034,40 @@ mod tests {
                 // in it, to within the step each may take to keep a line straight.
                 let mean = ends.iter().sum::<f64>() / n as f64;
                 if routing == "orthogonal" && (mean - (lo + len / 2.0)).abs() >= 4.0 {
-                    fail(format!("the ends on a side of {} are off centre: {ends:?}, centre {}", l.nodes[k].node.id, lo + len / 2.0));
+                    // A direct continuation may take the middle with one line beside it.
+                    let lays = vertices(&g, Axes(g.direction)).1;
+                    let side = SideKey { node: k, end: if leaving { End::Leaving } else { End::Arriving } };
+                    let middle = continuations(&g, &lays, &edges_by_side(&lays));
+                    let aligned = middle.get(&side).is_some_and(|&i| {
+                        let curves = &l.edges[i].curves;
+                        let p = if leaving { curves[0][0] } else { curves.last().unwrap()[3] };
+                        (cross(p) - mid).abs() < 4.0
+                    });
+                    // An isolated terminal may mirror its sibling. Check both rendered
+                    // lines and the position of both destinations independently.
+                    let mirrored = !leaving
+                        && n == 1
+                        && (ends[0] - mid).abs() <= 12.01
+                        && lays.iter().any(|e| {
+                            if !e.forward || e.b != k || lays.iter().filter(|l| l.a == k || l.b == k).count() != 1 {
+                                return false;
+                            }
+                            let branches: Vec<_> = lays.iter().enumerate().filter(|(_, l)| l.a == e.a).collect();
+                            let centre = |v: usize| Axes(g.direction).centre(&l.nodes[v].rect);
+                            let reflected = 2.0 * centre(e.a);
+                            branches.len() == 2
+                                && branches.iter().all(|&(i, b)| {
+                                    let here = b.b == k;
+                                    let y = if here { ends[0] } else { reflected - ends[0] };
+                                    b.forward
+                                        && b.label.is_none()
+                                        && (here || (centre(b.b) + mid - reflected).abs() < 0.02)
+                                        && l.edges[i].curves.iter().flatten().all(|&p| (cross(p) - y).abs() < 0.02)
+                                })
+                        });
+                    if !mirrored && (!try_middle || n != 2 || !aligned) {
+                        fail(format!("the ends on a side of {} are off centre: {ends:?}, centre {}", l.nodes[k].node.id, lo + len / 2.0));
+                    }
                 }
                 let gaps = || ends.windows(2).map(|w| w[1] - w[0]);
                 if routing == "orthogonal" && gaps().fold(0.0, f64::max) - gaps().fold(f64::INFINITY, f64::min) >= 16.0 {
@@ -6846,6 +7323,16 @@ mod tests {
     }
 
     #[test]
+    fn only_a_lone_left_arrowhead_reverses_the_endpoints() {
+        for arrow in ["<-", "<--", "<..", "--", "..", "<|--", "o--", "*--", "<-->", "<..>", "<--o", "<--|>"] {
+            let g = parse(&format!("flow\ntitle: t\na\nb\na {arrow} b\n")).unwrap().into_graph();
+            let e = &g.edges[0];
+            let expected = if matches!(arrow, "<-" | "<--" | "<..") { ("b", "a") } else { ("a", "b") };
+            assert_eq!((e.from.as_str(), e.to.as_str()), expected, "{arrow}");
+        }
+    }
+
+    #[test]
     fn a_base_class_shows_one_triangle_and_makes_room_for_what_differs() {
         let fan = |arrows: [&str; 5]| {
             let edges: Vec<String> = arrows.iter().enumerate().map(|(i, a)| format!("base {a} s{i}\n")).collect();
@@ -6860,7 +7347,7 @@ mod tests {
                 assert_eq!(alike.edges.iter().filter(|e| e.marks.tail.is_some()).count(), 1, "{routing} {direction}");
                 assert_eq!((at(&alike, "base").w, at(&alike, "base").h), (at(&plain, "base").w, at(&plain, "base").h));
                 // Five that differ: none shared, and a longer side.
-                let differ = laid(["<|--", "<|..", "o--", "*--", "<--"]);
+                let differ = laid(["<|--", "<|..", "o--", "*--", "o.."]);
                 assert_eq!(differ.edges.iter().filter(|e| e.marks.tail.is_some()).count(), 5, "{routing} {direction}");
                 let side = |l: &Laid| if direction == "down" { at(l, "base").w } else { at(l, "base").h };
                 assert!(side(&differ) > 5.0 * 9.0, "{routing} {direction}: {}", side(&differ));
@@ -7018,13 +7505,6 @@ mod tests {
         for c in l.edges[1].curves.iter().filter(|c| (c[3].0 - c[0].0).abs() > 0.01) {
             assert!(c[3].1 - c[0].1 > GAP_MAIN / 2.0, "a bend takes the whole gap, not half of it: {c:?}");
         }
-    }
-
-    /// How often an edge goes one way across the arrows and then back.
-    fn swings_back(e: &LaidEdge, down: bool) -> usize {
-        let across: Vec<f64> =
-            e.curves.iter().map(|c| if down { c[3].0 - c[0].0 } else { c[3].1 - c[0].1 }).filter(|d| d.abs() > 0.01).collect();
-        across.windows(2).filter(|w| w[0] * w[1] < 0.0).count()
     }
 
     #[test]
