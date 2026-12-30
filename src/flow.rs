@@ -4452,6 +4452,10 @@ fn small_steps(e: &LaidEdge, axes: Axes) -> usize {
     count
 }
 
+/// How much further across the arrows a picture may reach for the direct answer of a choice to
+/// run straight: about the height of a box, for the detour to be in a row of its own.
+const DETOUR_ROOM: f64 = 33.0;
+
 pub fn layout(g: &Graph) -> Laid {
     let mut orders = Orders::default();
     let original = arranged(g, &mut orders);
@@ -4473,11 +4477,18 @@ pub fn layout(g: &Graph) -> Laid {
     let axes = Axes(g.direction);
     let disruptions =
         |l: &Laid| l.edges.iter().map(|e| if curved { swings_back(e, axes.down()) } else { small_steps(e, axes) }).sum::<usize>();
-    let limit = if curved && after >= before + 2 { 1.02 } else { 1.0 };
-    if trial.w <= original.w * limit + LEVEL
-        && trial.h <= original.h * limit + LEVEL
-        && turns(&trial) <= turns(&original)
-        && after > before
+    // The direct answers of a choice that bend now and would run straight. In a small picture there
+    // is seldom room left over for that, so the detour may take some, and one turn more to get there.
+    let direct: BTreeSet<usize> = orders.middle.values().copied().filter(|&i| answers(g, &g.edges[i])).collect();
+    let straight = |l: &Laid| direct.iter().filter(|&&i| runs_straight(&l.edges[i], axes)).count();
+    let straightened = straight(&trial).saturating_sub(straight(&original));
+    let detour = if straightened > 0 { DETOUR_ROOM } else { 0.0 };
+    let (room_w, room_h) = axes.pt(0.0, detour);
+    let limit = if curved && (after >= before + 2 || straightened > 0) { 1.02 } else { 1.0 };
+    if trial.w <= original.w * limit + room_w + LEVEL
+        && trial.h <= original.h * limit + room_h + LEVEL
+        && turns(&trial) <= turns(&original) + straightened
+        && (after > before || straightened > 0)
         && disruptions(&trial) <= disruptions(&original)
         && trial.labels_on_lines() <= original.labels_on_lines()
         && trial.crossings() <= original.crossings()
@@ -4488,16 +4499,28 @@ pub fn layout(g: &Graph) -> Laid {
     }
 }
 
+/// Whether an edge runs forward along one line all the way.
+fn runs_straight(e: &LaidEdge, axes: Axes) -> bool {
+    let start = e.curves[0][0];
+    let last = e.curves[e.curves.len() - 1][3];
+    axes.main_of(last) > axes.main_of(start) && e.curves.iter().flatten().all(|&p| (axes.cross_of(p) - axes.cross_of(start)).abs() < LEVEL)
+}
+
+/// Whether an edge is one answer of a choice: it leaves a diamond, or a box that says when each way is taken.
+/// An edge that only skips a step of a chain is not, and the chain keeps the line.
+fn answers(g: &Graph, edge: &Edge) -> bool {
+    g.nodes.iter().any(|n| n.id == edge.from && n.face.shape == Shape::Diamond)
+        || g.edges.iter().filter(|e| e.from == edge.from).all(|e| e.label.is_some())
+}
+
 /// Count boxes where the incoming and outgoing arrows share one straight line.
 fn straight_through(g: &Graph, l: &Laid) -> usize {
     let axes = Axes(g.direction);
     let mut entering = BTreeMap::new();
     let mut leaving = BTreeMap::new();
     for (edge, line) in g.edges.iter().zip(&l.edges) {
-        let start = line.curves[0][0];
-        let last = line.curves.last().unwrap()[3];
-        let at = axes.cross_of(start);
-        if axes.main_of(last) > axes.main_of(start) && line.curves.iter().flatten().all(|&p| (axes.cross_of(p) - at).abs() < LEVEL) {
+        if runs_straight(line, axes) {
+            let at = axes.cross_of(line.curves[0][0]);
             entering.entry(&edge.to).or_insert_with(Vec::new).push(at);
             leaving.entry(&edge.from).or_insert_with(Vec::new).push(at);
         }
@@ -4977,6 +5000,39 @@ mod tests {
         let trial = layout(&g);
         assert!(straight_through(&g, &trial) > straight_through(&g, &normal));
         assert!(trial.crossings() <= normal.crossings());
+    }
+
+    /// Whether the edge between the two runs along one line in the layout of `src`.
+    fn is_straight(src: &str, from: &str, to: &str) -> bool {
+        let g = parse(&format!("flow\ntitle: t\n{src}")).unwrap().into_graph();
+        let i = g.edges.iter().position(|e| e.from == from && e.to == to).unwrap();
+        runs_straight(&layout(&g).edges[i], Axes(g.direction))
+    }
+
+    const CHOICE: &str = "shop\nlarge [diamond]\nreview\npack\nhome\nshop -> large\nlarge -> pack: no\nlarge -> review: yes\n\
+        review -> pack\npack -> home\n";
+
+    #[test]
+    fn the_direct_answer_runs_straight_in_a_small_picture() {
+        let longer = CHOICE.replace("review -> pack", "sign\nreview -> sign\nsign -> pack");
+        // Without a diamond, what is on the branches says that they are answers.
+        let labelled = CHOICE.replace(" [diamond]", "");
+        for src in [CHOICE, &longer, &labelled] {
+            for (from, to) in [("shop", "large"), ("large", "pack"), ("pack", "home")] {
+                assert!(is_straight(src, from, to), "{from} -> {to} in\n{src}");
+            }
+        }
+        let two = "a\nb [diamond]\nc\nd [diamond]\ne\nf\na -> b\nb -> d: no\nb -> c: yes\nc -> d\nd -> f: yes\nd -> e: no\ne -> f\n";
+        for (from, to) in [("a", "b"), ("b", "d"), ("d", "f")] {
+            assert!(is_straight(two, from, to), "{from} -> {to}");
+        }
+    }
+
+    #[test]
+    fn a_chain_keeps_the_line_beside_an_edge_that_skips_a_step() {
+        let src = "parse\ncache\ndraw\nparse -> draw\nparse -> cache\ncache -> draw\n";
+        assert!(is_straight(src, "parse", "cache") && is_straight(src, "cache", "draw"));
+        assert!(!is_straight(src, "parse", "draw"));
     }
 
     #[test]

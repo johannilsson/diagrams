@@ -25,6 +25,29 @@ trying both. Compare the routed results and keep the original on a tie.
   gain three aligned boxes for 23 px of width and 4 px of height. The limit
   applies to this placement decision alone.
 
+**Let a small picture grow for the direct answer of a choice.** Shop → Large?
+→ Pack, with Review as the detour, drew the detour straight and bent the direct
+answer around it. Straightening took 21 px of height, and 2% of a picture 58 px
+high is 1 px. We tried 18 small sources, most of them choices, with curved
+routing, and 15 of them with orthogonal too. Where the answer went straight, it
+took 0–33 px across the arrows and at most one more turn each. `DETOUR_ROOM`
+allows 33 px, about a box, and one turn for each answer that goes from bent to
+straight. Crossings, labels on lines and reversals still cannot increase.
+
+- An answer that is straight already gets nothing. Forcing the trial there only
+  moved other boxes out of line, as in
+  `a_detour_keeps_the_ordinary_placement_when_centring_would_grow_it`.
+- A choice is a diamond, or a box with a label on every arrow out of it. In
+  Parse → Cache → Draw with an arrow from Parse to Draw, the chain is the main
+  route, so the arrow that skips a step goes around.
+- Not covered: routed orthogonally, an answer that shares its arrowhead with the
+  detour still turns onto the detour's line. With an arrow back from the join to
+  a box before the choice, a curved answer bends in the trial too, so it stays.
+
+No committed example changed. The tests are
+`the_direct_answer_runs_straight_in_a_small_picture` and
+`a_chain_keeps_the_line_beside_an_edge_that_skips_a_step`.
+
 **Rejected after testing.** Add Fraud check before Manual review. Forcing
 Risky? → Bank straight in the orthogonal drawing saved four turns but added
 ten elsewhere. Six landed on the review branch, two between Orders and Queue
@@ -110,6 +133,8 @@ exercise SVG equality and endpoint labels in [output.rs](../tests/output.rs).
 ```sh
 cargo test --lib checkout_
 cargo test --lib a_join_with_room
+cargo test --lib the_direct_answer
+cargo test --lib a_chain_keeps_the_line
 cargo test --lib a_route_through_two_review_boxes
 cargo test --lib a_detour_keeps_the_ordinary_placement
 cargo test --test output writing_checkout_returns

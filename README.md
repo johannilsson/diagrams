@@ -270,6 +270,10 @@ to have few of them cross.
   it only when more boxes have a straight line through them, with no extra crossings
   or lines behind labels. Orthogonal routes must fit the original space. Curved routes
   can use up to 2% more in either dimension if at least two more boxes line up.
+  A choice gets more: where its direct answer would bend and can run straight, the picture
+  may reach about a box's height further across the arrows, for the detour to have a row
+  of its own. A choice is a `diamond`, or a box with a label on every arrow out of it. An
+  edge that only skips a step of a chain goes around, and the chain keeps the line.
 - The placement always comes to rest. Where boxes and labels packed together would push
   each other along for good, it goes back to the shortest placement it passed and slides
   things only where that shortens the edges, so the picture is not stretched.
