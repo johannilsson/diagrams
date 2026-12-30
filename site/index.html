@@ -114,6 +114,12 @@ source and change it.</p>
     <a href="editor.html#example=components-orthogonal" class="open">Open in the editor</a>
   </section>
   <section class="kind wide">
+    <h3><code>flow</code>, with ways back</h3>
+    <p>Eleven boxes, two groups, fourteen arrows and three of them going back. The source says what is connected to what, and nothing about where it goes.</p>
+    <figure><img src="../examples/checkout.svg" class="own" width="1256" height="388" alt="A checkout: a risky payment is reviewed by hand, and an order is shipped through a queue."></figure>
+    <a href="editor.html#example=checkout" class="open">Open in the editor</a>
+  </section>
+  <section class="kind wide">
     <h3><code>compare</code></h3>
     <p>Two or more flows side by side, at one scale, each under a title with a line under it.</p>
     <figure><img src="../examples/before-after.svg" class="own" width="996" height="499" alt="Before: five modules call the payment provider&#x27;s SDK. After: only the payments module does, and amounts come from a shared money module."></figure>
@@ -157,15 +163,7 @@ version you install. <a href="#why">Why it exists</a> says what is being tried.<
 
 <details class="more"><summary>Layout guarantees</summary>
 <h2>What the layout promises</h2>
-<p>Eleven boxes, two groups, fourteen arrows and three of them going back. The source says what is connected to
-what, and nothing about where it goes.</p>
-<div class="pair">
-  <figure>
-    <img src="../examples/checkout.svg" class="own" width="1256" height="388" alt="A checkout: a risky payment is reviewed by hand, and an order is shipped through a queue.">
-    <figcaption><a href="editor.html#example=checkout" class="open">Open in the editor</a></figcaption>
-  </figure>
-</div>
-<p class="after">These hold for every graph, not only the examples: a test lays out hundreds of random graphs, with both
+<p>These hold for every graph, not only the examples: a test lays out hundreds of random graphs, with both
 routings, and checks each of them. Two edges can still cross.</p>
 <ul>
   <li>An edge goes around the nodes it passes, never through them.</li>

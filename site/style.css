@@ -43,7 +43,6 @@ figure img.wide { min-width: 1080px; }
 figcaption { color: var(--muted); font-size: 14px; margin-top: 10px; }
 .pair { display: grid; gap: 20px; margin-top: 28px; }
 .pair figure { background: var(--code); border: 1px solid var(--outline); border-radius: 8px; padding: 24px; }
-.after { margin-top: 24px; }
 .side { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: start; margin-top: 24px; }
 .side figure { background: var(--code); border: 1px solid var(--outline); border-radius: 8px; padding: 20px 28px; }
 .kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 24px; }
