@@ -22,6 +22,12 @@ if (!version || !home.includes(`href="editor.html?v=${version}#example=`) || !ht
     !editor.includes(`from "./renderer.mjs?v=${version}"`) || !editor.includes(`fetch("diagrams.wasm?v=${version}")`)) {
   wrong.push("the editor and its renderer must use the same build version");
 }
+// So must the home page's playground, which draws with the same renderer.
+const playground = await readFile(`${site}/home.mjs`, "utf8");
+if (!home.includes(`src="home.mjs?v=${version}"`) || !home.includes(`src="highlight.js?v=${version}"`) ||
+    !["./renderer.mjs", "./links.mjs", "diagrams.wasm"].every(file => playground.includes(`"${file}?v=${version}"`))) {
+  wrong.push("the home page and its renderer must use the same build version");
+}
 for (const name of sources) {
   const answer = render(await readFile(new URL(name, examples), "utf8"));
   const committed = await readFile(new URL(name.replace(/diagram$/, "svg"), examples), "utf8");

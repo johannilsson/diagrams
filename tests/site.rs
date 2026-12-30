@@ -296,17 +296,44 @@ fn the_editor_offers_every_example() {
 }
 
 #[test]
-fn the_editor_script_finds_every_element_it_asks_for() {
-    let html = read("site/editor.html");
-    let script = read("site/editor.mjs");
-    let asked =
-        ["$(\"", "onCopy(\"", "onSave(\""].iter().flat_map(|call| script.split(call).skip(1)).map(|rest| rest.split('"').next().unwrap());
-    let mut seen = 0;
-    for id in asked {
-        assert!(html.contains(&format!("id=\"{id}\"")), "editor.mjs asks for #{id}, which editor.html does not have");
-        seen += 1;
+fn each_script_finds_every_element_it_asks_for() {
+    for (page, script, least) in [("site/editor.html", "site/editor.mjs", 9), ("site/index.html", "site/home.mjs", 9)] {
+        let (html, js) = (read(page), read(script));
+        let asked =
+            ["$(\"", "onCopy(\"", "onSave(\""].iter().flat_map(|call| js.split(call).skip(1)).map(|rest| rest.split('"').next().unwrap());
+        let mut seen = 0;
+        for id in asked {
+            assert!(html.contains(&format!("id=\"{id}\"")), "{script} asks for #{id}, which {page} does not have");
+            seen += 1;
+        }
+        assert!(seen >= least, "only {seen} elements found in {script}");
     }
-    assert!(seen >= 9, "only {seen} elements found in the script");
+}
+
+/// Each example the playground offers is there, and has the text its hint says to change.
+#[test]
+fn the_playground_hints_at_what_its_examples_say() {
+    let html = read("site/index.html");
+    let mut kinds = vec![];
+    for (name, rest) in tagged(&html, "button type=\"button\"", "data-name") {
+        let source = read(&format!("examples/{name}.diagram"));
+        let hint = rest.split_once("data-hint=\"").and_then(|(_, h)| h.split_once('"')).expect("a hint").0;
+        let (from, to) = hint
+            .split_once('“')
+            .and_then(|(_, h)| h.split_once("” to “"))
+            .and_then(|(from, h)| h.split_once('”').map(|(to, _)| (from, to)))
+            .expect("what to change, and to what");
+        assert!(source.contains(from), "{name}: the source has no “{from}”");
+        diagrams::render(&source.replace(from, to)).unwrap_or_else(|e| panic!("{name}: what the hint says gives {e}"));
+        kinds.push(source.lines().find(|l| !l.starts_with('#')).expect("a kind").to_string());
+    }
+    assert_eq!(kinds, ["flow", "compare", "line", "stack", "sequence"]);
+}
+
+#[test]
+fn the_page_pins_the_version_it_describes() {
+    let pinned = format!("cargo install diagrams --version {}\n", env!("CARGO_PKG_VERSION"));
+    assert!(read("site/index.html").contains(&pinned), "site/index.html does not say `{}`", pinned.trim());
 }
 
 #[test]

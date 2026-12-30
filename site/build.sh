@@ -18,11 +18,13 @@ cp "${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/web/diagrams_web.wasm" _s
 # Pages caches each file separately. A new example list must load the scripts
 # and parser from the same build, even if the previous renderer is still fresh.
 # Keep the unversioned files available for standalone use (see llms.txt).
-version=$(cat _site/diagrams.wasm site/editor.html site/editor.mjs site/renderer.mjs site/highlight.js | cksum | cut -d ' ' -f 1)
-sed -E "s@(diagrams\.wasm|renderer\.mjs)\"@\1?v=$version\"@g" site/editor.mjs > _site/editor.mjs
+version=$(cat _site/diagrams.wasm site/*.html site/*.css site/*.mjs site/*.js | cksum | cut -d ' ' -f 1)
+for script in editor home; do
+  sed -E "s@(diagrams\.wasm|renderer\.mjs|links\.mjs)\"@\1?v=$version\"@g" "site/$script.mjs" > "_site/$script.mjs"
+done
 for page in site/*.html; do
   sed -E -e 's|\.\./examples/|examples/|g' \
-         -e "s@(src=\"(editor\.mjs|highlight\.js)|href=\"editor\.html)@\1?v=$version@g" \
+         -e "s@(src=\"(editor\.mjs|home\.mjs|highlight\.js)|href=\"(editor\.html|style\.css|home\.css))@\1?v=$version@g" \
          "$page" > "_site/$(basename "$page")"
 done
 # Any relative link still leaving the site would be broken there.

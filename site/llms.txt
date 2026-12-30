@@ -287,6 +287,7 @@ data: Data
 Each is a source; the picture is beside it, with `.svg` for `.diagram`.
 
 - [Web request](https://markupartist.com/diagrams/examples/web.diagram): a small `flow`
+- [Where should the cat sit?](https://markupartist.com/diagrams/examples/cat.diagram): a decision
 - [Request, step by step](https://markupartist.com/diagrams/examples/request.diagram): a `flow` with labels on its edges
 - [Components](https://markupartist.com/diagrams/examples/components.diagram): a `flow` in the spirit of C4, with groups, tags and notes
 - [Network](https://markupartist.com/diagrams/examples/network.diagram): a `flow` with groups in groups

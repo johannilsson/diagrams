@@ -1,5 +1,6 @@
 // The editor: draws the source as it is typed, and keeps it in the address after `#src=`,
 // so a reload or a copied link brings it back. `#example=payment` opens that example.
+import { pack, through } from "./links.mjs";
 import { load } from "./renderer.mjs";
 
 const $ = id => document.getElementById(id);
@@ -11,15 +12,6 @@ const loading = document.createElement("slot");
 picture.append(loading);
 
 // ---- The address: the source, deflated, in base64url. ----
-
-const through = async (bytes, stream) =>
-  new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
-
-async function pack(text) {
-  const bytes = await through(new TextEncoder().encode(text), new CompressionStream("deflate-raw"));
-  const binary = Array.from(bytes, b => String.fromCharCode(b)).join("");
-  return "#src=" + btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
-}
 
 async function unpack(hash) {
   const binary = atob(hash.slice("#src=".length).replaceAll("-", "+").replaceAll("_", "/"));
