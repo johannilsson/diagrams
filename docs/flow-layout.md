@@ -22,23 +22,25 @@ leaves it and comes back goes around.
   height of a one-line box each way. A share of the picture would leave small ones
   with none. Labels do not make a choice, as data that is sent has them too.
 - **The rest of the picture does not pay for it.** An arrow that runs
-  straight bends for it only on a way around the answer. The picture may have two
-  more turns for each answer: one off the line, one back.
+  straight bends for it only on a way around the answer, and one that leads back
+  never does. The picture may have two more turns for each answer: one off the
+  line, one back.
 - **Elsewhere it has to fit.** The picture keeps its size, or for curves grows by
   up to 2% when at least two more boxes line up.
 - **A chain comes before a shortcut.** An arrow that only skips a step gets no
   extra room, so where space is short it goes around and the chain keeps the line.
 
 **Limits.** The layout draws the picture both ways and keeps the ordinary one
-unless the other is better. Crossings, labels on lines and reversals cannot
-increase. A direct answer that is straight already asks for no extra room. The
-second drawing is tried below 40 nodes, to limit the time it takes, so the same
-choice can look different in a larger picture.
+unless the other is better. Crossings and labels on lines cannot increase, nor can
+curves that swing back or, routed orthogonally, small steps in a line. A direct
+answer that is straight already asks for no extra room. The second drawing is tried
+below 40 nodes, to limit the time it takes, so the same choice can look different in
+a larger picture.
 
 **Code.** `continuations` finds the direct edges, `layout` picks the drawing.
 
 **Tests.** `checkout_continues_straight`, `the_direct_answer`, `a_direct_answer`,
-`random_choices`, `a_chain_keeps_the_line`, `a_detour_keeps_the_ordinary_placement`,
+`each_direct_answer`, `random_choices`, `a_chain_keeps_the_line`, `a_detour_keeps_the_ordinary_placement`,
 `a_route_through_two_review_boxes`
 
 ### A bend goes when removing it costs nothing nearby
@@ -113,8 +115,10 @@ other (seed 17 of the random graphs).
   turns onto the detour's line. Two plain arrows into one box do share it, so this
   is the usual case.
 - Routed curved, a direct answer can still bend where a third arrow leaves the
-  choice, and in some pictures with an arrow back.
-- Going down, a detour of wide boxes can need more room than the height of one.
+  choice, and beside an arrow back that is straight already.
+- Going down, a detour can need more room across than the height of a box, even
+  with a box of ordinary width such as "Manual review". Labels on the arrows change
+  the gaps, so the same choice may fit with them and not without.
 - The direct answer is not always the usual one. In "Valid?", with *no* straight to
   the end and *yes* through all the work, *no* gets the line.
 - Adding a branch or lengthening a label can move boxes that have nothing to do
