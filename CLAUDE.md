@@ -32,6 +32,26 @@ formatting, text width, the style sheet, the theme and tones · `src/geom.rs` `R
   tokens beside what they are now, with no change to the code: a picture and a report in
   `target/tune/`. Without arguments it lists the tokens.
 
+## Reviewing layout changes
+
+For earlier trade-offs, see [Flow layout decisions](docs/flow-layout.md).
+When a trial changes a rule or rules out a likely alternative, record the
+example, what changed, why we kept or dropped it and how to check it again.
+
+1. Pick an example and state what should improve and what should stay fixed.
+   Keep the starting SVG for comparison. For a PR, use `main` as the baseline.
+2. Change one thing at a time. Read the relevant functions and run focused tests
+   with `cargo test --lib <filter>` while iterating.
+3. Run `cargo run -- check examples/*.diagram` before rebuilding to list stale
+   SVGs. Compare the same sources and settings across revisions. For flow
+   changes, try both curved and orthogonal routing on the affected cases.
+4. Inspect changed drawings side by side at the same scale. Check the reading
+   order, bends, crossings, label clearance and dimensions. Reuse comparison
+   scripts where available. Keep full logs in files and report only differences,
+   failures and the reasons for accepting or rejecting a trade-off.
+5. Add a regression test for the behaviour. Rebuild affected examples and run
+   the full checks in [Commands](#commands) on the final revision before review.
+
 ## Rules
 - A colour, an opacity, a text's size, a line's width, a dash or a corner's radius is a token
   in `src/style.rs`. Read `STYLE.md` before changing the look or adding a kind.
