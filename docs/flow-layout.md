@@ -1,7 +1,8 @@
 # Flow layout decisions
 
 [PR #40](https://github.com/johannilsson/diagrams/pull/40) compared with
-`main` at `95b6047`. The results below are for `e2f5565`. For the current
+`main` at `95b6047`. The results below are for `e2f5565`, except where a
+decision names another revision. For the current
 format, see the [README](../README.md). For the review process, see
 [Reviewing layout changes](../CLAUDE.md#reviewing-layout-changes).
 
@@ -28,7 +29,7 @@ trying both. Compare the routed results and keep the original on a tie.
 **Let a small picture grow for the direct answer of a choice.** Shop → Large?
 → Pack, with Review as the detour, drew the detour straight and bent the direct
 answer around it. Straightening took 21 px of height, and 2% of a picture 58 px
-high is 1 px. We tried 18 small sources, most of them choices, with curved
+high is 1 px. Compared with `main` at `667764f`, we tried 18 small sources, most of them choices, with curved
 routing, and 15 of them with orthogonal too. Where the answer went straight, it
 took 0–33 px across the arrows and at most one more turn each. `DETOUR_ROOM`
 allows 33 px, about a box, and one turn for each answer that goes from bent to
@@ -43,6 +44,35 @@ straight. Crossings, labels on lines and reversals still cannot increase.
 - Not covered: routed orthogonally, an answer that shares its arrowhead with the
   detour still turns onto the detour's line. With an arrow back from the join to
   a box before the choice, a curved answer bends in the trial too, so it stays.
+
+| Source, curved | Picture before → after |
+| --- | --- |
+| Shop → Large? → Pack → Customer, Review as the detour | 844 × 90 → 844 × 111 |
+| The same with two boxes on the detour | 865 × 94 → 865 × 111 |
+| Two choices, one after the other | 860 × 103 → 860 × 112 |
+| API → Page: cached, or through Database: miss | 731 × 109 → 731 × 122 |
+| API → Store: writes, or through Worker, which also leads to Mail | 545 × 137 → 545 × 170 |
+
+To see the first, render this, then again with `DETOUR_ROOM` at 0:
+
+```
+flow
+title: A large order is checked by hand.
+
+shop [round]: Shop
+order: Order
+large [diamond]: Large?
+review [warn]: Review
+pack: Pack
+home [round]: Customer
+
+shop -> order
+order -> large
+large -> pack: no
+large -> review [warn]: yes
+review -> pack
+pack -> home
+```
 
 No committed example changed. The tests are
 `the_direct_answer_runs_straight_in_a_small_picture` and
