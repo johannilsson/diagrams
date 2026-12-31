@@ -57,10 +57,10 @@
 <defs>
 <marker id="diagrams-auto-plain" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-plain" d="M0 0L13 5L0 10L2 5z"/></marker>
 </defs>
-<path class="edge t-plain" d="M82.4 27 C85.7 27 89.1 27 92.4 27 C106.4 27 120.4 27 134.4 27 C136.4 27 138.4 27 140.4 27" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M82.4 32.5 C85.7 32.5 89.1 32.5 92.4 32.5 C106.4 32.5 120.4 32.5 134.4 32.5 C136.4 32.5 138.4 32.5 140.4 32.5" marker-end="url(#diagrams-auto-plain)"/>
 <path class="edge t-plain" d="M215 32.5 C218.3 32.5 221.7 32.5 225 32.5 C239 32.5 253 32.5 267 32.5 C269 32.5 271 32.5 273 32.5" marker-end="url(#diagrams-auto-plain)"/>
 <path class="edge t-plain" d="M357.4 32.5 C360.7 32.5 364 32.5 367.4 32.5 C381.4 32.5 395.4 32.5 409.4 32.5 C411.4 32.5 413.4 32.5 415.4 32.5" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M82.4 43 C85.7 43 89.1 43 92.4 43 C110.4 43 128.4 67 146.4 67 C169.3 67 192.1 67 215 67 C232.3 67 249.7 32.5 267 32.5"/>
+<path class="edge t-plain" d="M82.4 44.5 C85.7 44.5 89.1 44.5 92.4 44.5 C110.4 44.5 128.4 67 146.4 67 C169.3 67 192.1 67 215 67 C232.3 67 249.7 32.5 267 32.5"/>
 <rect class="ko ground" x="16" y="16" width="66.4" height="33" rx="6"/>
 <rect class="box t-plain" x="16" y="16" width="66.4" height="33" rx="6"/>
 <text class="label" x="49.2" y="36.4" font-size="13" text-anchor="middle">Parse</text>

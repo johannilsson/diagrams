@@ -58,13 +58,13 @@
 <marker id="diagrams-auto-plain" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-plain" d="M0 0L13 5L0 10L2 5z"/></marker>
 </defs>
 <rect class="grp t-plain" x="124" y="16" width="240.8" height="81" rx="10"/>
-<path class="edge t-plain" d="M80 98 C80 98 90 98 90 98 C93.3 98 96 95.3 96 92 C96 92 96 74.5 96 74.5 C96 71.2 98.7 68.5 102 68.5 C102 68.5 112 68.5 112 68.5 C112 68.5 138 68.5 138 68.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M80 68.5 C80 68.5 112 68.5 112 68.5 C112 68.5 138 68.5 138 68.5" marker-end="url(#diagrams-auto-plain)"/>
 <path class="edge t-plain" d="M208 68.5 C208 68.5 228.7 68.5 228.7 68.5 C228.7 68.5 250.3 68.5 250.3 68.5 C250.3 68.5 266 68.5 266 68.5" marker-end="url(#diagrams-auto-plain)"/>
 <path class="edge t-plain" d="M344.8 68.5 C344.8 68.5 375.4 68.5 375.4 68.5 C375.4 68.5 402.8 68.5 402.8 68.5" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M80 119 C80 119 94.6 119 94.6 119 C94.6 119 101.4 119 101.4 119 C101.4 119 114.9 119 114.9 119 C114.9 119 121.7 119 121.7 119 C121.7 119 163.2 119 163.2 119 C163.2 119 212.7 119 212.7 119 C212.7 119 325.3 119 325.3 119 C325.3 119 374.8 119 374.8 119 C374.8 119 384.8 119 384.8 119 C388.1 119 390.8 116.3 390.8 113 C390.8 113 390.8 71.5 390.8 71.5 C390.8 69.8 392.1 68.5 393.8 68.5 C393.8 68.5 396.8 68.5 396.8 68.5"/>
-<rect class="ko ground" x="16" y="92" width="64" height="33" rx="6"/>
-<rect class="box t-plain" x="16" y="92" width="64" height="33" rx="6"/>
-<text class="label" x="48" y="112.4" font-size="13" text-anchor="middle">App</text>
+<path class="edge t-plain" d="M80 80.5 C80 80.5 90 80.5 90 80.5 C93.3 80.5 96 83.2 96 86.5 C96 86.5 96 113 96 113 C96 116.3 98.7 119 102 119 C102 119 112 119 112 119 C112 119 118 119 118 119 C118 119 130 119 130 119 C130 119 135.9 119 135.9 119 C135.9 119 176 119 176 119 C176 119 222.5 119 222.5 119 C222.5 119 328.3 119 328.3 119 C328.3 119 374.8 119 374.8 119 C374.8 119 384.8 119 384.8 119 C388.1 119 390.8 116.3 390.8 113 C390.8 113 390.8 71.5 390.8 71.5 C390.8 69.8 392.1 68.5 393.8 68.5 C393.8 68.5 396.8 68.5 396.8 68.5"/>
+<rect class="ko ground" x="16" y="52" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="16" y="52" width="64" height="33" rx="6"/>
+<text class="label" x="48" y="72.4" font-size="13" text-anchor="middle">App</text>
 <rect class="ko ground" x="144" y="52" width="64" height="33" rx="6"/>
 <rect class="box t-plain" x="144" y="52" width="64" height="33" rx="6"/>
 <text class="label" x="176" y="72.4" font-size="13" text-anchor="middle">Scan</text>
@@ -78,6 +78,6 @@
 <rect class="ko" x="140" y="22" width="51.4" height="16" rx="3"/>
 <rect class="tint t-plain" x="140" y="22" width="51.4" height="16" rx="3"/>
 <text class="grp-title" x="144" y="33.6" font-size="12" text-anchor="start">Worker</text>
-<rect class="ko" x="112" y="111" width="44.5" height="16" rx="3"/>
-<text class="lbl t-plain" x="134.2" y="122.6" font-size="12" text-anchor="middle">record</text>
+<rect class="ko" x="126" y="111" width="44.5" height="16" rx="3"/>
+<text class="lbl t-plain" x="148.2" y="122.6" font-size="12" text-anchor="middle">record</text>
 </svg>

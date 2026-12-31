@@ -128,7 +128,7 @@ pub struct Laid {
     shared: Shared,
     /// How it was placed, and on which side of the groups its edges go.
     #[cfg(test)]
-    placed_by: (Ordering, Placing, Sides, bool),
+    placed_by: (Ordering, Placing, Sides, Middles),
 }
 
 /// A note, and the line that ties it to its node: from the node's side to the sheet's.
@@ -1159,10 +1159,13 @@ struct Placed {
     cross: Vec<f64>,
 }
 
+/// The edge that has the middle of a side, for the sides where one has it with another beside it.
+type Middles = BTreeMap<SideKey, usize>;
+
 /// What the layouts of one picture, of which one is drawn, have between them.
 struct Orders {
-    middle: BTreeMap<SideKey, usize>,
-    try_middle: bool,
+    /// The edges that the layout being made holds to the middle of their sides.
+    middle: Middles,
     /// The order in the layers, closed up, for each `Ordering` and `Sides`: the same however it is arranged after.
     closed_up: BTreeMap<(Ordering, Sides), Ordered>,
     /// What balancing may still do.
@@ -1171,7 +1174,7 @@ struct Orders {
 
 impl Default for Orders {
     fn default() -> Orders {
-        Orders { middle: BTreeMap::new(), try_middle: false, closed_up: BTreeMap::new(), work: balance::MOST_WORK }
+        Orders { middle: Middles::new(), closed_up: BTreeMap::new(), work: balance::MOST_WORK }
     }
 }
 
@@ -2836,11 +2839,21 @@ fn edges_by_side(lays: &[Lay]) -> BTreeMap<SideKey, Vec<usize>> {
     on_side
 }
 
+/// Which of two ways between the same boxes is to have the middle where they part and meet.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Main {
+    /// The edge past the steps in between.
+    Direct,
+    /// The steps, with the edge past them, or back over them, beside it.
+    Chain,
+}
+
 /// A direct edge and a longer route between the same boxes give the
-/// fork and join a common axis. Keep the direct route in the middle on
-/// both sides, including the approach and exit beside a returning edge.
-fn continuations(g: &Graph, lays: &[Lay], sides: &BTreeMap<SideKey, Vec<usize>>) -> BTreeMap<SideKey, usize> {
-    let mut middle = BTreeMap::new();
+/// fork and join a common axis. Keep the `main` one in the middle on
+/// both sides, and the direct one also where it goes on beside a returning edge.
+fn continuations(g: &Graph, lays: &[Lay], main: Main) -> Middles {
+    let sides = &edges_by_side(lays);
+    let mut middle = Middles::new();
     let pair = |side: SideKey, i: usize| {
         let &[a, b] = sides.get(&side)?.as_slice() else { return None };
         let other = if a == i { b } else { a };
@@ -2849,7 +2862,12 @@ fn continuations(g: &Graph, lays: &[Lay], sides: &BTreeMap<SideKey, Vec<usize>>)
     };
     // Look for a longer route from the fork to the join, or in reverse.
     // Only follow forward edges, so a retry never establishes a shortcut.
-    for (i, lay) in lays.iter().enumerate().filter(|(_, l)| l.forward && l.chain.len() > 1) {
+    // The direct answer of a choice is no shortcut, so there the steps are the way around.
+    let asks = |i: usize, l: &Lay| match main {
+        Main::Direct => l.forward,
+        Main::Chain => !l.forward || !is_answer(g, &g.edges[i]),
+    };
+    for (i, lay) in lays.iter().enumerate().filter(|(i, l)| l.chain.len() > 1 && asks(*i, l)) {
         let [fork, join] = lay.sides();
         for (side, far) in [(fork, join), (join, fork)] {
             let Some(other) = pair(side, i) else { continue };
@@ -2864,7 +2882,7 @@ fn continuations(g: &Graph, lays: &[Lay], sides: &BTreeMap<SideKey, Vec<usize>>)
             let mut stack = vec![next(&lays[other])];
             while let Some(node) = stack.pop() {
                 if node == far.node {
-                    middle.insert(side, i);
+                    middle.insert(side, if main == Main::Direct { i } else { other });
                     break;
                 }
                 if seen.insert(node) {
@@ -2873,6 +2891,9 @@ fn continuations(g: &Graph, lays: &[Lay], sides: &BTreeMap<SideKey, Vec<usize>>)
                 }
             }
         }
+    }
+    if main == Main::Chain {
+        return middle;
     }
     for (i, lay) in lays.iter().enumerate().filter(|(_, l)| l.forward && l.chain.len() == 1) {
         let [start, end] = lay.sides();
@@ -4454,19 +4475,40 @@ fn small_steps(e: &LaidEdge, axes: Axes) -> usize {
 
 pub fn layout(g: &Graph) -> Laid {
     let mut orders = Orders::default();
-    let original = arranged(g, &mut orders);
-    if orders.middle.is_empty() {
-        return original;
+    let mut best = arranged(g, &mut orders);
+    // Each more layout takes its time.
+    if g.nodes.len() >= 40 {
+        return best;
     }
-    // Try the same ordering with the direct route centred. A straight
-    // continuation is worth keeping only if it survives routing.
-    orders.try_middle = true;
-    let trial = arranged(g, &mut orders);
+    let lays = vertices(g, Axes(g.direction)).1;
+    for main in [Main::Direct, Main::Chain] {
+        let mut middle = continuations(g, &lays, main);
+        if middle.is_empty() {
+            continue;
+        }
+        // What was worth it stays.
+        let kept = orders.middle.clone();
+        middle.extend(&kept);
+        // Try the same ordering with the main route centred. A straight
+        // continuation is worth keeping only if it survives routing.
+        orders.middle = middle;
+        let trial = arranged(g, &mut orders);
+        if is_better(g, main, &orders.middle, &best, &trial) {
+            best = trial;
+        } else {
+            orders.middle = kept;
+        }
+    }
+    best
+}
+
+/// Whether a layout with the `middle` of some sides held for the `main` route is worth more than the one without.
+fn is_better(g: &Graph, main: Main, middle: &Middles, original: &Laid, trial: &Laid) -> bool {
     let turns = |l: &Laid| {
         l.edges.iter().flat_map(|e| &e.curves).filter(|c| (c[0].0 - c[3].0).abs() > LEVEL && (c[0].1 - c[3].1).abs() > LEVEL).count()
     };
-    let before = straight_through(g, &original);
-    let after = straight_through(g, &trial);
+    let before = straight_through(g, original);
+    let after = straight_through(g, trial);
     // Two newly aligned boxes can justify slightly wider gaps for gentle
     // curves. Keep the existing size bound for orthogonal routes.
     let curved = g.routing != Some(Routing::Orthogonal);
@@ -4474,32 +4516,25 @@ pub fn layout(g: &Graph) -> Laid {
     let disruptions =
         |l: &Laid| l.edges.iter().map(|e| if curved { swings_back(e, axes.down()) } else { small_steps(e, axes) }).sum::<usize>();
     let limit = if curved && after >= before + 2 { 1.02 } else { 1.0 };
-    let lines_up = after > before
-        && trial.w <= original.w * limit + LEVEL
-        && trial.h <= original.h * limit + LEVEL
-        && turns(&trial) <= turns(&original);
+    let lines_up =
+        after > before && trial.w <= original.w * limit + LEVEL && trial.h <= original.h * limit + LEVEL && turns(trial) <= turns(original);
     // In a small picture there is seldom room left over for the direct answer of a choice to run
     // straight, so the detour may take a row of its own, wider gaps for the curves out to it, and
     // two turns more: one off the line and one back.
     let answers = || {
-        let direct: BTreeSet<usize> = orders.middle.values().copied().filter(|&i| is_answer(g, &g.edges[i])).collect();
-        let straightened = newly_straight(&direct, &original, &trial, axes);
+        let direct: BTreeSet<usize> = middle.values().copied().filter(|&i| is_answer(g, &g.edges[i])).collect();
+        let straightened = newly_straight(&direct, original, trial, axes);
         let room = node::one_line();
         !straightened.is_empty()
             && trial.w <= original.w + room + LEVEL
             && trial.h <= original.h + room + LEVEL
-            && turns(&trial) <= turns(&original) + 2 * straightened.len()
-            && bends_only_detours(g, &straightened, &original, &trial, axes)
+            && turns(trial) <= turns(original) + 2 * straightened.len()
+            && bends_only_detours(g, &straightened, original, trial, axes)
     };
-    if (lines_up || answers())
-        && disruptions(&trial) <= disruptions(&original)
+    (lines_up || (main == Main::Direct && answers()))
+        && disruptions(trial) <= disruptions(original)
         && trial.labels_on_lines() <= original.labels_on_lines()
         && trial.crossings() <= original.crossings()
-    {
-        trial
-    } else {
-        original
-    }
 }
 
 /// Those of the edges that bend in the one layout and run straight in the other.
@@ -4788,12 +4823,8 @@ fn layout_with(g: &Graph, room: &mut Room, orders: &mut Orders) -> (Laid, Vec<f6
     let title_room = if axes.down() { 0.0 } else { title_room(g) };
 
     let (mut v, mut lays) = vertices(g, axes);
-    if orders.try_middle {
-        for (side, &i) in &orders.middle {
-            lays[i].through[side.end.index()] = true;
-        }
-    } else if orders.closed_up.is_empty() && g.nodes.len() < 40 {
-        orders.middle = continuations(g, &lays, &edges_by_side(&lays));
+    for (side, &i) in &orders.middle {
+        lays[i].through[side.end.index()] = true;
     }
     if room.placed.is_none() {
         // It may take half of what is left, so that there is some for each that comes after it.
@@ -4887,7 +4918,7 @@ fn layout_with(g: &Graph, room: &mut Room, orders: &mut Orders) -> (Laid, Vec<f6
         #[cfg(test)]
         shared,
         #[cfg(test)]
-        placed_by: (room.ordering, room.placing, room.sides, orders.try_middle),
+        placed_by: (room.ordering, room.placing, room.sides, orders.middle.clone()),
     };
     (laid, short)
 }
@@ -5071,13 +5102,16 @@ mod tests {
         }
     }
 
+    /// The sides that a layout for the `main` route holds the middle of.
+    fn middles(g: &Graph, main: Main) -> Middles {
+        continuations(g, &vertices(g, Axes(g.direction)).1, main)
+    }
+
     /// Whether the layout of `src` is the ordinary one, with no direct route centred, though it could have been.
     fn stays_ordinary(src: &str) -> bool {
         let g = parse(&format!("flow\ntitle: t\n{src}")).unwrap().into_graph();
-        let mut orders = Orders::default();
-        arranged(&g, &mut orders);
-        assert!(!orders.middle.is_empty(), "nothing to try in\n{src}");
-        !layout(&g).placed_by.3
+        assert!(!middles(&g, Main::Direct).is_empty(), "nothing to try in\n{src}");
+        layout(&g).placed_by.3.is_empty()
     }
 
     #[test]
@@ -5160,7 +5194,7 @@ mod tests {
             let g = random_choices(seed);
             let axes = Axes(g.direction);
             let drawn = layout(&g);
-            if !drawn.placed_by.3 {
+            if drawn.placed_by.3.is_empty() {
                 continue;
             }
             // Where more boxes line up, the whole is better, whatever bends for it.
@@ -5191,11 +5225,11 @@ mod tests {
         let g = parse(src).unwrap().into_graph();
         let mut orders = Orders::default();
         let normal = arranged(&g, &mut orders);
+        orders.middle = middles(&g, Main::Direct);
         assert_eq!(orders.middle.len(), 2);
-        orders.try_middle = true;
         let trial = arranged(&g, &mut orders);
         assert!(trial.w > normal.w);
-        assert!(!layout(&g).placed_by.3);
+        assert!(layout(&g).placed_by.3.is_empty());
     }
 
     const CHAIN: &str = "a\nb\nc\na -> b\nb -> c\n";
@@ -6677,7 +6711,7 @@ mod tests {
                 (Ends::Plain, With::ShapesAndNotes) => &mut noted_steps,
             };
             let mut fail = |what: String| broken.push(format!("seed {seed} {routing} {with:?} {show:?}: {what}"));
-            let (ordering, placing, sides, try_middle) = l.placed_by;
+            let (ordering, placing, sides, ref middle) = l.placed_by;
             if !settles(&g, sides) {
                 fail("the placement does not settle".into());
             }
@@ -6738,12 +6772,7 @@ mod tests {
                     }
                 }
             }
-            let mut orders = Orders::default();
-            if try_middle {
-                let lays = vertices(&g, Axes(g.direction)).1;
-                orders.middle = continuations(&g, &lays, &edges_by_side(&lays));
-                orders.try_middle = true;
-            }
+            let mut orders = Orders { middle: middle.clone(), ..Orders::default() };
             let without = widened_layout(&g, &mut Room { sides, ordering, placing, ..Room::default() }, &mut orders);
             // Down through a group's title, there is line to see between it and the marker.
             for (j, gr) in l.groups.iter().enumerate() {
@@ -7238,10 +7267,9 @@ mod tests {
                 // in it, to within the step each may take to keep a line straight.
                 let mean = ends.iter().sum::<f64>() / n as f64;
                 if routing == "orthogonal" && (mean - (lo + len / 2.0)).abs() >= 4.0 {
-                    // A direct continuation may take the middle with one line beside it.
+                    // The main route may take the middle with one line beside it.
                     let lays = vertices(&g, Axes(g.direction)).1;
                     let side = SideKey { node: k, end: if leaving { End::Leaving } else { End::Arriving } };
-                    let middle = continuations(&g, &lays, &edges_by_side(&lays));
                     let aligned = middle.get(&side).is_some_and(|&i| {
                         let curves = &l.edges[i].curves;
                         let p = if leaving { curves[0][0] } else { curves.last().unwrap()[3] };
@@ -7269,7 +7297,7 @@ mod tests {
                                         && l.edges[i].curves.iter().flatten().all(|&p| (cross(p) - y).abs() < 0.02)
                                 })
                         });
-                    if !mirrored && (!try_middle || n != 2 || !aligned) {
+                    if !mirrored && (n != 2 || !aligned) {
                         fail(format!("the ends on a side of {} are off centre: {ends:?}, centre {}", l.nodes[k].node.id, lo + len / 2.0));
                     }
                 }
@@ -7909,7 +7937,7 @@ mod tests {
         type Rule = fn(&Golden) -> bool;
         let pictures: [(&str, Rule, &[&str]); 8] = [
             ("main-route-keeps-the-line", |p| p.in_line(&["shop", "large", "pack", "home"]), &["orthogonal"]),
-            ("chain-before-shortcut", |p| p.in_line(&["parse", "check", "layout", "draw"]), &["orthogonal"]),
+            ("chain-before-shortcut", |p| p.in_line(&["parse", "check", "layout", "draw"]), &[]),
             (
                 "routes-join-as-a-pair",
                 |p| {
@@ -7920,9 +7948,9 @@ mod tests {
                 &["orthogonal"],
             ),
             ("fan-of-three", |p| p.in_line(&["app", "event", "search"]) && p.mirrored("event", ("event", "mail"), ("event", "audit")), &[]),
-            ("return-goes-around", |p| p.in_line(&["draft", "check", "review", "publish"]), &["orthogonal"]),
+            ("return-goes-around", |p| p.in_line(&["draft", "check", "review", "publish"]), &[]),
             ("return-goes-around", |p| p.labelled_halfway("review", "draft"), &["orthogonal"]),
-            ("group-out-of-the-way", |p| p.in_line(&["app", "scan", "resize", "store"]), &["curved", "orthogonal"]),
+            ("group-out-of-the-way", |p| p.in_line(&["app", "scan", "resize", "store"]), &[]),
             ("group-out-of-the-way", |p| p.clear_of_the_group("app", "store"), &[]),
         ];
         for (name, keeps, not_yet) in pictures {
