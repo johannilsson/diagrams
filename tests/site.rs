@@ -80,6 +80,71 @@ fn every_picture_is_a_committed_example_with_its_title_as_alt() {
     }
 }
 
+/// The value of an attribute in the text of one tag.
+fn attribute<'a>(tag: &'a str, name: &str) -> &'a str {
+    tag.split_once(&format!(" {name}=\"")).and_then(|(_, v)| v.split_once('"')).unwrap_or_else(|| panic!("no {name} in {tag}")).0
+}
+
+fn number(tag: &str, name: &str) -> f64 {
+    attribute(tag, name).parse().unwrap_or_else(|e| panic!("{name} in {tag}: {e}"))
+}
+
+/// Every number in a path's `d`, as the points it goes through: the paths here have only absolute points.
+fn points(d: &str) -> Vec<(f64, f64)> {
+    let numbers: Vec<f64> = d.split(|c: char| !c.is_ascii_digit() && c != '.').filter_map(|n| n.parse().ok()).collect();
+    numbers.as_chunks().0.iter().map(|&[x, y]| (x, y)).collect()
+}
+
+/// The marker pen goes over what its card says, wherever a change to the layout has put that:
+/// a line over the arrows along it, a patch over all labels of arrows, a dot over each arrowhead.
+#[test]
+fn every_pen_mark_is_on_what_it_marks() {
+    let html = read("site/index.html");
+    let (mut lines, mut patches, mut dots) = (0, 0, 0);
+    for (src, rest) in tagged(&html, "img", "src") {
+        let Some((_, pen)) = rest.split_once('>').filter(|(_, after)| after.starts_with("<svg class=\"pen\"")) else { continue };
+        let pen = pen.split_once("</svg>").expect("a closed picture").0;
+        let drawn = std::fs::read_to_string(Path::new("site").join(&src)).unwrap();
+        assert_eq!(attribute(pen, "viewBox"), format!("0 0 {} {}", attribute(&drawn, "width"), attribute(&drawn, "height")), "{src}");
+        let arrows: Vec<&str> = drawn.lines().filter(|l| l.starts_with("<path class=\"edge")).collect();
+        for mark in pen.split('<').filter(|m| m.starts_with("path")) {
+            // Written as `M` and a point, then `H` and where the line ends.
+            let (start, end) = attribute(mark, "d").split_once('H').expect("a level line");
+            let ((x, y), end) = (points(start)[0], end.parse::<f64>().unwrap());
+            let level = arrows.iter().map(|a| points(attribute(a, "d"))).filter(|ps| ps.iter().all(|p| (p.1 - y).abs() < 0.1));
+            let along: Vec<_> = level.map(|ps| (ps[0].0, ps[ps.len() - 1].0)).collect();
+            let first = along.iter().map(|a| a.0).fold(f64::INFINITY, f64::min);
+            let last = along.iter().map(|a| a.1).fold(0.0, f64::max);
+            // An arrow is drawn to just short of its box, or to where it meets one it shares an arrowhead with.
+            assert!((x - first).abs() < 0.1 && (0.0..=12.5).contains(&(end - last)), "{src}: the line is not over {along:?}");
+            lines += 1;
+        }
+        for mark in pen.split('<').filter(|m| m.starts_with("rect")) {
+            let (x, y) = (number(mark, "x"), number(mark, "y"));
+            let (right, bottom) = (x + number(mark, "width"), y + number(mark, "height"));
+            let behind: Vec<&str> = drawn.lines().filter(|l| l.starts_with("<rect class=\"ko\"")).collect();
+            assert!(behind.len() > 1, "{src}: no labels to line up");
+            for label in behind {
+                let (left, top) = (number(label, "x"), number(label, "y"));
+                let (wide, high) = (number(label, "width"), number(label, "height"));
+                assert!(left > x && top > y && left + wide < right && top + high < bottom, "{src}: a label is outside the patch");
+                assert!((left + wide / 2.0 - f64::midpoint(x, right)).abs() < 0.2, "{src}: a label is off the middle");
+            }
+            patches += 1;
+        }
+        let round: Vec<&str> = pen.split('<').filter(|m| m.starts_with("circle")).collect();
+        let heads: Vec<_> =
+            arrows.iter().filter(|a| a.contains("marker-end")).map(|a| *points(attribute(a, "d")).last().unwrap()).collect();
+        assert!(round.is_empty() || round.len() == heads.len(), "{src}: {} dots for {} arrowheads", round.len(), heads.len());
+        for (mark, head) in round.iter().zip(heads) {
+            let off = (number(mark, "cx") - head.0).hypot(number(mark, "cy") - head.1);
+            assert!(off < 4.0, "{src}: a dot is {off:.1} px off its arrowhead");
+            dots += 1;
+        }
+    }
+    assert_eq!((lines, patches, dots), (3, 1, 2));
+}
+
 #[test]
 fn every_snippet_in_the_docs_renders() {
     let html = read("site/docs.html");
