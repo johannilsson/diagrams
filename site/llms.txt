@@ -278,40 +278,26 @@ data: Data
 
 ## Docs
 
-- [The format](https://markupartist.com/diagrams/docs.html): every word, with examples
-- [README](https://raw.githubusercontent.com/johannilsson/diagrams/main/README.md): the same in Markdown, with how each kind is laid out, its limits, and use as a Rust library
-- [Editor](https://markupartist.com/diagrams/editor.html): draws a source as it is typed, for a person to try or change one
+None of these is needed for most diagrams. For a detail, fetch the one page it is about, such as https://raw.githubusercontent.com/johannilsson/diagrams/main/docs/flow.md for `flow`:
+
+- `usage`: errors, and use as a Rust library
+- `format`: every line, ids, and what is an error
+- `flow`: shapes, class diagram arrows, layout rules
+- `compare`, `sequence`, `line`, `stack`: the other kinds
+- `colours`: own colours, in an HTML page, in a terminal
+- `limits`: what the layouts do not do
+
+For a person: [the guide](https://markupartist.com/diagrams/docs.html), with pictures, and [the editor](https://markupartist.com/diagrams/editor.html), which draws a source as it is typed.
 
 ## Examples
 
-Each is a source; the picture is beside it, with `.svg` for `.diagram`.
+Each is a source; the picture is beside it, with `.svg` for `.diagram`. The rest are in [the examples folder](https://github.com/johannilsson/diagrams/tree/main/examples).
 
-- [Web request](https://markupartist.com/diagrams/examples/web.diagram): a small `flow`
-- [Where should the cat sit?](https://markupartist.com/diagrams/examples/cat.diagram): a decision
-- [Request, step by step](https://markupartist.com/diagrams/examples/request.diagram): a `flow` with labels on its edges
 - [Components](https://markupartist.com/diagrams/examples/components.diagram): a `flow` in the spirit of C4, with groups, tags and notes
 - [Network](https://markupartist.com/diagrams/examples/network.diagram): a `flow` with groups in groups
-- [Components, orthogonal](https://markupartist.com/diagrams/examples/components-orthogonal.diagram): the same with `routing: orthogonal`
-- [Decision](https://markupartist.com/diagrams/examples/decision.diagram): a flowchart
 - [Large order](https://markupartist.com/diagrams/examples/large-order.diagram): a decision with a direct answer, which runs straight, and a detour
-- [Verbs](https://markupartist.com/diagrams/examples/verbs.diagram): one box to four, with a label on each edge
-- [Build and tests](https://markupartist.com/diagrams/examples/ci.diagram): three branches that meet again
-- [Export](https://markupartist.com/diagrams/examples/export.diagram): an edge that goes around a group
-- [One log](https://markupartist.com/diagrams/examples/one-log.diagram): edges of one tone share an arrowhead, one of another keeps its own
-- [Checkout](https://markupartist.com/diagrams/examples/checkout.diagram): a larger `flow`, with two groups and arrows that go back
-- [States](https://markupartist.com/diagrams/examples/states.diagram): a state machine, `direction: down`
 - [Classes](https://markupartist.com/diagrams/examples/classes.diagram): a class diagram
-- [Notes](https://markupartist.com/diagrams/examples/notes.diagram): notes beside nodes
-- [Colours](https://markupartist.com/diagrams/examples/colors.diagram): colours of its own
-- [Terminal](https://markupartist.com/diagrams/examples/terminal.diagram): one decision with several ways out, `routing: orthogonal`
-- [Queue](https://markupartist.com/diagrams/examples/queue.diagram): a `compare`
 - [Before and after](https://markupartist.com/diagrams/examples/before-after.diagram): a `compare`
-- [Order](https://markupartist.com/diagrams/examples/order.diagram): a `sequence`
 - [Payment](https://markupartist.com/diagrams/examples/payment.diagram): a `sequence` with loops and alternatives
 - [Deploy](https://markupartist.com/diagrams/examples/deploy.diagram): a `line` with arcs
-- [Progress](https://markupartist.com/diagrams/examples/progress.diagram): a `line` showing how far things have come
-- [Layers](https://markupartist.com/diagrams/examples/layers.diagram): a `stack`
-- [Diagrams architecture](https://markupartist.com/diagrams/examples/architecture.diagram): a `stack` showing the shared Rust library
 - [Service](https://markupartist.com/diagrams/examples/service.diagram): a `stack`
-- [Migration](https://markupartist.com/diagrams/examples/migration.diagram): a `stack`
-- [Pipelines](https://markupartist.com/diagrams/examples/pipelines.diagram): a `stack`

@@ -1,7 +1,7 @@
 # The look of a diagram
 
 The five kinds should look like illustrations from one book. This says what they share, why,
-and how to change it or add to it. What a writer can set is in [the README](README.md).
+and how to change it or add to it. What a writer can set is in [Tones, themes and colours](docs/colours.md).
 
 The values are in `src/style.rs`, each once, named by what it is for. The style sheet, the
 layouts and the tables below are made from them.

@@ -1,7 +1,7 @@
 # Flow layout decisions
 
 Why `flow` arranges a picture as it does, where more than one way would have
-been reasonable. The [README](../README.md#flow) says what the layout does, and
+been reasonable. [`flow`](flow.md#how-it-is-laid-out) says what the layout does, and
 [Reviewing layout changes](../CLAUDE.md#reviewing-layout-changes) how to change it.
 
 Each decision has its rule, the reason, its limits and the tests that hold it.
