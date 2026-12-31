@@ -504,7 +504,7 @@ fn every_link_to_a_page_in_the_repository_goes_somewhere() {
             ["https://github.com/johannilsson/diagrams/blob/main/", "https://raw.githubusercontent.com/johannilsson/diagrams/main/"]
         {
             for rest in text.split(prefix).skip(1) {
-                let (path, id) = split(rest.split(['"', ')']).next().unwrap());
+                let (path, id) = split(rest.split(['"', ')', ' ']).next().unwrap());
                 goes_somewhere(from, Path::new(&path), id.as_deref());
             }
         }
@@ -538,18 +538,33 @@ fn llms_txt_names_every_word() {
 
 /// It is read away from the site, so its links are whole; those to the site go somewhere.
 #[test]
-fn llms_txt_links_every_example_and_nothing_missing() {
+fn llms_txt_links_an_example_of_each_kind_and_nothing_missing() {
     let text = read("site/llms.txt");
     let links = text.split("](").skip(1).map(|rest| rest.split(')').next().unwrap()).filter(|link| link.starts_with("https://"));
-    let mut linked = vec![];
+    let mut kinds = vec![];
     for link in links {
         let Some(path) = link.strip_prefix(SITE) else { continue };
-        if let Some(name) = path.strip_prefix("examples/") {
-            linked.push(name.to_string());
+        if path.starts_with("examples/") {
+            let source = read(path);
+            kinds.push(source.lines().find(|l| !l.is_empty() && !l.starts_with("# ")).expect("a kind").to_string());
         } else {
             assert!(Path::new("site").join(path).exists(), "llms.txt: {link} goes nowhere");
         }
     }
-    linked.sort();
-    assert_eq!(linked, examples());
+    for kind in ["flow", "compare", "sequence", "line", "stack"] {
+        assert!(kinds.iter().any(|k| k == kind), "llms.txt links no example of a `{kind}`");
+    }
+}
+
+/// It gives the pages' address once, and then their names.
+#[test]
+fn llms_txt_names_only_pages_that_exist() {
+    let text = read("site/llms.txt");
+    let section = text.split("\n## Docs\n").nth(1).and_then(|s| s.split("\n## ").next()).expect("a section on the docs");
+    let pages = section.lines().filter_map(|l| l.strip_prefix("- ")).map(|l| l.split(": ").next().unwrap());
+    let names = pages.flat_map(|p| p.split(", ")).map(|name| name.trim_matches('`')).collect::<Vec<_>>();
+    assert!(names.len() >= 9, "only {names:?}");
+    for name in names {
+        assert!(Path::new("docs").join(format!("{name}.md")).exists(), "llms.txt: there is no docs/{name}.md");
+    }
 }

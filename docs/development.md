@@ -15,7 +15,7 @@ checks that every link goes somewhere, that it names every word, and that
 
 `site/llms.txt` is the format and the commands for an AI agent, in one file of Markdown as
 [llmstxt.org](https://llmstxt.org) describes it. `tests/site.rs` renders its sources and checks
-that it names every word and every example.
+that it names every word, and links an example of each kind and only what exists.
 
 `site/editor.html` is the editor: it draws a source as it is typed, with this same renderer
 compiled to WebAssembly (`web/`), and keeps the source in the address, so a copied link opens
