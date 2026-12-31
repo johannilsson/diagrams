@@ -97,9 +97,9 @@ cargo install --git https://github.com/johannilsson/katt
 katt README.md
 ```
 
-What else turns an SVG into an image, for a terminal or a document, often knows neither CSS
-variables nor dark mode, as `librsvg` and `resvg` do not. It draws the light colours.
-`--scheme dark` gives it the dark ones alone, whatever the `theme`, and `--scheme light` the
+Other tools that turn an SVG into an image, for a terminal or a document, often know neither CSS
+variables nor dark mode, as `librsvg` and `resvg` do not. They draw the light colours.
+`--scheme dark` gives them the dark ones alone, whatever the `theme`, and `--scheme light` the
 light. Without a scheme, `theme: inherit` takes its ink from a page that is not there, so texts
 in a tone have none mixed in and are paler:
 

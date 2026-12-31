@@ -661,8 +661,13 @@ that is set once is for light and dark both. A page's colours do not reach an SV
 <code>theme: inherit</code> the text and lines take the colour of the text around the SVG.</p>
 
 <h3 id="terminal">In a terminal</h3>
-<p>What turns an SVG into an image, such as <code>rsvg-convert</code>, often knows no dark mode and draws the light
-colours. <code>--scheme</code> gives it one scheme's colours alone, whatever the theme:</p>
+<p><a href="https://github.com/johannilsson/katt">katt</a> is <code>cat</code> for Markdown, with images. It draws the
+diagrams in a file in your terminal's own colours, light or dark, when the terminal reports them. They take the place
+of any the picture sets with <code>colors</code>. It needs a katt newer than 0.1.0, so for now install it from GitHub:</p>
+<pre class="sh">cargo install --git https://github.com/johannilsson/katt
+katt README.md</pre>
+<p>Other tools that turn an SVG into an image, such as <code>rsvg-convert</code>, often know no dark mode and draw the light
+colours. <code>--scheme</code> gives them one scheme's colours alone, whatever the theme:</p>
 <pre class="sh">diagrams render flow.diagram --scheme dark | rsvg-convert -o flow.png</pre>
 <p>The ground around the boxes stays see-through. <code>background: true</code> fills it, and <code>bg</code> under
 <code>colors</code> can be the terminal's own background. <code>build</code> and <code>check</code> take no scheme.</p>
