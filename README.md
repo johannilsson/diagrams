@@ -271,9 +271,10 @@ to have few of them cross.
   or lines behind labels. Orthogonal routes must fit the original space. Curved routes
   can use up to 2% more in either dimension if at least two more boxes line up.
   A `diamond` gets more: where its direct answer would bend and can run straight, the
-  picture may grow by the height of a one-line box each way, and have two more bends, for
-  the detour to turn off and back. No straight arrow outside the detour bends for it. Routed
-  orthogonally, the answer still bends where it shares its arrowhead with the detour.
+  picture may grow by the height of a one-line box each way, and have two more bends for
+  each such answer, for its detour to turn off and back. No straight arrow outside the
+  detour bends for it, and none that leads back. Routed orthogonally, the answer still
+  bends where it shares its arrowhead with the detour.
 - The placement always comes to rest. Where boxes and labels packed together would push
   each other along for good, it goes back to the shortest placement it passed and slides
   things only where that shortens the edges, so the picture is not stretched.
