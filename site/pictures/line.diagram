@@ -1,0 +1,13 @@
+line
+title: A release goes to production.
+tone: accent
+start: commit
+end: live
+
+build: Build
+  note: tests and image
+staging: Staging
+  note: a day of traffic
+prod: Production
+
+staging -> build [bad]: failed checks

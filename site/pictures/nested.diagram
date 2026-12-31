@@ -1,0 +1,12 @@
+flow
+title: A subnet each, in one network.
+
+group network [accent]: Private network
+  balancer: Load balancer
+  group app: App subnet
+    api: API
+  group data: Data subnet
+    db [cylinder]: Orders
+
+balancer -> api
+api -> db

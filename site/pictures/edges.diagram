@@ -1,0 +1,10 @@
+flow
+title: A miss reads the database.
+
+client: Client
+cache: Cache
+db: Database
+
+client -> cache: GET
+cache ..> db [accent]: miss
+db -> client [bad]

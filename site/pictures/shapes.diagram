@@ -1,0 +1,12 @@
+flow
+title: An order is shipped, or waits.
+direction: down
+
+order [round]: New order
+stock [diamond]: In stock?
+ship: Ship it
+waiting [cylinder]: Waiting list
+
+order -> stock
+stock -> ship [good]: yes
+stock -> waiting [warn]: no

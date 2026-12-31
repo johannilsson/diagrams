@@ -11,8 +11,9 @@ cd "$(dirname "$0")/.."
 cargo build --locked --package diagrams-web --profile web --target wasm32-unknown-unknown
 
 rm -rf _site
-mkdir -p _site/examples
+mkdir -p _site/examples _site/pictures
 cp examples/*.svg examples/*.diagram _site/examples/
+cp site/pictures/*.svg site/pictures/*.diagram _site/pictures/
 cp site/*.css site/*.js site/*.mjs site/*.svg site/*.png site/llms.txt _site/
 cp "${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/web/diagrams_web.wasm" _site/diagrams.wasm
 # Pages caches each file separately. A new example list must load the scripts

@@ -1,0 +1,16 @@
+compare
+title: Before: two modules call the SDK. After: one does.
+
+panel: Before
+  footer [bad]: 2 modules import the SDK
+  orders
+  refunds
+  sdk: payments-sdk
+  orders -> sdk [bad]
+  refunds -> sdk [bad]
+
+panel: After
+  footer [good]: 1 module imports it
+  payments
+  sdk: payments-sdk
+  payments -> sdk [good]

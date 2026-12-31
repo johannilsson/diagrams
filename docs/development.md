@@ -3,11 +3,14 @@
 ```sh
 cargo test --workspace         # unit tests, the examples, the CLI
 cargo clippy --workspace --all-targets   # keep it at zero warnings
-cargo run -- build examples/*.diagram   # after a change to how anything is drawn
+cargo run -- build examples/*.diagram site/pictures/*.diagram   # after a change to how anything is drawn
 ```
 
 `site/index.html` is the project page: plain HTML that shows the committed example SVGs, opened
 as a file or served as it is. `tests/site.rs` fails if a source on it differs from its example.
+
+`site/docs.html` is the guide. Each source it shows is a file in `site/pictures/`, with its SVG beside
+it. After a change to one, build it and copy it into the page; `tests/site.rs` holds the two together.
 
 `docs/` is the documentation in Markdown. `tests/site.rs` renders each `diagram` block in it, and
 checks that every link goes somewhere, that it names every word, and that
@@ -26,7 +29,7 @@ the light or the dark colours alone. It has to be built and served over HTTP. `s
 ```sh
 rustup target add wasm32-unknown-unknown   # once
 site/build.sh
-node web/check.mjs _site                   # the WebAssembly draws the examples as committed
+node web/check.mjs _site                   # the examples are drawn as committed, and library.md runs
 python3 -m http.server -d _site            # then open http://localhost:8000/editor.html
 ```
 

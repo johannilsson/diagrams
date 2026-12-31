@@ -1,5 +1,6 @@
 // The editor: draws the source as it is typed, and keeps it in the address after `#src=`,
-// so a reload or a copied link brings it back. `#example=payment` opens that example.
+// so a reload or a copied link brings it back. `#example=payment` opens that example, and
+// `#picture=notes` a source from the docs page.
 import { pack, through } from "./links.mjs";
 import { load } from "./renderer.mjs";
 
@@ -141,6 +142,9 @@ async function restore() {
   } else if (location.hash.startsWith("#example=")) {
     path = named(location.hash);
     if (path === undefined) wrong = "There is no example by the name in this link.";
+  } else if (location.hash.startsWith("#picture=")) {
+    path = `pictures/${encodeURIComponent(location.hash.slice("#picture=".length))}.diagram`;
+    text = await example(path).catch(() => { path = undefined; wrong = "There is no picture in the docs by the name in this link."; });
   }
   text ??= await example(path ?? examples.options[1].value);
   if (now !== turn) return;

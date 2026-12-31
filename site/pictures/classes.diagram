@@ -1,0 +1,15 @@
+flow
+title: An order owns its lines, refers to a customer, and is a document that can be printed.
+
+document: Document
+order: Order
+line: Line
+customer: Customer
+printable: Printable
+product: Product
+
+document <|-- order
+order '1' *-- '1..*' line: contains
+order '0..*' o-- '1' customer
+order ..|> printable
+line -- product

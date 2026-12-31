@@ -1,0 +1,11 @@
+flow
+title: The shop charges a payment.
+colors:
+  ink: #2b1d0e, dark #f3e9dc
+  bg: #fffaf0, dark #1a1410
+  accent: #7a3cff
+  warn: #b36b00, dark #ffb84d
+
+shop: Shop
+payments [accent]: Payments
+shop -> payments: charge

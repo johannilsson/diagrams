@@ -24,13 +24,10 @@ docs/flow.diagram:7:6: edge "a" -> "zz": no node has the id "zz"
 Commit each SVG next to its source, and run `diagrams check` in CI. For a picture in a terminal
 or as a PNG, see [In a terminal](colours.md#in-a-terminal).
 
-## As a library
+## In your program
 
-`diagrams::render(&source)` gives the SVG, or a `diagrams::Error` with the
-message and, where the error is about one place, its `location()`; `e.in_file(path)`
-displays it as `file:line:column: message`, the way the CLI prints it. `diagrams::parse`
-gives a checked `Diagram` to `render()` later, or to `render_in(Scheme::Dark)` for one
-scheme's colours alone; it is the only way to make one.
+[Use it in your program](library.md): as a Rust library, as WebAssembly in JavaScript, or by
+running the command.
 
 ## With an AI agent
 
