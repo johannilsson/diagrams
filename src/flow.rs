@@ -4542,12 +4542,13 @@ fn newly_straight(edges: &BTreeSet<usize>, original: &Laid, trial: &Laid, axes: 
     edges.iter().copied().filter(|&i| !runs_straight(&original.edges[i], axes) && runs_straight(&trial.edges[i], axes)).collect()
 }
 
-/// Whether every edge that runs straight in the original does so in the trial too, but for those
-/// on a way around one of the `direct` edges, which has to turn off its line and back.
+/// Whether every edge that runs along one line in the original does so in the trial too, one that
+/// leads back as well, but for those on a way around one of the `direct` edges, which has to turn
+/// off its line and back.
 fn bends_only_detours(g: &Graph, direct: &[usize], original: &Laid, trial: &Laid, axes: Axes) -> bool {
     let around: BTreeSet<usize> = direct.iter().flat_map(|&i| ways_between(g, original, &g.edges[i], axes)).collect();
-    let straight = |l: &Laid, i: usize| runs_straight(&l.edges[i], axes);
-    (0..g.edges.len()).all(|i| !straight(original, i) || straight(trial, i) || around.contains(&i))
+    let level = |l: &Laid, i: usize| runs_level(&l.edges[i], axes);
+    (0..g.edges.len()).all(|i| !level(original, i) || level(trial, i) || around.contains(&i))
 }
 
 /// The edges on the ways along the arrows from where an edge starts to where it ends.
@@ -4577,8 +4578,13 @@ fn runs_forward(e: &LaidEdge, axes: Axes) -> bool {
 
 /// Whether an edge runs forward along one line all the way.
 fn runs_straight(e: &LaidEdge, axes: Axes) -> bool {
+    runs_forward(e, axes) && runs_level(e, axes)
+}
+
+/// Whether an edge runs along one line all the way, forward or back.
+fn runs_level(e: &LaidEdge, axes: Axes) -> bool {
     let start = axes.cross_of(e.curves[0][0]);
-    runs_forward(e, axes) && e.curves.iter().flatten().all(|&p| (axes.cross_of(p) - start).abs() < LEVEL)
+    e.curves.iter().flatten().all(|&p| (axes.cross_of(p) - start).abs() < LEVEL)
 }
 
 /// Whether an edge is one answer of a choice: it leaves a diamond. One that only skips a step of a
@@ -5141,6 +5147,43 @@ mod tests {
     }
 
     #[test]
+    fn a_direct_answer_leaves_a_straight_return_straight() {
+        let upstream = "edit: Edit\n  note: a draft\nsave: Save\nok [diamond]: Valid?\nfix: Fix\ndone: Done\nedit -> save\nsave -> edit\n\
+            save -> ok\nok -> fix: no\nfix -> done\nok -> done: yes\n";
+        // Beside the detour too: the way there may bend, and the way back not.
+        let beside = "ask [diamond]: Large?\nsign: Sign\npack: Pack\nship: Ship\nask -> sign: yes\nsign -> pack\npack -> sign\n\
+            ask -> pack: no\npack -> ship\n";
+        for src in [upstream, beside] {
+            assert!(stays_ordinary(src), "{src}");
+        }
+    }
+
+    #[test]
+    fn a_direct_answer_puts_no_line_behind_a_label_and_swings_none_back() {
+        let behind = "n0 [cylinder]: Fraud check 0\nn1 [diamond]: Pack 1\nn2: Log 2\nn3: Archive 3\nn4 [diamond]: Close 4\nn5: Notify customer 5\n\
+            n6: Manual review 6\n  tag: service\nn7 [round]: Bank 7\nn8: Update the stock levels 8\nn0 -- '1..*' n1\n\
+            n1 -> n2: too large to handle\nn2 -> n3\nn3 -> n4\nn4 -> n5: too large to handle\nn5 -> n6: retry\nn6 -> n7\n\
+            n7 ..> n8\nn1 -> n4 [bad]: other\nn1 -> n5: no\nn4 -> n8: other\n";
+        let swings = "direction: down\nn0: Refund 0\nn1 [diamond]: Update the stock levels 1\nn2 [diamond]: Order 2\n  tag: service\n\
+            n3: Valid? 3\nn0 -> n1\nn1 -> n2\nn2 -> n3: yes\nn1 -> n3: other\nn2 ..> n0\n";
+        for src in [behind, swings] {
+            assert!(stays_ordinary(src), "{src}");
+        }
+    }
+
+    #[test]
+    fn each_direct_answer_gets_two_turns_of_its_own() {
+        // On a tall diamond both arrows start level, so each detour gets both its turns anew.
+        let tall = "Is the order larger than the ones that we pack without a review?";
+        let two = format!(
+            "a\nb [diamond]: {tall}\nc\nd [diamond]: {tall}\ne\nf\na -> b\nb -> d: no\nb -> c: yes\nc -> d\nd -> f: yes\nd -> e: no\ne -> f\n"
+        );
+        for (from, to) in [("b", "d"), ("d", "f")] {
+            assert!(is_straight(&two, from, to), "{from} -> {to}");
+        }
+    }
+
+    #[test]
     fn an_orthogonal_answer_that_shares_an_arrowhead_still_bends() {
         // A limit, not a promise: `docs/flow-layout.md` has it as still open.
         let src = format!("routing: orthogonal\n{CHOICE}");
@@ -5184,15 +5227,18 @@ mod tests {
             src += &format!("n{from} -> n{}\n", from + 2 + r.below(n - from - 2));
         }
         src += &format!("x -> n{}\nn{} -> y\n", 1 + r.below(n - 1), r.below(n - 1));
+        if r.below(2) == 0 {
+            let to = r.below(n - 1);
+            src += &format!("n{} -> n{to}\n", to + 1 + r.below(2.min(n - to - 1)));
+        }
         parse(&src).unwrap_or_else(|e| panic!("{e}\n{src}")).into_graph()
     }
 
     #[test]
     fn random_choices_bend_nothing_but_detours() {
-        let mut answered = 0;
-        for seed in 0..600 {
+        let (mut answered, mut returns) = (0, 0);
+        for seed in 0..1000 {
             let g = random_choices(seed);
-            let axes = Axes(g.direction);
             let drawn = layout(&g);
             if drawn.placed_by.3.is_empty() {
                 continue;
@@ -5205,16 +5251,25 @@ mod tests {
             answered += 1;
             // The boxes are numbered along the chain, and the two beside it are on no way between them.
             let ends = |i: usize| Some((g.edges[i].from.strip_prefix('n')?, g.edges[i].to.strip_prefix('n')?));
-            let straight = |l: &Laid, i: usize| runs_straight(&l.edges[i], axes);
-            let gained: Vec<_> = (0..g.edges.len()).filter(|&i| straight(&drawn, i) && !straight(&ordinary, i)).filter_map(ends).collect();
-            for i in (0..g.edges.len()).filter(|&i| straight(&ordinary, i) && !straight(&drawn, i)) {
-                let around = ends(i).is_some_and(|(a, b)| gained.iter().any(|&(from, to)| from <= a && b <= to));
+            // Measured here, not with what the layout itself asks, and the same for an arrow back.
+            let level = |l: &Laid, i: usize| {
+                let across: Vec<f64> =
+                    l.edges[i].curves.iter().flatten().map(|p| if g.direction == Direction::Down { p.0 } else { p.1 }).collect();
+                across.iter().all(|at| (at - across[0]).abs() < LEVEL)
+            };
+            returns += (0..g.edges.len()).filter(|&i| level(&ordinary, i) && ends(i).is_some_and(|(a, b)| a > b)).count();
+            let gained: Vec<_> = (0..g.edges.len()).filter(|&i| level(&drawn, i) && !level(&ordinary, i)).filter_map(ends).collect();
+            for i in (0..g.edges.len()).filter(|&i| level(&ordinary, i) && !level(&drawn, i)) {
+                let around = ends(i).is_some_and(|(a, b)| a < b && gained.iter().any(|&(from, to)| from <= a && b <= to));
                 assert!(around, "seed {seed}: {} -> {} bends", g.edges[i].from, g.edges[i].to);
             }
             let room = node::one_line() + LEVEL;
             assert!(drawn.w <= ordinary.w + room && drawn.h <= ordinary.h + room, "seed {seed}: the picture grows by more than a box");
+            assert!(drawn.crossings() <= ordinary.crossings(), "seed {seed}: more lines cross");
+            assert!(drawn.labels_on_lines() <= ordinary.labels_on_lines(), "seed {seed}: a line runs behind a label");
         }
         assert!(answered >= 25, "only {answered} pictures got the room");
+        assert!(returns >= 5, "only {returns} straight arrows back in them");
     }
 
     #[test]

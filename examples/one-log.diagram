@@ -1,0 +1,14 @@
+# Arrows of one tone share an arrowhead; one of another tone keeps its own.
+flow
+title: Three services write to one log, and payments only their failures.
+
+web: Web
+app: App
+jobs: Jobs
+pay: Payments
+log [cylinder]: Log
+
+web -> log
+app -> log
+jobs -> log
+pay -> log [bad]

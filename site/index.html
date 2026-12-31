@@ -103,6 +103,57 @@ busy -&gt; lap: no</pre>
 <div><h3>One SVG, two themes</h3><p>The same file follows your reader’s light or dark setting, even on GitHub.</p></div>
 <div><h3>Ready for code review</h3><p>Review changes in a text diff. Run <code>diagrams check</code> in CI to catch stale SVGs.</p></div>
 </div>
+<h2 id="arranging">The fiddly bits, done</h2>
+<p>You write what connects to what. These are the things you would otherwise nudge into place by hand.</p>
+<div class="kinds fiddly">
+  <section class="kind wide">
+    <h3>The direct way runs straight</h3>
+    <p>Nothing in the source says which way matters most. The layout sees that both ways out of the diamond meet again: the direct one gets the straight line, and the detour goes around.</p>
+    <div class="told">
+      <details class="source" open><summary>Source</summary>
+      <pre data-source="examples/large-order.diagram">flow
+title: A large order is reviewed first.
+
+order [round]: Order
+large [diamond]: Large?
+review [warn]: Review
+pack [good]: Pack
+
+order -&gt; large
+large -&gt; pack: no
+large -&gt; review [warn]: yes
+review -&gt; pack</pre></details>
+      <figure><div class="marked"><img src="../examples/large-order.svg" width="558" height="111" alt="A large order is reviewed first."><svg class="pen" viewBox="0 0 558 111" aria-hidden="true"><path d="M85.2 44H477.3"/></svg></div></figure>
+    </div>
+    <a href="editor.html#example=large-order" class="open">Open in the editor</a>
+  </section>
+  <section class="kind">
+    <h3>Labels line up</h3>
+    <p>Each label sits on its own arrow, and all four share a centre line.</p>
+    <figure><div class="marked"><img src="../examples/verbs.svg" width="285" height="206" alt="A request is sent to four services, each arrow with its verb."><svg class="pen" viewBox="0 0 285 206" aria-hidden="true"><rect x="105" y="45" width="72" height="116" rx="10"/></svg></div></figure>
+    <a href="editor.html#example=verbs" class="open">Open in the editor</a>
+  </section>
+  <section class="kind">
+    <h3>The middle stays in the middle</h3>
+    <p>Three branches spread evenly, whatever their size, and the middle one runs straight through.</p>
+    <figure><div class="marked"><img src="../examples/ci.svg" width="449" height="176" alt="A build is tested in three ways, then released."><svg class="pen" viewBox="0 0 449 176" aria-hidden="true"><path d="M80 88H351.8"/></svg></div></figure>
+    <a href="editor.html#example=ci" class="open">Open in the editor</a>
+  </section>
+  <section class="kind">
+    <h3>Around, not through</h3>
+    <p>An arrow goes around a group it has nothing to do with, instead of cutting through it.</p>
+    <figure><div class="marked"><img src="../examples/export.svg" width="503" height="154" alt="The client reaches the archive past a group it has nothing to do with."><svg class="pen" viewBox="0 0 503 154" aria-hidden="true"><path d="M86.1 119H407.9"/></svg></div></figure>
+    <a href="editor.html#example=export" class="open">Open in the editor</a>
+  </section>
+  <section class="kind">
+    <h3>Arrows merge when they mean the same</h3>
+    <p>Arrows of one tone share an arrowhead. One with another meaning keeps its own.</p>
+    <figure><div class="marked"><img src="../examples/one-log.svg" width="262" height="206" alt="Three services write to one log, and payments only their failures."><svg class="pen" viewBox="0 0 262 206" aria-hidden="true"><circle cx="173" cy="91.3" r="12"/><circle cx="173" cy="116.5" r="12"/></svg></div></figure>
+    <a href="editor.html#example=one-log" class="open">Open in the editor</a>
+  </section>
+</div>
+<p>A test holds hundreds of random graphs to rules like these. The README has <a href="https://github.com/johannilsson/diagrams#flow">all of them</a>, and where they end.</p>
+
 <h2 id="examples">Examples</h2>
 <p>Each kind has a layout of its own, rather than one general engine. Open any of them in the editor to read its
 source and change it.</p>
@@ -161,22 +212,6 @@ diagrams check docs/*.diagram              # exit 1 if an SVG is missing or out 
 <p class="status"><strong>Experimental.</strong> The format and the pictures can still change between versions, so pin the
 version you install. <a href="#why">Why it exists</a> says what is being tried.</p>
 
-<details class="more"><summary>Layout guarantees</summary>
-<h2>What the layout promises</h2>
-<p>These hold for every graph, not only the examples: a test lays out hundreds of random graphs, with both
-routings, and checks each of them. Two edges can still cross.</p>
-<ul>
-  <li>An edge goes around the nodes it passes, never through them.</li>
-  <li>An edge stays out of a group that holds neither of its ends. With three groups or more, one can
-  still be in the way.</li>
-  <li>A label never sits on a node, a group's border or another label.</li>
-  <li>A group's box holds its own nodes and the labels of its own edges, and no others.</li>
-  <li>Arrows leave and meet boxes square; curves never overshoot.</li>
-  <li>Routed orthogonally, two edges never run along one line, and a fan never crosses itself.</li>
-  <li>A fan of three sits over its middle branch, which runs straight.</li>
-</ul>
-
-</details>
 <details class="more"><summary>Shapes, tones and colours</summary>
 <h2>Shapes and tones</h2>
 <p>A node's <code>shape</code> is its outline: a pill to start and end, a diamond for a decision, a cylinder

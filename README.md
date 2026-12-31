@@ -33,7 +33,7 @@ Five kinds of diagram, each with a layout of its own rather than one general eng
 
 | Kind | Draws | Example |
 |---|---|---|
-| `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [web](examples/web.diagram), [cat](examples/cat.diagram), [request](examples/request.diagram), [components](examples/components.diagram), [network](examples/network.diagram), [orthogonal](examples/components-orthogonal.diagram), [decision](examples/decision.diagram), [checkout](examples/checkout.diagram), [states](examples/states.diagram), [terminal](examples/terminal.diagram), [notes](examples/notes.diagram), [classes](examples/classes.diagram), [colours](examples/colors.diagram) |
+| `flow` | boxes and labelled arrows, in layers along the arrows, with groups as boundaries | [web](examples/web.diagram), [cat](examples/cat.diagram), [request](examples/request.diagram), [components](examples/components.diagram), [network](examples/network.diagram), [orthogonal](examples/components-orthogonal.diagram), [decision](examples/decision.diagram), [large order](examples/large-order.diagram), [verbs](examples/verbs.diagram), [build and tests](examples/ci.diagram), [export](examples/export.diagram), [one log](examples/one-log.diagram), [checkout](examples/checkout.diagram), [states](examples/states.diagram), [terminal](examples/terminal.diagram), [notes](examples/notes.diagram), [classes](examples/classes.diagram), [colours](examples/colors.diagram) |
 | `compare` | two or more flows side by side, each under a title, a line under each | [queue](examples/queue.diagram), [before-after](examples/before-after.diagram) |
 | `line` | stops on one track in order, notes under them, arcs between them | [deploy](examples/deploy.diagram), [progress](examples/progress.diagram) |
 | `stack` | layers from top to bottom | [architecture](examples/architecture.diagram), [layers](examples/layers.diagram), [service](examples/service.diagram), [migration](examples/migration.diagram), [pipelines](examples/pipelines.diagram) |
@@ -271,9 +271,10 @@ to have few of them cross.
   or lines behind labels. Orthogonal routes must fit the original space. Curved routes
   can use up to 2% more in either dimension if at least two more boxes line up.
   A `diamond` gets more: where its direct answer would bend and can run straight, the
-  picture may grow by the height of a one-line box each way, and have two more bends, for
-  the detour to turn off and back. No straight arrow outside the detour bends for it. Routed
-  orthogonally, the answer still bends where it shares its arrowhead with the detour.
+  picture may grow by the height of a one-line box each way, and have two more bends for
+  each such answer, for its detour to turn off and back. No straight arrow outside the
+  detour bends for it, and none that leads back. Routed orthogonally, the answer still
+  bends where it shares its arrowhead with the detour.
 - The placement always comes to rest. Where boxes and labels packed together would push
   each other along for good, it goes back to the shortest placement it passed and slides
   things only where that shortens the edges, so the picture is not stretched.

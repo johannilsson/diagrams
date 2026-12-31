@@ -293,6 +293,11 @@ Each is a source; the picture is beside it, with `.svg` for `.diagram`.
 - [Network](https://markupartist.com/diagrams/examples/network.diagram): a `flow` with groups in groups
 - [Components, orthogonal](https://markupartist.com/diagrams/examples/components-orthogonal.diagram): the same with `routing: orthogonal`
 - [Decision](https://markupartist.com/diagrams/examples/decision.diagram): a flowchart
+- [Large order](https://markupartist.com/diagrams/examples/large-order.diagram): a decision with a direct answer, which runs straight, and a detour
+- [Verbs](https://markupartist.com/diagrams/examples/verbs.diagram): one box to four, with a label on each edge
+- [Build and tests](https://markupartist.com/diagrams/examples/ci.diagram): three branches that meet again
+- [Export](https://markupartist.com/diagrams/examples/export.diagram): an edge that goes around a group
+- [One log](https://markupartist.com/diagrams/examples/one-log.diagram): edges of one tone share an arrowhead, one of another keeps its own
 - [Checkout](https://markupartist.com/diagrams/examples/checkout.diagram): a larger `flow`, with two groups and arrows that go back
 - [States](https://markupartist.com/diagrams/examples/states.diagram): a state machine, `direction: down`
 - [Classes](https://markupartist.com/diagrams/examples/classes.diagram): a class diagram

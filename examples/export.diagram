@@ -1,0 +1,14 @@
+# An arrow past a group that holds neither of its ends goes around it.
+flow
+title: The client reaches the archive past a group it has nothing to do with.
+
+client [round]: Client
+group core: Service
+  api: API
+  jobs: Jobs
+archive [cylinder]: Archive
+
+client -> api
+api -> jobs
+jobs -> archive
+client -> archive [accent]: export

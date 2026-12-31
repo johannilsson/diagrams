@@ -1,0 +1,12 @@
+flow
+title: A large order is reviewed first.
+
+order [round]: Order
+large [diamond]: Large?
+review [warn]: Review
+pack [good]: Pack
+
+order -> large
+large -> pack: no
+large -> review [warn]: yes
+review -> pack

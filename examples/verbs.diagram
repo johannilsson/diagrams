@@ -1,0 +1,14 @@
+# Four labels from one box: they share one centre line.
+flow
+title: A request is sent to four services, each arrow with its verb.
+
+api [accent]: API
+users: Users
+stock: Stock
+mail: Email
+logs: Log
+
+api -> users: reads
+api -> stock: reserves
+api -> mail: notifies
+api -> logs: records
