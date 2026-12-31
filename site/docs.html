@@ -663,8 +663,8 @@ that is set once is for light and dark both. A page's colours do not reach an SV
 <h3 id="terminal">In a terminal</h3>
 <p><a href="https://github.com/johannilsson/katt">katt</a> is <code>cat</code> for Markdown, with images. It draws the
 diagrams in a file in your terminal's own colours, light or dark, when the terminal reports them. They take the place
-of any the picture sets with <code>colors</code>. It needs a katt newer than 0.1.0, so for now install it from GitHub:</p>
-<pre class="sh">cargo install --git https://github.com/johannilsson/katt
+of any the picture sets with <code>colors</code>. It needs a katt newer than 0.1.0:</p>
+<pre class="sh">cargo install katt
 katt README.md</pre>
 <p>Other tools that turn an SVG into an image, such as <code>rsvg-convert</code>, often know no dark mode and draw the light
 colours. <code>--scheme</code> gives them one scheme's colours alone, whatever the theme:</p>

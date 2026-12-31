@@ -89,11 +89,10 @@ GitHub, does not see the page's colours.
 [katt](https://github.com/johannilsson/katt) shows Markdown in a terminal, images included. It
 draws the diagrams in a file in the terminal's own colours, when the terminal reports them and
 katt's `--background` is left at `auto`. They take the place of any the picture sets with
-`colors:`, and `theme` makes no difference. It needs a katt newer than 0.1.0, so for now install
-it from GitHub:
+`colors:`, and `theme` makes no difference. It needs a katt newer than 0.1.0:
 
 ```sh
-cargo install --git https://github.com/johannilsson/katt
+cargo install katt
 katt README.md
 ```
 
