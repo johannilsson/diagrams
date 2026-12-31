@@ -86,7 +86,18 @@ GitHub, does not see the page's colours.
 
 ### In a terminal
 
-What turns an SVG into an image, for a terminal or a document, often knows neither CSS
+[katt](https://github.com/johannilsson/katt) shows Markdown in a terminal, images included. It
+draws the diagrams in a file in the terminal's own colours, when the terminal reports them and
+katt's `--background` is left at `auto`. They take the place of any the picture sets with
+`colors:`, and `theme` makes no difference. It needs a katt newer than 0.1.0, so for now install
+it from GitHub:
+
+```sh
+cargo install --git https://github.com/johannilsson/katt
+katt README.md
+```
+
+What else turns an SVG into an image, for a terminal or a document, often knows neither CSS
 variables nor dark mode, as `librsvg` and `resvg` do not. It draws the light colours.
 `--scheme dark` gives it the dark ones alone, whatever the `theme`, and `--scheme light` the
 light. Without a scheme, `theme: inherit` takes its ink from a page that is not there, so texts
