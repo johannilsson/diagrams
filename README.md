@@ -65,7 +65,8 @@ diagrams check docs/*.diagram              # exit 1 if an SVG is missing or out 
 ```
 
 A mistake in a source is an error with its line and column. [Install and use](docs/usage.md) has
-the rest, with use as a Rust library.
+the rest, and
+[Use it in your program](docs/library.md) how to draw from Rust, JavaScript or any other language.
 
 ## Documentation
 

@@ -10,6 +10,11 @@
 //! # Ok::<(), diagrams::Error>(())
 //! ```
 
+/// The Rust in this page is run with the tests.
+#[cfg(doctest)]
+#[doc = include_str!("../docs/library.md")]
+struct LibraryGuide;
+
 mod check;
 mod compare;
 mod edge;

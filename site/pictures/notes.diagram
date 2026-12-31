@@ -1,0 +1,11 @@
+flow
+title: A note on how often a cache misses.
+
+client: Client
+cache: Cache
+db: Database
+
+client -> cache: GET
+cache -> db: miss
+note on cache [accent]: About 2 %
+  of requests miss

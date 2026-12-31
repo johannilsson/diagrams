@@ -1,0 +1,18 @@
+sequence
+title: The app polls until the job is done.
+
+app: App
+api: API
+  tag: service
+
+app -> api: start the job
+loop: every 2 s
+  app -> api: status?
+  note over api: the token lasts an hour
+  api -> api: check the token
+  alt [good]: done
+    api ..> app [good]: the result
+  else [bad]: failed
+    api ..> app [bad]: the reason
+opt: the user asked for it
+  app -> api: delete the job

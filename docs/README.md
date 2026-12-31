@@ -9,7 +9,8 @@ An AI agent that is to draw a diagram needs one file,
 
 ## Write a diagram
 
-- [Install and use](usage.md): the commands, exit status, errors, and use as a Rust library
+- [Install and use](usage.md): the commands, exit status and errors
+- [Use it in your program](library.md): from Rust, JavaScript or any other language
 - [The format](format.md): every line a source can have, ids, and what is an error
 - [Tones, themes and colours](colours.md): what a tone means, light and dark, colours of your own
 

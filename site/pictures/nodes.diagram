@@ -1,0 +1,11 @@
+flow
+title: A service reads its settings from a store.
+
+api [accent]: API
+  tag: service
+  note: two replicas
+config [cylinder, muted]
+  label: Settings
+    store
+
+api -> config: reads

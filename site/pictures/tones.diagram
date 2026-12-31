@@ -1,0 +1,10 @@
+flow
+title: One box in each tone.
+direction: down
+
+plain
+muted [muted]
+accent [accent]
+good [good]
+bad [bad]
+warn [warn]

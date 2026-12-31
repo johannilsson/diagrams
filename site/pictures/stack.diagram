@@ -1,0 +1,10 @@
+stack
+title: A web service in three layers.
+tone: muted
+
+edge: Edge
+  note: TLS and caching
+app [accent]: App
+  note: routes and templates
+data: Data
+  note: the database and the queue

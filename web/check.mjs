@@ -1,6 +1,9 @@
 // Renders every example with the WebAssembly the editor uses, through the editor's own
 // renderer.mjs, and fails unless each is the committed SVG: node web/check.mjs <site>
-import { readFile, readdir } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { copyFile, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { load } from "../site/renderer.mjs";
 
@@ -63,6 +66,15 @@ for (const [kind, body, marked] of [["stack", "row\n  a", true], ["stack", "row 
 }
 const edge = highlight("line\ntitle: T\nrow\nb\nrow -> b: first\n  note: last");
 if (!edge.includes('<span class="tk-str">  note: last</span>')) wrong.push(`lost edge continuation: ${edge}`);
+// The JavaScript in docs/library.md runs as it is written, beside the two files it says to download.
+const guide = await readFile(new URL("../docs/library.md", import.meta.url), "utf8");
+const program = guide.match(/```js\n([^]*?)```/)?.[1];
+const folder = await mkdtemp(join(tmpdir(), "diagrams-"));
+for (const file of ["renderer.mjs", "diagrams.wasm"]) await copyFile(`${site}/${file}`, join(folder, file));
+await writeFile(join(folder, "draw.mjs"), program ?? "");
+const ran = spawnSync(process.execPath, ["draw.mjs"], { cwd: folder, encoding: "utf8" });
+await rm(folder, { recursive: true });
+if (!ran.stdout.startsWith("<svg")) wrong.push(`the program in docs/library.md gave: ${ran.stdout}${ran.stderr}`);
 if (sources.length === 0) wrong.push("no examples found");
 if (wrong.length > 0) {
   console.error(wrong.join("\n"));

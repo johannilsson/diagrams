@@ -280,7 +280,8 @@ data: Data
 
 None of these is needed for most diagrams. For a detail, fetch the one page it is about, such as https://raw.githubusercontent.com/johannilsson/diagrams/main/docs/flow.md for `flow`:
 
-- `usage`: errors, and use as a Rust library
+- `usage`: the commands and errors
+- `library`: drawing from a Rust or JavaScript program, or any other
 - `format`: every line, ids, and what is an error
 - `flow`: shapes, class diagram arrows, layout rules
 - `compare`, `sequence`, `line`, `stack`: the other kinds

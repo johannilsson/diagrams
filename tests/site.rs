@@ -1,7 +1,8 @@
 //! The project page, the docs page and the editor in `site/`: their source blocks are the
-//! example files as they are, their pictures are committed SVGs, every snippet
-//! in the docs, in `docs/` and in `llms.txt` renders, each names every word the format takes, and
-//! every link within the site and between the Markdown pages goes somewhere. What the editor draws is `web/check.mjs`'s to check.
+//! example files as they are, their pictures are committed SVGs, every source in
+//! `docs/` and in `llms.txt` renders, each names every word the format takes, and every link
+//! within the site and between the Markdown pages goes somewhere. What the editor draws is
+//! `web/check.mjs`'s to check.
 
 use std::path::Path;
 
@@ -48,34 +49,44 @@ fn every_source_block_is_its_example_file() {
 }
 
 #[test]
-fn every_picture_on_the_page_opens_in_the_editor() {
-    let html = read("site/index.html");
-    let opened = tagged(&html, "a", "href").into_iter().map(|(href, _)| href).filter(|h| h.starts_with("editor.html#")).collect::<Vec<_>>();
-    let shown = tagged(&html, "img", "src")
-        .into_iter()
-        .map(|(src, _)| format!("editor.html#example={}", Path::new(&src).file_stem().unwrap().to_str().unwrap()))
-        .collect::<Vec<_>>();
-    assert_eq!(opened, shown, "each picture has a link after it that opens its own example");
+fn every_picture_opens_in_the_editor() {
+    for page in ["site/index.html", "site/docs.html"] {
+        let html = read(page);
+        let opened =
+            tagged(&html, "a", "href").into_iter().map(|(href, _)| href).filter(|h| h.starts_with("editor.html#")).collect::<Vec<_>>();
+        let shown = tagged(&html, "img", "src")
+            .into_iter()
+            .map(|(src, _)| {
+                let list = if src.starts_with("pictures/") { "picture" } else { "example" };
+                format!("editor.html#{list}={}", Path::new(&src).file_stem().unwrap().to_str().unwrap())
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(opened, shown, "{page}: each picture has a link after it that opens its own source");
+    }
 }
 
 #[test]
 fn every_picture_is_a_committed_example_with_its_title_as_alt() {
-    let html = read("site/index.html");
-    let images = tagged(&html, "img", "src");
-    assert!(!images.is_empty(), "the page shows no pictures");
-    for (src, rest) in images {
-        let svg = Path::new("site").join(&src);
-        assert!(svg.exists(), "{src} does not exist");
-        let source = std::fs::read_to_string(svg.with_extension("diagram")).unwrap_or_else(|e| panic!("{src}: no source beside it: {e}"));
-        let title = diagrams::parse(&source).unwrap().title().to_string();
-        let tag = &rest[..rest.find('>').unwrap()];
-        let alt = tag.split("alt=\"").nth(1).and_then(|a| a.split('"').next()).unwrap_or_else(|| panic!("{src} has no alt"));
-        assert_eq!(unescape(alt), title, "{src}: the alt text should be the diagram's title");
-        // The room the page keeps for it while it loads is the size it has.
-        let drawn = std::fs::read_to_string(&svg).unwrap();
-        for side in ["width", "height"] {
-            let of = |s: &str| s.split_once(&format!(" {side}=\"")).and_then(|(_, v)| v.split_once('"')).map(|(v, _)| v.to_string());
-            assert_eq!(of(tag), of(&drawn), "site/index.html: the {side} of {src}");
+    for page in ["site/index.html", "site/docs.html"] {
+        let html = read(page);
+        let images = tagged(&html, "img", "src");
+        assert!(!images.is_empty(), "{page} shows no pictures");
+        for (src, rest) in images {
+            let svg = Path::new("site").join(&src);
+            assert!(svg.exists(), "{src} does not exist");
+            let source =
+                std::fs::read_to_string(svg.with_extension("diagram")).unwrap_or_else(|e| panic!("{src}: no source beside it: {e}"));
+            let title = diagrams::parse(&source).unwrap().title().to_string();
+            let tag = &rest[..rest.find('>').unwrap()];
+            let alt = tag.split("alt=\"").nth(1).and_then(|a| a.split('"').next()).unwrap_or_else(|| panic!("{src} has no alt"));
+            assert_eq!(unescape(alt), title, "{src}: the alt text should be the diagram's title");
+            let drawn = std::fs::read_to_string(&svg).unwrap();
+            assert_eq!(drawn, diagrams::render(&source).unwrap(), "{src} is out of date: diagrams build its source");
+            // The room the page keeps for it while it loads is the size it has.
+            for side in ["width", "height"] {
+                let of = |s: &str| s.split_once(&format!(" {side}=\"")).and_then(|(_, v)| v.split_once('"')).map(|(v, _)| v.to_string());
+                assert_eq!(of(tag), of(&drawn), "{page}: the {side} of {src}");
+            }
         }
     }
 }
@@ -145,13 +156,47 @@ fn every_pen_mark_is_on_what_it_marks() {
     assert_eq!((lines, patches, dots), (3, 1, 2));
 }
 
+/// A source is read with its picture beside it, and none in `site/pictures/` is left over.
 #[test]
-fn every_snippet_in_the_docs_renders() {
-    let html = read("site/docs.html");
-    let snippets = html.match_indices("<pre data-parse>").map(|(i, _)| body(&html[i..])).collect::<Vec<_>>();
-    assert!(snippets.len() >= 7, "only {} snippets", snippets.len());
-    for s in snippets {
-        diagrams::render(&s).unwrap_or_else(|e| panic!("a snippet in the docs does not render: {e}\n{s}"));
+fn every_source_in_the_docs_has_its_picture_beside_it() {
+    let docs = read("site/docs.html");
+    let mut shown = vec![];
+    for (path, rest) in tagged(&docs, "pre", "data-source") {
+        let after = &rest[rest.find("</pre>").unwrap()..];
+        let (src, _) = tagged(after, "img", "src").into_iter().next().unwrap_or_else(|| panic!("no picture after {path}"));
+        let picture = if let Some(name) = src.strip_prefix("../") { name.to_string() } else { format!("site/{src}") };
+        assert_eq!(picture, path.replace(".diagram", ".svg"), "the picture after {path} is of another source");
+        shown.push(path);
+    }
+    for entry in std::fs::read_dir("site/pictures").unwrap() {
+        let name = entry.unwrap().file_name().into_string().unwrap().replace(".svg", ".diagram");
+        assert!(shown.contains(&format!("site/pictures/{name}")), "the docs do not show site/pictures/{name}");
+    }
+}
+
+/// The code for a program is that of `docs/library.md`, which is run: the Rust with the
+/// tests, the JavaScript by `web/check.mjs`.
+#[test]
+fn every_program_in_the_docs_is_one_that_is_run() {
+    let (docs, library) = (read("site/docs.html"), read("docs/library.md"));
+    let programs = docs.match_indices("<pre data-code>").map(|(i, _)| body(&docs[i..])).collect::<Vec<_>>();
+    assert_eq!(programs.len(), 2, "one for Rust, one for JavaScript");
+    for (language, program) in ["rust", "js"].iter().zip(programs) {
+        assert!(library.contains(&format!("```{language}\n{program}\n```")), "docs/library.md does not have:\n{program}");
+    }
+}
+
+/// The contents name every heading, in order, and nothing else.
+#[test]
+fn the_docs_contents_list_every_section() {
+    let docs = read("site/docs.html");
+    let (contents, article) = docs.split_once("<article>").expect("the text, after its contents");
+    let listed = contents.split("href=\"#").skip(1).map(|rest| rest.split('"').next().unwrap()).collect::<Vec<_>>();
+    let headings = article.split("<h").skip(1).filter_map(|h| h.strip_prefix("2 id=\"").or(h.strip_prefix("3 id=\"")));
+    assert_eq!(listed, headings.map(|rest| rest.split('"').next().unwrap()).collect::<Vec<_>>());
+    // Links to these are out in the world.
+    for id in ["basics", "nodes", "edges", "notes", "groups", "tones", "colours", "pages", "terminal", "ids", "commands"] {
+        assert!(listed.contains(&id), "links to docs.html#{id} no longer go anywhere");
     }
 }
 
@@ -266,7 +311,7 @@ fn the_highlighter_knows_every_word() {
 #[test]
 fn the_docs_list_the_words_that_are_no_ids() {
     let docs = read("site/docs.html");
-    let section = docs.split("<h2 id=\"ids\">").nth(1).and_then(|s| s.split("<h2").next()).expect("a section on ids");
+    let section = docs.split("<h3 id=\"ids\">").nth(1).and_then(|s| s.split("<h").next()).expect("a section on ids");
     let listed = section.split("as its id:").nth(1).and_then(|s| s.split(", and in a").next()).expect("the list");
     let listed: Vec<&str> = listed.split("<code>").skip(1).map(|w| w.split('<').next().unwrap()).collect();
     let is_id = |kind: &str, word: &str| {
@@ -303,6 +348,9 @@ fn every_link_within_the_site_goes_somewhere() {
             } else {
                 let target = Path::new("site").join(href.split('#').next().unwrap());
                 assert!(target.exists() || href == "./", "{page}: {href} goes nowhere");
+                if let Some(name) = href.strip_prefix("editor.html#picture=") {
+                    assert!(Path::new(&format!("site/pictures/{name}.diagram")).exists(), "{page}: {href} goes nowhere");
+                }
                 if let Some(name) = href.strip_prefix("editor.html#example=") {
                     assert!(editor.contains(&format!("\"../examples/{name}.diagram\"")), "{page}: the editor has no example {name}");
                 }
