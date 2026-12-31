@@ -29,7 +29,7 @@ The chain is one straight line, and the arrow that skips a step goes around.
 | Curved | Orthogonal |
 | --- | --- |
 | ![Curved](chain-before-shortcut.svg) | ![Orthogonal](chain-before-shortcut-orthogonal.svg) |
-| Good. The first arrow leaves Parse a little above its middle. | **Not yet.** Parse is below the chain, so its first arrow bends. |
+| Good. | Good. |
 
 ## Routes join as a pair
 
@@ -56,7 +56,7 @@ The way forward is straight. The return goes around it, with its label halfway a
 | Curved | Orthogonal |
 | --- | --- |
 | ![Curved](return-goes-around.svg) | ![Orthogonal](return-goes-around-orthogonal.svg) |
-| Good. | **Not yet.** Check to Review bends, and the label is by Draft, not halfway. |
+| Good. | **Not yet.** The chain is straight, but the label is by Draft, not halfway. |
 
 ## Group out of the way
 
@@ -65,4 +65,4 @@ The chain runs straight through the group, and the arrow that skips it stays out
 | Curved | Orthogonal |
 | --- | --- |
 | ![Curved](group-out-of-the-way.svg) | ![Orthogonal](group-out-of-the-way-orthogonal.svg) |
-| **Not yet.** The arrow around stays outside, but App is 13 px below the chain. | **Not yet.** The arrow around stays outside, but App is below the chain, so its first arrow bends. |
+| Good. | Good. |

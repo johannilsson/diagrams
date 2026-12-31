@@ -4493,7 +4493,7 @@ pub fn layout(g: &Graph) -> Laid {
         // continuation is worth keeping only if it survives routing.
         orders.middle = middle;
         let trial = arranged(g, &mut orders);
-        if is_better(g, main, &orders.middle, &best, &trial) {
+        if is_better(g, main, &lays, &orders.middle, &best, &trial) {
             best = trial;
         } else {
             orders.middle = kept;
@@ -4503,7 +4503,7 @@ pub fn layout(g: &Graph) -> Laid {
 }
 
 /// Whether a layout with the `middle` of some sides held for the `main` route is worth more than the one without.
-fn is_better(g: &Graph, main: Main, middle: &Middles, original: &Laid, trial: &Laid) -> bool {
+fn is_better(g: &Graph, main: Main, lays: &[Lay], middle: &Middles, original: &Laid, trial: &Laid) -> bool {
     let turns = |l: &Laid| {
         l.edges.iter().flat_map(|e| &e.curves).filter(|c| (c[0].0 - c[3].0).abs() > LEVEL && (c[0].1 - c[3].1).abs() > LEVEL).count()
     };
@@ -4529,12 +4529,69 @@ fn is_better(g: &Graph, main: Main, middle: &Middles, original: &Laid, trial: &L
             && trial.w <= original.w + room + LEVEL
             && trial.h <= original.h + room + LEVEL
             && turns(trial) <= turns(original) + 2 * straightened.len()
-            && bends_only_detours(g, &straightened, original, trial, axes)
+            && bends_only_detours(lays, &straightened, original, trial, axes)
     };
-    (lines_up || (main == Main::Direct && answers()))
-        && disruptions(trial) <= disruptions(original)
+    let [was, now] = [original, trial].map(|l| centred(g, l, axes));
+    // What goes around a chain that is all in line now.
+    let around = match main {
+        Main::Direct => BTreeSet::new(),
+        Main::Chain => past_chain(lays, middle).into_iter().filter(|&i| ways_beside(lays, i).is_subset(&now)).collect(),
+    };
+    let worth_it = match main {
+        Main::Direct => lines_up || answers(),
+        // An arrow can run straight into a box that is off the line, so here the boxes are asked. What
+        // goes around may take two turns for it, and the gaps the room of a box. A straight shortcut
+        // bends for the chain, but no other straight arrow does, nor one that leads back.
+        Main::Chain => {
+            let room = node::one_line();
+            let gives_way = |i: usize| lays[i].forward && around.contains(&i);
+            now.len() > was.len()
+                && was.is_subset(&now)
+                && trial.w <= original.w + room + LEVEL
+                && trial.h <= original.h + room + LEVEL
+                && turns(trial) <= turns(original) + 2 * around.len()
+                && (0..g.edges.len()).all(|i| !runs_level(&original.edges[i], axes) || runs_level(&trial.edges[i], axes) || gives_way(i))
+        }
+    };
+    worth_it
+        // A curve around the chain swings out and back once.
+        && disruptions(trial) <= disruptions(original) + if curved { around.len() } else { 0 }
         && trial.labels_on_lines() <= original.labels_on_lines()
         && trial.crossings() <= original.crossings()
+}
+
+/// The edges past some steps of a chain, or back over them, that has the `middle` beside them.
+fn past_chain(lays: &[Lay], middle: &Middles) -> BTreeSet<usize> {
+    let sides = edges_by_side(lays);
+    middle.keys().flat_map(|side| &sides[side]).copied().filter(|&i| lays[i].chain.len() > 1).collect()
+}
+
+/// The edges on the ways along the arrows between the two boxes that an edge joins, but for itself.
+fn ways_beside(lays: &[Lay], edge: usize) -> BTreeSet<usize> {
+    let [first, last] = [lays[edge].a, lays[edge].b];
+    let forward = || (0..lays.len()).filter(|&i| lays[i].forward);
+    let reached = |start: usize, end: End| {
+        let (mut seen, mut next) = (BTreeSet::from([start]), vec![start]);
+        while let Some(at) = next.pop() {
+            for lay in forward().map(|i| &lays[i]) {
+                let (near, far) = if end == End::Leaving { (lay.a, lay.b) } else { (lay.b, lay.a) };
+                if near == at && seen.insert(far) {
+                    next.push(far);
+                }
+            }
+        }
+        seen
+    };
+    let (after, before) = (reached(first, End::Leaving), reached(last, End::Arriving));
+    forward().filter(|&i| i != edge && after.contains(&lays[i].a) && before.contains(&lays[i].b)).collect()
+}
+
+/// The edges that run straight from the middle of one box to the middle of the other.
+fn centred(g: &Graph, l: &Laid, axes: Axes) -> BTreeSet<usize> {
+    let middle = |id: &str| axes.centre(&l.nodes.iter().find(|n| n.node.id == id).expect("an edge joins two nodes").rect);
+    let on = |e: &Edge, at: f64| [&e.from, &e.to].iter().all(|id| (middle(id) - at).abs() < LEVEL);
+    let through = |i: &usize| runs_straight(&l.edges[*i], axes) && on(&g.edges[*i], axes.cross_of(l.edges[*i].curves[0][0]));
+    (0..g.edges.len()).filter(through).collect()
 }
 
 /// Those of the edges that bend in the one layout and run straight in the other.
@@ -4545,30 +4602,10 @@ fn newly_straight(edges: &BTreeSet<usize>, original: &Laid, trial: &Laid, axes: 
 /// Whether every edge that runs along one line in the original does so in the trial too, one that
 /// leads back as well, but for those on a way around one of the `direct` edges, which has to turn
 /// off its line and back.
-fn bends_only_detours(g: &Graph, direct: &[usize], original: &Laid, trial: &Laid, axes: Axes) -> bool {
-    let around: BTreeSet<usize> = direct.iter().flat_map(|&i| ways_between(g, original, &g.edges[i], axes)).collect();
+fn bends_only_detours(lays: &[Lay], direct: &[usize], original: &Laid, trial: &Laid, axes: Axes) -> bool {
+    let around: BTreeSet<usize> = direct.iter().flat_map(|&i| ways_beside(lays, i)).collect();
     let level = |l: &Laid, i: usize| runs_level(&l.edges[i], axes);
-    (0..g.edges.len()).all(|i| !level(original, i) || level(trial, i) || around.contains(&i))
-}
-
-/// The edges on the ways along the arrows from where an edge starts to where it ends.
-fn ways_between(g: &Graph, l: &Laid, edge: &Edge, axes: Axes) -> Vec<usize> {
-    let forward: Vec<usize> = (0..g.edges.len()).filter(|&i| runs_forward(&l.edges[i], axes)).collect();
-    let reached = |from: &str, end: End| {
-        let mut seen = BTreeSet::from([from.to_string()]);
-        let mut stack = vec![from.to_string()];
-        while let Some(at) = stack.pop() {
-            for e in forward.iter().map(|&i| &g.edges[i]) {
-                let (near, far) = if end == End::Leaving { (&e.from, &e.to) } else { (&e.to, &e.from) };
-                if *near == at && seen.insert(far.clone()) {
-                    stack.push(far.clone());
-                }
-            }
-        }
-        seen
-    };
-    let (after, before) = (reached(&edge.from, End::Leaving), reached(&edge.to, End::Arriving));
-    forward.iter().copied().filter(|&i| after.contains(&g.edges[i].from) && before.contains(&g.edges[i].to)).collect()
+    (0..lays.len()).all(|i| !level(original, i) || level(trial, i) || around.contains(&i))
 }
 
 /// Whether an edge ends further along the arrows than it starts.
@@ -6583,7 +6620,9 @@ mod tests {
         // All of these came down when a placement was balanced after it is closed up: swings
         // from 1139, crossings from 1169, labels from 136, and the steps from 34, 8, 8, 39 and 39.
         // Crossings were 1113 while one right where two pieces of a curve meet was not counted.
-        assert!(swings <= 942, "{swings} times a curve goes one way across the arrows and then back");
+        // Swings were 942 before chains were held in line: what goes around one swings out and back. Crossings
+        // stayed as they were, and labels came down from 113 to 111.
+        assert!(swings <= 947, "{swings} times a curve goes one way across the arrows and then back");
         assert!(crossings <= 1121, "{crossings} crossings of two curves");
         // Labels that found no clear place on their edge, mostly short ones: 215 before labels moved. A ratchet too.
         // It was 136 while a label in a tone was measured narrower than it is drawn; as drawn, that was 138.
@@ -7275,22 +7314,21 @@ mod tests {
             // The ends on one side of a box keep apart, and clear of its corners:
             // SLOT_GAP and CORNER_ROOM where the side has room, an even spread where not.
             let mut sides: BTreeMap<(usize, bool), Vec<f64>> = BTreeMap::new();
-            let mut heads: Vec<(usize, f64)> = vec![];
+            let mut heads: BTreeMap<(usize, bool), Vec<f64>> = BTreeMap::new();
             for (e, ge) in &pairs {
                 let k = |id: &str| l.nodes.iter().position(|n| n.node.id == id).unwrap();
-                let mut ends = vec![];
+                let side = |p: (f64, f64), k: usize| {
+                    let r = &l.nodes[k].rect;
+                    (k, main(p) > main((r.x + r.w / 2.0, r.y + r.h / 2.0)))
+                };
                 if draws_tail(&(e, ge)) {
-                    ends.push((e.curves[0][0], k(&ge.from)));
+                    let tail = e.curves[0][0];
+                    sides.entry(side(tail, k(&ge.from))).or_default().push(cross(tail));
                 }
                 if draws_head(&(e, ge)) {
                     let head = e.curves[e.curves.len() - 1][3];
-                    ends.push((head, k(&ge.to)));
-                    heads.push((k(&ge.to), cross(head)));
-                }
-                for (p, k) in ends {
-                    let r = &l.nodes[k].rect;
-                    let tail = main(p) > main((r.x + r.w / 2.0, r.y + r.h / 2.0));
-                    sides.entry((k, tail)).or_default().push(cross(p));
+                    sides.entry(side(head, k(&ge.to))).or_default().push(cross(head));
+                    heads.entry(side(head, k(&ge.to))).or_default().push(cross(head));
                 }
             }
             for ((k, leaving), mut ends) in sides {
@@ -7301,7 +7339,7 @@ mod tests {
                 let n = ends.len();
                 // Stated here, not read from SLOT_GAP and CORNER_ROOM, so a change to them shows.
                 // Curved, no arrowhead is in the room kept for another: that is 14 wide.
-                let is_head = |at: f64| heads.iter().any(|&(on, c)| on == k && (c - at).abs() < 0.01);
+                let is_head = |at: f64| heads.get(&(k, leaving)).is_some_and(|on| on.iter().any(|c| (c - at).abs() < 0.01));
                 let two_heads = ends.windows(2).any(|w| is_head(w[0]) && is_head(w[1]));
                 let least = if routing == "curved" && show == Ends::Plain && two_heads { 14.0f64 } else { 12.0 };
                 let apart = if n > 1 { least.min(len * 0.76 / (n - 1) as f64) } else { 0.0 };
@@ -7933,6 +7971,60 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A chain of boxes with one arrow past some of the steps, or back over them.
+    fn random_chain(seed: u64) -> Graph {
+        let mut r = Rng::new(seed);
+        let n = 4 + r.below(4);
+        let routing = ["curved", "orthogonal"][r.below(2)];
+        let direction = ["right", "down"][r.below(2)];
+        let mut src = format!("flow\ntitle: t\nrouting: {routing}\ndirection: {direction}\n");
+        for i in 0..n {
+            src += &format!("n{i}: {}\n", ["Pack", "Notify customer", "Order"][r.below(3)]);
+        }
+        let label = |r: &mut Rng| ["", "", ": sent"][r.below(3)];
+        for i in 1..n {
+            src += &format!("n{} -> n{i}{}\n", i - 1, label(&mut r));
+        }
+        let from = r.below(n - 2);
+        let to = from + 2 + r.below(n - from - 2);
+        let label = label(&mut r);
+        src += &if r.below(2) == 0 { format!("n{from} -> n{to}{label}\n") } else { format!("n{to} -> n{from}{label}\n") };
+        parse(&src).unwrap_or_else(|e| panic!("{e}\n{src}")).into_graph()
+    }
+
+    #[test]
+    fn random_chains_keep_the_line_beside_a_shortcut_or_a_return() {
+        let (mut returns, mut in_line) = (0, 0);
+        for seed in 0..400 {
+            let g = random_chain(seed);
+            let l = layout(&g);
+            let axes = Axes(g.direction);
+            let middle = axes.centre(&l.nodes[0].rect);
+            // Each step may be off by the rounding of a box.
+            let level = l.nodes.iter().all(|n| (axes.centre(&n.rect) - middle).abs() < 0.05);
+            let kept = level && (0..g.nodes.len() - 1).all(|i| runs_straight(&l.edges[i], axes));
+            // A limit, not a promise: a curved return that is straight, or nearly, may hold a box off the line.
+            let last = g.edges.last().expect("a chain has edges");
+            if g.routing == Some(Routing::Curved) && last.from > last.to {
+                returns += 1;
+                in_line += usize::from(kept);
+            } else {
+                assert!(kept, "seed {seed}: the chain is off its line beside {} -> {}", last.from, last.to);
+            }
+        }
+        assert!(3 * in_line >= 2 * returns, "only {in_line} of {returns} chains are in line beside a curved return");
+    }
+
+    #[test]
+    fn a_straight_shortcut_bends_only_for_a_chain_all_in_line() {
+        let export = include_str!("../examples/export.diagram").replace("flow\n", "flow\nrouting: orthogonal\n");
+        let g = parse(&export).unwrap().into_graph();
+        assert!(!middles(&g, Main::Chain).is_empty());
+        let l = layout(&g);
+        let i = g.edges.iter().position(|e| e.label.as_deref() == Some("export")).unwrap();
+        assert!(runs_straight(&l.edges[i], Axes(g.direction)));
     }
 
     /// A golden picture, laid out. Its source and what to see in it are in `golden/`.

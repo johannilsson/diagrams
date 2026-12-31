@@ -28,19 +28,26 @@ leaves it and comes back goes around.
 - **Elsewhere it has to fit.** The picture keeps its size, or for curves grows by
   up to 2% when at least two more boxes line up.
 - **A chain comes before a shortcut.** An arrow that only skips a step gets no
-  extra room, so where space is short it goes around and the chain keeps the line.
+  extra room for itself. The chain leaves and enters its boxes in the middle, and the
+  shortcut goes around beside it, even one that could run straight past boxes that
+  sit off the line. An arrow back goes around in the same way.
+- **The way around may cost something when the whole chain is in line for it.** It may
+  take two more turns, and the gaps the height of a one-line box each way. Half a
+  chain in line is not worth a bend. A straight arrow back is not bent for it.
 
-**Limits.** The layout draws the picture both ways and keeps the ordinary one
+**Limits.** The layout draws the picture with and without each, and keeps the ordinary one
 unless the other is better. Crossings and labels on lines cannot increase, nor can
 curves that swing back or, routed orthogonally, small steps in a line. A direct
-answer that is straight already asks for no extra room. The second drawing is tried
+answer that is straight already asks for no extra room. The other drawings are tried
 below 40 nodes, to limit the time it takes, so the same choice can look different in
 a larger picture.
 
-**Code.** `continuations` finds the direct edges, `layout` picks the drawing.
+**Code.** `continuations` finds the edges that get the middle, the direct ones or those of
+the chain. `is_better` picks the drawing.
 
 **Tests.** `checkout_continues_straight`, `the_direct_answer`, `a_direct_answer`,
-`each_direct_answer`, `random_choices`, `a_chain_keeps_the_line`, `a_detour_keeps_the_ordinary_placement`,
+`each_direct_answer`, `random_choices`, `a_chain_keeps_the_line`, `random_chains`,
+`a_straight_shortcut`, `golden_pictures`, `a_detour_keeps_the_ordinary_placement`,
 `a_route_through_two_review_boxes`
 
 ### A bend goes when removing it costs nothing nearby
@@ -105,6 +112,7 @@ other (seed 17 of the random graphs).
 | A word in the format for the main route | The graph is enough in the examples we have. A writer can use `[accent]` for emphasis. |
 | Give any direct edge the extra room | A shortcut past one step then pushed the chain itself off the line. |
 | Give it to a box with a label on every arrow, too | The same, for data that is sent past a step: a write that goes around the cache. |
+| Bend a straight shortcut wherever more boxes line up | In Export, routed orthogonally, the store came into line and the client did not, for a bend in the arrow between them. |
 | Give the room without looking at the rest | One answer got straight, and the chain after it went up a row. |
 | Give the room to an answer that is straight already | It only moved other boxes out of line. |
 | Move a return's label while placing boxes | It bent the main route. |
@@ -114,9 +122,9 @@ other (seed 17 of the random graphs).
 - Routed orthogonally, a direct answer that shares its arrowhead with the detour
   turns onto the detour's line. Two plain arrows into one box do share it, so this
   is the usual case.
-- Where a second arrow leaves or arrives at a box of the chain, for a step skipped or a
-  return, that box can sit off the line. Routed orthogonally, the chain then bends. The
-  [golden diagrams](../golden/README.md) marked *Not yet* show it.
+- Routed curved, an arrow back that is straight, or nearly, can hold a box of the chain
+  off the line.
+- Routed orthogonally, the label of an arrow back sits near its end, not halfway along it.
 - Routed orthogonally, two mirrored routes into one arrowhead round their last corners
   differently.
 - Routed curved, a direct answer can still bend where a third arrow leaves the
