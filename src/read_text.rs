@@ -1,4 +1,4 @@
-//! Reading text, the format README.md describes: the kind on the first line, then
+//! Reading text, the format docs/format.md describes: the kind on the first line, then
 //! lines of `what [tone]: text`, where indentation means "belongs to". They become
 //! the parts `check` takes, each with where it is in the source.
 

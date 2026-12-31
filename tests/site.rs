@@ -1,7 +1,7 @@
 //! The project page, the docs page and the editor in `site/`: their source blocks are the
 //! example files as they are, their pictures are committed SVGs, every snippet
-//! in the docs and in `llms.txt` renders, both name every word the format takes, and every
-//! link within the site goes somewhere. What the editor draws is `web/check.mjs`'s to check.
+//! in the docs, in `docs/` and in `llms.txt` renders, each names every word the format takes, and
+//! every link within the site and between the Markdown pages goes somewhere. What the editor draws is `web/check.mjs`'s to check.
 
 use std::path::Path;
 
@@ -409,19 +409,105 @@ fn the_readme_opens_with_a_picture_and_its_source() {
     assert_eq!(source, read(&format!("{picture}.diagram")), "the README's first source is not that of its first picture");
 }
 
-/// Each block in the README that is a whole source.
+/// The pages of the documentation, sorted.
+fn doc_pages() -> Vec<String> {
+    let mut pages = std::fs::read_dir("docs")
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .filter(|name| Path::new(name).extension().is_some_and(|e| e == "md"))
+        .collect::<Vec<_>>();
+    pages.sort();
+    pages
+}
+
+/// The sources in a Markdown text: each block marked `diagram`.
+fn sources(text: &str) -> Vec<&str> {
+    text.split("```diagram\n").skip(1).map(|rest| rest.split("```").next().unwrap()).collect()
+}
+
+/// Each kind's page shows it, and what any page shows renders.
 #[test]
-fn every_source_in_the_readme_renders() {
-    let readme = read("README.md");
-    let blocks = readme.split("```").skip(1).step_by(2);
-    let sources: Vec<&str> = blocks
-        .filter_map(|b| b.split_once('\n'))
-        .filter(|(language, body)| language.is_empty() && !body.contains("# ..."))
-        .map(|(_, body)| body)
-        .collect();
-    assert!(sources.len() >= 3, "only {} sources", sources.len());
-    for s in sources {
-        diagrams::render(s).unwrap_or_else(|e| panic!("a source in the README does not render: {e}\n{s}"));
+fn every_source_in_the_markdown_docs_renders() {
+    for page in doc_pages() {
+        for s in sources(&read(&format!("docs/{page}"))) {
+            diagrams::render(s).unwrap_or_else(|e| panic!("a source in docs/{page} does not render: {e}\n{s}"));
+        }
+    }
+    for kind in ["flow", "compare", "sequence", "line", "stack"] {
+        let page = read(&format!("docs/{kind}.md"));
+        assert!(sources(&page).iter().any(|s| s.lines().next() == Some(kind)), "docs/{kind}.md shows no `{kind}`");
+    }
+}
+
+#[test]
+fn the_markdown_docs_name_every_word() {
+    let format = read("docs/format.md");
+    let ids =
+        format.split("something of its own, in any kind:").nth(1).and_then(|s| s.split("\n\n").next()).expect("the words that are no ids");
+    for word in RESERVED.iter().chain(&["start", "end"]) {
+        assert!(ids.contains(&format!("`{word}`")), "docs/format.md does not say that `{word}` is no id");
+    }
+    let all = doc_pages().iter().map(|page| read(&format!("docs/{page}"))).collect::<String>();
+    for w in values() {
+        assert!(all.contains(&format!("`{w}`")), "no page in docs/ mentions `{w}`");
+    }
+}
+
+#[test]
+fn the_docs_index_lists_every_page() {
+    let index = read("docs/README.md");
+    for page in doc_pages().iter().filter(|page| *page != "README.md") {
+        assert!(index.contains(&format!("]({page})")), "docs/README.md does not list {page}");
+    }
+}
+
+/// The ids GitHub gives a Markdown page's headings.
+fn anchors(markdown: &str) -> Vec<String> {
+    let mut in_code = false;
+    let mut ids = vec![];
+    for line in markdown.lines() {
+        if line.starts_with("```") {
+            in_code = !in_code;
+        } else if line.starts_with('#') && !in_code {
+            let title = line.trim_start_matches('#').trim().to_lowercase();
+            ids.push(title.chars().filter(|c| c.is_alphanumeric() || "-_ ".contains(*c)).collect::<String>().replace(' ', "-"));
+        }
+    }
+    ids
+}
+
+/// Between the Markdown pages, and from the site and `llms.txt` to them on GitHub.
+#[test]
+fn every_link_to_a_page_in_the_repository_goes_somewhere() {
+    let goes_somewhere = |from: &str, target: &Path, id: Option<&str>| {
+        assert!(target.exists(), "{from}: {} is not there", target.display());
+        if let Some(id) = id {
+            let page = read(target.to_str().unwrap());
+            assert!(anchors(&page).iter().any(|a| a == id), "{from}: {} has no heading #{id}", target.display());
+        }
+    };
+    let split = |link: &str| -> (String, Option<String>) {
+        link.split_once('#').map_or((link.to_string(), None), |(path, id)| (path.to_string(), Some(id.to_string())))
+    };
+    let docs = doc_pages().into_iter().map(|page| format!("docs/{page}"));
+    for page in docs.chain(["README.md", "CLAUDE.md", "STYLE.md", "CHANGELOG.md"].map(str::to_string)) {
+        let text = read(&page);
+        for link in text.split("](").skip(1).map(|rest| rest.split(')').next().unwrap()).filter(|link| !link.starts_with("http")) {
+            let (path, id) = split(link);
+            let target = if path.is_empty() { Path::new(&page).to_path_buf() } else { Path::new(&page).with_file_name(path) };
+            goes_somewhere(&page, &target, id.as_deref());
+        }
+    }
+    for from in PAGES.into_iter().chain(["site/llms.txt", "src/lib.rs"]) {
+        let text = read(from);
+        for prefix in
+            ["https://github.com/johannilsson/diagrams/blob/main/", "https://raw.githubusercontent.com/johannilsson/diagrams/main/"]
+        {
+            for rest in text.split(prefix).skip(1) {
+                let (path, id) = split(rest.split(['"', ')']).next().unwrap());
+                goes_somewhere(from, Path::new(&path), id.as_deref());
+            }
+        }
     }
 }
 
@@ -429,7 +515,7 @@ fn every_source_in_the_readme_renders() {
 #[test]
 fn every_source_in_llms_txt_renders() {
     let text = read("site/llms.txt");
-    let sources = text.split("```diagram\n").skip(1).map(|rest| rest.split("```").next().unwrap()).collect::<Vec<_>>();
+    let sources = sources(&text);
     for s in &sources {
         diagrams::render(s).unwrap_or_else(|e| panic!("a source in llms.txt does not render: {e}\n{s}"));
     }

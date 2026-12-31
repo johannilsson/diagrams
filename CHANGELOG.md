@@ -3,7 +3,7 @@
 ## 0.2.0
 
 A source is now text, no longer TOML, so every 0.1.0 source has to be rewritten: see
-[the format](README.md#the-format). The same picture in both:
+[the format](docs/format.md). The same picture in both:
 
 ```toml
 kind = "flow"

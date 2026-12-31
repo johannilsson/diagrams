@@ -5,7 +5,7 @@ use crate::error::Error;
 use crate::model::Diagram;
 use crate::{check, read_text, svg};
 
-/// Reads and checks a diagram's source, the lines README.md describes.
+/// Reads and checks a diagram's source, the lines docs/format.md describes.
 ///
 /// # Errors
 ///

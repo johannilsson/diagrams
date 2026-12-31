@@ -278,8 +278,18 @@ data: Data
 
 ## Docs
 
-- [The format](https://markupartist.com/diagrams/docs.html): every word, with examples
-- [README](https://raw.githubusercontent.com/johannilsson/diagrams/main/README.md): the same in Markdown, with how each kind is laid out, its limits, and use as a Rust library
+None of these is needed for most diagrams. Fetch the one page a question is about.
+
+- [Install and use](https://raw.githubusercontent.com/johannilsson/diagrams/main/docs/usage.md): exit status, errors, and use as a Rust library
+- [The format in Markdown](https://raw.githubusercontent.com/johannilsson/diagrams/main/docs/format.md): every line, ids, and what is an error
+- [flow](https://raw.githubusercontent.com/johannilsson/diagrams/main/docs/flow.md): shapes, class diagram arrows, and every rule of its layout
+- [compare](https://raw.githubusercontent.com/johannilsson/diagrams/main/docs/compare.md): panels, footers, and settings of their own
+- [sequence](https://raw.githubusercontent.com/johannilsson/diagrams/main/docs/sequence.md): messages, frames and notes, and how they are placed
+- [line](https://raw.githubusercontent.com/johannilsson/diagrams/main/docs/line.md): stops, arcs, and how tones colour the track
+- [stack](https://raw.githubusercontent.com/johannilsson/diagrams/main/docs/stack.md): rows and groups in each other, and which tone applies
+- [Tones, themes and colours](https://raw.githubusercontent.com/johannilsson/diagrams/main/docs/colours.md): a picture's own colours, SVG in an HTML page, and in a terminal
+- [Limits](https://raw.githubusercontent.com/johannilsson/diagrams/main/docs/limits.md): what the layouts do not do
+- [The guide](https://markupartist.com/diagrams/docs.html): the format as a web page, with pictures, for a person
 - [Editor](https://markupartist.com/diagrams/editor.html): draws a source as it is typed, for a person to try or change one
 
 ## Examples
