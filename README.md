@@ -275,6 +275,9 @@ to have few of them cross.
   each such answer, for its detour to turn off and back. No straight arrow outside the
   detour bends for it, and none that leads back. Routed orthogonally, the answer still
   bends where it shares its arrowhead with the detour.
+  Elsewhere the steps of a chain keep the line, middle to middle, and an arrow past some
+  of them or back over them goes around. A straight one past them bends only where the whole
+  chain beside it is then in line, and a straight one back does not.
 - The placement always comes to rest. Where boxes and labels packed together would push
   each other along for good, it goes back to the shortest placement it passed and slides
   things only where that shortens the edges, so the picture is not stretched.
