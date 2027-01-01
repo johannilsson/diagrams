@@ -2,6 +2,8 @@
 //! machine: a time means little by itself, and nothing beside one from another machine.
 
 mod build;
+#[path = "../../tune/src/cargo.rs"]
+mod cargo;
 mod report;
 mod sources;
 
@@ -117,6 +119,27 @@ fn check_out(root: &Path, revision: &str, to: &Path) -> Result<String, String> {
     let archive: PathBuf = to.with_extension("tar");
     let packed = Command::new("git").args(["archive", "--format=tar", "--output"]).arg(&archive).arg(&commit).current_dir(root).output();
     succeeded("git archive", packed)?;
-    succeeded("tar", Command::new("tar").arg("-xf").arg(&archive).arg("-C").arg(to).output())?;
+    // `-m` dates the files now. With the commit's date, an older commit than the one built last
+    // looks unchanged to cargo, which would then time that one again.
+    succeeded("tar", Command::new("tar").arg("-xmf").arg(&archive).arg("-C").arg(to).output())?;
     Ok(commit)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::SystemTime;
+
+    /// Cargo builds again what is newer than its last build, and not what is only different.
+    #[test]
+    fn what_is_checked_out_is_newer_than_any_build() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("a member is inside the workspace");
+        let stamp = root.join("target/pace-test/stamp");
+        std::fs::create_dir_all(stamp.parent().unwrap()).unwrap();
+        std::fs::write(&stamp, "").unwrap();
+        let changed = |path: &Path| -> SystemTime { std::fs::metadata(path).unwrap().modified().unwrap() };
+        let source = root.join("target/pace-test/source");
+        check_out(root, "HEAD", &source).unwrap();
+        assert!(changed(&source.join("src/lib.rs")) >= changed(&stamp));
+    }
 }

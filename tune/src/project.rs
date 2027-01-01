@@ -1,6 +1,7 @@
 //! A copy of the project with its own values, built and run apart from every other: copies
 //! that share a build folder all come out as the same binary.
 
+use crate::cargo::executable;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -71,21 +72,6 @@ pub fn build(at: &Path, examples: &[PathBuf]) -> Result<Built, String> {
     Ok(Built { binary: std::fs::read(&binary).map_err(|e| format!("{}: {e}", binary.display()))?, drawings })
 }
 
-/// The binary that cargo's messages, in JSON, say it made.
-fn executable(messages: &str) -> Option<PathBuf> {
-    let (_, from) = messages.split_once(r#""executable":""#)?;
-    let mut path = String::new();
-    let mut chars = from.chars();
-    loop {
-        match chars.next()? {
-            '"' => return Some(path.into()),
-            // A path has a quote or a backslash to escape, and nothing else worth the trouble.
-            '\\' => path.push(chars.next()?),
-            c => path.push(c),
-        }
-    }
-}
-
 fn render(binary: &Path, example: &Path, scheme: &str) -> Result<String, String> {
     let drawn = Command::new(binary).arg("render").arg(example).args(["--scheme", scheme]).output();
     let drawn = drawn.map_err(|e| format!("{} did not start: {e}", binary.display()))?;
@@ -142,13 +128,5 @@ mod tests {
     fn a_picture_with_no_number_in_it_is_told() {
         assert!(has_no_number(r#"<path d="M0 NaN"/>"#) && has_no_number(r#"<path d="M-inf 0"/>"#));
         assert!(!has_no_number("<text>info</text>"));
-    }
-
-    #[test]
-    fn the_binary_is_where_cargo_says() {
-        let messages = r#"{"executable":null}
-{"reason":"compiler-artifact","executable":"C:\\a \"b\"\\d.exe","fresh":true}"#;
-        assert_eq!(executable(messages), Some(PathBuf::from(r#"C:\a "b"\d.exe"#)));
-        assert_eq!(executable("{}"), None);
     }
 }
