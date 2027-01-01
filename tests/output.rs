@@ -170,8 +170,7 @@ fn text_from_the_source_is_never_markup() {
     let svg = diagrams::render(&src).unwrap();
     let doc = roxmltree::Document::parse(&svg).unwrap_or_else(|e| panic!("{e}\n{svg}"));
     assert!(!doc.descendants().any(|n| n.has_tag_name("script")), "a <script> element appeared");
-    let survive = doc.descendants().filter(|n| n.has_tag_name("text") && n.text() == Some(evil)).count();
-    assert_eq!(survive, 2, "the condition and the note survive as text");
+    assert_eq!(texts_that_say(&doc, evil), 2, "the condition and the note survive as text");
 }
 
 #[test]

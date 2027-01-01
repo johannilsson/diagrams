@@ -23,8 +23,26 @@ label has more lines.
 
 **Code.** `Rows::steps`, `ROW_GAP`
 
-**Tests.** `random_sequences_keep_every_invariant` checks that each message is below the one before
-it, with at least the gap between them. It does not check that the gaps are the same.
+**Tests.** `random_sequences_keep_every_invariant`, `golden_sequences_keep_their_rules`
+
+### One long text does not set the width of the picture
+
+A long text that widens a gap makes every shorter message across that gap long and empty. So a text
+wraps before it pushes two participants apart.
+
+- **The longest line is as long as in a box**, 160 px. A single word can be longer.
+- **A text that has the room stays on one line.** The participants are placed for the broken texts
+  first. Then each label between two participants, each note over several and each text of a frame is
+  broken again, to the room it has.
+- **The writer's line breaks stay.** The layout only adds to them.
+
+**Limits.** A message from a participant to itself, and a note over one participant, wrap at 160 px even
+where there is more room. The borders of the frames around them are placed for that width.
+
+**Code.** `broken`, `label_of`, `note_text`, `when_of`
+
+**Tests.** `a_long_text_wraps_only_where_it_has_no_room`, `random_sequences_keep_every_invariant`,
+`golden_sequences_keep_their_rules`
 
 ## Tried and dropped
 
@@ -74,10 +92,6 @@ Halfway down a very long picture, the participants are still out of view.
 
 ## Still open
 
-- A long label or note does not wrap, as a name in a box does. It pushes two participants apart, and
-  the short messages beside it get long edges. Three pictures became 23 to 35% narrower and 2 to 8%
-  taller when we broke such texts by hand. This is the next thing to build: a source without line
-  breaks must look just as arranged.
 - In a long sequence, the participants are out of view near the end.
   [Participants at the foot](#participants-at-the-foot) is a candidate for this.
 - Two frames in the same frame can have left borders that are out of line. We have seen this where

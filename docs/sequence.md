@@ -57,6 +57,9 @@ participant, such as `note over app, api: Check the job`.
 
 - Each message has a row of its own. Its label sits above it, between the two
   lifelines. The lifelines move apart until the label fits.
+- A long label, note or text of a frame wraps between words, and keeps the line breaks you write. It
+  stays on one line where the participants are far enough apart for it. A message from a node to
+  itself, or a note over one participant, wraps in any case.
 - A frame holds its own messages and no others. It reaches from the first participant in it to the
   last. A frame inside another is inset from the outer one's border.
 - A note has a row of its own, between the messages it is written between. It covers the lifelines

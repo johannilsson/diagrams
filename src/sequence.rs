@@ -5,6 +5,9 @@
 //! The columns come first. Everything that needs room between two lifelines says
 //! how much (`Need`), and the gaps widen until all of them have it; then the rows
 //! go down the page, each below the one before.
+//!
+//! A long text is broken first, so that it does not push two lifelines apart. Once the
+//! lifelines are placed, one that has more room than that is broken to the room it has.
 
 use crate::geom::{Anchor, Picture, Rect, Role, Text};
 use crate::model::{self, Face, Frame, LineStyle, Marks, Message, Remark, Shape, Step, Tone};
@@ -147,27 +150,41 @@ fn text(content: &str, role: Role, anchor: Anchor) -> Text {
     Text { x: 0.0, y: 0.0, content: content.to_string(), role, anchor }
 }
 
-fn label_of(m: &Message) -> Option<Text> {
+/// `content` with its long lines broken, where it has `room`.
+fn broken(content: &str, role: Role, room: f64) -> String {
+    svg::broken(content, role, node::LONGEST.max(room))
+}
+
+/// A message's label, where there is `room` for it between the lifelines.
+fn label_of(m: &Message, room: f64) -> Option<Text> {
     let anchor = if m.from == m.to { Anchor::Start } else { Anchor::Middle };
-    m.label.as_deref().map(|l| text(l, Role::Label(m.tone), anchor))
+    let role = Role::Label(m.tone);
+    m.label.as_deref().map(|l| text(&broken(l, role, room), role, anchor))
 }
 
 /// How far right of its lifeline a message to itself reaches, label and all.
 fn back_reach(m: &Message) -> f64 {
-    BACK_W + label_of(m).map_or(0.0, |l| BACK_LABEL + l.rect().w)
+    BACK_W + label_of(m, 0.0).map_or(0.0, |l| BACK_LABEL + l.rect().w)
+}
+
+/// A note's text, where there is `room` for it on the sheet.
+fn note_text(r: &Remark, room: f64) -> String {
+    broken(&r.text, Role::Note, room)
 }
 
 /// How far a note goes left of its first lifeline, and right of its last.
 fn note_out(r: &Remark) -> f64 {
-    if r.from == r.to { sheet::size(&r.text).0 / 2.0 } else { NOTE_OUT }
+    if r.from == r.to { sheet::size(&note_text(r, 0.0)).0 / 2.0 } else { NOTE_OUT }
 }
 
 fn keyword_of(f: &Frame) -> Text {
     text(f.keyword(), Role::Keyword, Anchor::Start)
 }
 
-fn when_of(b: &model::Branch) -> Text {
-    text(&b.when, Role::Label(b.tone), Anchor::Start)
+/// When a branch happens, where there is `room` for it in the frame.
+fn when_of(b: &model::Branch, room: f64) -> Text {
+    let role = Role::Label(b.tone);
+    text(&broken(&b.when, role, room), role, Anchor::Start)
 }
 
 /// From a frame's left border to where its conditions start, one below the other.
@@ -183,7 +200,7 @@ fn measure<'a>(steps: &'a [Step], count: usize, needs: &mut Vec<Need>) -> Vec<Me
             Step::Message(m) => {
                 let (lo, hi) = (m.from.min(m.to), m.from.max(m.to));
                 if lo < hi {
-                    let label = label_of(m).map_or(0.0, |l| l.rect().w);
+                    let label = label_of(m, 0.0).map_or(0.0, |l| l.rect().w);
                     needs.push(Need { from: lo, to: hi, by: label + 2.0 * CLEAR });
                 } else if lo + 1 < count {
                     needs.push(Need { from: lo, to: lo + 1, by: back_reach(m) + CLEAR });
@@ -204,7 +221,7 @@ fn measure<'a>(steps: &'a [Step], count: usize, needs: &mut Vec<Need>) -> Vec<Me
             Step::Remark(r) => {
                 let out = note_out(r);
                 if r.from < r.to {
-                    needs.push(Need { from: r.from, to: r.to, by: sheet::size(&r.text).0 - 2.0 * out });
+                    needs.push(Need { from: r.from, to: r.to, by: sheet::size(&note_text(r, 0.0)).0 - 2.0 * out });
                 }
                 if r.from > 0 {
                     needs.push(Need { from: r.from - 1, to: r.from, by: out + CLEAR });
@@ -247,7 +264,7 @@ fn extent<'a>(frame: &Frame, steps: impl Iterator<Item = &'a Measured<'a>>) -> E
     }
     e.out = outs.iter().filter(|o| o.of == e.lo).map(|o| o.by).fold(e.out, f64::max);
     e.reach.push(Reach { of: e.hi, by: INSET });
-    let when = frame.branches().iter().map(|b| when_of(b).rect().w).fold(0.0, f64::max);
+    let when = frame.branches().iter().map(|b| when_of(b, 0.0).rect().w).fold(0.0, f64::max);
     e.reach.push(Reach { of: e.lo, by: when_at(frame) + when + TITLE_PAD - e.out });
     e
 }
@@ -298,7 +315,7 @@ impl Rows<'_> {
 
     fn message(&mut self, m: &Message, top: f64) -> f64 {
         let (from, to) = (self.xs[m.from], self.xs[m.to]);
-        let mut label = label_of(m);
+        let mut label = label_of(m, (to - from).abs() - 2.0 * CLEAR);
         let label_h = label.as_ref().map_or(0.0, |l| l.rect().h);
         let (way, bottom) = if m.from == m.to {
             // The label beside it, both about one middle.
@@ -323,8 +340,9 @@ impl Rows<'_> {
 
     fn note(&mut self, r: &Remark, top: f64) -> f64 {
         let (left, right) = (self.xs[r.from] - note_out(r), self.xs[r.to] + note_out(r));
-        let rect = Rect { x: left, y: top, w: right - left, h: sheet::size(&r.text).1 };
-        self.notes.push(Sheet::new(&r.text, r.tone, rect));
+        let text = note_text(r, right - left - 2.0 * sheet::PAD_X);
+        let rect = Rect { x: left, y: top, w: right - left, h: sheet::size(&text).1 };
+        self.notes.push(Sheet::new(&text, r.tone, rect));
         top + rect.h
     }
 
@@ -342,7 +360,7 @@ impl Rows<'_> {
         let mut y = top;
         let mut branches = vec![];
         for (b, steps) in frame.branches().iter().zip(inner) {
-            let mut when = when_of(b);
+            let mut when = when_of(b, right - left - when_at(frame) - TITLE_PAD);
             (when.x, when.y) = (left + when_at(frame), y + TITLE_TOP);
             let bottom = self.steps(steps, y + TITLE_TOP + when.rect().h + TITLE_BELOW) + INSET - HEAD;
             branches.push(LaidBranch { top: y, bottom, tint: tinted.then_some(b.tone), when });
@@ -721,10 +739,13 @@ mod tests {
     fn golden_sequences_keep_their_rules() {
         type Rule = fn(&model::Sequence, &Laid) -> bool;
         let even: Rule = |s, l| uneven_gaps(&s.steps, l).is_empty();
-        let pictures: [(&str, Rule, bool); 4] = [
+        // No text pushes two lifelines further apart than the longest line that it may have.
+        let close: Rule = |_, l| l.participants.windows(2).all(|p| p[1].x - p[0].x <= node::LONGEST + 2.0 * CLEAR);
+        let pictures: [(&str, Rule, bool); 5] = [
             ("overlapping-jobs", even, true),
             ("sign-in", even, true),
             ("long-checkout", even, true),
+            ("long-texts", close, true),
             // The loop holds the other two.
             ("frames-in-frames", |_, l| (l.frames[1].rect.x - l.frames[2].rect.x).abs() < 0.01, false),
         ];
@@ -733,6 +754,36 @@ mod tests {
             let model = parse(&std::fs::read_to_string(&path).expect(&path)).expect(&path).into_sequence();
             assert_eq!(keeps(&model, &layout(&model)), kept, "{name}: whether it keeps its rule, against the list");
         }
+    }
+
+    /// Whether `drawn` has the words of `source` and its line breaks, and has others only if
+    /// `source` is wider than both `room` and `LONGEST`.
+    fn breaks_as_it_should(source: &str, drawn: &Text, room: f64) -> bool {
+        let wide = svg::block_width(source, drawn.role);
+        let words = drawn.content.replace('\n', " ") == source.replace('\n', " ");
+        let kept =
+            source.lines().all(|l| drawn.content.replace('\n', " ").contains(l)) && drawn.content.lines().count() >= source.lines().count();
+        words && kept && (drawn.content == source || wide > room.max(node::LONGEST))
+    }
+
+    #[test]
+    fn a_long_text_wraps_only_where_it_has_no_room() {
+        const LONG: &str = "a label that is far too long for the gap between two boxes";
+        let drawn = |steps: &str| {
+            let l = layout(&parse(&format!("sequence\ntitle: t\n{steps}a: A\nb: B\nc: C\nd: D\ne: E\nf: F\n")).unwrap().into_sequence());
+            let texts = l.arrows.iter().filter_map(|a| a.label.as_ref()).chain(l.notes.iter().map(|n| &n.text));
+            texts.chain(l.frames.iter().map(|f| &f.branches[0].when)).map(|t| t.content.clone()).collect::<Vec<_>>()
+        };
+        for near in ["a -> b: ", "b ..> a: ", "a -> a: ", "f -> f: ", "note over a: ", "note over a, b: "] {
+            let content = &drawn(&format!("{near}{LONG}\n"))[0];
+            assert!(content.contains('\n') && content.replace('\n', " ") == LONG, "{near}{content:?}");
+        }
+        for far in ["a -> f: ", "f ..> a: ", "note over a, f: "] {
+            assert_eq!(drawn(&format!("{far}{LONG}\n")), [LONG], "{far}");
+        }
+        assert!(drawn(&format!("loop: {LONG}\n  a -> b: x\n"))[1].contains('\n'));
+        assert_eq!(drawn(&format!("loop: {LONG}\n  a -> f: x\n"))[1], LONG);
+        assert_eq!(drawn("a -> f: two\n  lines\n"), ["two\nlines"], "a line break of the writer's stays");
     }
 
     #[test]
@@ -787,6 +838,10 @@ mod tests {
             // was written between, and covers its own lifelines and no others.
             for (i, (laid, at)) in l.notes.iter().zip(&notes).enumerate() {
                 let r = laid.rect;
+                let room = if at.note.from == at.note.to { 0.0 } else { r.w - 2.0 * sheet::PAD_X };
+                if !breaks_as_it_should(&at.note.text, &laid.text, room) {
+                    fail(format!("note {i} {:?} is broken as {:?} with room for {room}", at.note.text, laid.text.content));
+                }
                 if !holds(&r, &laid.text.rect(), sheet::PAD_Y) {
                     fail(format!("note {i} {r:?} does not hold its text"));
                 }
@@ -813,6 +868,12 @@ mod tests {
                     Way::Across { from, to, .. } => m.from != m.to && from == xs[m.from] && to == xs[m.to],
                     Way::Back { x, .. } => m.from == m.to && x == xs[m.from],
                 };
+                if let (Some(t), Some(source)) = (&a.label, &m.label) {
+                    let room = if m.from == m.to { 0.0 } else { (xs[m.from] - xs[m.to]).abs() - 2.0 * CLEAR };
+                    if !breaks_as_it_should(source, t, room) {
+                        fail(format!("arrow {i}'s label {source:?} is broken as {:?} with room for {room}", t.content));
+                    }
+                }
                 if !joins {
                     fail(format!("arrow {i} {:?} does not join {} and {}", a.way, m.from, m.to));
                 }

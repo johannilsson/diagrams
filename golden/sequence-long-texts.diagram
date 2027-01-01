@@ -1,0 +1,18 @@
+# Long texts that would push two participants apart, and one that has room for a single line.
+sequence
+title: A gateway checks a token, logs the request and sends the answer back.
+
+app: App
+gw: Gateway
+auth: Auth
+log: Log
+
+app -> gw: open
+gw -> auth: validate the signature and the expiry of the token
+auth ..> gw: ok
+note over gw, auth: A token that has expired is renewed once, and refused after that
+gw -> log: one line for each request, no token
+log -> log: start a new file when the old one is full
+loop: until the app closes the connection or has been silent for a minute
+  app -> gw: ping
+gw ..> app: closed

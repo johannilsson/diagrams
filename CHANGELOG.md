@@ -49,6 +49,7 @@ New:
   things have come reads without the colours.
 - A `muted` edge, its arrowhead and its label are fainter than a plain one's.
 - A long line in a node's box is broken between words, so that the box does not get wide.
+- In a `sequence`, a long label, note or text of a frame wraps where it would push two participants apart.
 - Boxes stay in line across groups, except where that would make the whole picture much longer: there each group keeps its own spacing along the arrows.
 - A `stack` is only as wide as its texts need, so a small one fits on a phone.
 - Routed orthogonally, edges into one arrowhead turn there together.
