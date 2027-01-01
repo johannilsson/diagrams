@@ -206,7 +206,14 @@ A direct edge beside a longer route:
   more bends, where the detour turns off and back.
 - For an answer that needs this extra room, no straight edge outside the detour bends, and no straight
   edge that leads back does.
-- Routed orthogonally, a direct answer still bends where it shares its arrowhead with the detour.
+- A direct answer that is straight, but off the middle of a box, can move to the middle. The picture may
+  then also grow by the height of a one-line box each way. It gets no more bends, and no box leaves the line.
+- An edge that leads back can be on the same side of the box where the detour ends. The direct edge can
+  keep the middle there if it shares its arrowhead with the detour.
+- Where the detour starts, it leaves the box beside the direct edge. If an edge that leads back arrives on
+  that side too, the layout does not hold the direct edge in the middle.
+- Where the direct edge has the middle, the main route can go on so from box to box. An edge before or after it
+  then has the middle too, if only an edge that leads back is beside it.
 
 A chain beside an edge that skips some of its steps, or that leads back over them:
 
@@ -214,15 +221,19 @@ A chain beside an edge that skips some of its steps, or that leads back over the
   direct edge keeps the middle. Otherwise the layout tries the chain there, with the other edge around it.
 - An edge out of a `diamond` is an answer. The chain beside a direct answer is its detour, so the
   layout does not try to put that chain in the middle.
-- The layout tries the chain for fewer than 40 nodes. It does so where the chain and the other
-  edge are the only two edges on that side of a box. Neither may have a text at its ends, or another
-  marker than a plain arrowhead. They may not share that arrowhead.
+- The layout tries the chain for fewer than 40 nodes. It does so where
+  the edges on one side of a box meet it in two places. For example, three edges meet a box in two places if
+  two of them share an arrowhead. No edge there may have a text at its ends, or another marker than a plain
+  arrowhead.
+- The other edge can also be a shorter route through boxes of its own. Nothing else may join those boxes,
+  and the route may not start at a `diamond`.
 - It keeps the result only if more boxes are in line, and none that was in line is moved off it. No
   more edges may cross or run behind labels.
-- The picture may grow by the height of a one-line box each way. It may have two more bends for each
-  edge that goes around a chain that is all in line.
-- A straight edge that skips steps bends only if the whole chain beside it is then in line. No other
-  straight edge bends for the chain, and no straight edge that leads back does.
+- The picture may grow by the height of a one-line box each way. A direct answer and a chain in one picture
+  share that room. The picture may have two more bends for each
+  edge or route that goes around a chain that is all in line.
+- A straight edge that skips steps, or is part of the shorter route, bends only if the whole chain beside it
+  is then in line. No other straight edge bends for the chain, and no straight edge that leads back does.
 
 Two branches that mirror each other:
 

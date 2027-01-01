@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 688 101" width="688" height="101" role="img" aria-label="A small order is packed at once, and a large one is reviewed first." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 688 111" width="688" height="111" role="img" aria-label="A small order is packed at once, and a large one is reviewed first." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
 <title>A small order is packed at once, and a large one is reviewed first.</title>
 <style>
 .diagrams-auto{--ink:var(--diagrams-ink,#16191d);--bg:var(--diagrams-bg,#ffffff);--accent:var(--diagrams-accent,#0a5cff);--good:var(--diagrams-good,#00a05a);--bad:var(--diagrams-bad,#e6261f);--warn:var(--diagrams-warn,#e09b00);--accent-text:var(--accent);--good-text:var(--good);--bad-text:var(--bad);--warn-text:var(--warn);}
@@ -58,27 +58,27 @@
 <marker id="diagrams-auto-plain" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-plain" d="M0 0L13 5L0 10L2 5z"/></marker>
 </defs>
 <path class="edge t-plain" d="M81.8 44 C81.8 44 113.8 44 113.8 44 C113.8 44 139.8 44 139.8 44" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M221 33.2 C221 33.2 238.9 33.2 238.9 33.2 C238.9 33.2 274.3 33.2 274.3 33.2 C274.3 33.2 295.7 33.2 295.7 33.2 C295.7 33.2 331.1 33.2 331.1 33.2 C331.1 33.2 408.6 33.2 408.6 33.2 C408.6 33.2 440.6 33.2 440.6 33.2 C440.6 33.2 445.6 33.2 445.6 33.2 C448.4 33.2 450.6 35.4 450.6 38.2 C450.6 38.2 450.6 61.7 450.6 61.7 C450.6 65 453.3 67.7 456.6 67.7 C456.6 67.7 466.6 67.7 466.6 67.7" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M221 54.8 C221 54.8 238.9 54.8 238.9 54.8 C238.9 54.8 248.9 54.8 248.9 54.8 C252.2 54.8 254.9 57.5 254.9 60.8 C254.9 60.8 254.9 61.7 254.9 61.7 C254.9 65 257.6 67.7 260.9 67.7 C260.9 67.7 270.9 67.7 270.9 67.7 C270.9 67.7 299.1 67.7 299.1 67.7 C299.1 67.7 325.1 67.7 325.1 67.7" marker-end="url(#diagrams-auto-plain)"/>
-<path class="edge t-plain" d="M408.6 67.7 C408.6 67.7 440.6 67.7 440.6 67.7 C440.6 67.7 450.6 67.7 450.6 67.7 C450.6 67.7 456.6 67.7 456.6 67.7"/>
-<path class="edge t-plain" d="M536.6 67.7 C536.6 67.7 568.6 67.7 568.6 67.7 C568.6 67.7 594.6 67.7 594.6 67.7" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M238.9 44 C238.9 44 274.3 44 274.3 44 C274.3 44 295.7 44 295.7 44 C295.7 44 331.1 44 331.1 44 C331.1 44 408.6 44 408.6 44 C408.6 44 440.6 44 440.6 44 C440.6 44 466.6 44 466.6 44" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M219 56 C219 56 238.9 56 238.9 56 C238.9 56 248.9 56 248.9 56 C252.2 56 254.9 58.7 254.9 62 C254.9 62 254.9 72.5 254.9 72.5 C254.9 75.8 257.6 78.5 260.9 78.5 C260.9 78.5 270.9 78.5 270.9 78.5 C270.9 78.5 299.1 78.5 299.1 78.5 C299.1 78.5 325.1 78.5 325.1 78.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M408.6 78.5 C408.6 78.5 440.6 78.5 440.6 78.5 C440.6 78.5 450.6 78.5 450.6 78.5 C453.9 78.5 456.6 75.8 456.6 72.5 C456.6 72.5 456.6 47 456.6 47 C456.6 45.3 457.9 44 459.6 44 C459.6 44 462.6 44 462.6 44"/>
+<path class="edge t-plain" d="M536.6 44 C536.6 44 568.6 44 568.6 44 C568.6 44 594.6 44 594.6 44" marker-end="url(#diagrams-auto-plain)"/>
 <rect class="ko ground" x="16" y="27.5" width="65.8" height="33" rx="16.5"/>
 <rect class="box t-plain" x="16" y="27.5" width="65.8" height="33" rx="16.5"/>
 <text class="label" x="48.9" y="47.9" font-size="13" text-anchor="middle">Shop</text>
 <path class="ko ground" d="M192.4 16L238.9 44L192.4 72L145.8 44Z"/>
 <path class="box t-plain" d="M192.4 16L238.9 44L192.4 72L145.8 44Z"/>
 <text class="label" x="192.4" y="47.9" font-size="13" text-anchor="middle">Large?</text>
-<rect class="ko ground" x="331.1" y="51.2" width="77.5" height="33" rx="6"/>
-<rect class="box t-plain" x="331.1" y="51.2" width="77.5" height="33" rx="6"/>
-<text class="label" x="369.8" y="71.6" font-size="13" text-anchor="middle">Review</text>
-<rect class="ko ground" x="472.6" y="51.2" width="64" height="33" rx="6"/>
-<rect class="box t-plain" x="472.6" y="51.2" width="64" height="33" rx="6"/>
-<text class="label" x="504.6" y="71.6" font-size="13" text-anchor="middle">Pack</text>
-<rect class="ko ground" x="600.6" y="51.2" width="70.6" height="33" rx="16.5"/>
-<rect class="box t-plain" x="600.6" y="51.2" width="70.6" height="33" rx="16.5"/>
-<text class="label" x="635.9" y="71.6" font-size="13" text-anchor="middle">Home</text>
-<rect class="ko" x="274.3" y="25.2" width="21.4" height="16" rx="3"/>
-<text class="lbl t-plain" x="285" y="36.8" font-size="12" text-anchor="middle">no</text>
-<rect class="ko" x="270.9" y="59.7" width="28.2" height="16" rx="3"/>
-<text class="lbl t-plain" x="285" y="71.3" font-size="12" text-anchor="middle">yes</text>
+<rect class="ko ground" x="331.1" y="62" width="77.5" height="33" rx="6"/>
+<rect class="box t-plain" x="331.1" y="62" width="77.5" height="33" rx="6"/>
+<text class="label" x="369.8" y="82.4" font-size="13" text-anchor="middle">Review</text>
+<rect class="ko ground" x="472.6" y="27.5" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="472.6" y="27.5" width="64" height="33" rx="6"/>
+<text class="label" x="504.6" y="47.9" font-size="13" text-anchor="middle">Pack</text>
+<rect class="ko ground" x="600.6" y="27.5" width="70.6" height="33" rx="16.5"/>
+<rect class="box t-plain" x="600.6" y="27.5" width="70.6" height="33" rx="16.5"/>
+<text class="label" x="635.9" y="47.9" font-size="13" text-anchor="middle">Home</text>
+<rect class="ko" x="274.3" y="36" width="21.4" height="16" rx="3"/>
+<text class="lbl t-plain" x="285" y="47.6" font-size="12" text-anchor="middle">no</text>
+<rect class="ko" x="270.9" y="70.5" width="28.2" height="16" rx="3"/>
+<text class="lbl t-plain" x="285" y="82.1" font-size="12" text-anchor="middle">yes</text>
 </svg>

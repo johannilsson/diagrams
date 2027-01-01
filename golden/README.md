@@ -25,7 +25,7 @@ The route from Shop to Home is one straight line, through the direct answer. The
 | Curved | Orthogonal |
 | --- | --- |
 | ![Curved](main-route-keeps-the-line.svg) | ![Orthogonal](main-route-keeps-the-line-orthogonal.svg) |
-| Good. *Yes* sits on a slope. | **Not yet.** *No* bends down to Pack, because it shares its arrowhead with the detour. |
+| Good. *Yes* sits on a slope. | Good. |
 
 ## Chain before shortcut
 
@@ -82,10 +82,8 @@ says, so a picture marked "Good" can still have other flaws.
 
 A main route, a detour, a fan and two edges that lead back share one picture. The main route is one straight line from Claim to Closed. The outer branches of the fan mirror each other, and no edges cross.
 
-- Curved: **Not yet.** The edge from Intake to Check papers runs 10 px above the line. From Approve on,
-  the boxes are 10 px lower.
-- Orthogonal: **Not yet.** The edge from Intake to Check papers runs 10 px above the line. *No* bends,
-  and from Approve on, the boxes are 21 px lower.
+- Curved: Good.
+- Orthogonal: Good.
 
 ![Curved](large-rules-compete.svg)
 
@@ -106,8 +104,8 @@ Some services share a store. The source has Stock before Search. The layout swap
 
 The main route runs through three groups in one straight line. No edge runs through a group that holds neither of its ends, and no edges cross.
 
-- Curved: **Not yet.** From Split on, the boxes are 14 px higher. The rest is as it should be.
-- Orthogonal: **Not yet.** From Split on, the boxes are 10 px higher. The rest is as it should be.
+- Curved: Good.
+- Orthogonal: Good.
 
 ![Curved](large-around-groups.svg)
 
