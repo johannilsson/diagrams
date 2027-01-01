@@ -149,17 +149,17 @@ Edges are `a -> b [tone]: text`, one on each line, between nodes that exist. `a 
 - `note on id: ...` is a remark on a sheet beside a node. It is on a line of its own, not under the node, and a node takes one.
 - An edge can go back to an earlier node. An edge from a node to itself is an error.
 
-In `flow` and `compare`, `b <-- a` draws exactly like `a -> b`, and `b <.. a` like `a ..> b`. Leave spaces around the left-pointing arrows. Keep each quoted end label beside its id.
+In `flow` and `compare`, an arrow can also point left. `b <-- a` draws the same picture as `a -> b`, and `b <.. a` the same picture as `a ..> b`. Put a space on each side of a left-pointing arrow.
 
-A class diagram is a `flow` with these arrows, with a space on each side:
+A class diagram is a `flow` with these arrows. Put a space on each side of the arrow. The node before the arrow is laid out first, so write the base class or the whole there:
 
 - `base <|-- sub`: sub extends base.
 - `class ..|> interface`: class implements interface.
 - `whole *-- part`: whole owns part.
 - `whole o-- part`: whole holds part.
-- `a -- b` and `a .. b`: a line without an arrowhead.
+- `a -- b` and `a .. b`: a is associated with b. The edge is solid or dashed, and has no arrowhead.
 
-How many there are at an end goes in quotes beside that id. This is the only text in quotes.
+To say how many of a node there are, write the number in quotes between its id and the arrow, as in `order '1' *-- '1..*' line`. It is drawn beside that node's box. This is the only text in quotes.
 
 ```diagram
 flow

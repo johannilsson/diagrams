@@ -332,9 +332,9 @@ note on cache [accent]: About 2 %
 </div>
 
 <h3 id="class-diagrams">Class diagrams</h3>
-<p>An edge can also have a class diagram's arrow, with a space on each side of it. The first id is laid out first,
-so write the base class or the whole there. How many there are at an end goes in single quotes between the arrow and
-that id, and is drawn beside its box.</p>
+<p>An edge can also have a class diagram's arrow, with a space on each side of it. The node before the arrow is laid
+out first, so write the base class or the whole there. To say how many of a node there are, write the number in quotes
+between its id and the arrow. It is drawn beside that node's box.</p>
 <div class="show">
   <pre data-source="site/pictures/classes.diagram">flow
 title: An order owns its lines, refers to a customer, and is a document that can be printed.
@@ -446,9 +446,10 @@ line -- product</pre>
 <text class="label" x="176" y="36.4" font-size="13" text-anchor="middle">b</text>
 </svg> only the line, dashed</td><td>a goes with b</td></tr>
 </table>
-<p>Edges out of one node share a triangle or a diamond, as edges into one share an arrowhead, unless there
-is text at that end. An arrow can also point left: <code>b &lt;-- a</code> draws the same picture as
-<code>a -&gt; b</code>, and <code>b &lt;.. a</code> the same as <code>a ..&gt; b</code>.</p>
+<p>Edges in the same tone and style that leave one node share its triangle or diamond, just as edges into one node
+share an arrowhead. An edge with a text in quotes at that end keeps its own.</p>
+<p>An arrow can also point left. <code>b &lt;-- a</code> draws the same picture as <code>a -&gt; b</code>, and
+<code>b &lt;.. a</code> the same picture as <code>a ..&gt; b</code>.</p>
 
 <h2 id="compare">compare</h2>
 <p>Two or more flows side by side, at one scale. Each is a <code>panel</code> with its title, and everything in
