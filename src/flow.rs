@@ -2972,8 +2972,9 @@ fn continuations(g: &Graph, lays: &[Lay], main: Main, hold: Hold) -> Middles {
         }
     }
     // Held firmly, the route goes on so from box to box, at both ends of each step.
-    while hold == Hold::Firm {
-        let before = middle.len();
+    let mut before = None;
+    while hold == Hold::Firm && before != Some(middle.len()) {
+        before = Some(middle.len());
         for (i, lay) in steps() {
             let [start, end] = lay.sides();
             let goes_on = [start, end]
@@ -2982,9 +2983,6 @@ fn continuations(g: &Graph, lays: &[Lay], main: Main, hold: Hold) -> Middles {
             for side in [start, end].into_iter().filter(|&side| goes_on && by_returns(side, i)) {
                 middle.entry(side).or_insert(i);
             }
-        }
-        if middle.len() == before {
-            break;
         }
     }
     middle
