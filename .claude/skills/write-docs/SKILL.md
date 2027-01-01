@@ -5,8 +5,8 @@ description: How to write this project's documentation. Use when writing, editin
 
 # Write the documentation
 
-1. Read [docs/writing.md](../../../docs/writing.md). It has the rules, the words to use, and how
-   strictly they apply to each file. Follow it from there; this file does not repeat it.
+1. Read [docs/writing.md](../../../docs/writing.md). It has the rules, the words to use, and
+   the texts where less of it applies. Follow it from there; this file does not repeat it.
 2. Search the repository for every place that states the fact you are changing, and change them
    together. Look in `docs/`, `site/docs.html`, `site/llms.txt`, `README.md`, `STYLE.md`,
    `site/index.html` and the messages in `src/`.

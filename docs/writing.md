@@ -86,19 +86,20 @@ source is in a file, and a picture can be shown as an image.
 
 ## What goes where
 
-| Text | What it is for | How strictly |
-|---|---|---|
-| `docs/format.md`, `docs/usage.md`, `docs/library.md`, `docs/colours.md`, the page of each kind | all the facts | all of this page; `docs/writing.md` and `docs/README.md` too |
-| `site/docs.html` | the short guide, with pictures | all of it |
-| `site/llms.txt` | all an agent needs, in one file | all of it |
-| `site/editor.html`, the commands' help, error messages | text that someone acts on at once | all of it; see [Text that is not a paragraph](#text-that-is-not-a-paragraph) |
-| `docs/flow-layout.md`, `docs/limits.md`, `docs/development.md`, `STYLE.md` | reasons, and work on the project | words and clear sentences; an argument can run longer |
-| `README.md`, `docs/why.md`, `site/index.html` | to make someone want to try it | the words only; keep the voice |
-| `CHANGELOG.md` | what is new, and what a reader has to change | the words; say what to do about a change that breaks a source |
+All of this page applies to every text, unless the text is in this table:
 
-- In `docs/`, a fact stands on one page, and the others link to it.
-- `site/docs.html` and `site/llms.txt` repeat facts from `docs/`, as each is read by itself. When
-  a fact changes, change all three. They use the same words, but need not have the same sentences.
+| Text | What is different |
+|---|---|
+| A text that makes someone want to try it: `README.md`, `docs/why.md`, `site/index.html` | Only the words apply. Keep the voice. |
+| A text that gives reasons, or is about work on the project: `docs/flow-layout.md`, `docs/limits.md`, `docs/development.md`, `STYLE.md` | An argument can run longer. |
+| `CHANGELOG.md` | Only the words apply. Say what to do about a change that breaks a source. |
+| A slogan, a button, a message, the commands' help or a diagram's `title:` | See [Text that is not a paragraph](#text-that-is-not-a-paragraph). |
+
+- `docs/` has all the facts. Each fact stands on one page there, and the others link to it.
+- `site/docs.html` is the short guide, with pictures. `site/llms.txt` is all an agent needs, in one
+  file. Both repeat facts from `docs/`, because each is read by itself.
+- When a fact changes, change it in all three. They use the same words, but need not have the same
+  sentences.
 - When you reword a fact, keep what it says: its limits, its numbers and its exceptions. If you
   are not sure what the old text means, read the code or run the program.
 
