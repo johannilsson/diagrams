@@ -50,6 +50,9 @@ error.
 `note over` is a sheet of its own, at one point in time. The `note` under a node is text in the
 node's box.
 
+To show where a phase of a long sequence begins, put a note there over the first and the last
+participant, such as `note over app, api: Check the job`.
+
 ## How it is laid out
 
 - Each message has a row of its own. Its label sits above it, between the two
