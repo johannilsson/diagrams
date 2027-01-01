@@ -1,0 +1,13 @@
+# The chain keeps the line, and the edge that skips a step goes around.
+flow
+title: A source is parsed, checked, laid out and drawn, and the layout also reads the parsed text.
+
+parse: Parse
+check: Check
+layout: Lay out
+draw: Draw
+
+parse -> check
+check -> layout
+layout -> draw
+parse -> layout

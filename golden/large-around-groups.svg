@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 1346 239" width="1346" height="239" role="img" aria-label="A video is uploaded, processed and published, and its record is saved without passing the worker." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>A video is uploaded, processed and published, and its record is saved without passing the worker.</title>
+<style>
+.diagrams-auto{--ink:var(--diagrams-ink,#16191d);--bg:var(--diagrams-bg,#ffffff);--accent:var(--diagrams-accent,#0a5cff);--good:var(--diagrams-good,#00a05a);--bad:var(--diagrams-bad,#e6261f);--warn:var(--diagrams-warn,#e09b00);--accent-text:var(--accent);--good-text:var(--good);--bad-text:var(--bad);--warn-text:var(--warn);}
+@media (prefers-color-scheme:dark){.diagrams-auto{--ink:var(--diagrams-ink,#e6e9ee);--bg:var(--diagrams-bg,#0d1117);}}
+.diagrams-auto .bg{fill:#ffffff}
+.diagrams-auto text{fill:#16191d}.diagrams-auto .note,.diagrams-auto .foot,.diagrams-auto .grp-title{fill-opacity:.72}.diagrams-auto .tag{fill-opacity:.63;font-weight:600;letter-spacing:.06em}.diagrams-auto .title{font-weight:700}.diagrams-auto .label,.diagrams-auto .grp-title{font-weight:600}
+.diagrams-auto .box{fill:none;stroke:#16191d;stroke-opacity:.38;stroke-width:1.5}
+.diagrams-auto .grp{fill:none;stroke:#16191d;stroke-opacity:.3;stroke-width:2}
+.diagrams-auto .edge{fill:none;stroke:#16191d;stroke-opacity:.6;stroke-width:2}.diagrams-auto .edge.t-muted{opacity:.75}
+.diagrams-auto .ko{fill:#ffffff}.diagrams-auto .lbl{fill-opacity:.85}.diagrams-auto .lbl.t-muted{fill-opacity:.65}
+.diagrams-auto .rule{stroke:#16191d;stroke-opacity:.2;stroke-width:2}
+.diagrams-auto .stop{fill:#ffffff;stroke-width:5}.diagrams-auto .stop.t-good{fill:#00a05a}.diagrams-auto .track{fill:none;stroke-width:8;stroke-linecap:round}.diagrams-auto .track.t-muted{stroke-width:4}
+.diagrams-auto .stop.t-plain,.diagrams-auto .track.t-plain{stroke:#16191d}.diagrams-auto .stop.t-muted,.diagrams-auto .track.t-muted{stroke:#16191d;stroke-opacity:.45}
+.diagrams-auto .head.t-plain,.diagrams-auto .head.t-muted{fill:#16191d}
+.diagrams-auto .box.t-muted,.diagrams-auto .grp.t-muted{stroke-dasharray:5 4}.diagrams-auto .tint{fill:none}
+.diagrams-auto .box.t-accent,.diagrams-auto .grp.t-accent{stroke:#0a5cff;stroke-opacity:1;fill:#0a5cff;fill-opacity:.13}.diagrams-auto .edge.t-accent,.diagrams-auto .stop.t-accent,.diagrams-auto .track.t-accent{stroke:#0a5cff;stroke-opacity:1}.diagrams-auto .head.t-accent{fill:#0a5cff}.diagrams-auto .tint.t-accent{fill:#0a5cff;fill-opacity:.13}.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:#0f3e99;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-good,.diagrams-auto .grp.t-good{stroke:#00a05a;stroke-opacity:1;fill:#00a05a;fill-opacity:.13}.diagrams-auto .edge.t-good,.diagrams-auto .stop.t-good,.diagrams-auto .track.t-good{stroke:#00a05a;stroke-opacity:1}.diagrams-auto .head.t-good{fill:#00a05a}.diagrams-auto .tint.t-good{fill:#00a05a;fill-opacity:.13}.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:#0a633f;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-bad,.diagrams-auto .grp.t-bad{stroke:#e6261f;stroke-opacity:1;fill:#e6261f;fill-opacity:.13}.diagrams-auto .edge.t-bad,.diagrams-auto .stop.t-bad,.diagrams-auto .track.t-bad{stroke:#e6261f;stroke-opacity:1}.diagrams-auto .head.t-bad{fill:#e6261f}.diagrams-auto .tint.t-bad{fill:#e6261f;fill-opacity:.13}.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:#88201e;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-warn,.diagrams-auto .grp.t-warn{stroke:#e09b00;stroke-opacity:1;fill:#e09b00;fill-opacity:.13}.diagrams-auto .edge.t-warn,.diagrams-auto .stop.t-warn,.diagrams-auto .track.t-warn{stroke:#e09b00;stroke-opacity:1}.diagrams-auto .head.t-warn{fill:#e09b00}.diagrams-auto .tint.t-warn{fill:#e09b00;fill-opacity:.13}.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:#85610d;fill-opacity:1;font-weight:600}
+@supports (fill:var(--ink)){
+.diagrams-auto .bg{fill:var(--bg)}
+.diagrams-auto text{fill:var(--ink)}
+.diagrams-auto .box{stroke:var(--ink)}
+.diagrams-auto .grp{stroke:var(--ink)}
+.diagrams-auto .edge{stroke:var(--ink)}
+.diagrams-auto .ko{fill:var(--bg)}
+.diagrams-auto .rule{stroke:var(--ink)}
+.diagrams-auto .stop{fill:var(--bg)}
+.diagrams-auto .stop.t-good{fill:var(--good)}
+.diagrams-auto .stop.t-plain,.diagrams-auto .track.t-plain{stroke:var(--ink)}
+.diagrams-auto .stop.t-muted,.diagrams-auto .track.t-muted{stroke:var(--ink)}
+.diagrams-auto .head.t-plain,.diagrams-auto .head.t-muted{fill:var(--ink)}
+.diagrams-auto .box.t-accent,.diagrams-auto .grp.t-accent{stroke:var(--accent);fill:var(--accent)}
+.diagrams-auto .edge.t-accent,.diagrams-auto .stop.t-accent,.diagrams-auto .track.t-accent{stroke:var(--accent)}
+.diagrams-auto .head.t-accent{fill:var(--accent)}
+.diagrams-auto .tint.t-accent{fill:var(--accent)}
+.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:var(--accent-text)}
+.diagrams-auto .box.t-good,.diagrams-auto .grp.t-good{stroke:var(--good);fill:var(--good)}
+.diagrams-auto .edge.t-good,.diagrams-auto .stop.t-good,.diagrams-auto .track.t-good{stroke:var(--good)}
+.diagrams-auto .head.t-good{fill:var(--good)}
+.diagrams-auto .tint.t-good{fill:var(--good)}
+.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:var(--good-text)}
+.diagrams-auto .box.t-bad,.diagrams-auto .grp.t-bad{stroke:var(--bad);fill:var(--bad)}
+.diagrams-auto .edge.t-bad,.diagrams-auto .stop.t-bad,.diagrams-auto .track.t-bad{stroke:var(--bad)}
+.diagrams-auto .head.t-bad{fill:var(--bad)}
+.diagrams-auto .tint.t-bad{fill:var(--bad)}
+.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:var(--bad-text)}
+.diagrams-auto .box.t-warn,.diagrams-auto .grp.t-warn{stroke:var(--warn);fill:var(--warn)}
+.diagrams-auto .edge.t-warn,.diagrams-auto .stop.t-warn,.diagrams-auto .track.t-warn{stroke:var(--warn)}
+.diagrams-auto .head.t-warn{fill:var(--warn)}
+.diagrams-auto .tint.t-warn{fill:var(--warn)}
+.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:var(--warn-text)}
+}
+@supports (fill:color-mix(in srgb,red,red)){.diagrams-auto{--accent-text:color-mix(in srgb,var(--accent) 55%,var(--ink));--good-text:color-mix(in srgb,var(--good) 55%,var(--ink));--bad-text:color-mix(in srgb,var(--bad) 55%,var(--ink));--warn-text:color-mix(in srgb,var(--warn) 55%,var(--ink));}}
+</style>
+<defs>
+<marker id="diagrams-auto-plain" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-plain" d="M0 0L13 5L0 10L2 5z"/></marker>
+</defs>
+<rect class="grp t-plain" x="142.5" y="39.3" width="245.4" height="81" rx="10"/>
+<rect class="grp t-plain" x="469.7" y="25" width="423" height="81" rx="10"/>
+<rect class="grp t-plain" x="916.7" y="16" width="232.2" height="99" rx="10"/>
+<rect class="grp t-plain" x="456.4" y="120" width="308.3" height="102.7" rx="10"/>
+<path class="edge t-plain" d="M98.5 91.8 C101.9 91.8 105.2 91.8 108.5 91.8 C122.5 91.8 136.5 91.8 150.5 91.8 C152.5 91.8 154.5 91.8 156.5 91.8" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M235.3 91.8 C238.6 91.8 242 91.8 245.3 91.8 C259.3 91.8 273.3 91.8 287.3 91.8 C289.3 91.8 291.3 91.8 293.3 91.8" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M367.9 84.6 C371.3 84.6 374.6 84.6 377.9 84.6 C392.7 84.6 407.4 84.6 422.2 84.6 C440.2 84.6 458.3 84.6 476.4 84.6 C478.8 84.6 481.3 84.6 483.7 84.6" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M553.7 77.5 C558.1 77.5 562.6 77.5 567 77.5 C588.3 77.5 609.7 77.5 631 77.5 C635.2 77.5 639.4 77.5 643.6 77.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M726 77.5 C732.3 77.5 738.5 77.5 744.7 77.5 C762 77.5 779.4 77.5 796.7 77.5 C798.7 77.5 800.7 77.5 802.7 77.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M872.7 77.5 C876 77.5 879.4 77.5 882.7 77.5 C896.7 77.5 910.7 77.5 924.7 77.5 C926.7 77.5 928.7 77.5 930.7 77.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M1000.9 77.5 C1004.2 77.5 1007.5 77.5 1010.9 77.5 C1024.9 77.5 1038.9 77.5 1052.9 77.5 C1054.9 77.5 1056.9 77.5 1058.9 77.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M1128.9 77.5 C1132.2 77.5 1135.5 77.5 1138.9 77.5 C1171.6 77.5 1204.3 77.5 1237.1 77.5 C1239.1 77.5 1241.1 77.5 1243.1 77.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M367.9 102.3 C371.3 102.3 374.6 102.3 377.9 102.3 C392.7 102.3 407.4 125.2 422.2 138.8 C436.2 151.9 450.3 183.4 464.4 183.4 C466.4 183.4 468.4 183.4 470.4 183.4" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M567 183.4 C570.3 183.4 573.7 183.4 577 183.4 C591 183.4 605 183.4 619 183.4 C621 183.4 623 183.4 625 183.4" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M744.7 183.4 C748 183.4 751.4 183.4 754.7 183.4 C772.7 183.4 790.7 183.4 808.7 183.4 C830 183.4 851.4 183.4 872.7 183.4 C894 183.4 915.4 183.4 936.7 183.4 C958.1 183.4 979.5 183.4 1000.9 183.4 C1022.2 183.4 1043.5 183.4 1064.9 183.4 C1092.9 183.4 1120.9 183.4 1148.9 183.4 C1178.3 183.4 1207.7 77.5 1237.1 77.5"/>
+<rect class="ko ground" x="16" y="75.3" width="82.5" height="33" rx="16.5"/>
+<rect class="box t-plain" x="16" y="75.3" width="82.5" height="33" rx="16.5"/>
+<text class="label" x="57.3" y="95.7" font-size="13" text-anchor="middle">Creator</text>
+<rect class="ko ground" x="162.5" y="75.3" width="72.8" height="33" rx="6"/>
+<rect class="box t-plain" x="162.5" y="75.3" width="72.8" height="33" rx="6"/>
+<text class="label" x="198.9" y="95.7" font-size="13" text-anchor="middle">Upload</text>
+<rect class="ko ground" x="299.3" y="75.3" width="68.6" height="33" rx="6"/>
+<rect class="box t-plain" x="299.3" y="75.3" width="68.6" height="33" rx="6"/>
+<text class="label" x="333.6" y="95.7" font-size="13" text-anchor="middle">Check</text>
+<rect class="ko ground" x="489.7" y="61" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="489.7" y="61" width="64" height="33" rx="6"/>
+<text class="label" x="521.7" y="81.4" font-size="13" text-anchor="middle">Split</text>
+<rect class="ko ground" x="649.6" y="61" width="76.4" height="33" rx="6"/>
+<rect class="box t-plain" x="649.6" y="61" width="76.4" height="33" rx="6"/>
+<text class="label" x="687.8" y="81.4" font-size="13" text-anchor="middle">Encode</text>
+<rect class="ko ground" x="808.7" y="61" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="808.7" y="61" width="64" height="33" rx="6"/>
+<text class="label" x="840.7" y="81.4" font-size="13" text-anchor="middle">Join</text>
+<path class="ko ground" d="M936.7 58A32.1 6 0 0 1 1000.9 58V97A32.1 6 0 0 1 936.7 97Z"/>
+<path class="box t-plain" d="M936.7 58A32.1 6 0 0 1 1000.9 58V97A32.1 6 0 0 1 936.7 97Z"/>
+<path class="box t-plain" d="M936.7 58A32.1 6 0 0 0 1000.9 58" style="fill:none"/>
+<text class="label" x="968.8" y="84.4" font-size="13" text-anchor="middle">Store</text>
+<rect class="ko ground" x="1064.9" y="61" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="1064.9" y="61" width="64" height="33" rx="6"/>
+<text class="label" x="1096.9" y="81.4" font-size="13" text-anchor="middle">CDN</text>
+<path class="ko ground" d="M476.4 163.2A45.3 7.2 0 0 1 567 163.2V203.5A45.3 7.2 0 0 1 476.4 203.5Z"/>
+<path class="box t-plain" d="M476.4 163.2A45.3 7.2 0 0 1 567 163.2V203.5A45.3 7.2 0 0 1 476.4 203.5Z"/>
+<path class="box t-plain" d="M476.4 163.2A45.3 7.2 0 0 0 567 163.2" style="fill:none"/>
+<text class="label" x="521.7" y="190.9" font-size="13" text-anchor="middle">Metadata</text>
+<rect class="ko ground" x="631" y="166.9" width="113.7" height="33" rx="6"/>
+<rect class="box t-plain" x="631" y="166.9" width="113.7" height="33" rx="6"/>
+<text class="label" x="687.8" y="187.3" font-size="13" text-anchor="middle">Search index</text>
+<rect class="ko ground" x="1249.1" y="61" width="80.3" height="33" rx="16.5"/>
+<rect class="box t-plain" x="1249.1" y="61" width="80.3" height="33" rx="16.5"/>
+<text class="label" x="1289.2" y="81.4" font-size="13" text-anchor="middle">Viewer</text>
+<rect class="ko" x="158.5" y="45.3" width="41.4" height="16" rx="3"/>
+<rect class="tint t-plain" x="158.5" y="45.3" width="41.4" height="16" rx="3"/>
+<text class="grp-title" x="162.5" y="56.9" font-size="12" text-anchor="start">Front</text>
+<rect class="ko" x="485.7" y="31" width="51.4" height="16" rx="3"/>
+<rect class="tint t-plain" x="485.7" y="31" width="51.4" height="16" rx="3"/>
+<text class="grp-title" x="489.7" y="42.6" font-size="12" text-anchor="start">Worker</text>
+<rect class="ko" x="932.7" y="22" width="53.2" height="16" rx="3"/>
+<rect class="tint t-plain" x="932.7" y="22" width="53.2" height="16" rx="3"/>
+<text class="grp-title" x="936.7" y="33.6" font-size="12" text-anchor="start">Publish</text>
+<rect class="ko" x="472.4" y="126" width="57.8" height="16" rx="3"/>
+<rect class="tint t-plain" x="472.4" y="126" width="57.8" height="16" rx="3"/>
+<text class="grp-title" x="476.4" y="137.6" font-size="12" text-anchor="start">Records</text>
+<rect class="ko" x="399.9" y="130.8" width="44.5" height="16" rx="3"/>
+<text class="lbl t-plain" x="422.2" y="142.4" font-size="12" text-anchor="middle">record</text>
+</svg>

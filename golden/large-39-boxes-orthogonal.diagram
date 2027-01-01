@@ -1,0 +1,84 @@
+# The chain at the start is straight, and the edge that skips a step goes around it.
+flow
+routing: orthogonal
+title: A parcel is received, weighed and sorted to one of 30 cities in six regions; a letter skips the scale.
+
+receive: Receive
+weigh: Weigh
+sort: Sort
+r0: North
+c1: Bodø
+c2: Kiruna
+c3: Luleå
+c4: Oulu
+c5: Tromsø
+r1: East
+c6: Helsinki
+c7: Riga
+c8: Tallinn
+c9: Turku
+c10: Vilnius
+r2: South
+c11: Berlin
+c12: Hamburg
+c13: Malmö
+c14: Prague
+c15: Warsaw
+r3: West
+c16: Bergen
+c17: Dublin
+c18: Glasgow
+c19: Leeds
+c20: London
+r4: Coast
+c21: Aarhus
+c22: Gothenburg
+c23: Oslo
+c24: Stavanger
+c25: Aalborg
+r5: Inland
+c26: Falun
+c27: Hamar
+c28: Kalmar
+c29: Tampere
+c30: Örebro
+
+receive -> weigh
+weigh -> sort
+receive -> sort
+sort -> r0
+r0 -> c1
+r0 -> c2
+r0 -> c3
+r0 -> c4
+r0 -> c5
+sort -> r1
+r1 -> c6
+r1 -> c7
+r1 -> c8
+r1 -> c9
+r1 -> c10
+sort -> r2
+r2 -> c11
+r2 -> c12
+r2 -> c13
+r2 -> c14
+r2 -> c15
+sort -> r3
+r3 -> c16
+r3 -> c17
+r3 -> c18
+r3 -> c19
+r3 -> c20
+sort -> r4
+r4 -> c21
+r4 -> c22
+r4 -> c23
+r4 -> c24
+r4 -> c25
+sort -> r5
+r5 -> c26
+r5 -> c27
+r5 -> c28
+r5 -> c29
+r5 -> c30

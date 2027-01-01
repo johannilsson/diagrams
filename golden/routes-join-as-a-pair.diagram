@@ -1,0 +1,15 @@
+# Two routes of the same length should leave as a pair and arrive as a pair.
+flow
+title: A payment by card or by invoice ends in the same receipt.
+
+order: Order
+card: Card
+invoice: Invoice
+receipt: Receipt
+done [round]: Done
+
+order -> card
+order -> invoice
+card -> receipt
+invoice -> receipt
+receipt -> done

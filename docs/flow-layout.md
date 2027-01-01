@@ -30,22 +30,32 @@ leaves that line, goes around and comes back.
 - **Any other direct edge has to fit.** The picture keeps its size. With curved routing
   it may grow by up to 2%, if at least two more boxes line up.
 - **A chain comes before a shortcut.** An edge that only skips a step gets no extra
-  room. Where space is short, that edge goes around, and the chain keeps the line.
+  room to run straight, so it keeps the line only where it fits. Otherwise the layout tries
+  to have the chain leave and enter its boxes in the middle, with the edge that skips
+  around it. It tries the same beside an edge that leads back.
+- **A chain in line may cost some room.** The picture may grow by the height of a
+  one-line box each way.
+- **A bend is worth it only for a whole chain.** If the whole chain is then in line, the
+  picture may have two more bends for the edge around it. An edge that skips a step may
+  bend for that even if it was straight. No other straight edge bends for the chain.
 
 **Limits.**
 
-- The layout draws two pictures: the ordinary one, and one with the direct edge in the
-  middle. It keeps the ordinary one unless the other is better.
-- The other picture may not have more crossings, or more labels on lines. Nor may it
-  have more curves that swing back or, routed orthogonally, more small steps.
+- The layout draws up to three pictures: the ordinary one, one with the direct edge in the
+  middle, and one with the chain in the middle. It keeps the picture it has unless the
+  next one is better.
+- The next picture may not have more crossings, or more labels on lines. Nor may it
+  have more curves that swing back or, routed orthogonally, more small steps. There is one
+  exception: each curve around a chain that is all in line may add one that swings back.
 - A direct answer that is already straight gets no extra room.
-- The second picture is tried only below 40 nodes, to limit the time it takes. So the
+- The other pictures are tried only below 40 nodes, to limit the time it takes. So the
   same choice can look different in a larger picture.
 
-**Code.** `continuations` finds the direct edges, `layout` picks the picture.
+**Code.** `continuations` finds the edges that get the middle, `is_better` picks the picture.
 
 **Tests.** `checkout_continues_straight`, `the_direct_answer`, `a_direct_answer`,
-`each_direct_answer`, `random_choices`, `a_chain_keeps_the_line`, `a_detour_keeps_the_ordinary_placement`,
+`each_direct_answer`, `random_choices`, `a_chain_keeps_the_line`, `random_chains`,
+`a_straight_shortcut`, `golden_pictures`, `a_detour_keeps_the_ordinary_placement`,
 `a_route_through_two_review_boxes`
 
 ### A bend goes when removing it costs nothing nearby
@@ -112,6 +122,7 @@ other (seed 17 of the random graphs).
 | Add a word to the format for the main route | The graph is enough in the examples we have. A writer can use `[accent]` for emphasis. |
 | Give the extra room to any direct edge | A shortcut past one step then pushed the chain itself off the line. |
 | Give the extra room to a box with a label on every edge out of it | The chain was pushed off the line here too, by data that is sent past a step, such as a write that goes around the cache. |
+| Bend a straight edge that skips steps wherever more boxes line up | In Export, routed orthogonally, the archive came into line and the client did not, and the edge between them got a bend. |
 | Give the extra room without looking at the rest of the picture | One answer got straight, and the chain after it moved up a row. |
 | Give the extra room to an answer that is already straight | It only moved other boxes out of line. |
 | Move the label of an edge that leads back while the boxes are placed | The main route got a bend. |
@@ -121,6 +132,16 @@ other (seed 17 of the random graphs).
 - Routed orthogonally, a direct answer that shares its arrowhead with the detour still
   bends, onto the detour's line. This is the usual case, because two plain edges into
   one box share an arrowhead.
+- Routed curved, an edge that skips a step holds the box where it ends about 10 px off the
+  line, if it has an arrowhead of its own. It has one when it is dashed or in another tone.
+- Routed curved, an edge that leads back can hold a box of the chain about 18 px off the
+  line. We have seen this where that edge has only a small bend.
+- A chain is not held in line where a third edge is on the same side of a box, or where an
+  edge there has a text at its end or another marker.
+- Routed orthogonally, the label of an edge that leads back can be far from halfway. Where
+  the edge goes back over two steps, the label is near its end.
+- Routed orthogonally, two mirrored routes into one arrowhead have last corners of
+  different sizes.
 - Routed curved, a direct answer can still bend where a third edge leaves the diamond.
   It can also bend beside an edge that leads back and is already straight.
 - With `direction: down`, a detour can need more room across than the height of a box,
@@ -129,6 +150,12 @@ other (seed 17 of the random graphs).
 - The direct answer is not always the usual one. Take a diamond "Valid?", where *no*
   goes straight to the end and *yes* goes through all the work. Then *no* gets the line.
 - A new branch or a longer label can move boxes that have nothing to do with it.
+- The [larger golden pictures](../golden/README.md#larger-pictures) show three more:
+  - From 40 nodes up, the layout does not try to hold the main route or a chain in the
+    middle. So one more node at the end of a picture can move a box at its start.
+  - A main route can step 10 to 21 px to the side. We have seen this where the route enters
+    a group. We have also seen it where an edge that leads back shares a box with the route.
+  - Routed orthogonally, edges out of one box can cross each other.
 - We check geometry and compare pictures by eye. We have not measured how well
   readers follow them.
 

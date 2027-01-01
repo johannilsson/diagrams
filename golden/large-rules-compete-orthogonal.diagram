@@ -1,0 +1,32 @@
+# A main route, a detour, a fan and two edges that lead back share one picture, and the main route should be straight.
+flow
+routing: orthogonal
+title: A claim is checked, paid and closed; a large one is assessed first, and one with papers missing goes back.
+
+claim [round]: Claim
+intake: Intake
+papers: Check papers
+large [diamond]: Large?
+assess: Assess damage
+approve: Approve
+pay: Pay out
+event: Claim settled
+letter: Letter
+ledger: Ledger
+stats: Statistics
+closed [round]: Closed
+
+claim -> intake
+intake -> papers
+papers -> large
+large -> approve: no
+large -> assess: yes
+assess -> approve
+approve -> pay
+pay -> event
+event -> letter
+event -> ledger
+event -> stats
+ledger -> closed
+papers ..> intake [warn]: missing
+approve ..> papers [warn]: unclear

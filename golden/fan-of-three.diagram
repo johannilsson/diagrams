@@ -1,0 +1,14 @@
+# The middle branch is straight, and the outer two are even about it.
+flow
+title: An event goes to email, to search and to the audit log.
+
+app: App
+event: Event
+mail: Email
+search: Search index
+audit: Audit log
+
+app -> event
+event -> mail
+event -> search
+event -> audit

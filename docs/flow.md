@@ -204,9 +204,25 @@ A direct edge beside a longer route:
 - A `diamond` gets more room if its direct answer would bend and can run straight. The picture may
   then grow by the height of a one-line box each way. For each such answer it may also have two
   more bends, where the detour turns off and back.
-- No straight edge outside the detour bends for a direct answer, and no straight edge that leads
-  back does.
+- For an answer that needs this extra room, no straight edge outside the detour bends, and no straight
+  edge that leads back does.
 - Routed orthogonally, a direct answer still bends where it shares its arrowhead with the detour.
+
+A chain beside an edge that skips some of its steps, or that leads back over them:
+
+- The layout tries the direct edge in the middle first, as above. If that result is better, the
+  direct edge keeps the middle. Otherwise the layout tries the chain there, with the other edge around it.
+- An edge out of a `diamond` is an answer. The chain beside a direct answer is its detour, so the
+  layout does not try to put that chain in the middle.
+- The layout tries the chain for fewer than 40 nodes. It does so where the chain and the other
+  edge are the only two edges on that side of a box. Neither may have a text at its ends, or another
+  marker than a plain arrowhead. They may not share that arrowhead.
+- It keeps the result only if more boxes are in line, and none that was in line is moved off it. No
+  more edges may cross or run behind labels.
+- The picture may grow by the height of a one-line box each way. It may have two more bends for each
+  edge that goes around a chain that is all in line.
+- A straight edge that skips steps bends only if the whole chain beside it is then in line. No other
+  straight edge bends for the chain, and no straight edge that leads back does.
 
 Two branches that mirror each other:
 

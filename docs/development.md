@@ -3,7 +3,7 @@
 ```sh
 cargo test --workspace         # unit tests, the examples, the CLI
 cargo clippy --workspace --all-targets   # keep it at zero warnings
-cargo run -- build examples/*.diagram site/pictures/*.diagram   # after a change to how anything is drawn
+cargo run -- build examples/*.diagram site/pictures/*.diagram golden/*.diagram   # after a change to how anything is drawn
 ```
 
 ## The documentation

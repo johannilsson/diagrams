@@ -1,0 +1,14 @@
+# The chain is straight. The edge that leads back goes around it, and its label should be halfway along.
+flow
+routing: orthogonal
+title: A draft is checked, reviewed and published, or sent back to be changed.
+
+draft: Draft
+check: Check
+review: Review
+publish: Publish
+
+draft -> check
+check -> review
+review -> publish
+review ..> draft [warn]: changes

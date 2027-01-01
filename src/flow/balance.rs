@@ -140,6 +140,8 @@ enum Points {
     WithOther,
     /// Where they are, unless the edge is straight now.
     Stay,
+    /// Where they are, though the ends are level: what the edge goes around is still there.
+    Around,
 }
 
 /// What there is to put right in a placement: by each edge, each box with branches, and each
@@ -689,7 +691,7 @@ impl<'a> Balance<'a> {
                     }
                     continue;
                 }
-                ([None, None], _) => continue,
+                ([None, None], _) | (_, Points::Around) => continue,
                 (_, Points::Stay) => {
                     let [from, to] = w.ends().map(|u| self.centre(&scratch.next, u));
                     let level = (from + w.off[0].from - to - w.off[1].from).abs() < LEVEL;
@@ -811,10 +813,10 @@ impl<'a> Balance<'a> {
         let us: Vec<usize> = goes.iter().map(|&(u, _)| u).collect();
         let past = |&w: &usize| self.may_stay(&self.ways[w]) && self.ways[w].ends().iter().any(|u| us.contains(u));
         let kinds = match self.routing {
-            Routing::Curved => &[Points::Even, Points::WithMoved, Points::WithOther, Points::Stay][..],
-            Routing::Orthogonal => &[Points::WithMoved, Points::WithOther, Points::Stay],
+            Routing::Curved => &[Points::Even, Points::WithMoved, Points::WithOther, Points::Stay, Points::Around][..],
+            Routing::Orthogonal => &[Points::WithMoved, Points::WithOther, Points::Stay, Points::Around],
         };
-        let kinds = if self.parts(&us, |at| &at.ways).iter().any(past) { kinds } else { &kinds[..kinds.len() - 1] };
+        let kinds = if self.parts(&us, |at| &at.ways).iter().any(past) { kinds } else { &kinds[..kinds.len() - 2] };
         let mut best: Option<Vec<f64>> = None;
         let mut cost = bill.total;
         for &by in moves {
