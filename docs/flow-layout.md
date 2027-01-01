@@ -59,7 +59,7 @@ leaves that line, goes around and comes back.
   other edge is beside it, and nothing gives way. In the second picture, several edges may be beside it
   in one place, and they give way.
 - The second picture for a route is left out where it cannot win, to save time. Routed curved, this is where
-  the route is already in the middle of all its boxes. Routed orthogonally, this is where nothing would give
+  each edge that would get the middle already runs from the middle of one box to the middle of the next. Routed orthogonally, this is where nothing would give
   way, so that the picture would be the same as the first.
 - The extra room is shared. A direct answer and a chain in one picture may together add the height of a
   one-line box each way. The 2% for a curved direct edge is apart from that, and is measured from
@@ -79,7 +79,7 @@ leaves that line, goes around and comes back.
 `each_direct_answer`, `random_choices`, `a_chain_keeps_the_line`, `random_chains`,
 `a_straight_shortcut`, `golden_pictures`, `a_detour_keeps_the_ordinary_placement`,
 `a_route_through_two_review_boxes`, `random_routes`, `an_orthogonal_answer`,
-`a_picture_that_is_left_out`
+`a_picture_that_is_left_out`, `a_route_out_of_a_diamond`
 
 ### A bend goes when removing it costs nothing nearby
 
@@ -170,7 +170,8 @@ other (seed 17 of the random graphs).
   picture it did when it was written before the detour, and its box was 39 px off when it was written after.
 - Routed curved with `direction: down`, a chain beside a shorter route is usually not in line. It was in
   about 3 of 10 random pictures, against 9 of 10 with `direction: right`. `random_routes` counts the two
-  directions together, so it does not show this.
+  directions together, so it does not show this. The order of
+  the edges in the source can decide it here too.
 - Where a direct answer gets the line, a detour with several boxes can get a small step between them.
 - Routed orthogonally, the label of an edge that leads back can be far from halfway. Where
   the edge goes back over two steps, the label is near its end.

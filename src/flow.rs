@@ -2874,6 +2874,12 @@ impl WayPast {
         WayPast { edges: vec![i], sides: lays[i].sides() }
     }
 
+    /// Whether it is an answer of a choice: then the steps are the way around, and not this.
+    fn is_answer(&self, lays: &[Lay]) -> bool {
+        let first = &lays[self.edges[0]];
+        first.forward && first.answer
+    }
+
     /// The way that the edge is part of. One that leads back is a way by itself.
     fn through(lays: &[Lay], sides: &BTreeMap<SideKey, Vec<usize>>, i: usize) -> WayPast {
         let mut way = WayPast::edge(lays, i);
@@ -2924,15 +2930,16 @@ fn continuations(g: &Graph, lays: &[Lay], main: Main, hold: Hold) -> Middles {
     // Look for a longer route from the fork to the join, or in reverse.
     // Only follow forward edges, so a retry never establishes a shortcut.
     // The direct answer of a choice is no shortcut, so there the steps are the way around.
-    for i in (0..lays.len()).filter(|&i| lays[i].chain.len() > 1) {
-        let way = match main {
-            Main::Direct if lays[i].forward => WayPast::edge(lays, i),
-            Main::Chain => WayPast::through(lays, sides, i),
-            Main::Direct => continue,
-        };
-        if main == Main::Chain && lays[i].forward && is_answer(g, &g.edges[way.edges[0]]) {
-            continue;
-        }
+    let ways: Vec<WayPast> = (0..lays.len())
+        .filter(|&i| lays[i].chain.len() > 1)
+        .filter(|&i| main == Main::Chain || lays[i].forward)
+        .map(|i| if main == Main::Chain { WayPast::through(lays, sides, i) } else { WayPast::edge(lays, i) })
+        .filter(|way| main == Main::Direct || !way.is_answer(lays))
+        .collect();
+    // Where several edges lead on from a side, the chain is the one on no shorter way, whichever is written first.
+    let shorter: BTreeSet<usize> =
+        ways.iter().filter(|way| main == Main::Chain && lays[way.edges[0]].forward).flat_map(|way| &way.edges).copied().collect();
+    for way in &ways {
         // Past more than one edge, what goes by each layer has more steps, and is the chain.
         let leads = |l: &Lay| l.forward && (way.edges.len() == 1 || l.chain.len() == 1);
         let [fork, join] = way.sides;
@@ -2952,9 +2959,11 @@ fn continuations(g: &Graph, lays: &[Lay], main: Main, hold: Hold) -> Middles {
                 }
                 false
             };
-            let chain = beside(side, own).find(|&other| leads(&lays[other]) && next(&lays[other]) != far.node && reaches(other));
+            let chain = beside(side, own)
+                .filter(|&other| leads(&lays[other]) && next(&lays[other]) != far.node && reaches(other))
+                .min_by_key(|other| shorter.contains(other));
             if let Some(chain) = chain {
-                middle.insert(side, InMiddle { edge: if main == Main::Direct { i } else { chain }, hold });
+                middle.insert(side, InMiddle { edge: if main == Main::Direct { own } else { chain }, hold });
             }
         }
     }
@@ -4638,7 +4647,8 @@ fn is_better(g: &Graph, main: Main, lays: &[Lay], middle: &Middles, ordinary: (f
     let lines_up =
         after > before && trial.w <= original.w * limit + LEVEL && trial.h <= original.h * limit + LEVEL && turns(trial) <= turns(original);
     // What the direct answer takes and then the chain is no more than a box together. What `lines_up` allows is apart from that.
-    let grows_by_a_box = || trial.w <= ordinary.0 + node::one_line() + LEVEL && trial.h <= ordinary.1 + node::one_line() + LEVEL;
+    let fits = |now: f64, was: f64, ordinary: f64| now <= was.max(ordinary + node::one_line()) + LEVEL;
+    let grows_by_a_box = || fits(trial.w, original.w, ordinary.0) && fits(trial.h, original.h, ordinary.1);
     let [was, now] = [original, trial].map(|l| centred(g, l, axes));
     // In a small picture there is seldom room left over for the direct answer of a choice to run
     // straight, so the detour may take a row of its own, wider gaps for the curves out to it, and
@@ -4695,7 +4705,9 @@ fn is_better(g: &Graph, main: Main, lays: &[Lay], middle: &Middles, ordinary: (f
 fn past_chain(lays: &[Lay], middle: &Middles) -> BTreeSet<WayPast> {
     let sides = edges_by_side(lays);
     let long = (0..lays.len()).filter(|&i| lays[i].chain.len() > 1);
-    long.map(|i| WayPast::through(lays, &sides, i)).filter(|way| way.sides.iter().any(|side| middle.contains_key(side))).collect()
+    long.map(|i| WayPast::through(lays, &sides, i))
+        .filter(|way| !way.is_answer(lays) && way.sides.iter().any(|side| middle.contains_key(side)))
+        .collect()
 }
 
 /// The edges on the ways along the arrows between the two boxes where a way past them starts and ends, but for its own.
@@ -5377,6 +5389,35 @@ mod tests {
             done: Order\nconfig: Config\nlog: Side log\nvalid -> large\nlarge -> pack\npack -> order\norder -> mail\nmail -> done\n\
             valid -> pack: no\npack -> done\nconfig -> order\nlarge -> log\norder -> large\n";
         assert!(is_straight(src, "config", "order"));
+    }
+
+    #[test]
+    fn a_chain_keeps_the_line_wherever_the_edge_back_is_written() {
+        let edges = ["e -> f", "f -> s", "s -> j", "f -> b", "b -> c", "c -> d", "d -> j", "j -> k"];
+        for (direction, routing) in [("right", "curved"), ("down", "curved"), ("right", "orthogonal"), ("down", "orthogonal")] {
+            // A limit, not a promise: going down, a curved chain beside a shorter route is often off the line, and is
+            // so here with the edge back written first.
+            let first = usize::from((direction, routing) == ("down", "curved"));
+            for at in first..=edges.len() {
+                let mut written = edges.to_vec();
+                written.insert(at, "j -> e");
+                let boxes = "e\nf\ns\nb\nc\nd\nj\nk";
+                let src = format!("flow\ntitle: t\ndirection: {direction}\nrouting: {routing}\n{boxes}\n{}\n", written.join("\n"));
+                let graph = parse(&src).unwrap().into_graph();
+                let laid = layout(&graph);
+                assert!(Golden { graph, laid }.in_line(&["e", "f", "b", "c", "d", "j", "k"]), "{src}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_route_out_of_a_diamond_does_not_give_way_to_a_chain() {
+        let src = "flow\ntitle: t\na\nq [diamond]\nb\nc\nd\ns\nj\na -> q\nq -> b\nb -> c\nc -> d\nd -> j\nq -> s\ns -> j\nj -> a\n";
+        let g = parse(src).unwrap().into_graph();
+        let lays = vertices(&g, Axes(g.direction)).1;
+        let past = past_chain(&lays, &middles(&g, Main::Chain));
+        let back = g.edges.iter().position(|e| e.to == "a").unwrap();
+        assert!(past.iter().map(|way| &way.edges).eq([&vec![back]]), "{past:?}");
     }
 
     #[test]
