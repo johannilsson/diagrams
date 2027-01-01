@@ -21,7 +21,7 @@ The direct answer runs straight from the shop to home, and the review goes aroun
 | Curved | Orthogonal |
 | --- | --- |
 | ![Curved](main-route-keeps-the-line.svg) | ![Orthogonal](main-route-keeps-the-line-orthogonal.svg) |
-| Good. *Yes* sits on a slope. | **Not yet.** *No* bends down to Pack. This is the shared arrowhead in [Still open](../docs/flow-layout.md#still-open). |
+| Good. *Yes* sits on a slope. | Good. |
 
 ## Chain before shortcut
 
@@ -78,8 +78,8 @@ here, not for a perfect picture.
 
 A main route, a detour, a fan and two edges that lead back share one picture. The main route is one straight line from Claim to Closed. The fan is even about it, and no lines cross.
 
-- Curved: **Not yet.** The fan is even and nothing crosses, but from Approve on the boxes are 10 px lower.
-- Orthogonal: **Not yet.** The fan is even and nothing crosses, but *no* bends, and from Approve on the boxes are 21 px lower.
+- Curved: Good.
+- Orthogonal: Good.
 
 ![Curved](large-rules-compete.svg)
 
@@ -100,8 +100,8 @@ Services share their stores. Search and Stock change places from the source, so 
 
 The main route runs through three groups in one straight line. The other route stays out of every group that it has nothing to do with, and no lines cross.
 
-- Curved: **Not yet.** Nothing crosses or enters a group, but from Split on the boxes are 14 px higher.
-- Orthogonal: **Not yet.** Nothing crosses or enters a group, but from Split on the boxes are 10 px higher.
+- Curved: Good.
+- Orthogonal: Good.
 
 ![Curved](large-around-groups.svg)
 

@@ -206,9 +206,12 @@ A direct edge beside a longer route:
   more bends, where the detour turns off and back.
 - No straight edge outside the detour bends for a direct answer, and no straight edge that leads
   back does.
-- Routed orthogonally, a direct answer still bends where it shares its arrowhead with the detour.
+- A direct answer that is straight, but off the middle of a box, may move to the middle. The picture
+  may then grow as much, but it gets no more bends, and no box leaves the line.
 - Elsewhere the steps of a chain keep the line, from middle to middle. An edge that skips some of
   the steps goes around them, and so does one that leads back. The layout tries this for fewer than 40 nodes.
+- A longer route also keeps the line beside a shorter one that goes through boxes of its own, if
+  the shorter one does not start at a `diamond`.
 - A straight edge that skips steps bends only if the whole chain beside it is then in line. A straight
   edge that leads back does not bend for the chain.
 

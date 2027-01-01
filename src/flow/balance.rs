@@ -31,6 +31,8 @@ const UNEVEN: f64 = 1.0;
 /// What an edge that leads back counts for, and one that goes past other boxes, to one that does neither.
 const BACK: f64 = 0.5;
 const PAST: f64 = 0.9;
+/// How many times as much an edge counts for that has the middle of a side.
+const HELD: f64 = 2.0;
 /// What each pixel costs that two things side by side are further apart than they have to be:
 /// little, so that what was pushed out of the way comes back, and nothing else gives way to it.
 const APART: f64 = 0.05;
@@ -104,6 +106,8 @@ struct Way {
     off: [Off; 2],
     /// What it counts for.
     weight: f64,
+    /// Whether it has the middle of a side, and what is beside it gives way.
+    held: bool,
 }
 
 impl Way {
@@ -142,6 +146,8 @@ enum Points {
     Stay,
     /// Where they are, though the ends are level: what the edge goes around is still there.
     Around,
+    /// Those of an edge that is held go with the end that moved, and the others stay as with `Around`.
+    OnlyHeld,
 }
 
 /// What there is to put right in a placement: by each edge, each box with branches, and each
@@ -240,13 +246,24 @@ pub(super) fn balance(
     routing: Routing,
     Arranging { cross, work }: Arranging,
 ) {
+    // Routed orthogonally, an edge held off the middle of its other box is not straight from box to box whatever
+    // gives way. And what gives way is a way around: that of a direct answer, or the other way on from a step.
+    let on_both = |off: [Off; 2]| off.iter().all(|off| off.from.abs().max(off.to.abs()) < LEVEL);
+    let parts = |lay: &Lay| {
+        let on = |end: End| lays.iter().filter(|o| o.forward && o.sides()[end.index()] == lay.sides()[end.index()]).count();
+        lay.chain.len() == 1 && End::BOTH.into_iter().any(|end| lay.through[end.index()] && on(end) > 1)
+    };
+    let held = |lay: &Lay, off: [Off; 2]| lay.firm && (routing == Routing::Curved || on_both(off) && (lay.answer || parts(lay)));
+    // A curve that has the middle counts for more even where nothing gives way.
+    let heavy = |lay: &Lay, off: [Off; 2]| held(lay, off) || routing == Routing::Curved && lay.through.contains(&true);
     let ways: Vec<Way> = lays
         .iter()
         .zip(off)
         .map(|(lay, &off)| Way {
             by: [lay.a].into_iter().chain(lay.chain.iter().copied()).chain([lay.b]).collect(),
             off,
-            weight: weight(lay) * if routing == Routing::Curved && lay.through.contains(&true) { 2.0 } else { 1.0 },
+            weight: weight(lay) * if heavy(lay, off) { HELD } else { 1.0 },
+            held: held(lay, off),
         })
         .collect();
     let mut branches = vec![];
@@ -257,7 +274,14 @@ pub(super) fn balance(
         let on = || ways.iter().zip(lays).filter(|(_, lay)| lay.forward && !back(lay)).map(|(w, _)| w);
         let after = on().filter(|w| w.by[0] == node).map(|w| w.by[2]);
         let before = on().filter(|w| w.ends()[1] == node).map(|w| w.by[w.by.len() - 3]);
-        for to in [before.collect::<Vec<usize>>(), after.collect()] {
+        // Nor are those beside an edge that has the middle: they go to one side of it.
+        let one_held = |end: End| {
+            lays.iter().zip(off).any(|(lay, &off)| held(lay, off) && lay.through[end.index()] && lay.sides()[end.index()].node == node)
+        };
+        for (to, end) in [(before.collect::<Vec<usize>>(), End::Arriving), (after.collect(), End::Leaving)] {
+            if one_held(end) {
+                continue;
+            }
             // Nor are two in different groups alike, or one in a group and one outside it, or a box and a line on its way past it.
             let kind = |u: usize| (v.group[u], v.what[u] == Use::Node);
             if to.iter().any(|&u| kind(u) != kind(to[0])) {
@@ -682,6 +706,11 @@ impl<'a> Balance<'a> {
                     continue;
                 }
             }
+            let points = match points {
+                Points::OnlyHeld if w.held => Points::WithMoved,
+                Points::OnlyHeld => Points::Around,
+                all => all,
+            };
             let to = match (w.ends().map(|u| scratch.shift[u]), points) {
                 ([Some(a), Some(b)], _) if a == b => {
                     for &p in &w.by[inner] {
@@ -710,6 +739,7 @@ impl<'a> Balance<'a> {
                 }
                 ([Some(_), _], Points::WithMoved) | ([None, Some(_)], Points::WithOther) => 0,
                 ([None, Some(_)], Points::WithMoved) | ([Some(_), _], Points::WithOther) => w.by.len() - 1,
+                (_, Points::OnlyHeld) => unreachable!("it is one of the others by now"),
             };
             let level = self.line(w, to, &scratch.next);
             for &p in &w.by[inner] {
@@ -816,7 +846,9 @@ impl<'a> Balance<'a> {
             Routing::Curved => &[Points::Even, Points::WithMoved, Points::WithOther, Points::Stay, Points::Around][..],
             Routing::Orthogonal => &[Points::WithMoved, Points::WithOther, Points::Stay, Points::Around],
         };
-        let kinds = if self.parts(&us, |at| &at.ways).iter().any(past) { kinds } else { &kinds[..kinds.len() - 2] };
+        let ways = self.parts(&us, |at| &at.ways);
+        let kinds = if ways.iter().any(past) { kinds } else { &kinds[..kinds.len() - 2] };
+        let only_held = ways.iter().filter(|w| past(w)).any(|&w| self.ways[w].held).then_some(Points::OnlyHeld);
         let mut best: Option<Vec<f64>> = None;
         let mut cost = bill.total;
         for &by in moves {
@@ -827,7 +859,7 @@ impl<'a> Balance<'a> {
             let followed = self.followed(&scratch.shift, &us, cross);
             for shift in [Some(scratch.shift.clone()), followed].into_iter().flatten() {
                 scratch.shift = shift;
-                for &points in kinds {
+                for points in kinds.iter().copied().chain(only_held) {
                     if let Some(then) = self.moved(points, cross, bill, cost - GAIN, scratch) {
                         cost = then;
                         best = Some(scratch.next.clone());
