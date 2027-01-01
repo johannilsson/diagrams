@@ -50,6 +50,7 @@ New:
 - A `muted` edge, its arrowhead and its label are fainter than a plain one's.
 - A long line in a node's box is broken between words, so that the box does not get wide.
 - Boxes stay in line across groups, except where that would make the whole picture much longer: there each group keeps its own spacing along the arrows.
+- A `stack` is only as wide as its texts need, so a small one fits on a phone.
 - Routed orthogonally, edges into one arrowhead turn there together.
 - A `flow` and each side of a `compare` is balanced: a box sits over the middle of its branches,
   lines run straight where they can, fewer lines cross, and routed orthogonally an edge alone on

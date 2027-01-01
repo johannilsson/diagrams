@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 392 341" width="392" height="341" role="img" aria-label="Backend migration" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 335 341" width="335" height="341" role="img" aria-label="Backend migration" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
 <title>Backend migration</title>
 <style>
 .diagrams-auto{--ink:var(--diagrams-ink,#16191d);--bg:var(--diagrams-bg,#ffffff);--accent:var(--diagrams-accent,#0a5cff);--good:var(--diagrams-good,#00a05a);--bad:var(--diagrams-bad,#e6261f);--warn:var(--diagrams-warn,#e09b00);--accent-text:var(--accent);--good-text:var(--good);--bad-text:var(--bad);--warn-text:var(--warn);}
@@ -54,44 +54,44 @@
 }
 @supports (fill:color-mix(in srgb,red,red)){.diagrams-auto{--accent-text:color-mix(in srgb,var(--accent) 55%,var(--ink));--good-text:color-mix(in srgb,var(--good) 55%,var(--ink));--bad-text:color-mix(in srgb,var(--bad) 55%,var(--ink));--warn-text:color-mix(in srgb,var(--warn) 55%,var(--ink));}}
 </style>
-<rect class="ko ground" x="16" y="16" width="360" height="73" rx="6"/>
-<line class="rule" x1="16" y1="52" x2="376" y2="52"/>
-<line class="rule" x1="136" y1="52" x2="136" y2="89"/>
-<line class="rule" x1="256" y1="52" x2="256" y2="89"/>
-<path class="box t-muted" d="M22 16H370A6 6 0 0 1 376 22V83A6 6 0 0 1 370 89H22A6 6 0 0 1 16 83V22A6 6 0 0 1 22 16Z" style="fill:none"/>
+<rect class="ko ground" x="16" y="16" width="302.6" height="73" rx="6"/>
+<line class="rule" x1="16" y1="52" x2="318.6" y2="52"/>
+<line class="rule" x1="116.9" y1="52" x2="116.9" y2="89"/>
+<line class="rule" x1="217.8" y1="52" x2="217.8" y2="89"/>
+<path class="box t-muted" d="M22 16H312.6A6 6 0 0 1 318.6 22V83A6 6 0 0 1 312.6 89H22A6 6 0 0 1 16 83V22A6 6 0 0 1 22 16Z" style="fill:none"/>
 <text class="grp-title" x="32" y="37.6" font-size="12" text-anchor="start">Clients</text>
 <text class="label" x="32" y="74.4" font-size="13" text-anchor="start">Web</text>
-<text class="label" x="152" y="74.4" font-size="13" text-anchor="start">Mobile</text>
-<text class="label" x="272" y="74.4" font-size="13" text-anchor="start">CLI</text>
-<rect class="ko ground" x="16" y="97" width="360" height="165" rx="6"/>
-<path class="tint t-accent" d="M22 97H370A6 6 0 0 1 376 103V133A0 0 0 0 1 376 133H16A0 0 0 0 1 16 133V103A6 6 0 0 1 22 97Z"/>
-<path class="tint t-accent" d="M16 133H376A0 0 0 0 1 376 133V170A0 0 0 0 1 376 170H16A0 0 0 0 1 16 170V133A0 0 0 0 1 16 133Z"/>
-<path class="tint t-accent" d="M16 170H136A0 0 0 0 1 136 170V225A0 0 0 0 1 136 225H16A0 0 0 0 1 16 225V170A0 0 0 0 1 16 170Z"/>
-<path class="tint t-warn" d="M136 170H256A0 0 0 0 1 256 170V225A0 0 0 0 1 256 225H136A0 0 0 0 1 136 225V170A0 0 0 0 1 136 170Z"/>
-<path class="tint t-bad" d="M256 170H376A0 0 0 0 1 376 170V225A0 0 0 0 1 376 225H256A0 0 0 0 1 256 225V170A0 0 0 0 1 256 170Z"/>
-<path class="tint t-accent" d="M16 225H376A0 0 0 0 1 376 225V256A6 6 0 0 1 370 262H22A6 6 0 0 1 16 256V225A0 0 0 0 1 16 225Z"/>
-<line class="rule" x1="16" y1="133" x2="376" y2="133"/>
-<line class="rule" x1="16" y1="170" x2="376" y2="170"/>
-<line class="rule" x1="136" y1="170" x2="136" y2="225"/>
-<line class="rule" x1="256" y1="170" x2="256" y2="225"/>
-<line class="rule" x1="16" y1="225" x2="376" y2="225"/>
-<path class="box t-accent" d="M22 97H370A6 6 0 0 1 376 103V256A6 6 0 0 1 370 262H22A6 6 0 0 1 16 256V103A6 6 0 0 1 22 97Z" style="fill:none"/>
+<text class="label" x="132.9" y="74.4" font-size="13" text-anchor="start">Mobile</text>
+<text class="label" x="233.8" y="74.4" font-size="13" text-anchor="start">CLI</text>
+<rect class="ko ground" x="16" y="97" width="302.6" height="165" rx="6"/>
+<path class="tint t-accent" d="M22 97H312.6A6 6 0 0 1 318.6 103V133A0 0 0 0 1 318.6 133H16A0 0 0 0 1 16 133V103A6 6 0 0 1 22 97Z"/>
+<path class="tint t-accent" d="M16 133H318.6A0 0 0 0 1 318.6 133V170A0 0 0 0 1 318.6 170H16A0 0 0 0 1 16 170V133A0 0 0 0 1 16 133Z"/>
+<path class="tint t-accent" d="M16 170H116.9A0 0 0 0 1 116.9 170V225A0 0 0 0 1 116.9 225H16A0 0 0 0 1 16 225V170A0 0 0 0 1 16 170Z"/>
+<path class="tint t-warn" d="M116.9 170H217.8A0 0 0 0 1 217.8 170V225A0 0 0 0 1 217.8 225H116.9A0 0 0 0 1 116.9 225V170A0 0 0 0 1 116.9 170Z"/>
+<path class="tint t-bad" d="M217.8 170H318.6A0 0 0 0 1 318.6 170V225A0 0 0 0 1 318.6 225H217.8A0 0 0 0 1 217.8 225V170A0 0 0 0 1 217.8 170Z"/>
+<path class="tint t-accent" d="M16 225H318.6A0 0 0 0 1 318.6 225V256A6 6 0 0 1 312.6 262H22A6 6 0 0 1 16 256V225A0 0 0 0 1 16 225Z"/>
+<line class="rule" x1="16" y1="133" x2="318.6" y2="133"/>
+<line class="rule" x1="16" y1="170" x2="318.6" y2="170"/>
+<line class="rule" x1="116.9" y1="170" x2="116.9" y2="225"/>
+<line class="rule" x1="217.8" y1="170" x2="217.8" y2="225"/>
+<line class="rule" x1="16" y1="225" x2="318.6" y2="225"/>
+<path class="box t-accent" d="M22 97H312.6A6 6 0 0 1 318.6 103V256A6 6 0 0 1 312.6 262H22A6 6 0 0 1 16 256V103A6 6 0 0 1 22 97Z" style="fill:none"/>
 <text class="grp-title" x="32" y="118.6" font-size="12" text-anchor="start">Backend</text>
 <text class="label" x="32" y="155.4" font-size="13" text-anchor="start">Application</text>
 <text class="label" x="32" y="192.4" font-size="13" text-anchor="start">Orders</text>
 <text class="note" x="32" y="210.6" font-size="12" text-anchor="start">Migrated</text>
-<text class="label" x="152" y="192.4" font-size="13" text-anchor="start">Payments</text>
-<text class="note" x="152" y="210.6" font-size="12" text-anchor="start">Review due</text>
-<text class="label" x="272" y="192.4" font-size="13" text-anchor="start">Inventory</text>
-<text class="note" x="272" y="210.6" font-size="12" text-anchor="start">Tests failed</text>
+<text class="label" x="132.9" y="192.4" font-size="13" text-anchor="start">Payments</text>
+<text class="note" x="132.9" y="210.6" font-size="12" text-anchor="start">Review due</text>
+<text class="label" x="233.8" y="192.4" font-size="13" text-anchor="start">Inventory</text>
+<text class="note" x="233.8" y="210.6" font-size="12" text-anchor="start">Tests failed</text>
 <text class="label" x="32" y="247.4" font-size="13" text-anchor="start">Domain</text>
-<rect class="ko ground" x="16" y="270" width="360" height="55" rx="6"/>
-<path class="tint t-good" d="M22 270H196A0 0 0 0 1 196 270V325A0 0 0 0 1 196 325H22A6 6 0 0 1 16 319V276A6 6 0 0 1 22 270Z"/>
-<path class="tint t-good" d="M196 270H370A6 6 0 0 1 376 276V319A6 6 0 0 1 370 325H196A0 0 0 0 1 196 325V270A0 0 0 0 1 196 270Z"/>
-<line class="rule" x1="196" y1="270" x2="196" y2="325"/>
-<path class="box t-good" d="M22 270H370A6 6 0 0 1 376 276V319A6 6 0 0 1 370 325H22A6 6 0 0 1 16 319V276A6 6 0 0 1 22 270Z" style="fill:none"/>
+<rect class="ko ground" x="16" y="270" width="302.6" height="55" rx="6"/>
+<path class="tint t-good" d="M22 270H167.3A0 0 0 0 1 167.3 270V325A0 0 0 0 1 167.3 325H22A6 6 0 0 1 16 319V276A6 6 0 0 1 22 270Z"/>
+<path class="tint t-good" d="M167.3 270H312.6A6 6 0 0 1 318.6 276V319A6 6 0 0 1 312.6 325H167.3A0 0 0 0 1 167.3 325V270A0 0 0 0 1 167.3 270Z"/>
+<line class="rule" x1="167.3" y1="270" x2="167.3" y2="325"/>
+<path class="box t-good" d="M22 270H312.6A6 6 0 0 1 318.6 276V319A6 6 0 0 1 312.6 325H22A6 6 0 0 1 16 319V276A6 6 0 0 1 22 270Z" style="fill:none"/>
 <text class="label" x="32" y="292.4" font-size="13" text-anchor="start">PostgreSQL</text>
 <text class="note" x="32" y="310.6" font-size="12" text-anchor="start">Retained</text>
-<text class="label" x="212" y="292.4" font-size="13" text-anchor="start">Redis</text>
-<text class="note" x="212" y="310.6" font-size="12" text-anchor="start">Retained</text>
+<text class="label" x="183.3" y="292.4" font-size="13" text-anchor="start">Redis</text>
+<text class="note" x="183.3" y="310.6" font-size="12" text-anchor="start">Retained</text>
 </svg>

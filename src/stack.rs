@@ -8,7 +8,10 @@ use crate::svg::{self, Svg, n};
 const PAD_X: f64 = 16.0;
 const PAD_Y: f64 = 12.0;
 const GAP: f64 = 8.0;
-const MIN_W: f64 = 360.0;
+/// Even a stack of short names is this wide, so that it reads as layers.
+const MIN_W: f64 = 240.0;
+/// Text in a container widens the picture up to here before it wraps.
+const WRAP_W: f64 = 360.0;
 
 pub struct Laid {
     pub w: f64,
@@ -38,24 +41,43 @@ struct Cell {
 /// Equal-width rows multiply the required width at each level. Below 2^48
 /// even the far edge can still be positioned more finely than SVG's tenths.
 pub fn fits(layer: &Layer) -> bool {
-    minimum(&layer.content, true) < (1_u64 << 48) as f64
+    minimum(&layer.content) < (1_u64 << 48) as f64
+}
+
+/// Which pieces of a text stay whole when a width is worked out for it.
+#[derive(Clone, Copy)]
+enum Whole {
+    Lines,
+    Words,
 }
 
 /// Only top-level components keep their authored lines at their full width.
 /// Inside a block the widest word sets the minimum, even in a deeply nested row.
-fn minimum(content: &Content, outer: bool) -> f64 {
+fn minimum(content: &Content) -> f64 {
+    match content {
+        Content::Component { .. } => needed(content, Whole::Lines),
+        Content::Container { .. } => needed(content, Whole::Words),
+    }
+}
+
+/// The width a block asks for: no line wraps, unless that takes more than `WRAP_W`.
+fn preferred(content: &Content) -> f64 {
+    needed(content, Whole::Lines).min(WRAP_W).max(minimum(content))
+}
+
+/// The least width at which every column holds its texts with these pieces whole.
+fn needed(content: &Content, whole: Whole) -> f64 {
     let width = |s: &str, role| {
-        let w = if outer && matches!(content, Content::Component { .. }) {
-            svg::block_width(s, role)
-        } else {
-            s.split(svg::breaks).map(|word| svg::block_width(word, role)).fold(0.0, f64::max)
+        let w = match whole {
+            Whole::Lines => svg::block_width(s, role),
+            Whole::Words => s.split(svg::breaks).map(|word| svg::block_width(word, role)).fold(0.0, f64::max),
         };
         w + 2.0 * PAD_X
     };
     match content {
         Content::Component { label, note } => width(label, Role::Name).max(note.as_ref().map_or(0.0, |s| width(s, Role::Note))),
         Content::Container { heading, direction, children } => {
-            let child = children.iter().map(|l| minimum(&l.content, false)).fold(0.0, f64::max);
+            let child = children.iter().map(|l| needed(&l.content, whole)).fold(0.0, f64::max);
             let body = child * columns(*direction, children.len());
             body.max(heading.as_ref().map_or(0.0, |s| width(s, Role::Group)))
         }
@@ -170,7 +192,7 @@ impl Measured {
 }
 
 pub fn layout(stack: &Stack) -> Laid {
-    let w = stack.layers.iter().map(|l| minimum(&l.content, true)).fold(MIN_W, f64::max);
+    let w = stack.layers.iter().map(|l| preferred(&l.content)).fold(MIN_W, f64::max);
     let mut y = 0.0;
     let mut layers = vec![];
     for Layer { tone, content } in &stack.layers {
@@ -274,16 +296,32 @@ mod tests {
     fn wrapping_keeps_words_and_authored_breaks() {
         let word = "a_very_long_unbreakable_identifier";
         let l = arranged(&format!("row\n  a: {word}\n  b\n    label: first\n      second\n"));
-        assert!(l.w > MIN_W);
+        assert!(l.w > WRAP_W);
         assert_eq!(l.layers[0].cells[0].label.content, word);
         assert_eq!(l.layers[0].cells[1].label.content, "first\nsecond");
         let l = arranged(
             "group\n  row\n    x: a much longer name than fits on one line\n      note: a long note that also needs several lines of its own\n    y",
         );
         let cell = &l.layers[0].cells[0];
-        assert_eq!(l.w, MIN_W);
+        assert_eq!(l.w, WRAP_W);
         assert!(cell.label.content.contains('\n'));
         assert!(cell.note.as_ref().unwrap().content.contains('\n'));
+    }
+
+    #[test]
+    fn a_stack_is_as_wide_as_its_text_asks_for() {
+        // Short names: the least width.
+        assert_eq!(arranged("a\nb").w, MIN_W);
+        assert_eq!(arranged("row\n  a\n  b").w, MIN_W);
+        // A layer of its own never wraps, and the picture is no wider than the longest one.
+        let name = "a layer whose name is somewhat longer than the rest";
+        let l = arranged(&format!("a: {name}\nb"));
+        assert!(l.w > MIN_W);
+        assert_eq!(l.w, svg::block_width(name, Role::Name) + 2.0 * PAD_X);
+        // Columns get the room their texts need on one line, rather than wrap at the least width.
+        let l = arranged("row\n  a: Order history\n  b: Payments\n  c: Stock");
+        assert!(MIN_W < l.w && l.w < WRAP_W, "{}", l.w);
+        assert_eq!(l.layers[0].cells[0].label.content, "Order history");
     }
 
     #[test]
@@ -302,6 +340,8 @@ mod tests {
             }
             let l = arranged(&body);
             let block = &l.layers[0];
+            let wraps = block.cells.iter().flat_map(|c| std::iter::once(&c.label).chain(&c.note)).any(|t| t.content.contains('\n'));
+            assert!(!wraps || l.w >= WRAP_W, "seed {seed}: a text wraps at {}, with room to widen", l.w);
             let mut area = 0.0;
             for (i, c) in block.cells.iter().enumerate() {
                 let r = c.rect;
@@ -343,6 +383,11 @@ mod tests {
             let l = layout(&parse(&src).unwrap().into_stack());
             let mut fail = |what: String| broken.push(format!("seed {seed}: {what}"));
             let picture = Rect { x: 0.0, y: 0.0, w: l.w, h: l.h };
+            let texts = l.layers.iter().flat_map(|b| &b.cells).flat_map(|c| std::iter::once(&c.label).chain(&c.note));
+            let widest = texts.map(|t| t.rect().w + 2.0 * PAD_X).fold(MIN_W, f64::max);
+            if (l.w - widest).abs() > 0.01 {
+                fail(format!("{} wide, where its text asks for {widest}", l.w));
+            }
             for (i, layer) in l.layers.iter().enumerate() {
                 let r = layer.rect;
                 if r.w != l.w || !picture.contains(&r) {
