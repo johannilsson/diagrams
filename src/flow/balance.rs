@@ -236,6 +236,13 @@ pub(super) struct Arranging<'a> {
     pub(super) work: &'a mut usize,
 }
 
+/// Whether others may give way for an edge routed orthogonally, once it is on the middle of both its boxes: it is a
+/// direct answer, or a step that has the middle of a side with another way on beside it.
+pub(super) fn may_push(lays: &[Lay], lay: &Lay) -> bool {
+    let on = |end: End| lays.iter().filter(|o| o.forward && o.sides()[end.index()] == lay.sides()[end.index()]).count();
+    lay.answer || lay.chain.len() == 1 && End::BOTH.into_iter().any(|end| lay.through[end.index()] && on(end) > 1)
+}
+
 /// Arranges a placement that is in order. `off` is how far off the middle of its two nodes each edge may end.
 pub(super) fn balance(
     v: &Verts,
@@ -249,11 +256,7 @@ pub(super) fn balance(
     // Routed orthogonally, an edge held off the middle of its other box is not straight from box to box whatever
     // gives way. And what gives way is a way around: that of a direct answer, or the other way on from a step.
     let on_both = |off: [Off; 2]| off.iter().all(|off| off.from.abs().max(off.to.abs()) < LEVEL);
-    let parts = |lay: &Lay| {
-        let on = |end: End| lays.iter().filter(|o| o.forward && o.sides()[end.index()] == lay.sides()[end.index()]).count();
-        lay.chain.len() == 1 && End::BOTH.into_iter().any(|end| lay.through[end.index()] && on(end) > 1)
-    };
-    let held = |lay: &Lay, off: [Off; 2]| lay.firm && (routing == Routing::Curved || on_both(off) && (lay.answer || parts(lay)));
+    let held = |lay: &Lay, off: [Off; 2]| lay.firm && (routing == Routing::Curved || on_both(off) && may_push(lays, lay));
     // A curve that has the middle counts for more even where nothing gives way.
     let heavy = |lay: &Lay, off: [Off; 2]| held(lay, off) || routing == Routing::Curved && lay.through.contains(&true);
     let ways: Vec<Way> = lays

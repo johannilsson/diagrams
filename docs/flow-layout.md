@@ -58,6 +58,9 @@ leaves that line, goes around and comes back.
 - The first picture for a route is a careful try. The route gets the middle only where a single
   other edge is beside it, and nothing gives way. In the second picture, several edges may be beside it
   in one place, and they give way.
+- The second picture for a route is left out where it cannot win, to save time. Routed curved, this is where
+  the route is already in the middle of all its boxes. Routed orthogonally, this is where nothing would give
+  way, so that the picture would be the same as the first.
 - The extra room is shared. A direct answer and a chain in one picture may together add the height of a
   one-line box each way. The 2% for a curved direct edge is apart from that, and is measured from
   the picture before it.
@@ -75,7 +78,8 @@ leaves that line, goes around and comes back.
 **Tests.** `checkout_continues_straight`, `the_direct_answer`, `a_direct_answer`,
 `each_direct_answer`, `random_choices`, `a_chain_keeps_the_line`, `random_chains`,
 `a_straight_shortcut`, `golden_pictures`, `a_detour_keeps_the_ordinary_placement`,
-`a_route_through_two_review_boxes`, `random_routes`, `an_orthogonal_answer`
+`a_route_through_two_review_boxes`, `random_routes`, `an_orthogonal_answer`,
+`a_picture_that_is_left_out`
 
 ### A bend goes when removing it costs nothing nearby
 
@@ -146,6 +150,7 @@ other (seed 17 of the random graphs).
 | Give the extra room to an answer that is already straight, whatever it costs | It moved other boxes out of line, or gave the detour more bends. |
 | Let what is beside the main route give way at once, without first trying the picture where it does not | Some pictures that had the route in line lost it. |
 | Routed orthogonally, let edges give way for a step that only has an edge that leads back beside it | Steps elsewhere in the chain got a bend. Routed curved, they do give way. |
+| Leave out every picture for a route that is already in the middle of its boxes | It saved no more time, and a few random pictures got fewer boxes in line. |
 | Move the label of an edge that leads back while the boxes are placed | The main route got a bend. |
 
 ## Still open

@@ -511,6 +511,7 @@ impl Crowd {
 }
 
 /// An edge as laid out: from its earlier end to its later one.
+#[derive(Clone)]
 struct Lay {
     /// At each end in layout order, whether to try the middle beside a detour.
     through: [bool; 2],
@@ -2850,7 +2851,7 @@ fn edges_by_side(lays: &[Lay]) -> BTreeMap<SideKey, Vec<usize>> {
 }
 
 /// Which of two ways between the same boxes is to have the middle where they part and meet.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Main {
     /// The edge past the steps in between.
     Direct,
@@ -4580,6 +4581,11 @@ pub fn layout(g: &Graph) -> Laid {
         if middle == kept || tried.contains(&(main, middle.clone())) {
             continue;
         }
+        if hold == Hold::Firm
+            && (in_line(g, &middle, &best) || tried.iter().any(|(m, was)| *m == main && pushes_nothing(g, &lays, &middle, was)))
+        {
+            continue;
+        }
         tried.push((main, middle.clone()));
         // Try the same ordering with the main route centred. A straight
         // continuation is worth keeping only if it survives routing.
@@ -4592,6 +4598,27 @@ pub fn layout(g: &Graph) -> Laid {
         }
     }
     best
+}
+
+/// Whether all that has the `middle` runs from box to box through it already, so that holding it firmly wins nothing.
+/// Routed orthogonally, that may still straighten something else, so there it does not say.
+fn in_line(g: &Graph, middle: &Middles, best: &Laid) -> bool {
+    let centred = centred(g, best, Axes(g.direction));
+    g.routing != Some(Routing::Orthogonal) && middle.values().all(|held| centred.contains(&held.edge))
+}
+
+/// Whether a layout that holds the `middle` is the one that held it as it `was` over again: the same edges
+/// have it, and none of them may push others aside.
+fn pushes_nothing(g: &Graph, lays: &[Lay], middle: &Middles, was: &Middles) -> bool {
+    let edges = |m: &Middles| m.iter().map(|(&side, held)| (side, held.edge)).collect::<Vec<_>>();
+    if g.routing != Some(Routing::Orthogonal) || edges(middle) != edges(was) {
+        return false;
+    }
+    let mut lays = lays.to_vec();
+    for (side, held) in middle {
+        lays[held.edge].through[side.end.index()] = true;
+    }
+    !middle.values().any(|held| balance::may_push(&lays, &lays[held.edge]))
 }
 
 /// Whether a layout with the `middle` of some sides held for the `main` route is worth more than the one without.
@@ -5350,6 +5377,27 @@ mod tests {
             done: Order\nconfig: Config\nlog: Side log\nvalid -> large\nlarge -> pack\npack -> order\norder -> mail\nmail -> done\n\
             valid -> pack: no\npack -> done\nconfig -> order\nlarge -> log\norder -> large\n";
         assert!(is_straight(src, "config", "order"));
+    }
+
+    #[test]
+    fn a_picture_that_is_left_out_is_one_drawn_before() {
+        let mut left_out = 0;
+        for g in (0..300).map(random_chain).chain((0..300).map(random_choices)).filter(|g| g.routing == Some(Routing::Orthogonal)) {
+            let lays = vertices(&g, Axes(g.direction)).1;
+            for main in [Main::Direct, Main::Chain] {
+                let [loose, firm] = [Hold::Loose, Hold::Firm].map(|hold| continuations(&g, &lays, main, hold));
+                if loose.is_empty() || !pushes_nothing(&g, &lays, &firm, &loose) {
+                    continue;
+                }
+                left_out += 1;
+                let drawn = |middle: Middles| {
+                    let l = arranged(&g, &mut Orders { middle, ..Orders::default() });
+                    (l.nodes.iter().map(|n| n.rect).collect::<Vec<_>>(), l.edges.into_iter().map(|e| e.curves).collect::<Vec<_>>())
+                };
+                assert!(drawn(loose) == drawn(firm), "{main:?}: {:?}", g.edges.iter().map(|e| (&e.from, &e.to)).collect::<Vec<_>>());
+            }
+        }
+        assert!(left_out >= 20, "only {left_out} pictures were left out");
     }
 
     #[test]
