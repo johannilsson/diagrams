@@ -4610,7 +4610,7 @@ fn is_better(g: &Graph, main: Main, lays: &[Lay], middle: &Middles, ordinary: (f
     let limit = if curved && after >= before + 2 { 1.02 } else { 1.0 };
     let lines_up =
         after > before && trial.w <= original.w * limit + LEVEL && trial.h <= original.h * limit + LEVEL && turns(trial) <= turns(original);
-    // All that is taken for the one and then the other is no more than a box together.
+    // What the direct answer takes and then the chain is no more than a box together. What `lines_up` allows is apart from that.
     let grows_by_a_box = || trial.w <= ordinary.0 + node::one_line() + LEVEL && trial.h <= ordinary.1 + node::one_line() + LEVEL;
     let [was, now] = [original, trial].map(|l| centred(g, l, axes));
     // In a small picture there is seldom room left over for the direct answer of a choice to run
@@ -4646,8 +4646,8 @@ fn is_better(g: &Graph, main: Main, lays: &[Lay], middle: &Middles, ordinary: (f
     let worth_it = match main {
         Main::Direct => lines_up || answers() || centres(),
         // An arrow can run straight into a box that is off the line, so here the boxes are asked. What
-        // goes around may take two turns for it, and the gaps the room of a box. A straight shortcut
-        // bends for the chain, but no other straight arrow does, nor one that leads back.
+        // goes around may take two turns for it, and the gaps the room of a box. A straight shortcut,
+        // or a straight arrow on the shorter route, bends for the chain, but no other does, nor one that leads back.
         Main::Chain => {
             let gives_way = |i: usize| lays[i].forward && around.iter().any(|way| way.edges.contains(&i));
             now.len() > was.len()
@@ -7494,7 +7494,7 @@ mod tests {
                 // in it, to within the step each may take to keep a line straight.
                 let mean = ends.iter().sum::<f64>() / n as f64;
                 if routing == "orthogonal" && (mean - (lo + len / 2.0)).abs() >= 4.0 {
-                    // The main route may take the middle with one line beside it.
+                    // The main route may take the middle with others beside it in one place.
                     let lays = vertices(&g, Axes(g.direction)).1;
                     let side = SideKey { node: k, end: if leaving { End::Leaving } else { End::Arriving } };
                     // One that shares its arrowhead may end where it meets the line of another.

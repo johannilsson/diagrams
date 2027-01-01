@@ -36,24 +36,31 @@ leaves that line, goes around and comes back.
 - **A chain in line may cost some room.** The picture may grow by the height of a
   one-line box each way.
 - **A bend is worth it only for a whole chain.** If the whole chain is then in line, the
-  picture may have two more bends for the edge around it. An edge that skips a step may
-  bend for that even if it was straight. No other straight edge bends for the chain.
+  picture may have two more bends for the edge around it. An edge that skips a step, or is
+  part of a shorter route, may bend for that even if it was straight. No other straight edge bends for the chain.
 - **A chain also comes before a shorter route through other boxes.** That route is a shortcut with
   boxes on it. Nothing else may join those boxes. A route that leaves a diamond is not one of these,
   because neither of two long answers is the direct one.
 - **The main route keeps the middle where other edges share its side of a box.** An edge that leads back or a
   detour often meets it there. If all of them were spread about the middle, the route would step
-  sideways at that box. Edges that share an arrowhead count as one.
-- **What is beside the main route gives way.** The box where a detour starts is not balanced over its
-  branches, and the edges beside the route can be pushed aside.
+  sideways at that box. This holds only where the others meet the side in one place beside the route.
+  Edges that share an arrowhead meet it in one place.
+- **What is beside the main route gives way.** The boxes where a detour starts and ends are not balanced
+  over their branches, and the edges beside the route can be pushed aside. Routed orthogonally, this is only
+  for an edge that is on the middle of both its boxes. That edge must be a direct answer, or a step that has
+  another edge that leads forward on the same side.
 
 **Limits.**
 
 - The layout draws up to five pictures: the ordinary one, two with the direct edge in the
-  middle, and two with the chain in the middle. In the first of each two, the route has the middle only
-  where one other edge is beside it, and nothing gives way. The layout keeps the picture it has
-  unless the next one is better.
-- All of them together may add the height of a one-line box each way, not one box each.
+  middle, and two with the chain in the middle. It keeps the picture it has unless the next one is
+  better.
+- The first picture for a route is a careful try. The route gets the middle only where a single
+  other edge is beside it, and nothing gives way. In the second picture, several edges may be beside it
+  in one place, and they give way.
+- The extra room is shared. A direct answer and a chain in one picture may together add the height of a
+  one-line box each way. The 2% for a curved direct edge is apart from that, and is measured from
+  the picture before it.
 - The next picture may not have more crossings, or more labels on lines. Nor may it
   have more curves that swing back or, routed orthogonally, more small steps. There is one
   exception: each curve around a chain that is all in line may add one that swings back.
@@ -138,19 +145,27 @@ other (seed 17 of the random graphs).
 | Give the extra room without looking at the rest of the picture | One answer got straight, and the chain after it moved up a row. |
 | Give the extra room to an answer that is already straight, whatever it costs | It moved other boxes out of line, or gave the detour more bends. |
 | Let what is beside the main route give way at once, without first trying the picture where it does not | Some pictures that had the route in line lost it. |
-| Let edges give way for a step that only has an edge that leads back beside it | Steps elsewhere in the chain got a bend. |
+| Routed orthogonally, let edges give way for a step that only has an edge that leads back beside it | Steps elsewhere in the chain got a bend. Routed curved, they do give way. |
 | Move the label of an edge that leads back while the boxes are placed | The main route got a bend. |
 
 ## Still open
 
 - Routed curved, an edge that skips a step holds the box where it ends about 10 px off the
   line, if it has an arrowhead of its own. It has one when it is dashed or in another tone.
-- Routed curved, an edge that leads back can hold a box of the chain off the line, often by about
-  28 px.
-- A chain is not held in line where edges meet the same side of a box in three places or more, or
-  where an edge there has a text at its end or another marker.
-- Routed curved, a direct answer is often a little off the line where an edge leads back from the
-  box where the detour ends. In line, that edge would swing back once more, which the limits above rule out.
+- Routed curved, an edge that leads back can hold a box of the chain off the line. With
+  `direction: down`, the box is often about 28 px off. With `direction: right` this is rare, and it
+  was about 15 px where we saw it.
+- Neither a chain nor a direct edge is held in line where edges meet the same side of a box in three places or
+  more, or where an edge there has a text at its end or another marker. For a direct answer, this is
+  so where an edge leads back to the diamond.
+- Routed curved, a direct answer is seldom in line where an edge leads back from the box where the
+  detour ends. In random pictures, its boxes are typically about 40 px off. One reason is that the edge that
+  leads back would swing back once more, which the limits above rule out.
+- Routed curved, the order of the edges in the source can decide whether a direct answer gets the line. In one
+  picture it did when it was written before the detour, and its box was 39 px off when it was written after.
+- Routed curved with `direction: down`, a chain beside a shorter route is usually not in line. It was in
+  about 3 of 10 random pictures, against 9 of 10 with `direction: right`. `random_routes` counts the two
+  directions together, so it does not show this.
 - Where a direct answer gets the line, a detour with several boxes can get a small step between them.
 - Routed orthogonally, the label of an edge that leads back can be far from halfway. Where
   the edge goes back over two steps, the label is near its end.
