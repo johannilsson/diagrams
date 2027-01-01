@@ -1,7 +1,7 @@
-# One more city at the end: nothing changes at the start.
+# The same as large-39-boxes with one more city: the chain at the start is still straight.
 flow
 routing: orthogonal
-title: Parcels are received, weighed and sorted by region and city, in 40 boxes; a letter skips the scale.
+title: A parcel is received, weighed and sorted to one of 31 cities in six regions; a letter skips the scale.
 
 receive: Receive
 weigh: Weigh

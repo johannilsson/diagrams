@@ -1,4 +1,4 @@
-# A main route, a detour, a fan and an edge that leads back: each keeps its rule, and the main route comes first.
+# A main route, a detour, a fan and two edges that lead back share one picture, and the main route is straight.
 flow
 routing: orthogonal
 title: A claim is checked, paid and closed; a large one is assessed first, and one with papers missing goes back.

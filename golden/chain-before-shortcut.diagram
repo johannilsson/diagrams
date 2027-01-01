@@ -1,4 +1,4 @@
-# The chain keeps the line, and the arrow that skips a step goes around.
+# The chain keeps the line, and the edge that skips a step goes around.
 flow
 title: A source is parsed, checked and drawn, and drawing also reads the parsed text.
 

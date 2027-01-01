@@ -30,21 +30,22 @@ leaves that line, goes around and comes back.
 - **Any other direct edge has to fit.** The picture keeps its size. With curved routing
   it may grow by up to 2%, if at least two more boxes line up.
 - **A chain comes before a shortcut.** An edge that only skips a step gets no extra
-  room to run straight. The chain leaves and enters its boxes in the middle. The edge that skips goes around
-  beside it, even if it could run straight past boxes that are off the line. An edge
-  that leads back goes around in the same way.
-- **What goes around may cost something, if the whole chain is then in line.** It may
-  have two more bends, and the picture may grow by the height of a one-line box each
-  way. Half a chain in line is not worth a bend. An edge that leads back and is already
-  straight does not bend for the chain.
+  room to run straight. The chain leaves and enters its boxes in the middle, and the
+  edge that skips goes around it. An edge that leads back goes around in the same way.
+- **A chain in line may cost some room.** The picture may grow by the height of a
+  one-line box each way.
+- **A bend is worth it only for a whole chain.** If the whole chain is then in line, the
+  edge around it may have two more bends. An edge that skips a step may bend for that
+  even if it was straight. An edge that leads back and is already straight does not bend.
 
 **Limits.**
 
-- The layout draws the ordinary picture, then one with the direct edge in the middle, and
-  then one with the chain there. It keeps what it has unless the next one is better.
+- The layout draws up to three pictures: the ordinary one, one with the direct edge in the
+  middle, and one with the chain in the middle. It keeps the picture it has unless the
+  next one is better.
 - The next picture may not have more crossings, or more labels on lines. Nor may it
-  have more curves that swing back or, routed orthogonally, more small steps. But each
-  curve around a chain that is all in line may swing back once.
+  have more curves that swing back or, routed orthogonally, more small steps. There is one
+  exception: each curve around a chain that is all in line may add one that swings back.
 - A direct answer that is already straight gets no extra room.
 - The other pictures are tried only below 40 nodes, to limit the time it takes. So the
   same choice can look different in a larger picture.
@@ -130,8 +131,8 @@ other (seed 17 of the random graphs).
 - Routed orthogonally, a direct answer that shares its arrowhead with the detour still
   bends, onto the detour's line. This is the usual case, because two plain edges into
   one box share an arrowhead.
-- Routed curved, an edge that leads back and is straight, or nearly, can hold a box of the
-  chain off the line.
+- Routed curved, an edge that leads back can hold a box of the chain off the line. This
+  happens where that edge is straight or nearly straight.
 - Routed orthogonally, the label of an edge that leads back is near its end, not halfway.
 - Routed orthogonally, two mirrored routes into one arrowhead have last corners of
   different sizes.
@@ -143,12 +144,12 @@ other (seed 17 of the random graphs).
 - The direct answer is not always the usual one. Take a diamond "Valid?", where *no*
   goes straight to the end and *yes* goes through all the work. Then *no* gets the line.
 - A new branch or a longer label can move boxes that have nothing to do with it.
-- At 40 nodes, the layout stops trying to hold the main route or a chain in the middle. So one
-  more node at the end of a picture can move a box at its start.
-- In a larger picture, a main route can have a step of 10 to 20 px where it enters a group, or
-  where a detour and an edge that leads back end at the same box.
-- Routed orthogonally, edges out of one box can cross each other. The
-  [larger golden pictures](../golden/README.md#larger-pictures) show these three.
+- From 40 nodes up, the layout does not try to hold the main route or a chain in the middle.
+  So one more node at the end of a picture can move a box at its start.
+- A main route can step 10 to 21 px to the side. We have seen this where the route enters a
+  group. We have also seen it where a detour and an edge that leads back share a box.
+- Routed orthogonally, edges out of one box can cross each other.
+- The [larger golden pictures](../golden/README.md#larger-pictures) show the last three.
 - We check geometry and compare pictures by eye. We have not measured how well
   readers follow them.
 

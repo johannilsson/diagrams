@@ -1,4 +1,4 @@
-# Services that share stores: Search and Stock change places, so that no lines cross.
+# Some services share a store. The layout swaps Stock and Search, so that no edges cross.
 flow
 title: Four services behind a gateway share three stores, and two of them call a partner.
 
