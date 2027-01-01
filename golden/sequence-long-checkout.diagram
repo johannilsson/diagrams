@@ -1,0 +1,44 @@
+# Long enough that the participants are out of view near the end.
+sequence
+title: A customer signs in, places an order that is paid or declined, and looks at it.
+
+web: Web shop
+api: Orders API
+  tag: service
+stock: Stock
+pay: Payments
+db [cylinder]: Database
+
+web -> api: sign in
+api -> db: find user
+db ..> api: user
+api ..> web: session
+note over web, db: Place the order
+web -> api: POST /orders
+api -> api: validate
+api -> stock: reserve items
+stock ..> api: reserved
+api -> db: save draft
+db ..> api: order id
+api -> pay: start payment
+pay ..> api: pending
+loop: every 2 s, up to 5 min
+  api -> pay: status?
+  pay ..> api: state
+  alt [good]: paid
+    api -> db: mark paid
+    db ..> api: ok
+    api -> stock: ship
+    stock ..> api: tracking number
+    opt: wants email
+      api -> web: show tracking
+  else [bad]: declined
+    api -> stock: release items
+    stock ..> api: released
+    api -> db: mark declined
+    db ..> api: ok
+    api ..> web [bad]: declined, with a reason
+web -> api: GET /orders/42
+api -> db: SELECT
+db ..> api: row
+api ..> web: 200 OK

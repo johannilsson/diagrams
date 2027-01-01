@@ -547,6 +547,13 @@ mod tests {
         };
         for _ in 0..=r.below(4) {
             let tone = r.pick(&TONES);
+            // Now and then a call, its reply and another call, which seldom follow by chance.
+            if n > 1 && r.below(5) == 0 {
+                let (a, b) = (r.below(n - 1), n - 1);
+                for (from, arrow, to) in [(a, "->", b), (b, "..>", a), (a, "->", b)] {
+                    out += &line(at, &format!("n{from} {arrow} n{to} [{tone}]: {}", r.pick(&WORDS)));
+                }
+            }
             match r.below(if depth == 0 { 7 } else { 10 }) {
                 k @ 0..=5 => {
                     let label = if k == 0 { String::new() } else { format!(": {}", r.pick(&WORDS)) };
@@ -657,6 +664,77 @@ mod tests {
         Rect { x: r.x + by, y: r.y + by, w: r.w - 2.0 * by, h: r.h - 2.0 * by }.contains(o)
     }
 
+    /// The steps of a picture, taken in the order they are written.
+    struct Placed<'a> {
+        arrows: std::slice::Iter<'a, Arrow>,
+        frames: std::slice::Iter<'a, LaidFrame>,
+        notes: std::slice::Iter<'a, Sheet>,
+    }
+
+    impl Placed<'_> {
+        /// Where a step starts and ends, its label included. Collects each gap in it.
+        fn span(&mut self, step: &Step, gaps: &mut Vec<f64>) -> Run {
+            match step {
+                Step::Message(_) => {
+                    let a = self.arrows.next().expect("each message has an arrow");
+                    let (r, label) = (arrow_rect(a), a.label.as_ref().map(Text::rect));
+                    let top = label.map_or(r.y, |l| r.y.min(l.y));
+                    let bottom = label.map_or(r.y + r.h, |l| (r.y + r.h).max(l.y + l.h + HEAD));
+                    Run { top, bottom }
+                }
+                Step::Frame(f) => {
+                    let rect = self.frames.next().expect("each frame is laid out").rect;
+                    for b in f.branches() {
+                        self.gaps(&b.steps, gaps);
+                    }
+                    Run { top: rect.y, bottom: rect.y + rect.h }
+                }
+                Step::Remark(_) => {
+                    let rect = self.notes.next().expect("each note is laid out").rect;
+                    Run { top: rect.y, bottom: rect.y + rect.h }
+                }
+            }
+        }
+
+        /// Collects the gap between each two steps that follow each other, in frames too.
+        fn gaps(&mut self, steps: &[Step], gaps: &mut Vec<f64>) {
+            let mut spans = vec![];
+            for s in steps {
+                spans.push(self.span(s, gaps));
+            }
+            gaps.extend(spans.windows(2).map(|w| w[1].top - w[0].bottom));
+        }
+    }
+
+    /// The gaps between steps that are not `ROW_GAP`. Even rows have none: a gap says nothing
+    /// about which messages belong together, because the source does not.
+    fn uneven_gaps(steps: &[Step], l: &Laid) -> Vec<f64> {
+        let mut gaps = vec![];
+        Placed { arrows: l.arrows.iter(), frames: l.frames.iter(), notes: l.notes.iter() }.gaps(steps, &mut gaps);
+        gaps.retain(|g| (g - ROW_GAP).abs() > 0.01);
+        gaps
+    }
+
+    /// Each sequence in `golden/` with its rule, and whether the layout keeps it. One that it does
+    /// not keep is known, not wanted: when a change mends it, say so here and in `golden/README.md`.
+    #[test]
+    fn golden_sequences_keep_their_rules() {
+        type Rule = fn(&model::Sequence, &Laid) -> bool;
+        let even: Rule = |s, l| uneven_gaps(&s.steps, l).is_empty();
+        let pictures: [(&str, Rule, bool); 4] = [
+            ("overlapping-jobs", even, true),
+            ("sign-in", even, true),
+            ("long-checkout", even, true),
+            // The loop holds the other two.
+            ("frames-in-frames", |_, l| (l.frames[1].rect.x - l.frames[2].rect.x).abs() < 0.01, false),
+        ];
+        for (name, keeps, kept) in pictures {
+            let path = format!("{}/golden/sequence-{name}.diagram", env!("CARGO_MANIFEST_DIR"));
+            let model = parse(&std::fs::read_to_string(&path).expect(&path)).expect(&path).into_sequence();
+            assert_eq!(keeps(&model, &layout(&model)), kept, "{name}: whether it keeps its rule, against the list");
+        }
+    }
+
     #[test]
     fn random_sequences_keep_every_invariant() {
         let mut broken = vec![];
@@ -690,6 +768,11 @@ mod tests {
                 if !holds(&picture, b, 0.0) || i > 0 && b.x < boxes[i - 1].x + boxes[i - 1].w + BOX_GAP - 0.01 {
                     fail(format!("box {i} {b:?} is outside the picture, or too near the one before"));
                 }
+            }
+
+            let uneven = uneven_gaps(&model.steps, &l);
+            if !uneven.is_empty() {
+                fail(format!("gaps between steps that are not {ROW_GAP}: {uneven:?}"));
             }
 
             // No text on another text, or on any arrow.

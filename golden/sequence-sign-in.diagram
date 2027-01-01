@@ -1,0 +1,32 @@
+# Calls and replies beside a message to itself, a note and frames.
+sequence
+title: A sign-in saves a session on a known device, and sends a code to a new one.
+
+web: Web app
+auth: Auth
+db [cylinder]: Users
+mail [muted]: Mail
+
+web -> auth: sign in
+auth -> db: find user
+db ..> auth: user
+auth -> auth: check password
+auth -> db: read devices
+db ..> auth: devices
+alt [good]: known device
+  auth -> db: save session
+  db ..> auth: saved
+  auth ..> web [good]: session
+else [warn]: new device
+  auth -> mail: send code
+  mail ..> auth: queued
+  auth -> db: save code
+  db ..> auth: saved
+  opt: no code after 30 s
+    web -> auth: send again
+    auth -> mail: send code
+    mail ..> auth: queued
+  auth ..> web [warn]: ask for the code
+note over web, auth: A session lasts 30 days
+web -> auth: who am I?
+auth ..> web: profile

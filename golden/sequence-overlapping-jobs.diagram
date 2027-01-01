@@ -1,0 +1,15 @@
+# Two jobs at once: the reply to the first comes just after the call for the second.
+sequence
+title: Jobs overlap, and the reply to each comes just after the call for the next.
+
+app: App
+q: Queue
+w: Worker
+
+app -> q: job 1
+app -> q: job 2
+q ..> app: job 1 done
+app -> q: job 3
+q ..> app: job 2 done
+app -> w: stop
+w ..> app: stopped

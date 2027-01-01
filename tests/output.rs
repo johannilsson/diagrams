@@ -44,10 +44,16 @@ fn each_committed_svg_is_what_its_source_renders() {
 }
 
 #[test]
-fn each_golden_picture_has_both_routings_and_is_shown() {
+fn each_golden_picture_is_shown_and_a_flow_has_both_routings() {
     let shown = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/golden/README.md")).unwrap();
+    let (sequences, flows): (Vec<_>, Vec<_>) =
+        sources("golden").into_iter().partition(|p| p.file_stem().unwrap().to_str().unwrap().starts_with("sequence-"));
+    for src in sequences {
+        let name = src.file_stem().unwrap().to_str().unwrap();
+        assert!(shown.contains(&format!("({name}.svg)")), "{name} is not shown");
+    }
     let (orthogonal, curved): (Vec<_>, Vec<_>) =
-        sources("golden").into_iter().partition(|p| p.file_stem().unwrap().to_str().unwrap().ends_with("-orthogonal"));
+        flows.into_iter().partition(|p| p.file_stem().unwrap().to_str().unwrap().ends_with("-orthogonal"));
     assert_eq!(orthogonal.len(), curved.len());
     for src in curved {
         let name = src.file_stem().unwrap().to_str().unwrap();
