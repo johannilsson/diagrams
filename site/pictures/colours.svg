@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto-00a266d14512a4b9" viewBox="0 0 301 65" width="301" height="65" role="img" aria-label="The shop charges a payment." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>The shop charges a payment.</title>
+<style>
+.diagrams-auto-00a266d14512a4b9{--ink:var(--diagrams-ink,#2b1d0e);--bg:var(--diagrams-bg,#fffaf0);--accent:var(--diagrams-accent,#7a3cff);--good:var(--diagrams-good,#00a05a);--bad:var(--diagrams-bad,#e6261f);--warn:var(--diagrams-warn,#b36b00);--accent-text:var(--accent);--good-text:var(--good);--bad-text:var(--bad);--warn-text:var(--warn);}
+@media (prefers-color-scheme:dark){.diagrams-auto-00a266d14512a4b9{--ink:var(--diagrams-ink,#f3e9dc);--bg:var(--diagrams-bg,#1a1410);--warn:var(--diagrams-warn,#ffb84d);}}
+.diagrams-auto-00a266d14512a4b9 .bg{fill:#fffaf0}
+.diagrams-auto-00a266d14512a4b9 text{fill:#2b1d0e}.diagrams-auto-00a266d14512a4b9 .note,.diagrams-auto-00a266d14512a4b9 .foot,.diagrams-auto-00a266d14512a4b9 .grp-title{fill-opacity:.72}.diagrams-auto-00a266d14512a4b9 .tag{fill-opacity:.63;font-weight:600;letter-spacing:.06em}.diagrams-auto-00a266d14512a4b9 .title{font-weight:700}.diagrams-auto-00a266d14512a4b9 .label,.diagrams-auto-00a266d14512a4b9 .grp-title{font-weight:600}
+.diagrams-auto-00a266d14512a4b9 .box{fill:none;stroke:#2b1d0e;stroke-opacity:.38;stroke-width:1.5}
+.diagrams-auto-00a266d14512a4b9 .grp{fill:none;stroke:#2b1d0e;stroke-opacity:.3;stroke-width:2}
+.diagrams-auto-00a266d14512a4b9 .edge{fill:none;stroke:#2b1d0e;stroke-opacity:.6;stroke-width:2}.diagrams-auto-00a266d14512a4b9 .edge.t-muted{opacity:.75}
+.diagrams-auto-00a266d14512a4b9 .ko{fill:#fffaf0}.diagrams-auto-00a266d14512a4b9 .lbl{fill-opacity:.85}.diagrams-auto-00a266d14512a4b9 .lbl.t-muted{fill-opacity:.65}
+.diagrams-auto-00a266d14512a4b9 .rule{stroke:#2b1d0e;stroke-opacity:.2;stroke-width:2}
+.diagrams-auto-00a266d14512a4b9 .stop{fill:#fffaf0;stroke-width:5}.diagrams-auto-00a266d14512a4b9 .stop.t-good{fill:#00a05a}.diagrams-auto-00a266d14512a4b9 .track{fill:none;stroke-width:8;stroke-linecap:round}.diagrams-auto-00a266d14512a4b9 .track.t-muted{stroke-width:4}
+.diagrams-auto-00a266d14512a4b9 .stop.t-plain,.diagrams-auto-00a266d14512a4b9 .track.t-plain{stroke:#2b1d0e}.diagrams-auto-00a266d14512a4b9 .stop.t-muted,.diagrams-auto-00a266d14512a4b9 .track.t-muted{stroke:#2b1d0e;stroke-opacity:.45}
+.diagrams-auto-00a266d14512a4b9 .head.t-plain,.diagrams-auto-00a266d14512a4b9 .head.t-muted{fill:#2b1d0e}
+.diagrams-auto-00a266d14512a4b9 .box.t-muted,.diagrams-auto-00a266d14512a4b9 .grp.t-muted{stroke-dasharray:5 4}.diagrams-auto-00a266d14512a4b9 .tint{fill:none}
+.diagrams-auto-00a266d14512a4b9 .box.t-accent,.diagrams-auto-00a266d14512a4b9 .grp.t-accent{stroke:#7a3cff;stroke-opacity:1;fill:#7a3cff;fill-opacity:.13}.diagrams-auto-00a266d14512a4b9 .edge.t-accent,.diagrams-auto-00a266d14512a4b9 .stop.t-accent,.diagrams-auto-00a266d14512a4b9 .track.t-accent{stroke:#7a3cff;stroke-opacity:1}.diagrams-auto-00a266d14512a4b9 .head.t-accent{fill:#7a3cff}.diagrams-auto-00a266d14512a4b9 .tint.t-accent{fill:#7a3cff;fill-opacity:.13}.diagrams-auto-00a266d14512a4b9 .lbl.t-accent,.diagrams-auto-00a266d14512a4b9 .foot.t-accent{fill:#562e93;fill-opacity:1;font-weight:600}
+.diagrams-auto-00a266d14512a4b9 .box.t-good,.diagrams-auto-00a266d14512a4b9 .grp.t-good{stroke:#00a05a;stroke-opacity:1;fill:#00a05a;fill-opacity:.13}.diagrams-auto-00a266d14512a4b9 .edge.t-good,.diagrams-auto-00a266d14512a4b9 .stop.t-good,.diagrams-auto-00a266d14512a4b9 .track.t-good{stroke:#00a05a;stroke-opacity:1}.diagrams-auto-00a266d14512a4b9 .head.t-good{fill:#00a05a}.diagrams-auto-00a266d14512a4b9 .tint.t-good{fill:#00a05a;fill-opacity:.13}.diagrams-auto-00a266d14512a4b9 .lbl.t-good,.diagrams-auto-00a266d14512a4b9 .foot.t-good{fill:#136538;fill-opacity:1;font-weight:600}
+.diagrams-auto-00a266d14512a4b9 .box.t-bad,.diagrams-auto-00a266d14512a4b9 .grp.t-bad{stroke:#e6261f;stroke-opacity:1;fill:#e6261f;fill-opacity:.13}.diagrams-auto-00a266d14512a4b9 .edge.t-bad,.diagrams-auto-00a266d14512a4b9 .stop.t-bad,.diagrams-auto-00a266d14512a4b9 .track.t-bad{stroke:#e6261f;stroke-opacity:1}.diagrams-auto-00a266d14512a4b9 .head.t-bad{fill:#e6261f}.diagrams-auto-00a266d14512a4b9 .tint.t-bad{fill:#e6261f;fill-opacity:.13}.diagrams-auto-00a266d14512a4b9 .lbl.t-bad,.diagrams-auto-00a266d14512a4b9 .foot.t-bad{fill:#922217;fill-opacity:1;font-weight:600}
+.diagrams-auto-00a266d14512a4b9 .box.t-warn,.diagrams-auto-00a266d14512a4b9 .grp.t-warn{stroke:#b36b00;stroke-opacity:1;fill:#b36b00;fill-opacity:.13}.diagrams-auto-00a266d14512a4b9 .edge.t-warn,.diagrams-auto-00a266d14512a4b9 .stop.t-warn,.diagrams-auto-00a266d14512a4b9 .track.t-warn{stroke:#b36b00;stroke-opacity:1}.diagrams-auto-00a266d14512a4b9 .head.t-warn{fill:#b36b00}.diagrams-auto-00a266d14512a4b9 .tint.t-warn{fill:#b36b00;fill-opacity:.13}.diagrams-auto-00a266d14512a4b9 .lbl.t-warn,.diagrams-auto-00a266d14512a4b9 .foot.t-warn{fill:#764806;fill-opacity:1;font-weight:600}
+@supports (fill:var(--ink)){
+.diagrams-auto-00a266d14512a4b9 .bg{fill:var(--bg)}
+.diagrams-auto-00a266d14512a4b9 text{fill:var(--ink)}
+.diagrams-auto-00a266d14512a4b9 .box{stroke:var(--ink)}
+.diagrams-auto-00a266d14512a4b9 .grp{stroke:var(--ink)}
+.diagrams-auto-00a266d14512a4b9 .edge{stroke:var(--ink)}
+.diagrams-auto-00a266d14512a4b9 .ko{fill:var(--bg)}
+.diagrams-auto-00a266d14512a4b9 .rule{stroke:var(--ink)}
+.diagrams-auto-00a266d14512a4b9 .stop{fill:var(--bg)}
+.diagrams-auto-00a266d14512a4b9 .stop.t-good{fill:var(--good)}
+.diagrams-auto-00a266d14512a4b9 .stop.t-plain,.diagrams-auto-00a266d14512a4b9 .track.t-plain{stroke:var(--ink)}
+.diagrams-auto-00a266d14512a4b9 .stop.t-muted,.diagrams-auto-00a266d14512a4b9 .track.t-muted{stroke:var(--ink)}
+.diagrams-auto-00a266d14512a4b9 .head.t-plain,.diagrams-auto-00a266d14512a4b9 .head.t-muted{fill:var(--ink)}
+.diagrams-auto-00a266d14512a4b9 .box.t-accent,.diagrams-auto-00a266d14512a4b9 .grp.t-accent{stroke:var(--accent);fill:var(--accent)}
+.diagrams-auto-00a266d14512a4b9 .edge.t-accent,.diagrams-auto-00a266d14512a4b9 .stop.t-accent,.diagrams-auto-00a266d14512a4b9 .track.t-accent{stroke:var(--accent)}
+.diagrams-auto-00a266d14512a4b9 .head.t-accent{fill:var(--accent)}
+.diagrams-auto-00a266d14512a4b9 .tint.t-accent{fill:var(--accent)}
+.diagrams-auto-00a266d14512a4b9 .lbl.t-accent,.diagrams-auto-00a266d14512a4b9 .foot.t-accent{fill:var(--accent-text)}
+.diagrams-auto-00a266d14512a4b9 .box.t-good,.diagrams-auto-00a266d14512a4b9 .grp.t-good{stroke:var(--good);fill:var(--good)}
+.diagrams-auto-00a266d14512a4b9 .edge.t-good,.diagrams-auto-00a266d14512a4b9 .stop.t-good,.diagrams-auto-00a266d14512a4b9 .track.t-good{stroke:var(--good)}
+.diagrams-auto-00a266d14512a4b9 .head.t-good{fill:var(--good)}
+.diagrams-auto-00a266d14512a4b9 .tint.t-good{fill:var(--good)}
+.diagrams-auto-00a266d14512a4b9 .lbl.t-good,.diagrams-auto-00a266d14512a4b9 .foot.t-good{fill:var(--good-text)}
+.diagrams-auto-00a266d14512a4b9 .box.t-bad,.diagrams-auto-00a266d14512a4b9 .grp.t-bad{stroke:var(--bad);fill:var(--bad)}
+.diagrams-auto-00a266d14512a4b9 .edge.t-bad,.diagrams-auto-00a266d14512a4b9 .stop.t-bad,.diagrams-auto-00a266d14512a4b9 .track.t-bad{stroke:var(--bad)}
+.diagrams-auto-00a266d14512a4b9 .head.t-bad{fill:var(--bad)}
+.diagrams-auto-00a266d14512a4b9 .tint.t-bad{fill:var(--bad)}
+.diagrams-auto-00a266d14512a4b9 .lbl.t-bad,.diagrams-auto-00a266d14512a4b9 .foot.t-bad{fill:var(--bad-text)}
+.diagrams-auto-00a266d14512a4b9 .box.t-warn,.diagrams-auto-00a266d14512a4b9 .grp.t-warn{stroke:var(--warn);fill:var(--warn)}
+.diagrams-auto-00a266d14512a4b9 .edge.t-warn,.diagrams-auto-00a266d14512a4b9 .stop.t-warn,.diagrams-auto-00a266d14512a4b9 .track.t-warn{stroke:var(--warn)}
+.diagrams-auto-00a266d14512a4b9 .head.t-warn{fill:var(--warn)}
+.diagrams-auto-00a266d14512a4b9 .tint.t-warn{fill:var(--warn)}
+.diagrams-auto-00a266d14512a4b9 .lbl.t-warn,.diagrams-auto-00a266d14512a4b9 .foot.t-warn{fill:var(--warn-text)}
+}
+@supports (fill:color-mix(in srgb,red,red)){.diagrams-auto-00a266d14512a4b9{--accent-text:color-mix(in srgb,var(--accent) 55%,var(--ink));--good-text:color-mix(in srgb,var(--good) 55%,var(--ink));--bad-text:color-mix(in srgb,var(--bad) 55%,var(--ink));--warn-text:color-mix(in srgb,var(--warn) 55%,var(--ink));}}
+</style>
+<defs>
+<marker id="diagrams-auto-00a266d14512a4b9-plain" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-plain" d="M0 0L13 5L0 10L2 5z"/></marker>
+</defs>
+<path class="edge t-plain" d="M80 32.5 C83.3 32.5 86.7 32.5 90 32.5 C105.1 32.5 120.1 32.5 135.2 32.5 C149.6 32.5 164 32.5 178.4 32.5 C180.4 32.5 182.4 32.5 184.4 32.5" marker-end="url(#diagrams-auto-00a266d14512a4b9-plain)"/>
+<rect class="ko ground" x="16" y="16" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="16" y="16" width="64" height="33" rx="6"/>
+<text class="label" x="48" y="36.4" font-size="13" text-anchor="middle">Shop</text>
+<rect class="ko ground" x="190.4" y="16" width="94.5" height="33" rx="6"/>
+<rect class="box t-accent" x="190.4" y="16" width="94.5" height="33" rx="6"/>
+<text class="label" x="237.6" y="36.4" font-size="13" text-anchor="middle">Payments</text>
+<rect class="ko" x="112" y="24.5" width="46.4" height="16" rx="3"/>
+<text class="lbl t-plain" x="135.2" y="36.1" font-size="12" text-anchor="middle">charge</text>
+</svg>

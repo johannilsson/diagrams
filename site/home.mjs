@@ -29,7 +29,7 @@ function draw() {
   paint.innerHTML = highlight(text).split("\n").map((line, i) =>
     `<span class="line${i + 1 === wrong ? " wrong" : ""}">${line}\n</span>`).join("");
   // Only the message: the source marks the line itself.
-  say(error === undefined ? "Live preview" : error.split("\n")[0], error !== undefined);
+  say(error === undefined ? "The picture is up to date" : error.split("\n")[0], error !== undefined);
   $("save").disabled = error !== undefined;
   // While the source is wrong, the last picture stays, faded.
   canvas.classList.toggle("stale", error !== undefined);
@@ -58,7 +58,7 @@ for (const button of $("choices").children) button.onclick = async () => {
       if (!answer.ok) throw new Error(`${name}: ${answer.status}`);
       drafts.set(name, (await answer.text()).trimEnd());
     } catch {
-      say("The example did not load. Try again.", true);
+      say("The example did not load. Choose it again.", true);
       return;
     } finally {
       $("choices").inert = false;
@@ -109,6 +109,6 @@ try {
   for (const part of document.querySelectorAll(".demo [hidden]")) part.hidden = false;
 } catch (e) {
   // The example and its picture are in the page, and stay.
-  say("The live preview did not load.", true);
+  say("The renderer did not load. Reload the page to try again.", true);
   console.error(e);
 }

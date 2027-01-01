@@ -1,0 +1,10 @@
+# Who asks whom.
+flow
+title: A request, through a cache.
+
+client: Client
+cache: Cache
+db: Database
+
+client -> cache
+cache -> db: on a miss

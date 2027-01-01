@@ -1,7 +1,8 @@
 //! The project page, the docs page and the editor in `site/`: their source blocks are the
-//! example files as they are, their pictures are committed SVGs, every snippet
-//! in the docs and in `llms.txt` renders, both name every word the format takes, and every
-//! link within the site goes somewhere. What the editor draws is `web/check.mjs`'s to check.
+//! example files as they are, their pictures are committed SVGs, every source in
+//! `docs/` and in `llms.txt` renders, each names every word the format takes, and every link
+//! within the site and between the Markdown pages goes somewhere. What the editor draws is
+//! `web/check.mjs`'s to check.
 
 use std::path::Path;
 
@@ -48,34 +49,44 @@ fn every_source_block_is_its_example_file() {
 }
 
 #[test]
-fn every_picture_on_the_page_opens_in_the_editor() {
-    let html = read("site/index.html");
-    let opened = tagged(&html, "a", "href").into_iter().map(|(href, _)| href).filter(|h| h.starts_with("editor.html#")).collect::<Vec<_>>();
-    let shown = tagged(&html, "img", "src")
-        .into_iter()
-        .map(|(src, _)| format!("editor.html#example={}", Path::new(&src).file_stem().unwrap().to_str().unwrap()))
-        .collect::<Vec<_>>();
-    assert_eq!(opened, shown, "each picture has a link after it that opens its own example");
+fn every_picture_opens_in_the_editor() {
+    for page in ["site/index.html", "site/docs.html"] {
+        let html = read(page);
+        let opened =
+            tagged(&html, "a", "href").into_iter().map(|(href, _)| href).filter(|h| h.starts_with("editor.html#")).collect::<Vec<_>>();
+        let shown = tagged(&html, "img", "src")
+            .into_iter()
+            .map(|(src, _)| {
+                let list = if src.starts_with("pictures/") { "picture" } else { "example" };
+                format!("editor.html#{list}={}", Path::new(&src).file_stem().unwrap().to_str().unwrap())
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(opened, shown, "{page}: each picture has a link after it that opens its own source");
+    }
 }
 
 #[test]
 fn every_picture_is_a_committed_example_with_its_title_as_alt() {
-    let html = read("site/index.html");
-    let images = tagged(&html, "img", "src");
-    assert!(!images.is_empty(), "the page shows no pictures");
-    for (src, rest) in images {
-        let svg = Path::new("site").join(&src);
-        assert!(svg.exists(), "{src} does not exist");
-        let source = std::fs::read_to_string(svg.with_extension("diagram")).unwrap_or_else(|e| panic!("{src}: no source beside it: {e}"));
-        let title = diagrams::parse(&source).unwrap().title().to_string();
-        let tag = &rest[..rest.find('>').unwrap()];
-        let alt = tag.split("alt=\"").nth(1).and_then(|a| a.split('"').next()).unwrap_or_else(|| panic!("{src} has no alt"));
-        assert_eq!(unescape(alt), title, "{src}: the alt text should be the diagram's title");
-        // The room the page keeps for it while it loads is the size it has.
-        let drawn = std::fs::read_to_string(&svg).unwrap();
-        for side in ["width", "height"] {
-            let of = |s: &str| s.split_once(&format!(" {side}=\"")).and_then(|(_, v)| v.split_once('"')).map(|(v, _)| v.to_string());
-            assert_eq!(of(tag), of(&drawn), "site/index.html: the {side} of {src}");
+    for page in ["site/index.html", "site/docs.html"] {
+        let html = read(page);
+        let images = tagged(&html, "img", "src");
+        assert!(!images.is_empty(), "{page} shows no pictures");
+        for (src, rest) in images {
+            let svg = Path::new("site").join(&src);
+            assert!(svg.exists(), "{src} does not exist");
+            let source =
+                std::fs::read_to_string(svg.with_extension("diagram")).unwrap_or_else(|e| panic!("{src}: no source beside it: {e}"));
+            let title = diagrams::parse(&source).unwrap().title().to_string();
+            let tag = &rest[..rest.find('>').unwrap()];
+            let alt = tag.split("alt=\"").nth(1).and_then(|a| a.split('"').next()).unwrap_or_else(|| panic!("{src} has no alt"));
+            assert_eq!(unescape(alt), title, "{src}: the alt text should be the diagram's title");
+            let drawn = std::fs::read_to_string(&svg).unwrap();
+            assert_eq!(drawn, diagrams::render(&source).unwrap(), "{src} is out of date: diagrams build its source");
+            // The room the page keeps for it while it loads is the size it has.
+            for side in ["width", "height"] {
+                let of = |s: &str| s.split_once(&format!(" {side}=\"")).and_then(|(_, v)| v.split_once('"')).map(|(v, _)| v.to_string());
+                assert_eq!(of(tag), of(&drawn), "{page}: the {side} of {src}");
+            }
         }
     }
 }
@@ -145,13 +156,47 @@ fn every_pen_mark_is_on_what_it_marks() {
     assert_eq!((lines, patches, dots), (3, 1, 2));
 }
 
+/// A source is read with its picture beside it, and none in `site/pictures/` is left over.
 #[test]
-fn every_snippet_in_the_docs_renders() {
-    let html = read("site/docs.html");
-    let snippets = html.match_indices("<pre data-parse>").map(|(i, _)| body(&html[i..])).collect::<Vec<_>>();
-    assert!(snippets.len() >= 7, "only {} snippets", snippets.len());
-    for s in snippets {
-        diagrams::render(&s).unwrap_or_else(|e| panic!("a snippet in the docs does not render: {e}\n{s}"));
+fn every_source_in_the_docs_has_its_picture_beside_it() {
+    let docs = read("site/docs.html");
+    let mut shown = vec![];
+    for (path, rest) in tagged(&docs, "pre", "data-source") {
+        let after = &rest[rest.find("</pre>").unwrap()..];
+        let (src, _) = tagged(after, "img", "src").into_iter().next().unwrap_or_else(|| panic!("no picture after {path}"));
+        let picture = if let Some(name) = src.strip_prefix("../") { name.to_string() } else { format!("site/{src}") };
+        assert_eq!(picture, path.replace(".diagram", ".svg"), "the picture after {path} is of another source");
+        shown.push(path);
+    }
+    for entry in std::fs::read_dir("site/pictures").unwrap() {
+        let name = entry.unwrap().file_name().into_string().unwrap().replace(".svg", ".diagram");
+        assert!(shown.contains(&format!("site/pictures/{name}")), "the docs do not show site/pictures/{name}");
+    }
+}
+
+/// The code for a program is that of `docs/library.md`, which is run: the Rust with the
+/// tests, the JavaScript by `web/check.mjs`.
+#[test]
+fn every_program_in_the_docs_is_one_that_is_run() {
+    let (docs, library) = (read("site/docs.html"), read("docs/library.md"));
+    let programs = docs.match_indices("<pre data-code>").map(|(i, _)| body(&docs[i..])).collect::<Vec<_>>();
+    assert_eq!(programs.len(), 2, "one for Rust, one for JavaScript");
+    for (language, program) in ["rust", "js"].iter().zip(programs) {
+        assert!(library.contains(&format!("```{language}\n{program}\n```")), "docs/library.md does not have:\n{program}");
+    }
+}
+
+/// The contents name every heading, in order, and nothing else.
+#[test]
+fn the_docs_contents_list_every_section() {
+    let docs = read("site/docs.html");
+    let (contents, article) = docs.split_once("<article>").expect("the text, after its contents");
+    let listed = contents.split("href=\"#").skip(1).map(|rest| rest.split('"').next().unwrap()).collect::<Vec<_>>();
+    let headings = article.split("<h").skip(1).filter_map(|h| h.strip_prefix("2 id=\"").or(h.strip_prefix("3 id=\"")));
+    assert_eq!(listed, headings.map(|rest| rest.split('"').next().unwrap()).collect::<Vec<_>>());
+    // Links to these are out in the world.
+    for id in ["basics", "nodes", "edges", "notes", "groups", "tones", "colours", "pages", "terminal", "ids", "commands"] {
+        assert!(listed.contains(&id), "links to docs.html#{id} no longer go anywhere");
     }
 }
 
@@ -266,7 +311,7 @@ fn the_highlighter_knows_every_word() {
 #[test]
 fn the_docs_list_the_words_that_are_no_ids() {
     let docs = read("site/docs.html");
-    let section = docs.split("<h2 id=\"ids\">").nth(1).and_then(|s| s.split("<h2").next()).expect("a section on ids");
+    let section = docs.split("<h3 id=\"ids\">").nth(1).and_then(|s| s.split("<h").next()).expect("a section on ids");
     let listed = section.split("as its id:").nth(1).and_then(|s| s.split(", and in a").next()).expect("the list");
     let listed: Vec<&str> = listed.split("<code>").skip(1).map(|w| w.split('<').next().unwrap()).collect();
     let is_id = |kind: &str, word: &str| {
@@ -303,6 +348,9 @@ fn every_link_within_the_site_goes_somewhere() {
             } else {
                 let target = Path::new("site").join(href.split('#').next().unwrap());
                 assert!(target.exists() || href == "./", "{page}: {href} goes nowhere");
+                if let Some(name) = href.strip_prefix("editor.html#picture=") {
+                    assert!(Path::new(&format!("site/pictures/{name}.diagram")).exists(), "{page}: {href} goes nowhere");
+                }
                 if let Some(name) = href.strip_prefix("editor.html#example=") {
                     assert!(editor.contains(&format!("\"../examples/{name}.diagram\"")), "{page}: the editor has no example {name}");
                 }
@@ -409,19 +457,105 @@ fn the_readme_opens_with_a_picture_and_its_source() {
     assert_eq!(source, read(&format!("{picture}.diagram")), "the README's first source is not that of its first picture");
 }
 
-/// Each block in the README that is a whole source.
+/// The pages of the documentation, sorted.
+fn doc_pages() -> Vec<String> {
+    let mut pages = std::fs::read_dir("docs")
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .filter(|name| Path::new(name).extension().is_some_and(|e| e == "md"))
+        .collect::<Vec<_>>();
+    pages.sort();
+    pages
+}
+
+/// The sources in a Markdown text: each block marked `diagram`.
+fn sources(text: &str) -> Vec<&str> {
+    text.split("```diagram\n").skip(1).map(|rest| rest.split("```").next().unwrap()).collect()
+}
+
+/// Each kind's page shows it, and what any page shows renders.
 #[test]
-fn every_source_in_the_readme_renders() {
-    let readme = read("README.md");
-    let blocks = readme.split("```").skip(1).step_by(2);
-    let sources: Vec<&str> = blocks
-        .filter_map(|b| b.split_once('\n'))
-        .filter(|(language, body)| language.is_empty() && !body.contains("# ..."))
-        .map(|(_, body)| body)
-        .collect();
-    assert!(sources.len() >= 3, "only {} sources", sources.len());
-    for s in sources {
-        diagrams::render(s).unwrap_or_else(|e| panic!("a source in the README does not render: {e}\n{s}"));
+fn every_source_in_the_markdown_docs_renders() {
+    for page in doc_pages() {
+        for s in sources(&read(&format!("docs/{page}"))) {
+            diagrams::render(s).unwrap_or_else(|e| panic!("a source in docs/{page} does not render: {e}\n{s}"));
+        }
+    }
+    for kind in ["flow", "compare", "sequence", "line", "stack"] {
+        let page = read(&format!("docs/{kind}.md"));
+        assert!(sources(&page).iter().any(|s| s.lines().next() == Some(kind)), "docs/{kind}.md shows no `{kind}`");
+    }
+}
+
+#[test]
+fn the_markdown_docs_name_every_word() {
+    let format = read("docs/format.md");
+    let ids =
+        format.split("something of its own, in any kind:").nth(1).and_then(|s| s.split("\n\n").next()).expect("the words that are no ids");
+    for word in RESERVED.iter().chain(&["start", "end"]) {
+        assert!(ids.contains(&format!("`{word}`")), "docs/format.md does not say that `{word}` is no id");
+    }
+    let all = doc_pages().iter().map(|page| read(&format!("docs/{page}"))).collect::<String>();
+    for w in values() {
+        assert!(all.contains(&format!("`{w}`")), "no page in docs/ mentions `{w}`");
+    }
+}
+
+#[test]
+fn the_docs_index_lists_every_page() {
+    let index = read("docs/README.md");
+    for page in doc_pages().iter().filter(|page| *page != "README.md") {
+        assert!(index.contains(&format!("]({page})")), "docs/README.md does not list {page}");
+    }
+}
+
+/// The ids GitHub gives a Markdown page's headings.
+fn anchors(markdown: &str) -> Vec<String> {
+    let mut in_code = false;
+    let mut ids = vec![];
+    for line in markdown.lines() {
+        if line.starts_with("```") {
+            in_code = !in_code;
+        } else if line.starts_with('#') && !in_code {
+            let title = line.trim_start_matches('#').trim().to_lowercase();
+            ids.push(title.chars().filter(|c| c.is_alphanumeric() || "-_ ".contains(*c)).collect::<String>().replace(' ', "-"));
+        }
+    }
+    ids
+}
+
+/// Between the Markdown pages, and from the site and `llms.txt` to them on GitHub.
+#[test]
+fn every_link_to_a_page_in_the_repository_goes_somewhere() {
+    let goes_somewhere = |from: &str, target: &Path, id: Option<&str>| {
+        assert!(target.exists(), "{from}: {} is not there", target.display());
+        if let Some(id) = id {
+            let page = read(target.to_str().unwrap());
+            assert!(anchors(&page).iter().any(|a| a == id), "{from}: {} has no heading #{id}", target.display());
+        }
+    };
+    let split = |link: &str| -> (String, Option<String>) {
+        link.split_once('#').map_or((link.to_string(), None), |(path, id)| (path.to_string(), Some(id.to_string())))
+    };
+    let docs = doc_pages().into_iter().map(|page| format!("docs/{page}"));
+    for page in docs.chain(["README.md", "CLAUDE.md", "STYLE.md", "CHANGELOG.md"].map(str::to_string)) {
+        let text = read(&page);
+        for link in text.split("](").skip(1).map(|rest| rest.split(')').next().unwrap()).filter(|link| !link.starts_with("http")) {
+            let (path, id) = split(link);
+            let target = if path.is_empty() { Path::new(&page).to_path_buf() } else { Path::new(&page).with_file_name(path) };
+            goes_somewhere(&page, &target, id.as_deref());
+        }
+    }
+    for from in PAGES.into_iter().chain(["site/llms.txt", "src/lib.rs"]) {
+        let text = read(from);
+        for prefix in
+            ["https://github.com/johannilsson/diagrams/blob/main/", "https://raw.githubusercontent.com/johannilsson/diagrams/main/"]
+        {
+            for rest in text.split(prefix).skip(1) {
+                let (path, id) = split(rest.split(['"', ')', ' ']).next().unwrap());
+                goes_somewhere(from, Path::new(&path), id.as_deref());
+            }
+        }
     }
 }
 
@@ -429,7 +563,7 @@ fn every_source_in_the_readme_renders() {
 #[test]
 fn every_source_in_llms_txt_renders() {
     let text = read("site/llms.txt");
-    let sources = text.split("```diagram\n").skip(1).map(|rest| rest.split("```").next().unwrap()).collect::<Vec<_>>();
+    let sources = sources(&text);
     for s in &sources {
         diagrams::render(s).unwrap_or_else(|e| panic!("a source in llms.txt does not render: {e}\n{s}"));
     }
@@ -452,18 +586,142 @@ fn llms_txt_names_every_word() {
 
 /// It is read away from the site, so its links are whole; those to the site go somewhere.
 #[test]
-fn llms_txt_links_every_example_and_nothing_missing() {
+fn llms_txt_links_an_example_of_each_kind_and_nothing_missing() {
     let text = read("site/llms.txt");
     let links = text.split("](").skip(1).map(|rest| rest.split(')').next().unwrap()).filter(|link| link.starts_with("https://"));
-    let mut linked = vec![];
+    let mut kinds = vec![];
     for link in links {
         let Some(path) = link.strip_prefix(SITE) else { continue };
-        if let Some(name) = path.strip_prefix("examples/") {
-            linked.push(name.to_string());
+        if path.starts_with("examples/") {
+            let source = read(path);
+            kinds.push(source.lines().find(|l| !l.is_empty() && !l.starts_with("# ")).expect("a kind").to_string());
         } else {
             assert!(Path::new("site").join(path).exists(), "llms.txt: {link} goes nowhere");
         }
     }
-    linked.sort();
-    assert_eq!(linked, examples());
+    for kind in ["flow", "compare", "sequence", "line", "stack"] {
+        assert!(kinds.iter().any(|k| k == kind), "llms.txt links no example of a `{kind}`");
+    }
+}
+
+/// It gives the pages' address once, and then their names.
+#[test]
+fn llms_txt_names_only_pages_that_exist() {
+    let text = read("site/llms.txt");
+    let section = text.split("\n## Docs\n").nth(1).and_then(|s| s.split("\n## ").next()).expect("a section on the docs");
+    let pages = section.lines().filter_map(|l| l.strip_prefix("- ")).map(|l| l.split(": ").next().unwrap());
+    let names = pages.flat_map(|p| p.split(", ")).map(|name| name.trim_matches('`')).collect::<Vec<_>>();
+    assert!(names.len() >= 9, "only {names:?}");
+    for name in names {
+        assert!(Path::new("docs").join(format!("{name}.md")).exists(), "llms.txt: there is no docs/{name}.md");
+    }
+}
+
+/// A rule in `docs/` about what is an error: a source just outside it, and one just inside.
+struct Claim {
+    page: &'static str,
+    rule: &'static str,
+    wrong: &'static str,
+    /// What its error says, so that it fails for this rule and no other.
+    says: &'static str,
+    right: &'static str,
+}
+
+const CLAIMS: [Claim; 12] = [
+    Claim {
+        page: "format.md",
+        rule: "an edge joins nodes that exist",
+        wrong: "flow\ntitle: t\na\na -> b",
+        says: "no node has the id \"b\"",
+        right: "flow\ntitle: t\na\nb\na -> b",
+    },
+    Claim {
+        page: "format.md",
+        rule: "only in a `sequence` does an edge go from a node to itself",
+        wrong: "flow\ntitle: t\na\na -> a",
+        says: "goes from a node to itself",
+        right: "sequence\ntitle: t\na\na -> a: x",
+    },
+    Claim {
+        page: "format.md",
+        rule: "a group has a node",
+        wrong: "flow\ntitle: t\na\ngroup g",
+        says: "group \"g\" has no nodes",
+        right: "flow\ntitle: t\ngroup g\n  a",
+    },
+    Claim {
+        page: "format.md",
+        rule: "a `tone:` at the top is not for a `flow`",
+        wrong: "flow\ntitle: t\ntone: good\na",
+        says: "only for `line` and `stack`",
+        right: "line\ntitle: t\ntone: good\na\nb",
+    },
+    Claim {
+        page: "limits.md",
+        rule: "a control character is an error",
+        wrong: "flow\ntitle: t\na: x\u{1}y",
+        says: "U+0001 is a character no picture can show",
+        right: "flow\ntitle: t\na: xy",
+    },
+    Claim {
+        page: "colours.md",
+        rule: "`ink` needs a colour for dark mode, and a tone does not",
+        wrong: "flow\ntitle: t\ncolors:\n  ink: #123\na",
+        says: "needs a colour for dark mode too",
+        right: "flow\ntitle: t\ncolors:\n  ink: #123, dark #eee\n  good: #0a5\na",
+    },
+    Claim {
+        page: "colours.md",
+        rule: "with `theme: inherit`, a tone can be set, and the ink cannot",
+        wrong: "flow\ntitle: t\ntheme: inherit\ncolors:\n  ink: #123, dark #eee\na",
+        says: "is the page's own",
+        right: "flow\ntitle: t\ntheme: inherit\ncolors:\n  good: #0a5\na",
+    },
+    Claim {
+        page: "colours.md",
+        rule: "a colour as the label of a node with a tone's name goes in a `label:`",
+        wrong: "flow\ntitle: t\ngood: #123",
+        says: "a colour is set under `colors:`",
+        right: "flow\ntitle: t\nother: #123\ngood\n  label: #123",
+    },
+    Claim {
+        page: "sequence.md",
+        rule: "a frame has something in it, and a note is enough",
+        wrong: "sequence\ntitle: t\na\nb\na -> b: x\nloop: y",
+        says: "nothing happens in \"y\"",
+        right: "sequence\ntitle: t\na\nb\na -> b: x\nloop: y\n  note over a: z",
+    },
+    Claim {
+        page: "stack.md",
+        rule: "a container has a child, and the word `row` alone is a node",
+        wrong: "stack\ntitle: t\nrow clients",
+        says: "empty `row`",
+        right: "stack\ntitle: t\nrow",
+    },
+    Claim {
+        page: "stack.md",
+        rule: "two containers cannot have one id",
+        wrong: "stack\ntitle: t\nrow a\n  b\nrow a\n  c",
+        says: "two nodes have the id \"a\"",
+        right: "stack\ntitle: t\nrow a\n  b\nrow d\n  c",
+    },
+    Claim {
+        page: "stack.md",
+        rule: "at most eight levels of rows and groups",
+        wrong: "stack\ntitle: t\ngroup\n group\n  group\n   group\n    group\n     group\n      group\n       group\n        group\n         a",
+        says: "at most 8 levels",
+        right: "stack\ntitle: t\ngroup\n group\n  group\n   group\n    group\n     group\n      group\n       group\n        a",
+    },
+];
+
+/// It does not read the pages: a claim that fails here is one to correct there too, in
+/// `site/docs.html` and `site/llms.txt` as well.
+#[test]
+fn what_the_docs_call_an_error_is_one_and_its_neighbour_is_not() {
+    for Claim { page, rule, wrong, says, right } in CLAIMS {
+        assert!(Path::new("docs").join(page).exists(), "there is no docs/{page}");
+        let Err(e) = diagrams::render(wrong) else { panic!("docs/{page}, {rule}: this draws:\n{wrong}") };
+        assert!(e.message().contains(says), "docs/{page}, {rule}: the error is about something else: {}", e.message());
+        diagrams::render(right).unwrap_or_else(|e| panic!("docs/{page}, {rule}: this does not draw: {e}\n{right}"));
+    }
 }

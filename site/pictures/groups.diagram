@@ -1,0 +1,10 @@
+flow
+title: A web app and its orders.
+
+browser [muted]: Browser
+group host [accent]: Host
+  web: Web app
+  db [cylinder]: Orders
+
+browser -> web
+web -> db

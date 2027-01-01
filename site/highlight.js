@@ -43,7 +43,7 @@ const highlight = (() => {
 
   const shell = line => { const k = line.indexOf("#"); return k < 0 ? esc(line) : esc(line.slice(0, k)) + span("com", line.slice(k)); };
   const lines = each => text => text.split("\n").map(each).join("\n");
-  for (const pre of document.querySelectorAll("pre[data-source], pre[data-parse], pre.sh")) {
+  for (const pre of document.querySelectorAll("pre[data-source], pre.sh")) {
     pre.innerHTML = (pre.classList.contains("sh") ? lines(shell) : source)(pre.textContent);
   }
   return source;

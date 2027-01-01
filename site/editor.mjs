@@ -1,5 +1,6 @@
 // The editor: draws the source as it is typed, and keeps it in the address after `#src=`,
-// so a reload or a copied link brings it back. `#example=payment` opens that example.
+// so a reload or a copied link brings it back. `#example=payment` opens that example, and
+// `#picture=notes` a source from the docs page.
 import { pack, through } from "./links.mjs";
 import { load } from "./renderer.mjs";
 
@@ -26,7 +27,7 @@ const wasm = await fetch("diagrams.wasm").then(answer => {
   return answer.arrayBuffer();
 }).catch(e => {
   loading.remove();
-  problem.textContent = `The renderer did not load. ${e.message}`;
+  problem.textContent = `The renderer did not load (${e.message}). Reload the page to try again.`;
   throw e;
 });
 let render = await load(wasm);
@@ -141,6 +142,9 @@ async function restore() {
   } else if (location.hash.startsWith("#example=")) {
     path = named(location.hash);
     if (path === undefined) wrong = "There is no example by the name in this link.";
+  } else if (location.hash.startsWith("#picture=")) {
+    path = `pictures/${encodeURIComponent(location.hash.slice("#picture=".length))}.diagram`;
+    text = await example(path).catch(() => { path = undefined; wrong = "There is no picture in the docs by the name in this link."; });
   }
   text ??= await example(path ?? examples.options[1].value);
   if (now !== turn) return;
@@ -172,7 +176,7 @@ examples.addEventListener("change", async () => {
     history.pushState(null, "", hash);
     put(text);
   } catch (e) {
-    problem.textContent = `The example did not load. ${e.message}`;
+    problem.textContent = `The example did not load (${e.message}). Choose it again.`;
   }
 });
 

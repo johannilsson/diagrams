@@ -1,6 +1,6 @@
 //! A small, fast diagramming tool written in Rust: a text file in, one self-contained SVG out.
 //!
-//! The format is in README.md. [`parse`] reads and checks a source into a
+//! The format is in [docs/format.md](https://github.com/johannilsson/diagrams/blob/main/docs/format.md). [`parse`] reads and checks a source into a
 //! [`Diagram`], which is the only way to make one, so a `Diagram` always draws;
 //! [`render`] does both.
 //!
@@ -9,6 +9,11 @@
 //! assert!(svg.starts_with("<svg"));
 //! # Ok::<(), diagrams::Error>(())
 //! ```
+
+/// The Rust in this page is run with the tests.
+#[cfg(doctest)]
+#[doc = include_str!("../docs/library.md")]
+struct LibraryGuide;
 
 mod check;
 mod compare;
