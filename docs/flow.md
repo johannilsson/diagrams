@@ -204,16 +204,30 @@ A direct edge beside a longer route:
 - A `diamond` gets more room if its direct answer would bend and can run straight. The picture may
   then grow by the height of a one-line box each way. For each such answer it may also have two
   more bends, where the detour turns off and back.
-- No straight edge outside the detour bends for a direct answer, and no straight edge that leads
-  back does.
-- A direct answer that is straight, but off the middle of a box, may move to the middle. The picture
-  may then grow as much, but it gets no more bends, and no box leaves the line.
-- Elsewhere the steps of a chain keep the line, from middle to middle. An edge that skips some of
-  the steps goes around them, and so does one that leads back. The layout tries this for fewer than 40 nodes.
-- A longer route also keeps the line beside a shorter one that goes through boxes of its own, if
-  the shorter one does not start at a `diamond`.
-- A straight edge that skips steps bends only if the whole chain beside it is then in line. A straight
-  edge that leads back does not bend for the chain.
+- For an answer that needs this extra room, no straight edge outside the detour bends, and no straight
+  edge that leads back does.
+- A direct answer that is straight, but off the middle of a box, can move to the middle. The picture may
+  then grow as much, but it gets no more bends, and no box leaves the line.
+- The direct edge can keep the middle where an edge that leads back is on the same side of a box. An edge
+  between two boxes before or after it, with only an edge that leads back beside it, then has the middle too.
+
+A chain beside an edge that skips some of its steps, or that leads back over them:
+
+- The layout tries the direct edge in the middle first, as above. If that result is better, the
+  direct edge keeps the middle. Otherwise the layout tries the chain there, with the other edge around it.
+- An edge out of a `diamond` is an answer. The chain beside a direct answer is its detour, so the
+  layout does not try to put that chain in the middle.
+- The layout tries the chain for fewer than 40 nodes. It does so where
+  the edges on that side of a box meet it in two places. Edges that share an arrowhead meet it in one. No
+  edge there may have a text at its ends, or another marker than a plain arrowhead.
+- The other edge can also be a shorter route through boxes of its own. Nothing else may join those boxes,
+  and the route may not start at a `diamond`.
+- It keeps the result only if more boxes are in line, and none that was in line is moved off it. No
+  more edges may cross or run behind labels.
+- The picture may grow by the height of a one-line box each way. It may have two more bends for each
+  edge or route that goes around a chain that is all in line.
+- A straight edge that skips steps bends only if the whole chain beside it is then in line. No other
+  straight edge bends for the chain, and no straight edge that leads back does.
 
 Two branches that mirror each other:
 

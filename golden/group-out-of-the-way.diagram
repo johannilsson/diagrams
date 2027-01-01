@@ -1,6 +1,6 @@
-# What has nothing to do with a group goes around its box, and the chain through it is straight.
+# The chain through the group is straight, and the edge that skips the group stays outside it.
 flow
-title: An upload is scanned and resized in the worker, and its record is saved without it.
+title: An upload is scanned and resized in the worker, and its record is saved without passing the worker.
 
 app: App
 group worker: Worker

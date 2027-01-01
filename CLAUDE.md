@@ -30,7 +30,7 @@ formatting, text width, the style sheet, the theme and tones · `src/geom.rs` `R
   `python3 -m http.server -d _site` and try it in a browser: no test drives the page.
 - `cargo run -- build examples/*.diagram site/pictures/*.diagram golden/*.diagram` — after any change to how
   something is drawn, then look at the diff in the SVGs (and at the pictures) before committing. `golden/` has
-  the pictures that say what a good `flow` is, in both routings; its `README.md` says which are not good yet.
+  the pictures that say what a good `flow` is, in both routings. Its `README.md` says which are not good yet.
 
 - `cargo run -p tune -- track-left=6,8 label=14` — the examples with other values of the
   tokens beside what they are now, with no change to the code: a picture and a report in

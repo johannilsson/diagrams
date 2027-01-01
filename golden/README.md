@@ -1,22 +1,26 @@
 # Golden diagrams for `flow`
 
-Pictures that say what a good layout is. The small ones have one rule each. The
-[larger ones](#larger-pictures) show what happens where rules meet, or where size matters. The rules are those of
-[Flow layout decisions](../docs/flow-layout.md). [examples/](../examples) shows what the
-format can do; this shows what the layout has to get right.
+These pictures say what a good layout is. Each small picture is about one rule. The
+[larger pictures](#larger-pictures) show what happens where rules meet, or where size matters.
+[Flow layout decisions](../docs/flow-layout.md) explains the rules.
 
-Both routings are held to the same rules. A picture marked **Not yet** breaks its rule: it
-shows what the layout draws now, not what it should draw. `golden_pictures_keep_their_rules`
-in [flow.rs](../src/flow.rs) checks each rule and lists those pictures, and fails when one of
-them gets good too, so that its verdict here is changed with it. An SVG that differs is for
-looking at; a broken rule is for mending.
+Both routings have to keep the same rules. A picture marked **Not yet** breaks one. It shows what
+the layout draws now, not what it should draw.
 
-After a change to a source or the layout: `cargo run -- build golden/*.diagram`. The
-`-orthogonal` source is the same one with `routing: orthogonal`.
+`golden_pictures_keep_their_rules` in [flow.rs](../src/flow.rs) checks each rule, and lists the
+pictures that do not keep it yet. It measures lines, mirror images, crossings, groups and labels.
+Look at the picture to see that an edge goes around. The test also fails when a picture on that list starts to keep its
+rule. Then take the picture off the list, and change its verdict here.
+
+After a change to a source or the layout, run `cargo run -- build golden/*.diagram`. If an SVG
+changed, look at it. If a rule broke, fix the layout.
+
+Each source is here twice. The one whose name ends in `-orthogonal` has `routing: orthogonal`, and is
+otherwise the same.
 
 ## Main route keeps the line
 
-The direct answer runs straight from the shop to home, and the review goes around it.
+The route from Shop to Home is one straight line, through the direct answer. The detour through the review goes around it.
 
 | Curved | Orthogonal |
 | --- | --- |
@@ -25,7 +29,7 @@ The direct answer runs straight from the shop to home, and the review goes aroun
 
 ## Chain before shortcut
 
-The chain is one straight line, and the arrow that skips a step goes around.
+A shortcut is an edge that skips a step. The chain is one straight line, and the shortcut goes around it.
 
 | Curved | Orthogonal |
 | --- | --- |
@@ -34,34 +38,34 @@ The chain is one straight line, and the arrow that skips a step goes around.
 
 ## Routes join as a pair
 
-Two routes of the same length mirror each other, out and back in.
+Two routes of the same length mirror each other, both where they part and where they meet.
 
 | Curved | Orthogonal |
 | --- | --- |
 | ![Curved](routes-join-as-a-pair.svg) | ![Orthogonal](routes-join-as-a-pair-orthogonal.svg) |
-| Good. | **Not yet.** At the shared arrowhead one corner is 6 px and the other 3. |
+| Good. | **Not yet.** At the shared arrowhead, one corner has a radius of 6 px and the other 3 px. |
 
 ## Fan of three
 
-The middle branch is straight, the outer two mirror each other and the gaps are even.
+The middle branch is straight, and the outer two mirror each other.
 
 | Curved | Orthogonal |
 | --- | --- |
 | ![Curved](fan-of-three.svg) | ![Orthogonal](fan-of-three-orthogonal.svg) |
 | Good. | Good. |
 
-## Return goes around
+## Edge that leads back goes around
 
-The way forward is straight. The return goes around it, with its label halfway along its straight stretch.
+The chain is one straight line. The edge that leads back goes around it. Its label is halfway along the straight part of that edge.
 
 | Curved | Orthogonal |
 | --- | --- |
 | ![Curved](return-goes-around.svg) | ![Orthogonal](return-goes-around-orthogonal.svg) |
-| Good. | **Not yet.** The chain is straight, but the label is by Draft, not halfway. |
+| Good. | **Not yet.** The chain is straight, but the label is near Draft, not halfway. |
 
 ## Group out of the way
 
-The chain runs straight through the group, and the arrow that skips it stays outside its box.
+The chain runs straight through the group. The edge that skips the group stays outside it.
 
 | Curved | Orthogonal |
 | --- | --- |
@@ -70,13 +74,13 @@ The chain runs straight through the group, and the arrow that skips it stays out
 
 ## Larger pictures
 
-Some rules only matter in a larger picture: they compete for the same space, or the layout does
-less to save time. Each picture here is about one such case. Its test asks only for what is named
-here, not for a perfect picture.
+Some problems only show in a larger picture. Rules compete for the same space there, or the layout
+does less to save time. Each picture is about one such case. The test checks only what the text here
+says, so a picture marked "Good" can still have other flaws.
 
 ### Rules compete
 
-A main route, a detour, a fan and two edges that lead back share one picture. The main route is one straight line from Claim to Closed. The fan is even about it, and no lines cross.
+A main route, a detour, a fan and two edges that lead back share one picture. The main route is one straight line from Claim to Closed. The outer branches of the fan mirror each other, and no edges cross.
 
 - Curved: Good.
 - Orthogonal: Good.
@@ -87,10 +91,10 @@ A main route, a detour, a fan and two edges that lead back share one picture. Th
 
 ### Boxes change places
 
-Services share their stores. Search and Stock change places from the source, so that no lines cross.
+Some services share a store. The source has Stock before Search. The layout swaps them, so that no edges cross.
 
 - Curved: Good.
-- Orthogonal: **Not yet.** Lines cross twice, and two of them start at Orders.
+- Orthogonal: **Not yet.** Edges cross in two places.
 
 ![Curved](large-boxes-change-places.svg)
 
@@ -98,7 +102,7 @@ Services share their stores. Search and Stock change places from the source, so 
 
 ### Around groups
 
-The main route runs through three groups in one straight line. The other route stays out of every group that it has nothing to do with, and no lines cross.
+The main route runs through three groups in one straight line. No edge runs through a group that holds neither of its ends, and no edges cross.
 
 - Curved: Good.
 - Orthogonal: Good.
@@ -109,7 +113,8 @@ The main route runs through three groups in one straight line. The other route s
 
 ### 39 boxes
 
-The chain at the start keeps the line beside an edge that skips a step, as in [Chain before shortcut](#chain-before-shortcut).
+The chain from Receive to Sort is one straight line, and the shortcut goes around it, as in
+[Chain before shortcut](#chain-before-shortcut). The next picture has one box more.
 
 - Curved: Good.
 - Orthogonal: Good.
@@ -120,10 +125,12 @@ The chain at the start keeps the line beside an edge that skips a step, as in [C
 
 ### 40 boxes
 
-One more city at the end changes nothing at the start.
+This is the same diagram with one more city. The chain from Receive to Sort should still be one straight line.
 
-- Curved: Good, but the first edge leaves Receive a little above its middle.
-- Orthogonal: **Not yet.** Receive is below the chain, so its first edge bends. The layout tries to hold a chain in line only below 40 nodes.
+- Curved: **Not yet.** The boxes are in line, but the edge from Receive to Weigh runs 5 px above the middle.
+- Orthogonal: **Not yet.** Receive is below the chain, so the edge to Weigh bends.
+
+The layout tries to hold a chain in line only below 40 nodes.
 
 ![Curved](large-40-boxes.svg)
 

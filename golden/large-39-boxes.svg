@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 1136 1428" width="1136" height="1428" role="img" aria-label="Parcels are received, weighed and sorted by region and city, in 39 boxes; a letter skips the scale." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
-<title>Parcels are received, weighed and sorted by region and city, in 39 boxes; a letter skips the scale.</title>
+<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 1136 1428" width="1136" height="1428" role="img" aria-label="A parcel is received, weighed and sorted to one of 30 cities in six regions; a letter skips the scale." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>A parcel is received, weighed and sorted to one of 30 cities in six regions; a letter skips the scale.</title>
 <style>
 .diagrams-auto{--ink:var(--diagrams-ink,#16191d);--bg:var(--diagrams-bg,#ffffff);--accent:var(--diagrams-accent,#0a5cff);--good:var(--diagrams-good,#00a05a);--bad:var(--diagrams-bad,#e6261f);--warn:var(--diagrams-warn,#e09b00);--accent-text:var(--accent);--good-text:var(--good);--bad-text:var(--bad);--warn-text:var(--warn);}
 @media (prefers-color-scheme:dark){.diagrams-auto{--ink:var(--diagrams-ink,#e6e9ee);--bg:var(--diagrams-bg,#0d1117);}}

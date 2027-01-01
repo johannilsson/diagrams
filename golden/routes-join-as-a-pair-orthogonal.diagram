@@ -1,4 +1,4 @@
-# Two routes of the same length leave as a pair and arrive as a pair.
+# Two routes of the same length should leave as a pair and arrive as a pair.
 flow
 routing: orthogonal
 title: A payment by card or by invoice ends in the same receipt.

@@ -1,7 +1,7 @@
-# Services that share stores: Search and Stock change places, so that no lines cross.
+# Some services share a store. The layout swaps Stock and Search, and no edges should cross.
 flow
 routing: orthogonal
-title: Four services behind a gateway share three stores, and two of them call a partner.
+title: Four services behind a gateway use three stores, and two of them call a partner.
 
 app: App
 site: Website

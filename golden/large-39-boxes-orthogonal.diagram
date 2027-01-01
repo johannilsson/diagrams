@@ -1,7 +1,7 @@
-# The chain keeps the line beside an edge that skips a step, at the start of 39 boxes.
+# The chain at the start is straight, and the edge that skips a step goes around it.
 flow
 routing: orthogonal
-title: Parcels are received, weighed and sorted by region and city, in 39 boxes; a letter skips the scale.
+title: A parcel is received, weighed and sorted to one of 30 cities in six regions; a letter skips the scale.
 
 receive: Receive
 weigh: Weigh

@@ -1,4 +1,4 @@
-# Four groups: a line goes around a group that it has nothing to do with, and a chain is straight through its own.
+# The main route should be straight through three groups, and no edge should run through a group that holds neither of its ends.
 flow
 title: A video is uploaded, processed and published, and its record is saved without passing the worker.
 
