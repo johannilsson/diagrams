@@ -44,6 +44,9 @@ leaves that line, goes around and comes back.
 - The layout draws up to three pictures: the ordinary one, one with the direct edge in the
   middle, and one with the chain in the middle. It keeps the picture it has unless the
   next one is better.
+- The chain is not tried where the picture with the direct edge already holds it in the
+  middle. The layout would draw the same picture again, and a picture with nothing more in line is
+  not better.
 - The next picture may not have more crossings, or more labels on lines. Nor may it
   have more curves that swing back or, routed orthogonally, more small steps. There is one
   exception: each curve around a chain that is all in line may add one that swings back.
@@ -56,6 +59,7 @@ leaves that line, goes around and comes back.
 **Tests.** `checkout_continues_straight`, `the_direct_answer`, `a_direct_answer`,
 `each_direct_answer`, `random_choices`, `a_chain_keeps_the_line`, `random_chains`,
 `a_straight_shortcut`, `golden_pictures`, `a_detour_keeps_the_ordinary_placement`,
+`a_chain_the_picture_already_holds`, `the_same_edges_held_again`,
 `a_route_through_two_review_boxes`
 
 ### A bend goes when removing it costs nothing nearby
@@ -126,6 +130,9 @@ other (seed 17 of the random graphs).
 | Give the extra room without looking at the rest of the picture | One answer got straight, and the chain after it moved up a row. |
 | Give the extra room to an answer that is already straight | It only moved other boxes out of line. |
 | Move the label of an edge that leads back while the boxes are placed | The main route got a bend. |
+| Skip the picture with the chain in the middle where it looks unlikely to be better, to save its time | We tried two signs: an edge beside the chain is already straight, or each edge to hold is already in line. With both, the chain still won in some random pictures, and those would be worse. |
+| Skip it where the edges that are in line leave no room for one more, or hold a side that the chain needs | The chain never won there in random pictures. But that was rare, and no example or golden picture had it, so it saved nothing. |
+| Stop the picture with the chain in the middle early | Nearly all its time goes to placing the boxes. What makes it worse, such as another edge that bends, is known only after that. |
 
 ## Still open
 

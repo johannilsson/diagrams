@@ -1193,6 +1193,13 @@ impl Orders {
             Ordered { rows, bands, cross }
         })
     }
+
+    /// Whether the same edges held to the middle again give the picture they gave before, which took
+    /// `spent`: balancing stops early where its work runs out, and there is less for it now. A placement
+    /// may take half of what is left, so with three times as much each one gets at least all of `spent`.
+    fn would_repeat(&self, spent: usize) -> bool {
+        self.work >= 3 * spent
+    }
 }
 
 /// What only a layout already routed shows the need for: mostly room.
@@ -4474,13 +4481,19 @@ fn small_steps(e: &LaidEdge, axes: Axes) -> usize {
 }
 
 pub fn layout(g: &Graph) -> Laid {
-    let mut orders = Orders::default();
-    let mut best = arranged(g, &mut orders);
+    layout_within(g, &mut Orders::default())
+}
+
+/// The layout, by what its `orders` may still do.
+fn layout_within(g: &Graph, orders: &mut Orders) -> Laid {
+    let mut best = arranged(g, orders);
     // Each more layout takes its time.
     if g.nodes.len() >= 40 {
         return best;
     }
     let lays = vertices(g, Axes(g.direction)).1;
+    // What the one that was kept took.
+    let mut spent = 0;
     for main in [Main::Direct, Main::Chain] {
         let mut middle = continuations(g, &lays, main);
         if middle.is_empty() {
@@ -4489,12 +4502,18 @@ pub fn layout(g: &Graph) -> Laid {
         // What was worth it stays.
         let kept = orders.middle.clone();
         middle.extend(&kept);
+        // The picture there is, drawn again, has nothing more in line.
+        if middle == kept && orders.would_repeat(spent) {
+            continue;
+        }
         // Try the same ordering with the main route centred. A straight
         // continuation is worth keeping only if it survives routing.
         orders.middle = middle;
-        let trial = arranged(g, &mut orders);
+        let before = orders.work;
+        let trial = arranged(g, orders);
         if is_better(g, main, &lays, &orders.middle, &best, &trial) {
             best = trial;
+            spent = before - orders.work;
         } else {
             orders.middle = kept;
         }
@@ -5023,6 +5042,7 @@ impl Picture for Laid {
 mod tests {
     use super::*;
     use crate::geom::testing::{Rng, line};
+    use crate::model::{Look, Palette, Scheme};
     use crate::source::parse;
 
     fn laid(src: &str) -> Laid {
@@ -8015,6 +8035,51 @@ mod tests {
             }
         }
         assert!(3 * in_line >= 2 * returns, "only {in_line} of {returns} chains are in line beside a curved return");
+    }
+
+    /// What was made with the `middle` held, drawn, and the work it took.
+    fn arranged_with(g: &Graph, middle: &Middles, orders: &mut Orders) -> (String, usize) {
+        orders.middle = middle.clone();
+        let before = orders.work;
+        let laid = arranged(g, orders);
+        let mut s = Svg::new(Look::Only(Scheme::Light), &Palette::new());
+        laid.draw(&mut s, 0.0, 0.0);
+        (s.finish(laid.w, laid.h, "t", false), before - orders.work)
+    }
+
+    #[test]
+    fn a_chain_the_picture_already_holds_is_not_laid_out_again() {
+        let g = parse(include_str!("../golden/large-rules-compete.diagram")).unwrap().into_graph();
+        let direct = middles(&g, Main::Direct);
+        let chain = middles(&g, Main::Chain);
+        assert!(!chain.is_empty() && chain.keys().all(|side| direct.contains_key(side)));
+        // The ordinary layout, and the one that holds the direct edges and the chain beside them.
+        let mut two = Orders::default();
+        arranged_with(&g, &Middles::new(), &mut two);
+        arranged_with(&g, &direct, &mut two);
+        let mut orders = Orders::default();
+        assert_eq!(layout_within(&g, &mut orders).placed_by.3, direct);
+        assert_eq!(orders.work, two.work, "a third layout was made");
+    }
+
+    /// The layout skips an attempt where this holds, so it must hold however little work is left.
+    #[test]
+    fn the_same_edges_held_again_give_the_same_picture_while_there_is_work_for_it() {
+        let (mut repeated, mut other) = (0, 0);
+        for seed in 0..60 {
+            let g = random_choices(seed);
+            let middle = middles(&g, Main::Direct);
+            for work in [0, 1_000, 4_000, 16_000, 64_000, balance::MOST_WORK] {
+                let mut orders = Orders { work, ..Orders::default() };
+                let (first, spent) = arranged_with(&g, &middle, &mut orders);
+                let repeats = orders.would_repeat(spent);
+                let same = arranged_with(&g, &middle, &mut orders).0 == first;
+                assert!(same || !repeats, "seed {seed}: another picture with {work} to do");
+                repeated += usize::from(repeats);
+                other += usize::from(!same);
+            }
+        }
+        assert!(repeated > 100 && other > 10, "{repeated} repeat and {other} do not: too few to tell");
     }
 
     #[test]
