@@ -11,6 +11,7 @@ use super::{Band, GAP_CROSS, LEVEL, Lay, Use, Verts, box_across, layers_of};
 use crate::flow::End;
 use crate::model::Routing;
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 
 /// What a bend costs, in pixels of line across the arrows: a shorter detour is worth it to
 /// keep a line straight.
@@ -108,6 +109,8 @@ struct Way {
     weight: f64,
     /// Whether it has the middle of a side, and what is beside it gives way.
     held: bool,
+    /// Whether it does not lead back.
+    forward: bool,
 }
 
 impl Way {
@@ -264,6 +267,7 @@ pub(super) fn balance(
             off,
             weight: weight(lay) * if heavy(lay, off) { HELD } else { 1.0 },
             held: held(lay, off),
+            forward: lay.forward,
         })
         .collect();
     let mut branches = vec![];
@@ -541,7 +545,8 @@ impl<'a> Balance<'a> {
     }
 
     /// The nodes that go with `u` when it moves: those that only it leads to, on one side, and so on.
-    fn hanging(&self, u: usize, side: End) -> Vec<usize> {
+    /// Only the edges that `count` says so for lead anywhere.
+    fn hanging(&self, u: usize, side: End, count: fn(&Way) -> bool) -> Vec<usize> {
         let (near, far) = if side == End::Leaving { (0, 1) } else { (1, 0) };
         let mut goes = vec![false; self.v.len()];
         goes[u] = true;
@@ -549,10 +554,12 @@ impl<'a> Balance<'a> {
         let mut led = vec![0; self.v.real];
         let mut next = vec![u];
         while let Some(from) = next.pop() {
-            for w in self.at[from].ways.iter().map(|&w| &self.ways[w]).filter(|w| w.ends()[near] == from) {
+            for w in self.at[from].ways.iter().map(|&w| &self.ways[w]).filter(|w| count(w) && w.ends()[near] == from) {
                 let to = w.ends()[far];
                 led[to] += 1;
-                if !goes[to] && led[to] == self.at[to].ways.iter().filter(|&&w| self.ways[w].ends()[far] == to).count() {
+                if !goes[to]
+                    && led[to] == self.at[to].ways.iter().map(|&w| &self.ways[w]).filter(|w| count(w) && w.ends()[far] == to).count()
+                {
                     goes[to] = true;
                     next.push(to);
                 }
@@ -757,7 +764,7 @@ impl<'a> Balance<'a> {
         }
         self.measure(&scratch.moved.clone(), scratch);
         // Each time around, a push reaches the next thing beside, at least.
-        for _ in 0..=self.items.len() {
+        for round in 0..=self.items.len() {
             let (mut pushed, mut apart) = (false, 0.0);
             scratch.work += self.pairs.len() / 2;
             for pair in &self.pairs {
@@ -795,10 +802,59 @@ impl<'a> Balance<'a> {
                 pushed = true;
             }
             if !pushed {
+                if round > 0 && self.routing == Routing::Curved && self.ways.iter().any(|w| w.held) {
+                    apart = self.smoothed(cross, apart, scratch);
+                }
                 return Some(self.cost(was, scratch) + apart + self.wide(&scratch.spans)).filter(|then| *then < most);
             }
         }
         None
+    }
+
+    /// Takes out the dents that a push left in lines that had none. A point of an edge needs less room than a box, so
+    /// it is not pushed as far as the boxes, or the other points, on either side of it. It goes level with the nearer of
+    /// them, if there is room for it there. Gives what the room to spare between things costs then, from what it was, `apart`.
+    fn smoothed(&self, cross: &[f64], mut apart: f64, scratch: &mut Scratch) -> f64 {
+        for w in self.parts(&scratch.moved, |at| &at.ways).into_iter().map(|w| &self.ways[w]) {
+            for push in [Push::Left, Push::Right] {
+                if !w.by.iter().any(|&u| scratch.push[u] == push) {
+                    continue;
+                }
+                let [was, now] = [cross, &scratch.next].map(|at| self.undented(w, push, at));
+                for k in 1..w.by.len() - 1 {
+                    let point = w.by[k];
+                    let may = [Push::Free, push].contains(&scratch.push[point]);
+                    let (Some(to), None, true) = (now[k], was[k], may) else { continue };
+                    let back = (scratch.next[point], scratch.push[point]);
+                    scratch.put(point, to - self.v.size[point].1 / 2.0, push);
+                    self.measure(&[point], scratch);
+                    scratch.work += self.pairs.len();
+                    let spare = |pair: &Pair| pair.spare(&scratch.spans);
+                    if self.pairs.iter().all(|pair| -spare(pair) <= LEVEL / 2.0) {
+                        apart = self.pairs.iter().map(spare).sum::<f64>() * APART;
+                    } else {
+                        scratch.put(point, back.0, back.1);
+                        self.measure(&[point], scratch);
+                    }
+                }
+            }
+        }
+        apart
+    }
+
+    /// For each thing an edge goes by, where it would be level with the nearer of those that are furthest the way of
+    /// the `push` before it and after it. None where it is that far itself.
+    fn undented(&self, w: &Way, push: Push, cross: &[f64]) -> Vec<Option<f64>> {
+        let sign = if push == Push::Left { -1.0 } else { 1.0 };
+        let centred = |k: usize| sign * self.centre(cross, w.by[k]);
+        let all = w.by.len();
+        let furthest = |ks: Range<usize>| ks.map(centred).fold(f64::MIN, f64::max);
+        (0..all)
+            .map(|k| {
+                let level = furthest(0..k + 1).min(furthest(k..all));
+                (level > centred(k) + LEVEL).then_some(sign * level)
+            })
+            .collect()
     }
 
     /// What a move of `us` is worked out from: all that edges and branches join to them, and what is beside them.
@@ -886,7 +942,7 @@ impl<'a> Balance<'a> {
             is_moved: vec![false; cross.len()],
             work: 0,
         };
-        let hanging: Vec<[Vec<usize>; 2]> = (0..v.real).map(|u| End::BOTH.map(|side| self.hanging(u, side))).collect();
+        let hanging: Vec<[Vec<usize>; 2]> = (0..v.real).map(|u| End::BOTH.map(|side| self.hanging(u, side, |_| true))).collect();
         // The two halves of what is on the branches of a box, with what hangs from it: these go
         // apart or together, as far each.
         let halves = self.branches.iter().filter_map(|b| {
@@ -919,6 +975,11 @@ impl<'a> Balance<'a> {
                 tries.push((None, all.clone()));
                 tries.push((None, all.iter().copied().filter(|&o| o != u).collect()));
             }
+        }
+        // A route that is held goes on past a box that an edge leads back to.
+        if self.ways.iter().any(|w| w.held) {
+            let along = (0..v.real).flat_map(|u| End::BOTH.map(|side| self.hanging(u, side, |w| w.forward)));
+            tries.extend(along.filter(|all| all.len() > 1).map(|all| (None, all)));
         }
         tries.extend(self.ways.iter().filter(|w| w.by.len() > 3).map(|w| {
             let mut inner = w.by[1..w.by.len() - 1].to_vec();
