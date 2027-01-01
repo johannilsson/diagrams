@@ -1,0 +1,20 @@
+[package]
+name = "pace"
+version = "0.0.0"
+edition = "2024"
+description = "Times how long the sources take to draw, beside another revision."
+license = "MIT OR Apache-2.0"
+publish = false
+
+# For the runner, which is an example here only so that it is compiled and linted.
+[dev-dependencies]
+diagrams = { path = ".." }
+
+# As in the root.
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }

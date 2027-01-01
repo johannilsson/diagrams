@@ -12,7 +12,7 @@ pub struct Drawing {
 }
 
 /// What a build of the crate needs, less `src/style.rs`. Cargo wants every member there.
-const PARTS: [&str; 5] = ["Cargo.toml", "Cargo.lock", "src", "web", "tune"];
+const PARTS: [&str; 6] = ["Cargo.toml", "Cargo.lock", "src", "web", "tune", "pace"];
 
 fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
     if from.is_dir() {
