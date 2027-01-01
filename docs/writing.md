@@ -90,16 +90,16 @@ All of this page applies to every text, unless the text is in this table:
 
 | Text | What is different |
 |---|---|
-| A text that makes someone want to try it: `README.md`, `docs/why.md`, `site/index.html` | Only the words apply. Keep the voice. |
-| A text that gives reasons, or is about work on the project: `docs/flow-layout.md`, `docs/limits.md`, `docs/development.md`, `STYLE.md` | An argument can run longer. |
-| `CHANGELOG.md` | Only the words apply. Say what to do about a change that breaks a source. |
+| A text that makes someone want to try it, such as the README or the website's front page | Only the words apply. Keep the voice. |
+| A text that gives reasons, or is about work on the project, such as the flow layout decisions | An argument can run longer. |
+| The changelog | Only the words apply. Say what to do about a change that breaks a source. |
 | A slogan, a button, a message, the commands' help or a diagram's `title:` | See [Text that is not a paragraph](#text-that-is-not-a-paragraph). |
 
 - `docs/` has all the facts. Each fact stands on one page there, and the others link to it.
-- `site/docs.html` is the short guide, with pictures. `site/llms.txt` is all an agent needs, in one
-  file. Both repeat facts from `docs/`, because each is read by itself.
-- When a fact changes, change it in all three. They use the same words, but need not have the same
-  sentences.
+- A text that is read by itself can repeat a fact from `docs/`. The website's guide does, and so does
+  the file for AI agents.
+- When a fact changes, search the whole repository for it, and change it everywhere. The texts use
+  the same words, but need not have the same sentences.
 - When you reword a fact, keep what it says: its limits, its numbers and its exceptions. If you
   are not sure what the old text means, read the code or run the program.
 
