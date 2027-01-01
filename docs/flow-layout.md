@@ -62,6 +62,9 @@ leaves that line, goes around and comes back.
 - The first picture for a route is a careful try. The route gets the middle only where a single
   other edge is beside it, and nothing gives way. In the second picture, several edges may be beside it
   in one place, and they give way.
+- The second picture for a route is left out where it cannot win, to save time. Routed curved, this is where
+  each edge that would get the middle already runs from the middle of one box to the middle of the next. Routed orthogonally, this is where nothing would give
+  way, so that the picture would be the same as the first.
 - The extra room is shared. A direct answer and a chain in one picture may together add the height of a
   one-line box each way. The 2% for a curved direct edge is apart from that, and is measured from
   the picture before it.
@@ -84,7 +87,7 @@ into line that would otherwise come to rest beside it.
 `each_direct_answer`, `random_choices`, `a_chain_keeps_the_line`, `random_chains`,
 `a_straight_shortcut`, `golden_pictures`, `a_detour_keeps_the_ordinary_placement`,
 `a_route_through_two_review_boxes`, `random_routes`, `an_orthogonal_answer`, `random_orders`,
-`the_main_route`
+`the_main_route`, `a_picture_that_is_left_out`, `a_route_out_of_a_diamond`
 
 ### A bend goes when removing it costs nothing nearby
 
@@ -158,6 +161,7 @@ other (seed 17 of the random graphs).
 | Take the dents out of every line that a push leaves one in, also where no route is held | Some chains with `direction: down` that were in line no longer were. |
 | Take them out with orthogonal routing too | A few more main routes were off the line. |
 | Go over the lines again until no dent is left, or keep the dents where that costs less | No more main routes were in line in random pictures. |
+| Leave out every picture for a route that is already in the middle of its boxes | It saved no more time, and a few random pictures got fewer boxes in line. |
 | Move the label of an edge that leads back while the boxes are placed | The main route got a bend. |
 
 ## Still open
@@ -179,7 +183,8 @@ other (seed 17 of the random graphs).
   half of the random pictures with `direction: right`.
 - Routed curved with `direction: down`, a chain beside a shorter route is usually not in line. It was in
   about 3 of 10 random pictures, against 9 of 10 with `direction: right`. `random_routes` counts the two
-  directions together, so it does not show this.
+  directions together, so it does not show this. The order of
+  the edges in the source can decide it here too.
 - Where a direct answer gets the line, a detour with several boxes can get a small step between them.
 - Routed orthogonally, the label of an edge that leads back can be far from halfway. Where
   the edge goes back over two steps, the label is near its end.
