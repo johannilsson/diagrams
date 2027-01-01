@@ -126,6 +126,10 @@ other (seed 17 of the random graphs).
 | Give the extra room without looking at the rest of the picture | One answer got straight, and the chain after it moved up a row. |
 | Give the extra room to an answer that is already straight | It only moved other boxes out of line. |
 | Move the label of an edge that leads back while the boxes are placed | The main route got a bend. |
+| Skip the picture with the chain in the middle where the picture with the direct edge already holds the chain there | It is safe: the layout would draw the same picture again. But few pictures have this, so all the sources together took about 1% less time. The layout also has to check that enough work is left to draw the same picture, which is hard to keep right for so little. |
+| Skip that picture where it looks unlikely to be better | We tried two signs: an edge beside the chain is already straight, or each edge to hold is already in line. With both, the chain still won in some random pictures, and those would be worse. |
+| Skip that picture where the edges that are in line leave no room for one more, or hold a side that the chain needs | The chain never won there in random pictures. But that was rare, and no example or golden picture had it, so it saved nothing. |
+| Stop that picture early | Nearly all its time goes to placing the boxes. What makes it worse, such as another edge that bends, is known only after that. |
 
 ## Still open
 
