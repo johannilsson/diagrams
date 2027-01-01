@@ -8082,7 +8082,7 @@ mod tests {
     #[test]
     fn golden_pictures_keep_their_rules() {
         type Rule = fn(&Golden) -> bool;
-        let pictures: [(&str, Rule, &[&str]); 8] = [
+        let pictures: [(&str, Rule, &[&str]); 16] = [
             ("main-route-keeps-the-line", |p| p.in_line(&["shop", "large", "pack", "home"]), &["orthogonal"]),
             ("chain-before-shortcut", |p| p.in_line(&["parse", "check", "layout", "draw"]), &[]),
             (
@@ -8099,6 +8099,22 @@ mod tests {
             ("return-goes-around", |p| p.labelled_halfway("review", "draft"), &["orthogonal"]),
             ("group-out-of-the-way", |p| p.in_line(&["app", "scan", "resize", "store"]), &[]),
             ("group-out-of-the-way", |p| p.clear_of_the_group("app", "store"), &[]),
+            (
+                "large-rules-compete",
+                |p| p.in_line(&["claim", "intake", "papers", "large", "approve", "pay", "event", "ledger", "closed"]),
+                &["curved", "orthogonal"],
+            ),
+            ("large-rules-compete", |p| p.mirrored("event", ("event", "letter"), ("event", "stats")), &[]),
+            ("large-rules-compete", |p| p.laid.crossings() == 0, &[]),
+            ("large-boxes-change-places", |p| p.laid.crossings() == 0, &["orthogonal"]),
+            (
+                "large-around-groups",
+                |p| p.in_line(&["creator", "upload", "check", "split", "encode", "join", "store", "cdn", "viewer"]),
+                &["curved", "orthogonal"],
+            ),
+            ("large-around-groups", |p| !p.laid.enters_a_group(&p.graph) && p.laid.crossings() == 0, &[]),
+            ("large-39-boxes", |p| p.in_line(&["receive", "weigh", "sort"]), &[]),
+            ("large-40-boxes", |p| p.in_line(&["receive", "weigh", "sort"]), &["orthogonal"]),
         ];
         for (name, keeps, not_yet) in pictures {
             for (routing, file) in [("curved", name.to_owned()), ("orthogonal", format!("{name}-orthogonal"))] {

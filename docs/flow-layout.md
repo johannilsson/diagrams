@@ -143,6 +143,12 @@ other (seed 17 of the random graphs).
 - The direct answer is not always the usual one. Take a diamond "Valid?", where *no*
   goes straight to the end and *yes* goes through all the work. Then *no* gets the line.
 - A new branch or a longer label can move boxes that have nothing to do with it.
+- At 40 nodes, the layout stops trying to hold the main route or a chain in the middle. So one
+  more node at the end of a picture can move a box at its start.
+- In a larger picture, a main route can have a step of 10 to 20 px where it enters a group, or
+  where a detour and an edge that leads back end at the same box.
+- Routed orthogonally, edges out of one box can cross each other. The
+  [larger golden pictures](../golden/README.md#larger-pictures) show these three.
 - We check geometry and compare pictures by eye. We have not measured how well
   readers follow them.
 

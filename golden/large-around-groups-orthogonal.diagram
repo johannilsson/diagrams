@@ -1,0 +1,32 @@
+# Four groups: a line goes around a group that it has nothing to do with, and a chain is straight through its own.
+flow
+routing: orthogonal
+title: A video is uploaded, processed and published, and its record is saved without passing the worker.
+
+creator [round]: Creator
+group front: Front
+  upload: Upload
+  check: Check
+group worker: Worker
+  split: Split
+  encode: Encode
+  join: Join
+group publish: Publish
+  store [cylinder]: Store
+  cdn: CDN
+group records: Records
+  meta [cylinder]: Metadata
+  index: Search index
+viewer [round]: Viewer
+
+creator -> upload
+upload -> check
+check -> split
+split -> encode
+encode -> join
+join -> store
+store -> cdn
+cdn -> viewer
+check -> meta: record
+meta -> index
+index -> viewer

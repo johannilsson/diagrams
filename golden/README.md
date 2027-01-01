@@ -1,6 +1,7 @@
 # Golden diagrams for `flow`
 
-Small pictures with one rule each, to say what a good layout is. The rules are those of
+Pictures that say what a good layout is. The small ones have one rule each. The
+[larger ones](#larger-pictures) show what happens where rules meet, or where size matters. The rules are those of
 [Flow layout decisions](../docs/flow-layout.md). [examples/](../examples) shows what the
 format can do; this shows what the layout has to get right.
 
@@ -66,3 +67,64 @@ The chain runs straight through the group, and the arrow that skips it stays out
 | --- | --- |
 | ![Curved](group-out-of-the-way.svg) | ![Orthogonal](group-out-of-the-way-orthogonal.svg) |
 | Good. | Good. |
+
+## Larger pictures
+
+Some rules only matter in a larger picture: they compete for the same space, or the layout does
+less to save time. Each picture here is about one such case. Its test asks only for what is named
+here, not for a perfect picture.
+
+### Rules compete
+
+A main route, a detour, a fan and two edges that lead back share one picture. The main route is one straight line from Claim to Closed. The fan is even about it, and no lines cross.
+
+- Curved: **Not yet.** The fan is even and nothing crosses, but from Approve on the boxes are 10 px lower.
+- Orthogonal: **Not yet.** The fan is even and nothing crosses, but *no* bends, and from Approve on the boxes are 21 px lower.
+
+![Curved](large-rules-compete.svg)
+
+![Orthogonal](large-rules-compete-orthogonal.svg)
+
+### Boxes change places
+
+Services share their stores. Search and Stock change places from the source, so that no lines cross.
+
+- Curved: Good.
+- Orthogonal: **Not yet.** Lines cross twice, and two of them start at Orders.
+
+![Curved](large-boxes-change-places.svg)
+
+![Orthogonal](large-boxes-change-places-orthogonal.svg)
+
+### Around groups
+
+The main route runs through three groups in one straight line. The other route stays out of every group that it has nothing to do with, and no lines cross.
+
+- Curved: **Not yet.** Nothing crosses or enters a group, but from Split on the boxes are 14 px higher.
+- Orthogonal: **Not yet.** Nothing crosses or enters a group, but from Split on the boxes are 10 px higher.
+
+![Curved](large-around-groups.svg)
+
+![Orthogonal](large-around-groups-orthogonal.svg)
+
+### 39 boxes
+
+The chain at the start keeps the line beside an edge that skips a step, as in [Chain before shortcut](#chain-before-shortcut).
+
+- Curved: Good.
+- Orthogonal: Good.
+
+![Curved](large-39-boxes.svg)
+
+![Orthogonal](large-39-boxes-orthogonal.svg)
+
+### 40 boxes
+
+One more city at the end changes nothing at the start.
+
+- Curved: Good, but the first edge leaves Receive a little above its middle.
+- Orthogonal: **Not yet.** Receive is below the chain, so its first edge bends. The layout tries to hold a chain in line only below 40 nodes.
+
+![Curved](large-40-boxes.svg)
+
+![Orthogonal](large-40-boxes-orthogonal.svg)

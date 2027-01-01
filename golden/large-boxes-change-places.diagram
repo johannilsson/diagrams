@@ -1,0 +1,31 @@
+# Services that share stores: Search and Stock change places, so that no lines cross.
+flow
+title: Four services behind a gateway share three stores, and two of them call a partner.
+
+app: App
+site: Website
+gateway: Gateway
+users: Users
+orders: Orders
+stock: Stock
+search: Search
+accounts [cylinder]: Accounts
+sales [cylinder]: Sales
+goods [cylinder]: Goods
+bank [muted]: Bank
+carrier [muted]: Carrier
+
+app -> gateway
+site -> gateway
+gateway -> users
+gateway -> orders
+gateway -> stock
+gateway -> search
+users -> accounts
+orders -> accounts
+orders -> sales
+orders -> goods
+stock -> goods
+search -> goods
+orders -> bank
+stock -> carrier

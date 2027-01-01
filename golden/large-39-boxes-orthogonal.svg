@@ -1,0 +1,216 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 681 1428" width="681" height="1428" role="img" aria-label="Parcels are received, weighed and sorted by region and city, in 39 boxes; a letter skips the scale." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>Parcels are received, weighed and sorted by region and city, in 39 boxes; a letter skips the scale.</title>
+<style>
+.diagrams-auto{--ink:var(--diagrams-ink,#16191d);--bg:var(--diagrams-bg,#ffffff);--accent:var(--diagrams-accent,#0a5cff);--good:var(--diagrams-good,#00a05a);--bad:var(--diagrams-bad,#e6261f);--warn:var(--diagrams-warn,#e09b00);--accent-text:var(--accent);--good-text:var(--good);--bad-text:var(--bad);--warn-text:var(--warn);}
+@media (prefers-color-scheme:dark){.diagrams-auto{--ink:var(--diagrams-ink,#e6e9ee);--bg:var(--diagrams-bg,#0d1117);}}
+.diagrams-auto .bg{fill:#ffffff}
+.diagrams-auto text{fill:#16191d}.diagrams-auto .note,.diagrams-auto .foot,.diagrams-auto .grp-title{fill-opacity:.72}.diagrams-auto .tag{fill-opacity:.63;font-weight:600;letter-spacing:.06em}.diagrams-auto .title{font-weight:700}.diagrams-auto .label,.diagrams-auto .grp-title{font-weight:600}
+.diagrams-auto .box{fill:none;stroke:#16191d;stroke-opacity:.38;stroke-width:1.5}
+.diagrams-auto .grp{fill:none;stroke:#16191d;stroke-opacity:.3;stroke-width:2}
+.diagrams-auto .edge{fill:none;stroke:#16191d;stroke-opacity:.6;stroke-width:2}.diagrams-auto .edge.t-muted{opacity:.75}
+.diagrams-auto .ko{fill:#ffffff}.diagrams-auto .lbl{fill-opacity:.85}.diagrams-auto .lbl.t-muted{fill-opacity:.65}
+.diagrams-auto .rule{stroke:#16191d;stroke-opacity:.2;stroke-width:2}
+.diagrams-auto .stop{fill:#ffffff;stroke-width:5}.diagrams-auto .stop.t-good{fill:#00a05a}.diagrams-auto .track{fill:none;stroke-width:8;stroke-linecap:round}.diagrams-auto .track.t-muted{stroke-width:4}
+.diagrams-auto .stop.t-plain,.diagrams-auto .track.t-plain{stroke:#16191d}.diagrams-auto .stop.t-muted,.diagrams-auto .track.t-muted{stroke:#16191d;stroke-opacity:.45}
+.diagrams-auto .head.t-plain,.diagrams-auto .head.t-muted{fill:#16191d}
+.diagrams-auto .box.t-muted,.diagrams-auto .grp.t-muted{stroke-dasharray:5 4}.diagrams-auto .tint{fill:none}
+.diagrams-auto .box.t-accent,.diagrams-auto .grp.t-accent{stroke:#0a5cff;stroke-opacity:1;fill:#0a5cff;fill-opacity:.13}.diagrams-auto .edge.t-accent,.diagrams-auto .stop.t-accent,.diagrams-auto .track.t-accent{stroke:#0a5cff;stroke-opacity:1}.diagrams-auto .head.t-accent{fill:#0a5cff}.diagrams-auto .tint.t-accent{fill:#0a5cff;fill-opacity:.13}.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:#0f3e99;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-good,.diagrams-auto .grp.t-good{stroke:#00a05a;stroke-opacity:1;fill:#00a05a;fill-opacity:.13}.diagrams-auto .edge.t-good,.diagrams-auto .stop.t-good,.diagrams-auto .track.t-good{stroke:#00a05a;stroke-opacity:1}.diagrams-auto .head.t-good{fill:#00a05a}.diagrams-auto .tint.t-good{fill:#00a05a;fill-opacity:.13}.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:#0a633f;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-bad,.diagrams-auto .grp.t-bad{stroke:#e6261f;stroke-opacity:1;fill:#e6261f;fill-opacity:.13}.diagrams-auto .edge.t-bad,.diagrams-auto .stop.t-bad,.diagrams-auto .track.t-bad{stroke:#e6261f;stroke-opacity:1}.diagrams-auto .head.t-bad{fill:#e6261f}.diagrams-auto .tint.t-bad{fill:#e6261f;fill-opacity:.13}.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:#88201e;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-warn,.diagrams-auto .grp.t-warn{stroke:#e09b00;stroke-opacity:1;fill:#e09b00;fill-opacity:.13}.diagrams-auto .edge.t-warn,.diagrams-auto .stop.t-warn,.diagrams-auto .track.t-warn{stroke:#e09b00;stroke-opacity:1}.diagrams-auto .head.t-warn{fill:#e09b00}.diagrams-auto .tint.t-warn{fill:#e09b00;fill-opacity:.13}.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:#85610d;fill-opacity:1;font-weight:600}
+@supports (fill:var(--ink)){
+.diagrams-auto .bg{fill:var(--bg)}
+.diagrams-auto text{fill:var(--ink)}
+.diagrams-auto .box{stroke:var(--ink)}
+.diagrams-auto .grp{stroke:var(--ink)}
+.diagrams-auto .edge{stroke:var(--ink)}
+.diagrams-auto .ko{fill:var(--bg)}
+.diagrams-auto .rule{stroke:var(--ink)}
+.diagrams-auto .stop{fill:var(--bg)}
+.diagrams-auto .stop.t-good{fill:var(--good)}
+.diagrams-auto .stop.t-plain,.diagrams-auto .track.t-plain{stroke:var(--ink)}
+.diagrams-auto .stop.t-muted,.diagrams-auto .track.t-muted{stroke:var(--ink)}
+.diagrams-auto .head.t-plain,.diagrams-auto .head.t-muted{fill:var(--ink)}
+.diagrams-auto .box.t-accent,.diagrams-auto .grp.t-accent{stroke:var(--accent);fill:var(--accent)}
+.diagrams-auto .edge.t-accent,.diagrams-auto .stop.t-accent,.diagrams-auto .track.t-accent{stroke:var(--accent)}
+.diagrams-auto .head.t-accent{fill:var(--accent)}
+.diagrams-auto .tint.t-accent{fill:var(--accent)}
+.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:var(--accent-text)}
+.diagrams-auto .box.t-good,.diagrams-auto .grp.t-good{stroke:var(--good);fill:var(--good)}
+.diagrams-auto .edge.t-good,.diagrams-auto .stop.t-good,.diagrams-auto .track.t-good{stroke:var(--good)}
+.diagrams-auto .head.t-good{fill:var(--good)}
+.diagrams-auto .tint.t-good{fill:var(--good)}
+.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:var(--good-text)}
+.diagrams-auto .box.t-bad,.diagrams-auto .grp.t-bad{stroke:var(--bad);fill:var(--bad)}
+.diagrams-auto .edge.t-bad,.diagrams-auto .stop.t-bad,.diagrams-auto .track.t-bad{stroke:var(--bad)}
+.diagrams-auto .head.t-bad{fill:var(--bad)}
+.diagrams-auto .tint.t-bad{fill:var(--bad)}
+.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:var(--bad-text)}
+.diagrams-auto .box.t-warn,.diagrams-auto .grp.t-warn{stroke:var(--warn);fill:var(--warn)}
+.diagrams-auto .edge.t-warn,.diagrams-auto .stop.t-warn,.diagrams-auto .track.t-warn{stroke:var(--warn)}
+.diagrams-auto .head.t-warn{fill:var(--warn)}
+.diagrams-auto .tint.t-warn{fill:var(--warn)}
+.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:var(--warn-text)}
+}
+@supports (fill:color-mix(in srgb,red,red)){.diagrams-auto{--accent-text:color-mix(in srgb,var(--accent) 55%,var(--ink));--good-text:color-mix(in srgb,var(--good) 55%,var(--ink));--bad-text:color-mix(in srgb,var(--bad) 55%,var(--ink));--warn-text:color-mix(in srgb,var(--warn) 55%,var(--ink));}}
+</style>
+<defs>
+<marker id="diagrams-auto-plain" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-plain" d="M0 0L13 5L0 10L2 5z"/></marker>
+</defs>
+<path class="edge t-plain" d="M96.6 714 C96.6 714 128.6 714 128.6 714 C128.6 714 154.6 714 154.6 714" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M228.6 714 C228.6 714 260.6 714 260.6 714 C260.6 714 286.6 714 286.6 714" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M96.6 726 C96.6 726 106.6 726 106.6 726 C109.9 726 112.6 728.7 112.6 732 C112.6 732 112.6 742.5 112.6 742.5 C112.6 745.8 115.3 748.5 118.6 748.5 C118.6 748.5 128.6 748.5 128.6 748.5 C128.6 748.5 160.6 748.5 160.6 748.5 C160.6 748.5 228.6 748.5 228.6 748.5 C228.6 748.5 260.6 748.5 260.6 748.5 C260.6 748.5 270.6 748.5 270.6 748.5 C274 748.5 276.6 745.8 276.6 742.5 C276.6 742.5 276.6 717 276.6 717 C276.6 715.3 278 714 279.6 714 C279.6 714 282.6 714 282.6 714"/>
+<path class="edge t-plain" d="M356.6 701.5 C356.6 701.5 360.6 701.5 360.6 701.5 C362.8 701.5 364.6 699.7 364.6 697.5 C364.6 697.5 364.6 132.5 364.6 132.5 C364.6 129.2 367.3 126.5 370.6 126.5 C370.6 126.5 396.6 126.5 396.6 126.5 C396.6 126.5 422.6 126.5 422.6 126.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 114 C497.5 114 501.5 114 501.5 114 C503.7 114 505.5 112.2 505.5 110 C505.5 110 505.5 38.5 505.5 38.5 C505.5 35.2 508.2 32.5 511.5 32.5 C511.5 32.5 529.5 32.5 529.5 32.5 C529.5 32.5 555.5 32.5 555.5 32.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 120.2 C497.5 120.2 515.5 120.2 515.5 120.2 C518.8 120.2 521.5 117.5 521.5 114.2 C521.5 114.2 521.5 83.5 521.5 83.5 C521.5 81.3 523.3 79.5 525.5 79.5 C525.5 79.5 529.5 79.5 529.5 79.5 C529.5 79.5 555.5 79.5 555.5 79.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 126.5 C497.5 126.5 529.5 126.5 529.5 126.5 C529.5 126.5 555.5 126.5 555.5 126.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 132.8 C497.5 132.8 515.5 132.8 515.5 132.8 C518.8 132.8 521.5 135.5 521.5 138.8 C521.5 138.8 521.5 169.5 521.5 169.5 C521.5 171.7 523.3 173.5 525.5 173.5 C525.5 173.5 529.5 173.5 529.5 173.5 C529.5 173.5 555.5 173.5 555.5 173.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 139 C497.5 139 501.5 139 501.5 139 C503.7 139 505.5 140.8 505.5 143 C505.5 143 505.5 214.5 505.5 214.5 C505.5 217.8 508.2 220.5 511.5 220.5 C511.5 220.5 529.5 220.5 529.5 220.5 C529.5 220.5 555.5 220.5 555.5 220.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M356.6 706.5 C356.6 706.5 366.6 706.5 366.6 706.5 C370 706.5 372.6 703.8 372.6 700.5 C372.6 700.5 372.6 367.5 372.6 367.5 C372.6 364.2 375.3 361.5 378.6 361.5 C378.6 361.5 396.6 361.5 396.6 361.5 C396.6 361.5 422.6 361.5 422.6 361.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 349 C497.5 349 501.5 349 501.5 349 C503.7 349 505.5 347.2 505.5 345 C505.5 345 505.5 273.5 505.5 273.5 C505.5 270.2 508.2 267.5 511.5 267.5 C511.5 267.5 529.5 267.5 529.5 267.5 C529.5 267.5 555.5 267.5 555.5 267.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 355.2 C497.5 355.2 515.5 355.2 515.5 355.2 C518.8 355.2 521.5 352.5 521.5 349.2 C521.5 349.2 521.5 318.5 521.5 318.5 C521.5 316.3 523.3 314.5 525.5 314.5 C525.5 314.5 529.5 314.5 529.5 314.5 C529.5 314.5 555.5 314.5 555.5 314.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 361.5 C497.5 361.5 529.5 361.5 529.5 361.5 C529.5 361.5 555.5 361.5 555.5 361.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 367.8 C497.5 367.8 515.5 367.8 515.5 367.8 C518.8 367.8 521.5 370.5 521.5 373.8 C521.5 373.8 521.5 404.5 521.5 404.5 C521.5 406.7 523.3 408.5 525.5 408.5 C525.5 408.5 529.5 408.5 529.5 408.5 C529.5 408.5 555.5 408.5 555.5 408.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 374 C497.5 374 501.5 374 501.5 374 C503.7 374 505.5 375.8 505.5 378 C505.5 378 505.5 449.5 505.5 449.5 C505.5 452.8 508.2 455.5 511.5 455.5 C511.5 455.5 529.5 455.5 529.5 455.5 C529.5 455.5 555.5 455.5 555.5 455.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M356.6 711.5 C356.6 711.5 382.6 711.5 382.6 711.5 C386 711.5 388.6 708.8 388.6 705.5 C388.6 705.5 388.6 600.5 388.6 600.5 C388.6 598.3 390.4 596.5 392.6 596.5 C392.6 596.5 396.6 596.5 396.6 596.5 C396.6 596.5 422.6 596.5 422.6 596.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 584 C497.5 584 501.5 584 501.5 584 C503.7 584 505.5 582.2 505.5 580 C505.5 580 505.5 508.5 505.5 508.5 C505.5 505.2 508.2 502.5 511.5 502.5 C511.5 502.5 529.5 502.5 529.5 502.5 C529.5 502.5 555.5 502.5 555.5 502.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 590.2 C497.5 590.2 515.5 590.2 515.5 590.2 C518.8 590.2 521.5 587.5 521.5 584.2 C521.5 584.2 521.5 553.5 521.5 553.5 C521.5 551.3 523.3 549.5 525.5 549.5 C525.5 549.5 529.5 549.5 529.5 549.5 C529.5 549.5 555.5 549.5 555.5 549.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 596.5 C497.5 596.5 529.5 596.5 529.5 596.5 C529.5 596.5 555.5 596.5 555.5 596.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 602.8 C497.5 602.8 515.5 602.8 515.5 602.8 C518.8 602.8 521.5 605.5 521.5 608.8 C521.5 608.8 521.5 639.5 521.5 639.5 C521.5 641.7 523.3 643.5 525.5 643.5 C525.5 643.5 529.5 643.5 529.5 643.5 C529.5 643.5 555.5 643.5 555.5 643.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 609 C497.5 609 501.5 609 501.5 609 C503.7 609 505.5 610.8 505.5 613 C505.5 613 505.5 684.5 505.5 684.5 C505.5 687.8 508.2 690.5 511.5 690.5 C511.5 690.5 529.5 690.5 529.5 690.5 C529.5 690.5 555.5 690.5 555.5 690.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M356.6 716.5 C356.6 716.5 374.6 716.5 374.6 716.5 C378 716.5 380.6 719.2 380.6 722.5 C380.6 722.5 380.6 825.5 380.6 825.5 C380.6 828.8 383.3 831.5 386.6 831.5 C386.6 831.5 396.6 831.5 396.6 831.5 C396.6 831.5 422.6 831.5 422.6 831.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 819 C497.5 819 501.5 819 501.5 819 C503.7 819 505.5 817.2 505.5 815 C505.5 815 505.5 743.5 505.5 743.5 C505.5 740.2 508.2 737.5 511.5 737.5 C511.5 737.5 529.5 737.5 529.5 737.5 C529.5 737.5 555.5 737.5 555.5 737.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 825.2 C497.5 825.2 515.5 825.2 515.5 825.2 C518.8 825.2 521.5 822.5 521.5 819.2 C521.5 819.2 521.5 788.5 521.5 788.5 C521.5 786.3 523.3 784.5 525.5 784.5 C525.5 784.5 529.5 784.5 529.5 784.5 C529.5 784.5 555.5 784.5 555.5 784.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 831.5 C497.5 831.5 529.5 831.5 529.5 831.5 C529.5 831.5 555.5 831.5 555.5 831.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 837.8 C497.5 837.8 515.5 837.8 515.5 837.8 C518.8 837.8 521.5 840.5 521.5 843.8 C521.5 843.8 521.5 874.5 521.5 874.5 C521.5 876.7 523.3 878.5 525.5 878.5 C525.5 878.5 529.5 878.5 529.5 878.5 C529.5 878.5 555.5 878.5 555.5 878.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 844 C497.5 844 501.5 844 501.5 844 C503.7 844 505.5 845.8 505.5 848 C505.5 848 505.5 919.5 505.5 919.5 C505.5 922.8 508.2 925.5 511.5 925.5 C511.5 925.5 529.5 925.5 529.5 925.5 C529.5 925.5 555.5 925.5 555.5 925.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M356.6 721.5 C356.6 721.5 366.6 721.5 366.6 721.5 C370 721.5 372.6 724.2 372.6 727.5 C372.6 727.5 372.6 1060.5 372.6 1060.5 C372.6 1063.8 375.3 1066.5 378.6 1066.5 C378.6 1066.5 396.6 1066.5 396.6 1066.5 C396.6 1066.5 422.6 1066.5 422.6 1066.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 1054 C497.5 1054 501.5 1054 501.5 1054 C503.7 1054 505.5 1052.2 505.5 1050 C505.5 1050 505.5 978.5 505.5 978.5 C505.5 975.2 508.2 972.5 511.5 972.5 C511.5 972.5 529.5 972.5 529.5 972.5 C529.5 972.5 555.5 972.5 555.5 972.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 1060.2 C497.5 1060.2 515.5 1060.2 515.5 1060.2 C518.8 1060.2 521.5 1057.5 521.5 1054.2 C521.5 1054.2 521.5 1023.5 521.5 1023.5 C521.5 1021.3 523.3 1019.5 525.5 1019.5 C525.5 1019.5 529.5 1019.5 529.5 1019.5 C529.5 1019.5 555.5 1019.5 555.5 1019.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 1066.5 C497.5 1066.5 529.5 1066.5 529.5 1066.5 C529.5 1066.5 555.5 1066.5 555.5 1066.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 1072.8 C497.5 1072.8 515.5 1072.8 515.5 1072.8 C518.8 1072.8 521.5 1075.5 521.5 1078.8 C521.5 1078.8 521.5 1109.5 521.5 1109.5 C521.5 1111.7 523.3 1113.5 525.5 1113.5 C525.5 1113.5 529.5 1113.5 529.5 1113.5 C529.5 1113.5 555.5 1113.5 555.5 1113.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 1079 C497.5 1079 501.5 1079 501.5 1079 C503.7 1079 505.5 1080.8 505.5 1083 C505.5 1083 505.5 1154.5 505.5 1154.5 C505.5 1157.8 508.2 1160.5 511.5 1160.5 C511.5 1160.5 529.5 1160.5 529.5 1160.5 C529.5 1160.5 555.5 1160.5 555.5 1160.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M356.6 726.5 C356.6 726.5 360.6 726.5 360.6 726.5 C362.8 726.5 364.6 728.3 364.6 730.5 C364.6 730.5 364.6 1295.5 364.6 1295.5 C364.6 1298.8 367.3 1301.5 370.6 1301.5 C370.6 1301.5 396.6 1301.5 396.6 1301.5 C396.6 1301.5 422.6 1301.5 422.6 1301.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 1289 C497.5 1289 501.5 1289 501.5 1289 C503.7 1289 505.5 1287.2 505.5 1285 C505.5 1285 505.5 1213.5 505.5 1213.5 C505.5 1210.2 508.2 1207.5 511.5 1207.5 C511.5 1207.5 529.5 1207.5 529.5 1207.5 C529.5 1207.5 555.5 1207.5 555.5 1207.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 1295.2 C497.5 1295.2 515.5 1295.2 515.5 1295.2 C518.8 1295.2 521.5 1292.5 521.5 1289.2 C521.5 1289.2 521.5 1258.5 521.5 1258.5 C521.5 1256.3 523.3 1254.5 525.5 1254.5 C525.5 1254.5 529.5 1254.5 529.5 1254.5 C529.5 1254.5 555.5 1254.5 555.5 1254.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 1301.5 C497.5 1301.5 529.5 1301.5 529.5 1301.5 C529.5 1301.5 555.5 1301.5 555.5 1301.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 1307.8 C497.5 1307.8 515.5 1307.8 515.5 1307.8 C518.8 1307.8 521.5 1310.5 521.5 1313.8 C521.5 1313.8 521.5 1344.5 521.5 1344.5 C521.5 1346.7 523.3 1348.5 525.5 1348.5 C525.5 1348.5 529.5 1348.5 529.5 1348.5 C529.5 1348.5 555.5 1348.5 555.5 1348.5" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M497.5 1314 C497.5 1314 501.5 1314 501.5 1314 C503.7 1314 505.5 1315.8 505.5 1318 C505.5 1318 505.5 1389.5 505.5 1389.5 C505.5 1392.8 508.2 1395.5 511.5 1395.5 C511.5 1395.5 529.5 1395.5 529.5 1395.5 C529.5 1395.5 555.5 1395.5 555.5 1395.5" marker-end="url(#diagrams-auto-plain)"/>
+<rect class="ko ground" x="16" y="697.5" width="80.6" height="33" rx="6"/>
+<rect class="box t-plain" x="16" y="697.5" width="80.6" height="33" rx="6"/>
+<text class="label" x="56.3" y="717.9" font-size="13" text-anchor="middle">Receive</text>
+<rect class="ko ground" x="160.6" y="697.5" width="68.1" height="33" rx="6"/>
+<rect class="box t-plain" x="160.6" y="697.5" width="68.1" height="33" rx="6"/>
+<text class="label" x="194.6" y="717.9" font-size="13" text-anchor="middle">Weigh</text>
+<rect class="ko ground" x="292.6" y="697.5" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="292.6" y="697.5" width="64" height="33" rx="6"/>
+<text class="label" x="324.6" y="717.9" font-size="13" text-anchor="middle">Sort</text>
+<rect class="ko ground" x="428.6" y="110" width="68.9" height="33" rx="6"/>
+<rect class="box t-plain" x="428.6" y="110" width="68.9" height="33" rx="6"/>
+<text class="label" x="463.1" y="130.4" font-size="13" text-anchor="middle">North</text>
+<rect class="ko ground" x="561.5" y="16" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="16" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="36.4" font-size="13" text-anchor="middle">Bodø</text>
+<rect class="ko ground" x="561.5" y="63" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="63" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="83.4" font-size="13" text-anchor="middle">Kiruna</text>
+<rect class="ko ground" x="561.5" y="110" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="110" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="130.4" font-size="13" text-anchor="middle">Luleå</text>
+<rect class="ko ground" x="561.5" y="157" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="157" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="177.4" font-size="13" text-anchor="middle">Oulu</text>
+<rect class="ko ground" x="561.5" y="204" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="204" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="224.4" font-size="13" text-anchor="middle">Tromsø</text>
+<rect class="ko ground" x="428.6" y="345" width="68.9" height="33" rx="6"/>
+<rect class="box t-plain" x="428.6" y="345" width="68.9" height="33" rx="6"/>
+<text class="label" x="463.1" y="365.4" font-size="13" text-anchor="middle">East</text>
+<rect class="ko ground" x="561.5" y="251" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="251" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="271.4" font-size="13" text-anchor="middle">Helsinki</text>
+<rect class="ko ground" x="561.5" y="298" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="298" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="318.4" font-size="13" text-anchor="middle">Riga</text>
+<rect class="ko ground" x="561.5" y="345" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="345" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="365.4" font-size="13" text-anchor="middle">Tallinn</text>
+<rect class="ko ground" x="561.5" y="392" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="392" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="412.4" font-size="13" text-anchor="middle">Turku</text>
+<rect class="ko ground" x="561.5" y="439" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="439" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="459.4" font-size="13" text-anchor="middle">Vilnius</text>
+<rect class="ko ground" x="428.6" y="580" width="68.9" height="33" rx="6"/>
+<rect class="box t-plain" x="428.6" y="580" width="68.9" height="33" rx="6"/>
+<text class="label" x="463.1" y="600.4" font-size="13" text-anchor="middle">South</text>
+<rect class="ko ground" x="561.5" y="486" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="486" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="506.4" font-size="13" text-anchor="middle">Berlin</text>
+<rect class="ko ground" x="561.5" y="533" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="533" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="553.4" font-size="13" text-anchor="middle">Hamburg</text>
+<rect class="ko ground" x="561.5" y="580" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="580" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="600.4" font-size="13" text-anchor="middle">Malmö</text>
+<rect class="ko ground" x="561.5" y="627" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="627" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="647.4" font-size="13" text-anchor="middle">Prague</text>
+<rect class="ko ground" x="561.5" y="674" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="674" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="694.4" font-size="13" text-anchor="middle">Warsaw</text>
+<rect class="ko ground" x="428.6" y="815" width="68.9" height="33" rx="6"/>
+<rect class="box t-plain" x="428.6" y="815" width="68.9" height="33" rx="6"/>
+<text class="label" x="463.1" y="835.4" font-size="13" text-anchor="middle">West</text>
+<rect class="ko ground" x="561.5" y="721" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="721" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="741.4" font-size="13" text-anchor="middle">Bergen</text>
+<rect class="ko ground" x="561.5" y="768" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="768" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="788.4" font-size="13" text-anchor="middle">Dublin</text>
+<rect class="ko ground" x="561.5" y="815" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="815" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="835.4" font-size="13" text-anchor="middle">Glasgow</text>
+<rect class="ko ground" x="561.5" y="862" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="862" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="882.4" font-size="13" text-anchor="middle">Leeds</text>
+<rect class="ko ground" x="561.5" y="909" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="909" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="929.4" font-size="13" text-anchor="middle">London</text>
+<rect class="ko ground" x="428.6" y="1050" width="68.9" height="33" rx="6"/>
+<rect class="box t-plain" x="428.6" y="1050" width="68.9" height="33" rx="6"/>
+<text class="label" x="463.1" y="1070.4" font-size="13" text-anchor="middle">Coast</text>
+<rect class="ko ground" x="561.5" y="956" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="956" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="976.4" font-size="13" text-anchor="middle">Aarhus</text>
+<rect class="ko ground" x="561.5" y="1003" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="1003" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="1023.4" font-size="13" text-anchor="middle">Gothenburg</text>
+<rect class="ko ground" x="561.5" y="1050" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="1050" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="1070.4" font-size="13" text-anchor="middle">Oslo</text>
+<rect class="ko ground" x="561.5" y="1097" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="1097" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="1117.4" font-size="13" text-anchor="middle">Stavanger</text>
+<rect class="ko ground" x="561.5" y="1144" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="1144" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="1164.4" font-size="13" text-anchor="middle">Aalborg</text>
+<rect class="ko ground" x="428.6" y="1285" width="68.9" height="33" rx="6"/>
+<rect class="box t-plain" x="428.6" y="1285" width="68.9" height="33" rx="6"/>
+<text class="label" x="463.1" y="1305.4" font-size="13" text-anchor="middle">Inland</text>
+<rect class="ko ground" x="561.5" y="1191" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="1191" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="1211.4" font-size="13" text-anchor="middle">Falun</text>
+<rect class="ko ground" x="561.5" y="1238" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="1238" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="1258.4" font-size="13" text-anchor="middle">Hamar</text>
+<rect class="ko ground" x="561.5" y="1285" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="1285" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="1305.4" font-size="13" text-anchor="middle">Kalmar</text>
+<rect class="ko ground" x="561.5" y="1332" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="1332" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="1352.4" font-size="13" text-anchor="middle">Tampere</text>
+<rect class="ko ground" x="561.5" y="1379" width="103.1" height="33" rx="6"/>
+<rect class="box t-plain" x="561.5" y="1379" width="103.1" height="33" rx="6"/>
+<text class="label" x="613.1" y="1399.4" font-size="13" text-anchor="middle">Örebro</text>
+</svg>
