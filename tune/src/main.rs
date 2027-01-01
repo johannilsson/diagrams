@@ -2,6 +2,7 @@
 //! change to the code: each variant is a copy of the project with its values written into
 //! `src/style.rs`, so whatever is worked out from them at compile time follows.
 
+mod cargo;
 mod compare;
 #[path = "../../tests/contrast/mod.rs"]
 mod contrast;
