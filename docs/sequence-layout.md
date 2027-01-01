@@ -51,10 +51,31 @@ We made a picture of each of these, except where it says otherwise. None is rule
 | An open arrowhead for a reply | The dashes already tell a reply from a call. The open arrowhead was also fainter than the filled one. |
 | Fold parts of a long sequence in the editor | We have not tried it. Participants that stay in view while the reader scrolls are a smaller first step. |
 
+### Participants at the foot
+
+This is the first candidate to build. The participants would be drawn again at the foot of the
+picture, as the same boxes, and each lifeline would end at its lower box. A reader near the end
+then sees which lifeline is whose.
+
+It made a picture of 28 messages 4% taller. Order, which is short, would be about 16% taller, and
+there the participants are in view anyway. We have only made a picture of it by hand.
+
+What decides when they are drawn is open:
+
+- **The layout decides**, from the height of the picture. A source then needs nothing new. But one more
+  message can take a picture past the limit, and a whole row of boxes appears. A limit of 800 px is a
+  guess, to be compared with others.
+- **The writer turns it on or off.** The picture then changes only when the writer says so. But the format
+  needs a new word, and [the principle](../CLAUDE.md#principle) is that the layout does the arranging.
+  A long sequence without the word should still look just as good.
+- **Both**: the layout decides, and the writer can say otherwise.
+
+Halfway down a very long picture, the participants are still out of view.
+
 ## Still open
 
-- In a long sequence, the participants are out of view near the end. Repeating them at the foot
-  made a picture of 28 messages 4% taller. It is the next idea to try with readers.
+- In a long sequence, the participants are out of view near the end.
+  [Participants at the foot](#participants-at-the-foot) is a candidate for this.
 - Two frames in the same frame can have left borders that are out of line. We have seen this where
   one of them has a note over its first participant, because the note moves the border out.
 - A wide picture that is made smaller to fit a page gets small text. A picture 645 px wide has
