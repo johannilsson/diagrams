@@ -20,11 +20,6 @@ const BOX_GAP: f64 = 28.0;
 const CLEAR: f64 = 14.0;
 /// Between two rows.
 const ROW_GAP: f64 = 12.0;
-/// How much of the gap above an immediate reply goes below it instead (see `is_immediate_reply`).
-const REPLY_LIFT: f64 = 6.0;
-// What is left of the gap is more than a lifeline keeps off the reply's label, so the
-// lifeline is still there where the call's arrow meets it.
-const _: () = assert!(ROW_GAP - REPLY_LIFT > CUT);
 /// The room an arrow needs above and below, its head included.
 const HEAD: f64 = 7.0;
 /// From the bottom of a message's label to its arrow.
@@ -279,26 +274,9 @@ fn columns(count: usize, mut needs: Vec<Need>) -> Vec<f64> {
     xs
 }
 
-/// Whether step `i` is a reply to the call just before it, with another call just after.
-/// All three have a label of one line, so that they stand evenly without the lift. It goes by
-/// the arrows alone: a late reply to an earlier call looks the same.
-fn is_immediate_reply(steps: &[Measured], i: usize) -> bool {
-    let plain = |i: usize| match steps.get(i) {
-        Some(Measured::Message(m)) if m.from != m.to && m.label.as_ref().is_some_and(|l| !l.contains('\n')) => Some(*m),
-        _ => None,
-    };
-    let Some((call, (reply, next))) = i.checked_sub(1).and_then(plain).zip(plain(i).zip(plain(i + 1))) else {
-        return false;
-    };
-    [call.style, reply.style, next.style] == [LineStyle::Solid, LineStyle::Dashed, LineStyle::Solid]
-        && (reply.from, reply.to) == (call.to, call.from)
-}
-
 /// The rows, going down the page.
 struct Rows<'a> {
     xs: &'a [f64],
-    /// `REPLY_LIFT`, or 0 for even rows.
-    lift: f64,
     arrows: Vec<Arrow>,
     frames: Vec<LaidFrame>,
     notes: Vec<Sheet>,
@@ -308,12 +286,7 @@ impl Rows<'_> {
     /// Places the steps from `y` down, and gives where the last one ends.
     fn steps(&mut self, steps: &[Measured], mut y: f64) -> f64 {
         for (i, step) in steps.iter().enumerate() {
-            let mut top = if i == 0 { y } else { y + ROW_GAP };
-            if is_immediate_reply(steps, i) {
-                top -= self.lift;
-            } else if i > 0 && is_immediate_reply(steps, i - 1) {
-                top += self.lift;
-            }
+            let top = if i == 0 { y } else { y + ROW_GAP };
             y = match step {
                 Measured::Message(m) => self.message(m, top),
                 Measured::Frame { frame, extent, branches } => self.frame(frame, extent, branches, top),
@@ -396,11 +369,6 @@ fn lifeline(x: f64, top: f64, bottom: f64, stops: &[Rect]) -> Vec<Run> {
 }
 
 pub fn layout(sequence: &model::Sequence) -> Laid {
-    layout_lifting(sequence, REPLY_LIFT)
-}
-
-/// Each immediate reply `lift` nearer its call than in even rows.
-fn layout_lifting(sequence: &model::Sequence, lift: f64) -> Laid {
     let faces = &sequence.participants;
     let natural: Vec<(f64, f64)> = faces.iter().map(node::size).collect();
     let boxes_h = natural.iter().map(|s| s.1).fold(0.0, f64::max);
@@ -431,7 +399,7 @@ fn layout_lifting(sequence: &model::Sequence, lift: f64) -> Laid {
         *x -= left;
     }
 
-    let mut rows = Rows { xs: &xs, lift, arrows: vec![], frames: vec![], notes: vec![] };
+    let mut rows = Rows { xs: &xs, arrows: vec![], frames: vec![], notes: vec![] };
     let h = rows.steps(&steps, boxes_h + LEAD) + LEAD - HEAD;
     let Rows { arrows, frames, notes, .. } = rows;
 
@@ -579,13 +547,6 @@ mod tests {
         };
         for _ in 0..=r.below(4) {
             let tone = r.pick(&TONES);
-            // Now and then a call, its reply and another call, which seldom follow by chance.
-            if n > 1 && r.below(5) == 0 {
-                let (a, b) = (r.below(n - 1), n - 1);
-                for (from, arrow, to) in [(a, "->", b), (b, "..>", a), (a, "->", b)] {
-                    out += &line(at, &format!("n{from} {arrow} n{to} [{tone}]: {}", r.pick(&WORDS)));
-                }
-            }
             match r.below(if depth == 0 { 7 } else { 10 }) {
                 k @ 0..=5 => {
                     let label = if k == 0 { String::new() } else { format!(": {}", r.pick(&WORDS)) };
@@ -861,98 +822,5 @@ mod tests {
         }
         broken.truncate(30);
         assert!(broken.is_empty(), "broken:\n{}", broken.join("\n"));
-    }
-
-    /// Lays `src` out in even rows, and with each immediate reply `lift` nearer its call.
-    fn even_and_lifted(src: &str, lift: f64) -> [Laid; 2] {
-        let model = parse(src).unwrap().into_sequence();
-        [0.0, lift].map(|lift| layout_lifting(&model, lift))
-    }
-
-    /// How far down an arrow is, at its top.
-    fn down(a: &Arrow) -> f64 {
-        match a.way {
-            Way::Across { y, .. } => y,
-            Way::Back { top, .. } => top,
-        }
-    }
-
-    /// Which messages are higher up than in even rows.
-    fn lifted(src: &str) -> Vec<usize> {
-        let [even, l] = even_and_lifted(src, REPLY_LIFT);
-        (0..l.arrows.len()).filter(|&i| down(&l.arrows[i]) < down(&even.arrows[i]) - 0.01).collect()
-    }
-
-    #[test]
-    fn an_immediate_reply_is_nearer_its_call_and_nothing_else_moves() {
-        let src = include_str!("../examples/order.diagram");
-        for lift in [0.0, 3.0, 6.0] {
-            let [even, l] = even_and_lifted(src, lift);
-            assert_eq!((l.w, l.h), (even.w, even.h), "the picture keeps its size");
-            let between: Vec<f64> = l.arrows[2..].windows(2).map(|a| down(&a[1]) - down(&a[0])).collect();
-            let row = down(&even.arrows[3]) - down(&even.arrows[2]);
-            let wanted = [row - lift, row + lift, row - lift, row + lift, row];
-            assert!(between.iter().zip(wanted).all(|(b, w)| (b - w).abs() < 0.01), "{lift}: {between:?}, not {wanted:?}");
-        }
-        assert_eq!(lifted(src), [3, 5], "the last reply answers the first call, not the one above it");
-    }
-
-    #[test]
-    fn a_reply_keeps_even_rows_unless_it_is_between_two_calls() {
-        let lifts = |steps: &str| lifted(&format!("sequence\ntitle: t\n{steps}a: A\nb: B\nc: C\n"));
-        assert_eq!(lifts("a -> b: x\nb ..> a: y\na -> c: z\n"), [1]);
-        // Only the arrows are known: this one answers the first job, and is lifted to the second.
-        assert_eq!(lifts("a -> b: job 1\na -> b: job 2\nb ..> a: job 1 done\na -> b: job 3\n"), [2]);
-        for even in [
-            "a -> b: x\nb ..> a: y\n",
-            "a -> b: x\nb ..> a: y\nc ..> a: z\n",
-            "a -> b: x\nb -> a: y\na -> c: z\n",
-            "a ..> b: x\nb ..> a: y\na -> c: z\n",
-            "a -> b: x\nb ..> c: y\na -> c: z\n",
-            "a -> b: x\nc ..> a: y\na -> c: z\n",
-            "a -> b: x\na -> c: w\nb ..> a: y\na -> c: z\n",
-            "a -> a: x\na ..> a: y\na -> c: z\n",
-            "a -> b: x\nb ..> a: y\na -> a: z\n",
-            "a -> b\nb ..> a: y\na -> c: z\n",
-            "a -> b: x\nb ..> a\na -> c: z\n",
-            "a -> b: x\n  more\nb ..> a: y\na -> c: z\n",
-            "a -> b: x\nb ..> a: y\n  more\na -> c: z\n",
-            "a -> b: x\nb ..> a: y\na -> c: z\n  more\n",
-            "a -> b: x\nnote over a: n\nb ..> a: y\na -> c: z\n",
-            "a -> b: x\nb ..> a: y\nnote over a: n\na -> c: z\n",
-            "a -> b: x\nloop: l\n  b ..> a: y\n  a -> c: z\n",
-            "a -> b: x\nb ..> a: y\nloop: l\n  a -> c: z\n",
-            "loop: l\n  a -> b: x\n  b ..> a: y\na -> c: z\n",
-            "alt: l\n  a -> b: x\nelse: m\n  b ..> a: y\n  a -> c: z\n",
-        ] {
-            assert!(lifts(even).is_empty(), "a reply moved in:\n{even}");
-        }
-    }
-
-    #[test]
-    fn random_sequences_only_lift_replies_into_their_own_gap() {
-        let mut count = 0;
-        for seed in 0..600 {
-            let [even, l] = even_and_lifted(&random_sequence(seed), REPLY_LIFT);
-            assert_eq!((l.w, l.h), (even.w, even.h), "seed {seed}: the picture keeps its size");
-            let same = |a: &Rect, b: &Rect| (a.x - b.x).abs() + (a.y - b.y).abs() + (a.w - b.w).abs() + (a.h - b.h).abs() < 0.01;
-            assert!(l.frames.iter().zip(&even.frames).all(|(a, b)| same(&a.rect, &b.rect)), "seed {seed}: a frame moved");
-            assert!(l.notes.iter().zip(&even.notes).all(|(a, b)| same(&a.rect, &b.rect)), "seed {seed}: a note moved");
-            for (i, (a, e)) in l.arrows.iter().zip(&even.arrows).enumerate() {
-                let up = down(e) - down(a);
-                if let (Some(t), Some(was)) = (&a.label, &e.label) {
-                    assert!((was.y - t.y - up).abs() < 0.01, "seed {seed}: label {i} did not move with its arrow");
-                }
-                if up.abs() < 0.01 {
-                    continue;
-                }
-                count += 1;
-                assert!((up - REPLY_LIFT).abs() < 0.01 && a.style == LineStyle::Dashed, "seed {seed}: arrow {i} moved up by {up}");
-                let label = a.label.as_ref().expect("only a reply with a label is lifted").rect();
-                let call = arrow_rect(&l.arrows[i - 1]);
-                assert!(label.y - call.y - call.h > ROW_GAP - REPLY_LIFT - 0.01, "seed {seed}: label {i} is too near the call above it");
-            }
-        }
-        assert!(count > 20, "only {count} replies were lifted, which tests little");
     }
 }
