@@ -159,7 +159,7 @@ A class diagram is a `flow` with these arrows. Put a space on each side of the a
 - `whole o-- part`: whole holds part.
 - `a -- b` and `a .. b`: a is associated with b. The edge is solid or dashed, and has no arrowhead.
 
-To say how many of a node there are, write the number in quotes between its id and the arrow, as in `order '1' *-- '1..*' line`. It is drawn beside that node's box. This is the only text in quotes.
+An edge can have a text at each end, beside the node's box. Write it in quotes, between the node's id and the arrow. In a class diagram, it says how many of the node there are, as in `order '1' *-- '1..*' line`. This is the only text in quotes.
 
 ```diagram
 flow

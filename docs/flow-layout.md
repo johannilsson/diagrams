@@ -23,9 +23,10 @@ leaves that line, goes around and comes back.
   size, because a small picture would then get almost none.
 - **Only an edge out of a diamond is an answer.** A label does not make an edge one,
   because an edge that stands for data has a label too.
-- **The rest of the picture does not pay for it.** No other straight edge may bend for
-  the answer, forward or back, unless it is on the detour. The picture may have two
-  more bends for each answer, where the detour leaves the line and comes back.
+- **The rest of the picture does not pay for it.** A straight edge that leads
+  forward may bend for the answer only if it is on the detour. A straight edge that
+  leads back never bends for it. The picture may have two more bends
+  for each answer, where the detour leaves the line and comes back.
 - **Any other direct edge has to fit.** The picture keeps its size. With curved routing
   it may grow by up to 2%, if at least two more boxes line up.
 - **A chain comes before a shortcut.** An edge that only skips a step gets no extra
@@ -33,15 +34,15 @@ leaves that line, goes around and comes back.
 
 **Limits.**
 
-- The layout draws the picture both ways, and keeps the ordinary drawing unless the
-  other is better.
-- The other drawing may not have more crossings, or more labels on lines. Nor may it
+- The layout draws two pictures: the ordinary one, and one with the direct edge in the
+  middle. It keeps the ordinary one unless the other is better.
+- The other picture may not have more crossings, or more labels on lines. Nor may it
   have more curves that swing back or, routed orthogonally, more small steps.
 - A direct answer that is already straight gets no extra room.
-- The second drawing is tried only below 40 nodes, to limit the time it takes. So the
+- The second picture is tried only below 40 nodes, to limit the time it takes. So the
   same choice can look different in a larger picture.
 
-**Code.** `continuations` finds the direct edges, `layout` picks the drawing.
+**Code.** `continuations` finds the direct edges, `layout` picks the picture.
 
 **Tests.** `checkout_continues_straight`, `the_direct_answer`, `a_direct_answer`,
 `each_direct_answer`, `random_choices`, `a_chain_keeps_the_line`, `a_detour_keeps_the_ordinary_placement`,
@@ -72,7 +73,7 @@ box sizes or spacing elsewhere.
 ### A label sits where its edge is easiest to follow
 
 - **On an edge that leads back, the label is halfway along the straight stretch.** There
-  it is away from the bends, and from what crosses the edge at them.
+  it is away from the bends, and from other edges that cross near them.
 - **On an answer, the label is beside the diamond**, so that the answers are read
   together.
 - **Boxes come first.** The label of an edge that leads back moves after the boxes are

@@ -333,8 +333,9 @@ note on cache [accent]: About 2 %
 
 <h3 id="class-diagrams">Class diagrams</h3>
 <p>An edge can also have a class diagram's arrow, with a space on each side of it. The node before the arrow is laid
-out first, so write the base class or the whole there. To say how many of a node there are, write the number in quotes
-between its id and the arrow. It is drawn beside that node's box.</p>
+out first, so write the base class or the whole there. An edge can have a text at each
+end, beside the node's box. Write it in quotes, between the node's id and the arrow. In a class diagram, it says how
+many of the node there are.</p>
 <div class="show">
   <pre data-source="site/pictures/classes.diagram">flow
 title: An order owns its lines, refers to a customer, and is a document that can be printed.
@@ -446,7 +447,7 @@ line -- product</pre>
 <text class="label" x="176" y="36.4" font-size="13" text-anchor="middle">b</text>
 </svg> only the line, dashed</td><td>a goes with b</td></tr>
 </table>
-<p>Edges in the same tone and style that leave one node share its triangle or diamond, just as edges into one node
+<p>Edges in the same tone and style (solid or dashed) that leave one node share its triangle or diamond, just as edges into one node
 share an arrowhead. An edge with a text in quotes at that end keeps its own.</p>
 <p>An arrow can also point left. <code>b &lt;-- a</code> draws the same picture as <code>a -&gt; b</code>, and
 <code>b &lt;.. a</code> the same picture as <code>a ..&gt; b</code>.</p>

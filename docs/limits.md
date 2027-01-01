@@ -8,10 +8,11 @@
   unusual font, the text can still be wider than its box.
 - Latin, Greek and Cyrillic with their accents, Chinese, Japanese, Korean and emoji are measured
   closely. Other scripts, such as Arabic and Thai, get more room than they take.
-- All text from a source is escaped, so a label can never become markup. Characters that XML cannot
-  hold are dropped. `tests/output.rs` checks this.
+- All text from a source is escaped, so a label can never become markup. `tests/output.rs`
+  checks this.
+- A character that a picture cannot hold, such as a control character, is an error.
 
-## Output
+## The same bytes every time
 
 The same source always gives the same bytes. That is how `diagrams check` can tell whether a
 committed SVG is up to date.

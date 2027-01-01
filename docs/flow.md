@@ -70,8 +70,8 @@ These are the arrows a class diagram uses:
 
 | Arrow | First end, line, second end | In a class diagram |
 |---|---|---|
-| `a -> b` | none, solid, arrow | a uses b |
-| `a ..> b` | none, dashed, arrow | a depends on b |
+| `a -> b` | none, solid, arrowhead | a uses b |
+| `a ..> b` | none, dashed, arrowhead | a depends on b |
 | `a <\|-- b` | triangle, solid, none | b extends a |
 | `a ..\|> b` | none, dashed, triangle | a implements b |
 | `a *-- b` | filled diamond, solid, none | a owns b (composition) |
@@ -91,27 +91,28 @@ the whole before the arrow.
 
 ### Text at an end
 
-To say how many of a node there are, write the number in quotes between its id and the arrow, as
-in `order '1' *-- '1..*' line`. The quotes can be single or double. This is the only text in
-quotes. The relationship's name goes after the `:` as usual, and is drawn in the middle.
+An edge can have a text at each end, beside the node's box. Write it in quotes, between the node's
+id and the arrow. In a class diagram, it says how many of the node there are, as in
+`order '1' *-- '1..*' line`. The quotes can be single or double. This is the only text in quotes.
+The relationship's name goes after the `:` as usual, and is drawn in the middle.
 
-An end text is drawn beside its node's box, just past the marker. It is above an edge that runs
-right, and to the right of one that runs down. It is clear of every box, line and other text. The
+The text is drawn just past the marker. It is above an edge that runs right, and to the right of
+one that runs down. It is clear of every box, edge and other text. The
 edges on that side of the box spread out to make room, and the box grows if they need more.
 
 ### Shared markers
 
-Edges can share a marker. They do when they meet the same side of a node, with the same marker,
-tone and style. A base class then has one triangle for all the classes that extend it. An end
-with no marker, or with an end text, never shares.
+Edges share a marker when they all leave one side of a node, or all arrive at it. The marker, the
+tone and the style (solid or dashed) must be the same too. A base class then has one triangle for all the classes that extend it. An end with no marker, or with a text in
+quotes, never shares.
 
 Where the markers differ, the box grows until none of them touch. Each marker has a straight run
-of the edge behind it, at either end, so it sits square on its box. An end with no marker meets
+of the edge behind it, as long where the edge leaves as where it arrives, so it sits square on its box. An end with no marker meets
 the outline.
 
 ## How it is laid out
 
-Each node is placed in a layer, one after the longest path that reaches it. Within a layer, nodes
+Nodes are placed in layers. Each node is one layer after the longest path that reaches it. Within a layer, nodes
 are ordered to keep edges short and to have few of them cross.
 
 An edge that closes a cycle does not count when the layers are chosen. It is routed like any other
@@ -162,7 +163,7 @@ Groups in groups:
 
 How groups close up:
 
-- After that, each group slides as a whole toward what it is joined to. It goes as far as the
+- When everything is placed, each group slides as a whole toward what it is joined to. It goes as far as the
   nodes, labels and boxes in its layers allow.
 - An edge that only runs along a group's box does not pull the group. The edge goes where the box
   goes.
@@ -189,15 +190,15 @@ Where it stops:
 
 - If balance would make more edges cross, the picture keeps the closed-up placement.
 - A picture of 40 boxes or more may be balanced only in part, so that it is still drawn at once.
-- The placement always comes to rest. Boxes and labels that are packed together could push each
-  other along for good. The layout then goes back to the shortest placement it passed, and slides
-  things only where that shortens the edges. So the picture is not stretched.
+- The placement always comes to rest. If boxes and labels that are packed together
+  would push each other along for good, the layout goes back to the shortest placement it passed.
+  From there it slides things only where that shortens the edges, so the picture is not stretched.
 
 A direct edge beside a longer route:
 
 - If a direct edge and a longer route meet again, the direct edge can run through the middle of
   the fork or join. The layout tries this for fewer than 40 nodes. It keeps the result only if more
-  boxes have a straight line through them, with no more crossings or lines behind labels.
+  boxes have a straight line through them, with no more crossings or edges behind labels.
 - With orthogonal routing, the result must fit the original space. With curved routing, it can use
   up to 2% more in either dimension, if at least two more boxes line up.
 - A `diamond` gets more room if its direct answer would bend and can run straight. The picture may

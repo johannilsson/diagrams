@@ -17,20 +17,23 @@ literally. Plain text helps both, and costs the others nothing.
   over 25. Often it is two sentences, or a list. The numbers are a hint, not a limit.
 - **Do not cut too far.** A short sentence with words left out is harder than a longer whole one.
   Keep "that", "the" and the verb where they help.
-- **Put the condition first**: "If the build fails, read the error."
-- **Give an instruction as one**: "Write the base class first", not "the base class should be
+- **In an instruction, put the condition first**: "If the build fails, read the error."
+- **Write an instruction as a command**: "Write the base class first", not "the base class should be
   written first".
 - **Say who does it.** Use the active voice, unless who does it does not matter.
 - **Make "it", "one", "that" and "so" point at one thing.** If a reader could pick another, repeat
   the noun.
-- **Say what happens before what does not.** An exception comes after its rule, in a sentence of
-  its own.
+- **Say what happens before what does not.** An exception comes after its rule. If it is
+  longer than a few words, it gets a sentence of its own.
+- **Keep a reason with what it explains.** Do not split a sentence at "because" or "so" if the
+  link between the halves is the point.
 
 ## Paragraphs and lists
 
 - A paragraph has one subject, and its first sentence says which.
 - Say what the reader can do or see before how it works inside.
-- In a list of rules, each item has one rule, with its exceptions.
+- In a list of rules, each item has one rule, with its exceptions. Use a list for rules or facts
+  that stand alone. An explanation that builds up step by step stays a paragraph.
 - Use a table to compare the same facts about several things.
 - After a rule that is hard to picture, show a source, a picture or an example.
 
@@ -39,7 +42,10 @@ literally. Plain text helps both, and costs the others nothing.
 Use one word for one thing, and the same word each time. Another word makes the reader look for
 a difference.
 
-| Word | Means | Not |
+The last column has words not to use for that meaning. They are fine in their ordinary sense: a
+source is in a file, and a picture can be shown as an image.
+
+| Word | Means | Not, for this |
 |---|---|---|
 | source | the text a writer writes | input, code, file |
 | picture | what is drawn from it, an SVG | output, image, drawing |
@@ -52,15 +58,22 @@ a difference.
 | arrowhead | the point at the end of an edge | |
 | marker | what an edge ends in: an arrowhead, a triangle or a diamond | |
 | label | the text that names a node, a group or an edge | caption |
-| end text | the quoted text at one end of an edge | |
-| tone | what a mark means, such as `good` | colour, style |
-| layer | nodes at one step along the edges of a `flow` | level, rank |
+| title | the label of a group or a panel, as it is drawn; in code, `title:` is the line that says what the picture shows | heading |
+| end text | the text in quotes at one end of an edge | end label |
+| tone | what a node, an edge or another part of the picture means, such as `good` | colour, style |
+| style | whether an edge is solid or dashed | |
+| layer | in a `flow`, the nodes at one step along the edges; in a `stack`, a node | in a `flow`: level, rank |
 | bend | where an edge turns | kink |
+| edge that leads back | an edge to a node in an earlier layer | return, back edge |
+| answer | an edge that leaves a `diamond` | |
+| direct edge, detour | where an edge and a longer route join the same two nodes, the edge and the longer route | |
 
 - A kind can have a word of its own, such as "participant" in a `sequence` or "stop" in a `line`.
   Its page says what it is: "The nodes are the participants".
+- Define a word where a page first uses it, if a reader of that page may not know it. Readers do
+  not see this table.
 - Where a text says what a person sees, before it explains anything, "arrow" can be an edge:
-  "boxes and arrows".
+  "boxes and arrows". "Along the arrows" is a fixed phrase for the direction a `flow` runs in.
 - A "line" can be of the source or of the picture. Say which, where it is not clear.
 - "SVG" is for where the file matters, as in "Download SVG" or "one SVG that needs no script".
 - Use the everyday word: "use", not "utilise"; "before", not "prior to".
@@ -71,7 +84,7 @@ a difference.
 
 | Text | What it is for | How strictly |
 |---|---|---|
-| `docs/format.md`, `docs/usage.md`, `docs/library.md`, `docs/colours.md`, the page of each kind | all the facts | all of this page |
+| `docs/format.md`, `docs/usage.md`, `docs/library.md`, `docs/colours.md`, the page of each kind | all the facts | all of this page; `docs/writing.md` and `docs/README.md` too |
 | `site/docs.html` | the short guide, with pictures | all of it |
 | `site/llms.txt` | all an agent needs, in one file | all of it |
 | `site/editor.html`, the commands' help, error messages | text that someone acts on at once | all of it; see [Text that is not a paragraph](#text-that-is-not-a-paragraph) |
@@ -97,26 +110,27 @@ One page can have several of these, so go by what the text does, not by its file
 | A name for a part of a page, or a choice | The thing's name, from the table above, such as "Picture". |
 | A message when something is wrong | What is wrong, and where. Then what to do, unless that is plain from the first part. |
 | A message when something is done | What is now true, as in "Source copied". |
-| A diagram's `title:` | What the picture shows, for someone who cannot see it. The format calls for one sentence; if it gets long, leave out detail. It is also the picture's alt text. |
+| A diagram's `title:` | What the picture shows, for someone who cannot see it. The format calls for one sentence; if it gets long, leave out detail. The SVG has it for screen readers, and the website uses it as the picture's alt text. |
 | A label for a screen reader | What the thing is or does, not how it looks. Where there is visible text, the label has the same words. |
 
 ## Before and after
 
-One sentence with three rules in it becomes three:
+One sentence with a rule, its conditions and an example in it becomes three:
 
 > **Before:** Edges that show the same marker at the same end, on one side of a node, share it
 > when their tone and style are the same too: a base class has one triangle for all that extend it.
 >
-> **After:** Edges can share a marker. They do when they meet the same side of a node, with the
-> same marker, tone and style. A base class then has one triangle for all the classes that extend it.
+> **After:** Edges share a marker when they all leave one side of a node, or all arrive at it. The
+> marker, the tone and the style must be the same too. A base class then has one triangle for all the classes that extend it.
 
 A sentence that was cut too far gets its words back:
 
 > **Before:** How many there are at an end goes in single quotes between the arrow and that id,
 > and is drawn beside its box.
 >
-> **After:** To say how many of a node there are, write the number in quotes between its id and
-> the arrow. It is drawn beside that node's box.
+> **After:** An edge can have a text at each end. Write it in quotes, between the node's id and
+> the arrow. It is drawn beside that node's box. In a class diagram, it says how many of the node
+> there are.
 
 A "one" that could be several things gets its noun:
 
@@ -134,13 +148,16 @@ A message gets a next step:
 ## Check it
 
 1. Read the text once, at normal speed. Rewrite each sentence you had to read twice.
-2. Look for words in the "Not" column above, and for two words used for one thing.
+2. Look for two words used for one thing, and for a word from the last column of the table that is
+   used with that meaning.
 3. Compare with the old text: no fact, limit or exception is lost, and none is new.
 4. Run `cargo test --test site`. It checks the links, the sources and the format's words.
+5. If you changed a diagram's source, its `title:` included, build its SVG again. If you changed
+   that or a message in `src/`, run `cargo test --workspace`.
 
 ## Where the rules come from
 
 Several are in the spirit of [ASD-STE100](https://www.asd-ste100.org), Simplified Technical
-English: short sentences, one meaning for a word, the condition first. This is not that standard,
-and our texts do not claim to follow it. Its dictionary and its stricter grammar are made for
-aircraft maintenance.
+English: short sentences, one meaning for a word, the condition first. The 20 and 25 words are
+from there too. This is not that standard, and our texts do not claim to follow it. Its dictionary
+and its grammar were first made for aircraft maintenance, and are stricter than we need.
