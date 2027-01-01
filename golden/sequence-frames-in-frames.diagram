@@ -1,0 +1,23 @@
+# Frames side by side in a frame, one with a note, and conditions of two lines.
+sequence
+title: The shop asks for the state of a payment until it is approved or declined.
+
+a: Shop
+b: Payments
+c: Bank
+
+loop
+  label: every 2 s, for up to 5 min
+    or until the shopper leaves
+  a -> b: status?
+  opt: the state is older than 10 s
+    b -> c: status?
+    c ..> b: state
+    note over a, c: The bank may answer late
+  alt [good]: approved
+    b ..> a [good]: settled
+    a -> a: ship the order
+  else [bad]
+    label: declined by the bank
+      or by the shopper
+    b ..> a [bad]: declined, with a reason
