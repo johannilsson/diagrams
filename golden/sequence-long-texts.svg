@@ -67,7 +67,7 @@
 <rect class="grp t-plain" x="32" y="354" width="189.1" height="102" rx="10"/>
 <path class="rule" d="M48 49V358M48 380V505"/>
 <path class="rule" d="M151.4 49V197M151.4 257V358M151.4 412V505"/>
-<path class="rule" d="M327.7 49V197M327.7 257V264M327.7 286V505"/>
+<path class="rule" d="M327.7 49V197M327.7 286V505"/>
 <path class="rule" d="M419.7 49V505"/>
 <path class="edge t-plain" d="M48 86H147.4" marker-end="url(#diagrams-auto-plain)"/>
 <path class="edge t-plain" d="M151.4 140H323.7" marker-end="url(#diagrams-auto-plain)"/>

@@ -62,13 +62,13 @@
 <rect class="ko ground" x="16" y="67" width="381.5" height="453" rx="10"/>
 <rect class="grp t-plain" x="16" y="67" width="381.5" height="453" rx="10"/>
 <rect class="grp t-plain" x="32" y="156" width="349.5" height="148" rx="10"/>
-<path class="ko ground" d="M62 316H244.3A10 10 0 0 1 254.3 326V425A0 0 0 0 1 254.3 425H52A0 0 0 0 1 52 425V326A10 10 0 0 1 62 316Z"/>
-<path class="tint t-good" d="M62 316H244.3A10 10 0 0 1 254.3 326V425A0 0 0 0 1 254.3 425H52A0 0 0 0 1 52 425V326A10 10 0 0 1 62 316Z"/>
-<path class="ko ground" d="M52 425H254.3A0 0 0 0 1 254.3 425V501A10 10 0 0 1 244.3 511H62A10 10 0 0 1 52 501V425A0 0 0 0 1 52 425Z"/>
-<path class="tint t-bad" d="M52 425H254.3A0 0 0 0 1 254.3 425V501A10 10 0 0 1 244.3 511H62A10 10 0 0 1 52 501V425A0 0 0 0 1 52 425Z"/>
-<rect class="grp t-plain" x="52" y="316" width="202.3" height="195" rx="10"/>
-<path class="rule" d="M52 425H254.3" stroke-dasharray="5 4"/>
-<path class="rule" d="M68 49V71M68 109V160M68 182V267M68 295V320M68 342V531"/>
+<path class="ko ground" d="M42 316H244.3A10 10 0 0 1 254.3 326V425A0 0 0 0 1 254.3 425H32A0 0 0 0 1 32 425V326A10 10 0 0 1 42 316Z"/>
+<path class="tint t-good" d="M42 316H244.3A10 10 0 0 1 254.3 326V425A0 0 0 0 1 254.3 425H32A0 0 0 0 1 32 425V326A10 10 0 0 1 42 316Z"/>
+<path class="ko ground" d="M32 425H254.3A0 0 0 0 1 254.3 425V501A10 10 0 0 1 244.3 511H42A10 10 0 0 1 32 501V425A0 0 0 0 1 32 425Z"/>
+<path class="tint t-bad" d="M32 425H254.3A0 0 0 0 1 254.3 425V501A10 10 0 0 1 244.3 511H42A10 10 0 0 1 32 501V425A0 0 0 0 1 32 425Z"/>
+<rect class="grp t-plain" x="32" y="316" width="222.3" height="195" rx="10"/>
+<path class="rule" d="M32 425H254.3" stroke-dasharray="5 4"/>
+<path class="rule" d="M68 49V71M68 109V160M68 182V267M68 295V320M68 342V429M68 467V531"/>
 <path class="rule" d="M238.3 49V267M238.3 295V531"/>
 <path class="rule" d="M345.5 49V267M345.5 295V531"/>
 <path class="edge t-plain" d="M68 137H234.3" marker-end="url(#diagrams-auto-plain)"/>
@@ -97,10 +97,10 @@
 <text class="lbl t-plain" x="61.4" y="101.6" font-size="12" text-anchor="start">or until the shopper leaves</text>
 <text class="title" x="42" y="174.6" font-size="12" text-anchor="start">opt</text>
 <text class="lbl t-plain" x="71.5" y="174.6" font-size="12" text-anchor="start">the state is older than 10 s</text>
-<text class="title" x="62" y="334.6" font-size="12" text-anchor="start">alt</text>
-<text class="lbl t-good" x="88.2" y="334.6" font-size="12" text-anchor="start">approved</text>
-<text class="lbl t-bad" x="88.2" y="443.6" font-size="12" text-anchor="start">declined by the bank</text>
-<text class="lbl t-bad" x="88.2" y="459.6" font-size="12" text-anchor="start">or by the shopper</text>
+<text class="title" x="42" y="334.6" font-size="12" text-anchor="start">alt</text>
+<text class="lbl t-good" x="68.2" y="334.6" font-size="12" text-anchor="start">approved</text>
+<text class="lbl t-bad" x="68.2" y="443.6" font-size="12" text-anchor="start">declined by the bank</text>
+<text class="lbl t-bad" x="68.2" y="459.6" font-size="12" text-anchor="start">or by the shopper</text>
 <path class="ko ground" d="M48 267L357.5 267L365.5 275L365.5 295L48 295Z"/>
 <path class="box t-plain" d="M48 267L357.5 267L365.5 275L365.5 295L48 295Z"/>
 <path class="box t-plain" d="M357.5 267L357.5 275L365.5 275" style="fill:none"/>

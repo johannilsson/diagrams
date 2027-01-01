@@ -44,6 +44,9 @@ const LEAD: f64 = 18.0;
 const NOTE_OUT: f64 = 20.0;
 /// Between a lifeline and the text it stops for.
 const CUT: f64 = 5.0;
+/// A piece of a lifeline up to this long is not drawn between two texts or notes: any
+/// shorter than `ROW_GAP`, give or take rounding.
+const SPECK: f64 = ROW_GAP - 0.01;
 
 /// A sequence laid out from (0, 0).
 pub struct Laid {
@@ -209,13 +212,7 @@ fn measure<'a>(steps: &'a [Step], count: usize, needs: &mut Vec<Need>) -> Vec<Me
             }
             Step::Frame(frame) => {
                 let branches: Vec<Vec<Measured>> = frame.branches().iter().map(|b| measure(&b.steps, count, needs)).collect();
-                let extent = extent(frame, branches.iter().flatten());
-                if extent.lo > 0 {
-                    needs.push(Need { from: extent.lo - 1, to: extent.lo, by: extent.out + CLEAR });
-                }
-                if extent.hi + 1 < count {
-                    needs.extend(extent.reach.iter().map(|r| Need { from: r.of, to: extent.hi + 1, by: r.by + CLEAR }));
-                }
+                let extent = extent(branches.iter().flatten());
                 Measured::Frame { frame, extent, branches }
             }
             Step::Remark(r) => {
@@ -233,11 +230,41 @@ fn measure<'a>(steps: &'a [Step], count: usize, needs: &mut Vec<Need>) -> Vec<Me
             }
         });
     }
+    line_up(&mut out);
+    for step in &mut out {
+        if let Measured::Frame { frame, extent, .. } = step {
+            let when = frame.branches().iter().map(|b| when_of(b, 0.0).rect().w).fold(0.0, f64::max);
+            extent.reach.push(Reach { of: extent.lo, by: when_at(frame) + when + TITLE_PAD - extent.out });
+            if extent.lo > 0 {
+                needs.push(Need { from: extent.lo - 1, to: extent.lo, by: extent.out + CLEAR });
+            }
+            if extent.hi + 1 < count {
+                needs.extend(extent.reach.iter().map(|r| Need { from: r.of, to: extent.hi + 1, by: r.by + CLEAR }));
+            }
+        }
+    }
     out
 }
 
-/// The extent of a frame around `steps`.
-fn extent<'a>(frame: &Frame, steps: impl Iterator<Item = &'a Measured<'a>>) -> Extent {
+/// Frames among the same steps that start at one lifeline have their left borders in line: as
+/// far out as the one that holds the most there.
+fn line_up(steps: &mut [Measured]) {
+    let outs: Vec<Reach> = steps
+        .iter()
+        .filter_map(|s| match s {
+            Measured::Frame { extent, .. } => Some(Reach { of: extent.lo, by: extent.out }),
+            _ => None,
+        })
+        .collect();
+    for step in steps {
+        if let Measured::Frame { extent, .. } = step {
+            extent.out = outs.iter().filter(|o| o.of == extent.lo).map(|o| o.by).fold(extent.out, f64::max);
+        }
+    }
+}
+
+/// The extent of a frame around `steps`, but for what its own texts need.
+fn extent<'a>(steps: impl Iterator<Item = &'a Measured<'a>>) -> Extent {
     let mut e = Extent { lo: usize::MAX, hi: 0, out: INSET, reach: vec![] };
     // How far left of a lifeline each frame and note in it goes. Only those at the
     // first one count: any other keeps clear of the lifeline before its own.
@@ -264,8 +291,6 @@ fn extent<'a>(frame: &Frame, steps: impl Iterator<Item = &'a Measured<'a>>) -> E
     }
     e.out = outs.iter().filter(|o| o.of == e.lo).map(|o| o.by).fold(e.out, f64::max);
     e.reach.push(Reach { of: e.hi, by: INSET });
-    let when = frame.branches().iter().map(|b| when_of(b, 0.0).rect().w).fold(0.0, f64::max);
-    e.reach.push(Reach { of: e.lo, by: when_at(frame) + when + TITLE_PAD - e.out });
     e
 }
 
@@ -372,12 +397,13 @@ impl Rows<'_> {
 }
 
 /// A lifeline at `x` from `top` to `bottom`, stopping for each of `stops` it would
-/// run through. Those are in order down the page.
+/// run through. Those are in order down the page. A piece too short to read as a line is
+/// left out. No arrow meets such a piece, as an arrow has more room than that around it.
 fn lifeline(x: f64, top: f64, bottom: f64, stops: &[Rect]) -> Vec<Run> {
     let mut runs = vec![];
     let mut from = top;
     for s in stops.iter().filter(|s| s.x < x && x < s.x + s.w) {
-        if s.y > from {
+        if s.y - from > SPECK {
             runs.push(Run { top: from, bottom: s.y });
         }
         from = from.max(s.y + s.h);
@@ -733,6 +759,22 @@ mod tests {
         gaps
     }
 
+    /// How far left each frame among `steps` reaches from the lifeline it starts at, and which
+    /// one that is. Takes the frames in the order they are written, and checks those inside first.
+    fn borders_in_line<'a>(steps: &[Step], frames: &mut impl Iterator<Item = &'a LaidFrame>, xs: &[f64]) -> bool {
+        let mut left: Vec<Option<f64>> = vec![None; xs.len()];
+        let mut in_line = true;
+        for s in steps {
+            if let Step::Frame(f) = s {
+                let rect = frames.next().expect("each frame is laid out").rect;
+                in_line &= f.branches().iter().all(|b| borders_in_line(&b.steps, frames, xs));
+                let first = xs.iter().position(|x| *x > rect.x).expect("a frame holds a lifeline");
+                in_line &= left[first].replace(rect.x).is_none_or(|x| (x - rect.x).abs() < 0.01);
+            }
+        }
+        in_line
+    }
+
     /// Each sequence in `golden/` with its rule, and whether the layout keeps it. One that it does
     /// not keep is known, not wanted: when a change mends it, say so here and in `golden/README.md`.
     #[test]
@@ -747,7 +789,7 @@ mod tests {
             ("long-checkout", even, true),
             ("long-texts", close, true),
             // The loop holds the other two.
-            ("frames-in-frames", |_, l| (l.frames[1].rect.x - l.frames[2].rect.x).abs() < 0.01, false),
+            ("frames-in-frames", |_, l| (l.frames[1].rect.x - l.frames[2].rect.x).abs() < 0.01, true),
         ];
         for (name, keeps, kept) in pictures {
             let path = format!("{}/golden/sequence-{name}.diagram", env!("CARGO_MANIFEST_DIR"));
@@ -764,6 +806,15 @@ mod tests {
         let kept =
             source.lines().all(|l| drawn.content.replace('\n', " ").contains(l)) && drawn.content.lines().count() >= source.lines().count();
         words && kept && (drawn.content == source || wide > room.max(node::LONGEST))
+    }
+
+    #[test]
+    fn a_frame_lines_up_only_with_those_that_start_where_it_does() {
+        let steps = "opt: x\n  note over a, b: n\nloop: y\n  a -> b: m\nloop: z\n  b -> c: m\n";
+        let l = layout(&parse(&format!("sequence\ntitle: t\n{steps}a: A\nb: B\nc: C\n")).unwrap().into_sequence());
+        let outs: Vec<f64> = l.frames.iter().zip([0, 0, 1]).map(|(f, first)| l.participants[first].x - f.rect.x).collect();
+        let wanted = [NOTE_OUT + INSET, NOTE_OUT + INSET, INSET];
+        assert!(outs.iter().zip(wanted).all(|(o, w)| (o - w).abs() < 0.01), "{outs:?}, not {wanted:?}");
     }
 
     #[test]
@@ -824,6 +875,10 @@ mod tests {
             let uneven = uneven_gaps(&model.steps, &l);
             if !uneven.is_empty() {
                 fail(format!("gaps between steps that are not {ROW_GAP}: {uneven:?}"));
+            }
+
+            if !borders_in_line(&model.steps, &mut l.frames.iter(), &xs) {
+                fail("frames that start at one lifeline have borders out of line".to_string());
             }
 
             // No text on another text, or on any arrow.
@@ -895,6 +950,9 @@ mod tests {
                 let runs = &p.lifeline;
                 if runs[0].top != p.rect.y + p.rect.h || runs[runs.len() - 1].bottom != l.h || runs.iter().any(|r| r.top >= r.bottom) {
                     fail(format!("lifeline {i} does not run from its box to the bottom: {runs:?}"));
+                }
+                if runs.iter().any(|r| r.bottom - r.top < ROW_GAP - 1.0 && r.bottom != l.h) {
+                    fail(format!("lifeline {i} has a speck: {runs:?}"));
                 }
                 for t in texts.iter().chain(l.notes.iter().map(|n| &n.rect)).filter(on) {
                     if runs.iter().any(|r| r.top < t.y + t.h && t.y < r.bottom) {
