@@ -13,3 +13,5 @@ description: How to write this project's documentation. Use when writing, editin
 3. Change only the text the task is about. Do not reword the rest of a page in passing.
 4. Do the steps under "Check it" in `docs/writing.md` before you finish. If a fact was unclear
    and you could not settle it from the code, say so.
+5. If you reworded more than a few rules, get the second reader that "Check it" asks for, or say that
+   nobody else has compared the texts.

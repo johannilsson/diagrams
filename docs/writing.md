@@ -154,10 +154,20 @@ A message gets a next step:
 1. Read the text once, at normal speed. Rewrite each sentence you had to read twice.
 2. Look for two words used for one thing, and for a word from the last column of the table that is
    used with that meaning.
-3. Compare with the old text: no fact, limit or exception is lost, and none is new.
-4. Run `cargo test --test site`. It checks the links, the sources and the format's words.
-5. If you changed a diagram's source, its `title:` included, build its SVG again. If you changed
+3. Compare with the old text, one rule at a time. Look for the words that limit a rule: "only",
+   "each", "such", "same", "unless", "at least", "by default". Each of them, or its meaning, must
+   still be there. No fact, limit or exception is lost, and none is new.
+4. If you changed a word for a simpler one, check that it means the same. A precise word can stay:
+   a "hue" is not a "colour".
+5. Run what can be run, because the old text can be wrong too. If a text says that something is an
+   error, is allowed or is the default, try it with a small source. Try the case just outside the
+   rule as well: `row` alone draws, and `row clients` without children is an error.
+6. Run `cargo test --test site`. It checks the links, the sources and the format's words.
+7. If you changed a diagram's source, its `title:` included, build its SVG again. If you changed
    that or a message in `src/`, run `cargo test --workspace`.
+8. If you reworded more than a few rules, have someone else compare the old text and the new with
+   the code. An agent can ask another agent, one that has not seen the work. The writer reads what
+   they meant, not what the text says.
 
 ## Where the rules come from
 
