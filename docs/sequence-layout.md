@@ -7,7 +7,8 @@ Why `sequence` arranges a picture as it does, and what we tried that is not in i
 
 The code is in [sequence.rs](../src/sequence.rs), in the functions named below.
 
-We compared pictures by eye and measured them. We have not tested any of this with readers.
+We compared pictures by eye and measured them. We have not tested any of this with readers;
+[Still open](#still-open) has what to ask them.
 
 ## Principles
 
@@ -58,6 +59,10 @@ We made a picture of each of these, except where it says otherwise. None is rule
   one of them has a note over its first participant, because the note moves the border out.
 - A wide picture that is made smaller to fit a page gets small text. A picture 645 px wide has
   labels of about 7 px on a phone 390 px wide.
+- We have not asked readers. To compare two versions of Order, and of a picture where two jobs
+  overlap, show both versions, and change which one comes first from reader to reader. In Order, ask
+  who returned "row", who receives the cache write, and which request "200 OK" answers. In the other
+  picture, ask which job finished first. Write down the wrong answers, and where a reader has to go back.
 
 ## Adding a decision
 
