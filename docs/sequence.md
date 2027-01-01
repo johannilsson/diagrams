@@ -66,6 +66,7 @@ participant, such as `note over app, api: Check the job`.
   text or a note in its way, and goes on below it.
 
 A test lays out hundreds of random sequences and checks each of these.
+[Sequence layout decisions](sequence-layout.md) has what we tried and why it is not used.
 
 ## Examples
 
