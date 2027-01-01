@@ -45,6 +45,10 @@ leaves that line, goes around and comes back.
   detour often meets it there. If all of them were spread about the middle, the route would step
   sideways at that box. This holds only where the others meet the side in one place beside the route.
   Edges that share an arrowhead meet it in one place.
+- **The order of the edges in the source should not decide whether the main route is in line.** It may
+  decide on which side of the route a detour goes. [Still open](#still-open) says where the order still matters.
+  For this rule, a limit may not depend on what the first picture
+  happened to look like, and boxes that have to move together are tried together.
 - **What is beside the main route gives way.** The boxes where a detour starts and ends are not balanced
   over their branches, and the edges beside the route can be pushed aside. Routed orthogonally, this is only
   for an edge that is on the middle of both its boxes. That edge must be a direct answer, or a step that has
@@ -65,21 +69,25 @@ leaves that line, goes around and comes back.
   one-line box each way. The 2% for a curved direct edge is apart from that, and is measured from
   the picture before it.
 - The next picture may not have more crossings, or more labels on lines. Nor may it
-  have more curves that swing back or, routed orthogonally, more small steps. There is one
-  exception: each curve around a chain that is all in line may add one that swings back.
+  have more curves that swing back or, routed orthogonally, more small steps. There are two
+  exceptions: each curve around a chain that is all in line may add one that swings back. So may each curve
+  that leads back from one end to the other of a direct route that is all in line. That curve may also have one more bend.
+- The two more bends for a direct answer are counted from the ordinary picture, as the room is. If the first try does not
+  use them, the second still can.
 - A direct answer that is already straight gets extra room only to reach the middle of its boxes.
   Nothing may leave the line for it, and the picture may not get more bends.
 - The other pictures are tried only below 40 nodes, to limit the time it takes. So the
   same choice can look different in a larger picture.
 
 **Code.** `continuations` finds the edges that get the middle, `Hold` says what gives way, and
-`is_better` picks the picture.
+`is_better` picks the picture. `smoothed` and `hanging`, in [balance.rs](../src/flow/balance.rs), let boxes move
+into line that would otherwise come to rest beside it.
 
 **Tests.** `checkout_continues_straight`, `the_direct_answer`, `a_direct_answer`,
 `each_direct_answer`, `random_choices`, `a_chain_keeps_the_line`, `random_chains`,
 `a_straight_shortcut`, `golden_pictures`, `a_detour_keeps_the_ordinary_placement`,
-`a_route_through_two_review_boxes`, `random_routes`, `an_orthogonal_answer`,
-`a_picture_that_is_left_out`, `a_route_out_of_a_diamond`
+`a_route_through_two_review_boxes`, `random_routes`, `an_orthogonal_answer`, `random_orders`,
+`the_main_route`, `a_picture_that_is_left_out`, `a_route_out_of_a_diamond`
 
 ### A bend goes when removing it costs nothing nearby
 
@@ -150,6 +158,9 @@ other (seed 17 of the random graphs).
 | Give the extra room to an answer that is already straight, whatever it costs | It moved other boxes out of line, or gave the detour more bends. |
 | Let what is beside the main route give way at once, without first trying the picture where it does not | Some pictures that had the route in line lost it. |
 | Routed orthogonally, let edges give way for a step that only has an edge that leads back beside it | Steps elsewhere in the chain got a bend. Routed curved, they do give way. |
+| Take the dents out of every line that a push leaves one in, also where no route is held | Some chains with `direction: down` that were in line no longer were. |
+| Take them out with orthogonal routing too | A few more main routes were off the line. |
+| Go over the lines again until no dent is left, or keep the dents where that costs less | No more main routes were in line in random pictures. |
 | Leave out every picture for a route that is already in the middle of its boxes | It saved no more time, and a few random pictures got fewer boxes in line. |
 | Move the label of an edge that leads back while the boxes are placed | The main route got a bend. |
 
@@ -163,11 +174,13 @@ other (seed 17 of the random graphs).
 - Neither a chain nor a direct edge is held in line where edges meet the same side of a box in three places or
   more, or where an edge there has a text at its end or another marker. For a direct answer, this is
   so where an edge leads back to the diamond.
-- Routed curved, a direct answer is seldom in line where an edge leads back from the box where the
-  detour ends. In random pictures, its boxes are typically about 40 px off. One reason is that the edge that
-  leads back would swing back once more, which the limits above rule out.
-- Routed curved, the order of the edges in the source can decide whether a direct answer gets the line. In one
-  picture it did when it was written before the detour, and its box was 39 px off when it was written after.
+- With `direction: down`, the order of the edges in the source can still decide whether a direct answer gets
+  the line, where an edge leads back from the box where the detour ends. Two reasons are common. The
+  picture would grow by more than the height of a one-line box, or the answer is already straight and its detour may not
+  get more bends.
+- The order can also decide it where an edge leads back to the diamond itself, with both directions.
+- Routed curved, a direct answer with a group around its detour, and an edge that leads back, is in line in only about
+  half of the random pictures with `direction: right`.
 - Routed curved with `direction: down`, a chain beside a shorter route is usually not in line. It was in
   about 3 of 10 random pictures, against 9 of 10 with `direction: right`. `random_routes` counts the two
   directions together, so it does not show this. The order of

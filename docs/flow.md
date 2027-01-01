@@ -203,7 +203,7 @@ A direct edge beside a longer route:
   up to 2% more in either dimension, if at least two more boxes line up.
 - A `diamond` gets more room if its direct answer would bend and can run straight. The picture may
   then grow by the height of a one-line box each way. For each such answer it may also have two
-  more bends, where the detour turns off and back.
+  more bends than without it, where the detour turns off and back.
 - For an answer that needs this extra room, no straight edge outside the detour bends, and no straight
   edge that leads back does.
 - A direct answer that is straight, but off the middle of a box, can move to the middle. The picture may
@@ -213,7 +213,9 @@ A direct edge beside a longer route:
 - Where the detour starts, it leaves the box beside the direct edge. If an edge that leads back arrives on
   that side too, the layout does not hold the direct edge in the middle.
 - Where the direct edge has the middle, the main route can go on so from box to box. An edge before or after it
-  then has the middle too, if only an edge that leads back is beside it.
+  then has the middle too, if only an edge that leads back is beside it. An edge with nothing beside it does not end this.
+- With curved routing, an edge that leads back from one end to the other of a direct route that is all in line goes around
+  that route. It may swing out and back once more for that, with one more bend.
 
 A chain beside an edge that skips some of its steps, or that leads back over them:
 
