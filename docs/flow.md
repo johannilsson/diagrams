@@ -97,7 +97,7 @@ id and the arrow. In a class diagram, it says how many of the node there are, as
 The relationship's name goes after the `:` as usual, and is drawn in the middle.
 
 The text is drawn just past the marker. It is above an edge that runs right, and to the right of
-one that runs down. It is clear of every box, edge and other text. The
+one that runs down. It is clear of every box, line and other text. The
 edges on that side of the box spread out to make room, and the box grows if they need more.
 
 ### Shared markers

@@ -23,7 +23,7 @@ panel: After
   payments -> sdk [good]
 ```
 
-Each `panel` is a [`flow`](flow.md), with everything in it indented:
+Each `panel` is a [`flow`](flow.md). Indent everything in it under the `panel` line.
 
 - It has its own nodes, edges, groups and notes. An id only needs to be unique within its panel.
 - `footer` is a line of text under the panel, such as its conclusion. It is optional.

@@ -27,8 +27,8 @@ layouts and the tables below are made from them.
   is thin.
 - The other tones look much alike in grey, and a `muted` footer looks like a plain one even in
   colour. What those tones mean has to be in the text too.
-- `muted` is ink made fainter, not a hue. The other four are a hue. Lines and arrowheads have it at
-  full strength, and fills have `TINT` of it. Only a `good` stop is filled at full strength.
+- `muted` is ink made fainter, not a hue. Each of the other four is a hue. Lines and arrowheads
+  have it at full strength, and fills have `TINT` of it. Only a `good` stop is filled at full strength.
 
 **Every text can be read.**
 - In the colours below, a text has a contrast of at least 4.5:1, in light and in dark, on the ground

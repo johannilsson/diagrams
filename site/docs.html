@@ -132,7 +132,8 @@ cache -&gt; db: on a miss</pre>
   <li>The text is everything after the first colon, as it is: no quotes and no escapes.</li>
   <li>Indentation, in spaces, means "belongs to": the details of a node, the nodes in a group, the steps in a
   loop. Lines that belong together line up.</li>
-  <li>A text goes on when the next line is indented under it. But a node, a group, a panel and a frame hold
+  <li>A text goes on when the next line is indented under it. But a node, a <code>row</code>, a group, a
+  panel and a frame hold
   other lines. For a label of several lines there, put <code>label: ...</code> under the line.</li>
   <li>A long line in a node's box is broken between words, so the box does not get wide.</li>
   <li>Blank lines mean nothing. An unknown word or value is an error, not ignored, so a typo shows up at once.</li>
@@ -240,7 +241,7 @@ db -&gt; client [bad]</pre>
 <p>An edge from a node to itself is an error, except in a <a href="#sequence"><code>sequence</code></a>.</p>
 
 <h3 id="tones">Tones</h3>
-<p>A tone says what a part of the picture means, and keeps one colour in light and dark. Nodes, edges and most
+<p>A tone says what a part of the picture means, and keeps one hue in light and dark. Nodes, edges and most
 other lines take a tone. Use one or two in a picture. If every box has a colour, as here, none of them stands out.</p>
 <div class="show">
   <pre data-source="site/pictures/tones.diagram">flow
@@ -524,7 +525,7 @@ opt: the user asked for it
 
 <h2 id="line">line</h2>
 <p>Stops on one track, in the order written. A node's label goes above its stop, its
-<code>note</code> below. An edge is an arc above the labels, for a step that is skipped or a way back.</p>
+<code>note</code> below. An edge is an arc above the labels, for a jump ahead or a way back.</p>
 <div class="show">
   <pre data-source="site/pictures/line.diagram">line
 title: A release goes to production.

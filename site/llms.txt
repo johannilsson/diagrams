@@ -104,8 +104,8 @@ note on cache: Entries live
 - Settings come first, under the kind. Then nodes and edges, in any order.
 - The text is everything after the first colon, as it is. There are no quotes and no escapes.
 - Indentation, in spaces, means "belongs to". Lines that belong together line up.
-- A text goes on when the next line is indented under it. But a node, a group, a panel and a frame hold other lines. For a label of several lines there, put `label: ...` under the line.
-- A long line in a node's label or note is broken for you in `flow`, `compare` and `sequence`, and in the rows and groups of a `stack`. Other texts are not broken, so break a long one yourself.
+- A text goes on when the next line is indented under it. But a node, a `row`, a group, a panel and a frame hold other lines. For a label of several lines there, put `label: ...` under the line.
+- A long line in a node's label or note is broken for you in `flow`, `compare` and `sequence`. In a `stack`, every text in a `row` or a `group` is, its heading too. Other texts are not broken, so break a long one yourself.
 - A comment is a line of its own that starts with `#` and a space.
 
 Settings:
@@ -229,7 +229,7 @@ loop: every 2 s
 
 ### line
 
-Nodes are the stops, in order. The track joins them, so write no edges for that. A stop's tone also colours the track up to it. An edge, `->` or `..>`, is an arc above the track, for a step that is skipped or a way back.
+Nodes are the stops, in order. The track joins them, so write no edges for that. A stop's tone also colours the track up to it. An edge, `->` or `..>`, is an arc above the track, for a jump ahead or a way back.
 
 ```diagram
 line
@@ -255,7 +255,7 @@ Nodes are the layers, the first on top. A `stack` has no edges. `row` and `group
 - For a heading, give the container a unique id: `row clients: Clients`, or `row clients` to show the id.
 - If the stack is too wide to draw accurately, use fewer columns or levels.
 - `tone:` at the top is the default for the outermost layers and containers. A container's tone tints everything in it, until a tone inside replaces it. `[plain]` or `[muted]` inside clears the tint.
-- A node outside all containers takes the default tone even if it is marked `[plain]`.
+- A node outside all containers takes the default tone even if it is marked `[plain]`. A container marked `[plain]` does not.
 
 ```diagram
 stack

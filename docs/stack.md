@@ -43,7 +43,7 @@ gap between the blocks.
 - Without an id, a container has no heading. With one, as in `row clients: Clients` or
   `group core: Core`, a heading runs across it. Leave out the label to show the id. For a label of
   several lines, indent `label:` under the container.
-- A container's id and a node's id cannot be the same.
+- Every id is unique in the whole `stack`: no two nodes or containers can have the same one.
 
 ## Sizes
 
@@ -51,8 +51,8 @@ gap between the blocks.
   its own children.
 - In a container, a text wraps between words, and keeps the line breaks you write. A long word makes
   the whole picture wider.
-- Columns in a row in a row are narrower still, so the picture has to be wider for them. If it gets
-  too wide to draw accurately, that is an error: use fewer columns or levels.
+- A row inside a row divides its column again, so the picture has to be wider. If it gets too wide to
+  draw accurately, that is an error: use fewer columns or levels.
 - Columns stay side by side even when the SVG is scaled down. There is no setting for a width, and a
   column cannot span several.
 
@@ -63,7 +63,7 @@ gap between the blocks.
 - A container's tone is a tint behind everything in it. A tone inside replaces the tint, and
   `[plain]` or `[muted]` inside clears it, back to the background. The tint does not say that each
   child has that tone.
-- Only a block that is `[muted]` has a dashed outline, not what is inside one.
+- Only a block whose own tone is `muted` has a dashed outline. A muted part inside a block has none.
 - Write what the tone means in the text too, as in [migration](../examples/migration.svg).
   [Pipelines](../examples/pipelines.svg) has groups inside a row.
 

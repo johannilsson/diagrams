@@ -41,10 +41,10 @@ frames. Notes and frames go among the messages, at the point where they happen:
 |---|---|
 | `loop: ...` | steps that repeat; the text says how often or until when |
 | `opt: ...` | steps that may not happen; the text says when they do |
-| `alt: ...`, then `else: ...` | two or more branches, of which one happens; each text says when its branch does. An `else` lines up with its `alt`, and there can be several |
+| `alt: ...`, then `else: ...` | two or more branches, of which one happens; each text says when its branch happens. An `else` lines up with its `alt`, and there can be several |
 | `note over id: ...` | a remark on a participant; `note over a, b` reaches from the leftmost to the rightmost of several |
 
-Each of them takes a tone. A frame ends where the indentation does. A frame with no messages is an
+Each of them takes a tone. A frame ends where the indentation does. A frame with nothing in it is an
 error.
 
 `note over` is a sheet of its own, at one point in time. The `note` under a node is text in the

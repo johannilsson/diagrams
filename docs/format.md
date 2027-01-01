@@ -29,7 +29,7 @@ note on cache [warn]: Misses are about 2 %
   an edge, and `web` alone is a node.
 - **Indentation**, in spaces, means "belongs to": the details of a node, the nodes and groups in a
   group, the steps in a loop. Lines that belong together line up.
-- **A text of several lines** goes on when the next line is indented under it. Some lines hold other
+- **A text** can have several lines: indent the next ones under it. Some lines hold other
   lines instead: a node, a `row`, a `group`, a `panel` and a frame of a `sequence`. For a label of
   several lines there, indent `label: ...` under the line. `colors:` holds other lines too, and has
   no text.

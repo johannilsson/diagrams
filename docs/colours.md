@@ -2,10 +2,13 @@
 
 ## Tones
 
-A tone says what a node, an edge or another part of the picture means. Each tone has one colour,
-which reads on a light and on a dark background. A box in a tone has an outline in that colour and a
-fill with a tint of it. An edge has the colour itself. A text in a tone, such as an edge's label or a
-panel's footer, has some of the ink mixed in, so that it can be read.
+A tone says what a node, an edge or another part of the picture means. By default, `accent`,
+`good`, `bad` and `warn` each have one colour, which reads on a light and on a dark background.
+`plain` and `muted` are drawn in the ink, the colour of text and lines.
+
+A box in a tone has an outline in the tone's colour, and a fill with a tint of it. An edge in a tone
+has the colour itself. A text in a tone, such as an edge's label or a panel's footer, has some of the
+ink mixed in, so that it can be read.
 
 | Tone | For |
 |---|---|
@@ -60,13 +63,14 @@ This picture has colours of its own too:
 ![Photos are resized and published, drawn in colours of the picture's own](../examples/colors.svg)
 
 - A colour is `#rrggbb` or `#rgb`. After a comma, `dark` gives another colour for dark mode.
-- `ink` and `bg` need a colour for both modes, because no single text colour or background suits
-  both. A tone can have one colour, if it reads on light and on dark.
-- With `theme: inherit`, the ink and the background are the page's, and cannot be set. A tone can be
-  set, but only to one colour, because the SVG cannot tell whether the page is dark.
-- These words are colours only under `colors:`, so a node can have `accent` as its id. But a line such
-  as `good: #123` is an error for a node, because it is most often a line of `colors:` that lost its
-  indentation. If the node's label is a colour, put it in a `label:` under the node.
+- `ink` and `bg` need two colours, one for light and one for dark, because no single text colour or
+  background suits both. A tone can have just one, if it reads on light and on dark.
+- With `theme: inherit`, the ink and the background are the page's, and the source cannot set
+  them. It can set a tone, but only to one colour, because the SVG cannot tell whether the page is dark.
+- These words are colours only under `colors:`, so a node can have `accent` as its id. But
+  `good: #123` outside `colors:` is an error, because it is most often a line of `colors:` that lost
+  its indentation. If a node with such an id has a colour as its label, put the label in a `label:`
+  under the node.
 
 ### In a page
 

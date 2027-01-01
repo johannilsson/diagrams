@@ -58,7 +58,8 @@ source is in a file, and a picture can be shown as an image.
 | arrowhead | the point at the end of an edge | |
 | marker | what an edge ends in: an arrowhead, a triangle or a diamond | |
 | label | the text that names a node, a group or an edge | caption |
-| title | the label of a group or a panel, as it is drawn; in code, `title:` is the line that says what the picture shows | heading |
+| heading | the label of a container in a `stack`, as it is drawn | |
+| title | the label of a panel, or of a group in a `flow` or a `compare`, as it is drawn; in code, `title:` is the line that says what the picture shows | |
 | end text | the text in quotes at one end of an edge | end label |
 | tone | what a node, an edge or another part of the picture means, such as `good` | colour, style |
 | style | whether an edge is solid or dashed | |
