@@ -8,7 +8,8 @@ Both routings have to keep the same rules. A picture marked **Not yet** breaks o
 the layout draws now, not what it should draw.
 
 `golden_pictures_keep_their_rules` in [flow.rs](../src/flow.rs) checks each rule, and lists the
-pictures that do not keep it yet. The test also fails when a picture on that list starts to keep its
+pictures that do not keep it yet. It measures lines, mirror images, crossings, groups and labels.
+Look at the picture to see that an edge goes around. The test also fails when a picture on that list starts to keep its
 rule. Then take the picture off the list, and change its verdict here.
 
 After a change to a source or the layout, run `cargo run -- build golden/*.diagram`. If an SVG
@@ -81,8 +82,10 @@ says, so a picture marked "Good" can still have other flaws.
 
 A main route, a detour, a fan and two edges that lead back share one picture. The main route is one straight line from Claim to Closed. The outer branches of the fan mirror each other, and no edges cross.
 
-- Curved: **Not yet.** From Approve on, the boxes are 10 px lower. The rest is as it should be.
-- Orthogonal: **Not yet.** *No* bends, and from Approve on, the boxes are 21 px lower. The rest is as it should be.
+- Curved: **Not yet.** The edge from Intake to Check papers runs 10 px above the line. From Approve on,
+  the boxes are 10 px lower.
+- Orthogonal: **Not yet.** The edge from Intake to Check papers runs 10 px above the line. *No* bends,
+  and from Approve on, the boxes are 21 px lower.
 
 ![Curved](large-rules-compete.svg)
 
@@ -124,10 +127,12 @@ The chain from Receive to Sort is one straight line, and the shortcut goes aroun
 
 ### 40 boxes
 
-This is the same diagram with one more city. The chain from Receive to Sort is still one straight line.
+This is the same diagram with one more city. The chain from Receive to Sort should still be one straight line.
 
-- Curved: Good. The edge to Weigh leaves Receive a little above the middle.
-- Orthogonal: **Not yet.** Receive is below the chain, so the edge to Weigh bends. The layout tries to hold a chain in line only below 40 nodes.
+- Curved: **Not yet.** The boxes are in line, but the edge from Receive to Weigh runs 5 px above the middle.
+- Orthogonal: **Not yet.** Receive is below the chain, so the edge to Weigh bends.
+
+The layout tries to hold a chain in line only below 40 nodes.
 
 ![Curved](large-40-boxes.svg)
 

@@ -8043,10 +8043,12 @@ mod tests {
             Axes(self.graph.direction).centre(at(&self.laid, id))
         }
 
-        /// Whether the boxes share one middle line, and each arrow to the next is straight.
+        /// Whether the boxes share one middle line, and each edge to the next runs along it.
         fn in_line(&self, ids: &[&str]) -> bool {
-            let level = ids.iter().all(|id| (self.centre(id) - self.centre(ids[0])).abs() < LEVEL);
-            level && ids.windows(2).all(|w| runs_straight(self.edge(w[0], w[1]), Axes(self.graph.direction)))
+            let (axes, line) = (Axes(self.graph.direction), self.centre(ids[0]));
+            let on_line = |at: f64| (at - line).abs() < LEVEL;
+            let along = |e: &LaidEdge| runs_straight(e, axes) && on_line(axes.cross_of(e.curves[0][0]));
+            ids.iter().all(|id| on_line(self.centre(id))) && ids.windows(2).all(|w| along(self.edge(w[0], w[1])))
         }
 
         /// Whether the two edges are each other's mirror image about the middle of the box. Where they
@@ -8114,7 +8116,7 @@ mod tests {
             ),
             ("large-around-groups", |p| !p.laid.enters_a_group(&p.graph) && p.laid.crossings() == 0, &[]),
             ("large-39-boxes", |p| p.in_line(&["receive", "weigh", "sort"]), &[]),
-            ("large-40-boxes", |p| p.in_line(&["receive", "weigh", "sort"]), &["orthogonal"]),
+            ("large-40-boxes", |p| p.in_line(&["receive", "weigh", "sort"]), &["curved", "orthogonal"]),
         ];
         for (name, keeps, not_yet) in pictures {
             for (routing, file) in [("curved", name.to_owned()), ("orthogonal", format!("{name}-orthogonal"))] {

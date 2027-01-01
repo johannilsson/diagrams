@@ -1,7 +1,7 @@
 # The chain through the group is straight, and the edge that skips the group stays outside it.
 flow
 routing: orthogonal
-title: An upload is scanned and resized in the worker, and its record is saved without it.
+title: An upload is scanned and resized in the worker, and its record is saved without passing the worker.
 
 app: App
 group worker: Worker

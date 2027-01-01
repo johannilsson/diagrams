@@ -1,4 +1,4 @@
-# The main route is straight through three groups, and no edge runs through a group that holds neither of its ends.
+# The main route should be straight through three groups, and no edge should run through a group that holds neither of its ends.
 flow
 title: A video is uploaded, processed and published, and its record is saved without passing the worker.
 

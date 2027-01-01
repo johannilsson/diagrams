@@ -1,4 +1,4 @@
-# The same as large-39-boxes with one more city: the chain at the start is still straight.
+# The same as large-39-boxes with one more city: the chain at the start should still be straight.
 flow
 routing: orthogonal
 title: A parcel is received, weighed and sorted to one of 31 cities in six regions; a letter skips the scale.
