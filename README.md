@@ -65,8 +65,8 @@ diagrams check docs/*.diagram              # exit 1 if an SVG is missing or out 
 ```
 
 A mistake in a source is an error with its line and column. [Install and use](docs/usage.md) has
-the rest, and
-[Use it in your program](docs/library.md) how to draw from Rust, JavaScript or any other language.
+the rest. [Use it in your program](docs/library.md) says how to draw from Rust, JavaScript or any
+other language.
 
 ## Documentation
 
@@ -76,8 +76,8 @@ the rest, and
 - [Development](docs/development.md): build, test and change it
 - [All pages](docs/README.md), or [the guide on the website](https://markupartist.com/diagrams/docs.html)
 
-**For AI agents:** [llms.txt](https://markupartist.com/diagrams/llms.txt) is all one needs to
-write, render and correct a diagram, in one file.
+**For AI agents:** [llms.txt](https://markupartist.com/diagrams/llms.txt) is all an agent
+needs to write, render and correct a diagram, in one file.
 
 ## Why it exists
 

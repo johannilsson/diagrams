@@ -11,8 +11,10 @@ diagrams build docs/*.diagram           # each as docs/<name>.svg beside its sou
 diagrams check docs/*.diagram           # exit 1 if an SVG is missing or out of date (for CI)
 ```
 
-Exit status: 0 done, 1 a diagram is wrong or out of date, 2 a usage error. A wrong
-source is reported as compilers report code, so an editor can jump to it:
+The exit status is 0 if all went well, 1 if a diagram is wrong or out of date, and 2 if the command
+itself is wrong.
+
+An error in a source looks like a compiler's, so an editor can jump to it:
 
 ```text
 docs/flow.diagram:7:6: edge "a" -> "zz": no node has the id "zz"
@@ -31,5 +33,5 @@ running the command.
 
 ## With an AI agent
 
-An AI agent can be pointed to [llms.txt](https://markupartist.com/diagrams/llms.txt): how to
-write, render and correct a diagram, in one file.
+Point the agent to [llms.txt](https://markupartist.com/diagrams/llms.txt). It says how to write,
+render and correct a diagram, in one file.

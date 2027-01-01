@@ -24,24 +24,28 @@ note on cache [warn]: Misses are about 2 %
 
 - **The kind** is `flow`, `compare`, `sequence`, `line` or `stack`.
 - **The text** is everything after the first colon, as it is: no quotes, and no escapes. It
-  can hold colons, brackets and `#`. The brackets and the text are optional where they say
-  nothing: `web -> env` is an edge, and `web` alone is a node.
+  can hold colons, brackets and `#`.
+- **The brackets and the text** can be left out if there is nothing to say in them: `web -> env` is
+  an edge, and `web` alone is a node.
 - **Indentation**, in spaces, means "belongs to": the details of a node, the nodes and groups in a
-  group, the steps in a loop. Lines that belong together line up. A text goes on over
-  several lines when the next one is indented under it. The exceptions are the lines that hold
-  other lines, including `colors:`. For a multiline label on a node, a `row`, a `group`,
-  a `panel` or a frame of a `sequence`, indent `label: ...` under it. Long labels and notes
-  wrap between words in node boxes and inside Stack containers.
-- **Blank lines** mean nothing. A `#` with a space after it starts a comment, on a line of
-  its own, also in the middle of a text; `#1 slow` is text.
-- **Order**: nodes are drawn in the order they are written, where the edges leave a choice.
-  Settings come first, in the diagram and in a panel; then nodes and edges, in any order.
+  group, the steps in a loop. Lines that belong together line up.
+- **A text of several lines** goes on when the next line is indented under it. Some lines hold other
+  lines instead: a node, a `row`, a `group`, a `panel` and a frame of a `sequence`. For a label of
+  several lines there, indent `label: ...` under the line. `colors:` holds other lines too, and has
+  no text.
+- **Long labels and notes** wrap between words in a node's box, and in the rows and groups of a
+  `stack`.
+- **Blank lines** mean nothing.
+- **Comments** start with a `#` and a space, on a line of their own. They can also stand in the
+  middle of a text of several lines. `#1 slow` is text.
+- **Order**: settings come first, in the diagram and in a panel. Then come nodes and edges, in any
+  order. Nodes are drawn in the order they are written, where the edges leave a choice.
 
 ## Every line
 
 | Line | For |
 |---|---|
-| `title: ...` | one sentence saying what the picture shows: the SVG's `<title>` and `aria-label`, so screen readers and search see it. The only line a source must have |
+| `title: ...` | one sentence that says what the picture shows. It is the SVG's `<title>` and `aria-label`, so screen readers and search see it. Every source must have it |
 | `direction: right` | `flow` and `compare`: `right` (default) or `down` |
 | `routing: curved` | `flow` and `compare`: `curved` (default) or `orthogonal` |
 | `theme: auto` | `auto` (default) or `inherit`; see [Themes](colours.md#themes) |
@@ -50,25 +54,31 @@ note on cache [warn]: Misses are about 2 %
 | `id [tone, shape]: Label` | a node. The label defaults to the id. See [Shapes](flow.md#shapes) and [Tones](colours.md#tones) |
 | `tag: ...`, under a node | `flow`, `compare` and `sequence`: what it is, in small capitals under the label |
 | `note: ...`, under a node | smaller, muted text under that |
-| `group id [tone]: Label` | `flow` and `compare`: a boundary around the nodes indented under it, and around the groups, to any depth |
+| `group id [tone]: Label` | `flow` and `compare`: a boundary around the nodes and the groups indented under it, to any depth |
 | `a -> b [tone]: text` | an edge; `a ..> b` is dashed. A `flow` and a `compare` also take a class diagram's arrows; see [Markers](flow.md#markers) |
 | `note on id [tone]: ...` | `flow` and `compare`: a remark on a sheet beside a node. A node takes one |
 
 ## Ids
 
-An id is one word of letters, digits, `-`, `_` and `.`, without `--` or `..`, which are the
-lines of arrows. It cannot be a word that means
+An id is one word of letters, digits, `-`, `_` and `.`, without `--` or `..`, which are
+parts of arrows. It cannot be a word that means
 something of its own, in any kind: `title`, `theme`, `colors`, `background`, `direction`, `routing`,
 `tone`, `panel`, `footer`, `group`, `label`, `tag`, `note`, `loop`, `opt`, `alt`, `else`; and
 in a `line` or a `sequence` also `end`, and in a `line` also `start`.
 
 ## What is an error
 
-Unknown words and values are errors, not ignored, so a typo shows up at once. So are an edge
-to a node that does not exist, an edge from a node to itself (except in a `sequence`), two
-nodes with one id, a group with no nodes, a line that lines up with nothing, a control
-character, and what the kind does not draw: a `tag` or a `direction` in a `stack`, a `tone:`
-at the top of a `flow`. The error says where, and which kinds take it.
+An unknown word or value is an error, not ignored, so a typo shows up at once. The error says where
+it is. These are errors too:
+
+- an edge to a node that does not exist
+- an edge from a node to itself, except in a `sequence`
+- two nodes with one id
+- a group with no nodes
+- a line that lines up with nothing
+- a control character
+- a line that the kind does not draw, such as a `tag` or a `direction` in a `stack`, or a `tone:` at
+  the top of a `flow`. The error says which kinds take it.
 
 Each kind adds lines of its own, on its page: [`flow`](flow.md), [`compare`](compare.md),
 [`sequence`](sequence.md), [`line`](line.md) and [`stack`](stack.md).

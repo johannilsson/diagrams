@@ -88,8 +88,8 @@ diagrams render flow.diagram -o flow.svg   # or to a file
 diagrams render flow.diagram --scheme dark # its dark colours alone, for a dark terminal
 diagrams build docs/*.diagram              # each as an SVG beside its source
 diagrams check docs/*.diagram              # exit 1 if an SVG is missing or out of date</pre>
-<p>Exit status: 0 done, 1 a diagram is wrong or out of date, 2 a usage error. A mistake in a source is an error
-with its line and column:</p>
+<p>The exit status is 0 if all went well, 1 if a diagram is wrong or out of date, and 2 if the command itself is
+wrong. A mistake in a source is an error with its line and column:</p>
 <pre>docs/flow.diagram:7:6: edge "a" -&gt; "zz": no node has the id "zz"
   |
 7 | a -&gt; zz: GET
@@ -106,11 +106,12 @@ with its line and column:</p>
 </ul>
 
 <h2 id="format">The format</h2>
-<p>These parts are shared by the kinds. Where only some take a part, the text says so. What each kind adds comes after.</p>
+<p>The kinds share these parts. If only some kinds take a part, the text says so. What each kind adds comes
+after this section.</p>
 
 <h3 id="basics">Lines</h3>
-<p>After the kind, every line is <code>what [tone]: text</code>, where the brackets and the text are often
-optional. A line that starts with <code>#</code> and a space is a comment.</p>
+<p>After the kind, every line is <code>what [tone]: text</code>. The brackets and the text can often be left
+out. A line that starts with <code>#</code> and a space is a comment.</p>
 <div class="show">
   <pre data-source="site/pictures/lines.diagram"># Who asks whom.
 flow
@@ -131,15 +132,16 @@ cache -&gt; db: on a miss</pre>
   <li>The text is everything after the first colon, as it is: no quotes and no escapes.</li>
   <li>Indentation, in spaces, means "belongs to": the details of a node, the nodes in a group, the steps in a
   loop. Lines that belong together line up.</li>
-  <li>A text goes on over several lines when the next line is indented under it. A node, a group, a panel or a
-  frame holds other lines, so for several lines of text there, put a <code>label: ...</code> under it.</li>
+  <li>A text goes on when the next line is indented under it. But a node, a group, a panel and a frame hold
+  other lines. For a label of several lines there, put <code>label: ...</code> under the line.</li>
   <li>A long line in a node's box is broken between words, so the box does not get wide.</li>
   <li>Blank lines mean nothing. An unknown word or value is an error, not ignored, so a typo shows up at once.</li>
 </ul>
 
 <h3 id="settings">Settings</h3>
-<p>These lines are about the whole diagram. They come first, above everything that is drawn. Only the title is
-required: one sentence saying what the picture shows. It is not drawn, but is there for screen readers and search.</p>
+<p>These lines are about the whole diagram. They come first, above everything that is drawn. Only
+<code>title</code> is required: one sentence that says what the picture shows. It is not drawn, but is there for
+screen readers and search.</p>
 <table>
   <tr><th>Line</th><th>Text</th><th>For</th></tr>
   <tr><td><code>title</code></td><td>a sentence</td><td>the SVG's title and its <code>aria-label</code></td></tr>
@@ -152,9 +154,9 @@ required: one sentence saying what the picture shows. It is not drawn, but is th
 
 <h3 id="nodes">Nodes</h3>
 <p>A node is <code>id: Label</code>, or the id alone, which is then its label too. Edges and notes refer to it
-by its id. A <a href="#tones">tone</a> and a <a href="#shapes">shape</a> go in brackets, and more about it on
-lines under it. Nodes are drawn in the order they are written; in a <code>flow</code>, the edges decide most of
-it.</p>
+by its id. A <a href="#tones">tone</a> and a <a href="#shapes">shape</a> go in brackets, and more about the node
+on lines under it. Nodes are drawn in the order they are written. In a <code>flow</code>, the edges decide most of
+the order.</p>
 <div class="show">
   <pre data-source="site/pictures/nodes.diagram">flow
 title: A service reads its settings from a store.
@@ -218,7 +220,7 @@ stock -&gt; waiting [warn]: no</pre>
 
 <h3 id="edges">Edges</h3>
 <p>An edge is two ids with an arrow between them: <code>-&gt;</code> is solid, <code>..&gt;</code> dashed. The
-tone and the label are optional. There is one on each line. A <code>stack</code> has none.</p>
+tone and the label are optional. Write one edge on each line. A <code>stack</code> has no edges.</p>
 <div class="show">
   <pre data-source="site/pictures/edges.diagram">flow
 title: A miss reads the database.
@@ -238,8 +240,8 @@ db -&gt; client [bad]</pre>
 <p>An edge from a node to itself is an error, except in a <a href="#sequence"><code>sequence</code></a>.</p>
 
 <h3 id="tones">Tones</h3>
-<p>A tone says what a mark means, and keeps one hue in light and dark. Nodes, edges and most other lines take
-one. Use one or two per picture: with every box in a colour, as here, none stands out.</p>
+<p>A tone says what a part of the picture means, and keeps one colour in light and dark. Nodes, edges and most
+other lines take a tone. Use one or two in a picture. If every box has a colour, as here, none of them stands out.</p>
 <div class="show">
   <pre data-source="site/pictures/tones.diagram">flow
 title: One box in each tone.
@@ -268,12 +270,12 @@ warn [warn]</pre>
 
 <h2 id="flow">flow</h2>
 <p>Boxes and labelled arrows, in layers along the arrows. The picture runs to the right, or down with
-<code>direction: down</code>. Edges into one node in the same tone and style share one arrowhead, and an edge that
+<code>direction: down</code>. Edges into one node in the same tone and style share one arrowhead. An edge that
 closes a cycle is drawn back. <a href="https://github.com/johannilsson/diagrams/blob/main/docs/flow.md#how-it-is-laid-out">Every rule of its layout</a> is on GitHub.</p>
 
 <h3 id="groups">Groups</h3>
 <p>A group is a boundary around nodes: a system, a host, a container. It is <code>group id: Label</code>, with its
-nodes indented under it; the edges stay outside.</p>
+nodes indented under it. Write the edges outside the group.</p>
 <div class="show">
   <pre data-source="site/pictures/groups.diagram">flow
 title: A web app and its orders.
@@ -312,7 +314,7 @@ api -&gt; db</pre>
 
 <h3 id="notes">Notes</h3>
 <p><code>note on id</code> is a remark on a sheet of its own, beside the node. It is a line by itself, not under
-the node, and a node takes one.</p>
+the node. A node takes one such note.</p>
 <div class="show">
   <pre data-source="site/pictures/notes.diagram">flow
 title: A note on how often a cache misses.
@@ -453,9 +455,9 @@ share an arrowhead. An edge with a text in quotes at that end keeps its own.</p>
 <code>b &lt;.. a</code> the same picture as <code>a ..&gt; b</code>.</p>
 
 <h2 id="compare">compare</h2>
-<p>Two or more flows side by side, at one scale. Each is a <code>panel</code> with its title, and everything in
-it indented: its own nodes, groups, edges and notes, as in a <a href="#flow"><code>flow</code></a>. Ids only need to
-be unique within a panel.</p>
+<p>Two or more flows side by side, at one scale. Each is a <code>panel</code> with its title. Everything in
+it is indented: its own nodes, groups, edges and notes, as in a <a href="#flow"><code>flow</code></a>. An id only needs to
+be unique within its panel.</p>
 <div class="show">
   <pre data-source="site/pictures/compare.diagram">compare
 title: Before: two modules call the SDK. After: one does.
@@ -478,13 +480,14 @@ panel: After
     <figcaption><a href="editor.html#picture=compare" class="open">Open in the editor</a></figcaption>
   </figure>
 </div>
-<p><code>footer</code> is a line under the panel, such as its conclusion. A panel's settings come first in it.
+<p><code>footer</code> is a line under the panel, such as its conclusion. A panel's settings come first in the
+panel.
 <code>direction</code> and <code>routing</code> at the top are for every panel that does not set its own.</p>
 
 <h2 id="sequence">sequence</h2>
 <p>Participants from left to right, and the messages between them from top to bottom, both in the order
 written: <code>-&gt;</code> for a call, <code>..&gt;</code> for a reply. A message may go from a node to
-itself. A frame holds the steps indented under it, frames and notes too.</p>
+itself. A frame is a border around the steps indented under it, and can hold messages, notes and other frames.</p>
 <div class="show">
   <pre data-source="site/pictures/sequence.diagram">sequence
 title: The app polls until the job is done.
@@ -511,9 +514,9 @@ opt: the user asked for it
 </div>
 <table>
   <tr><th>Line</th><th>For</th></tr>
-  <tr><td><code>loop</code></td><td>steps that repeat: how often, or until when</td></tr>
-  <tr><td><code>opt</code></td><td>steps that may not happen: when they do</td></tr>
-  <tr><td><code>alt</code>, <code>else</code></td><td>two or more ways it can go, and when it goes each; an <code>else</code> lines up with its <code>alt</code>, and there can be several</td></tr>
+  <tr><td><code>loop</code></td><td>steps that repeat; the text says how often, or until when</td></tr>
+  <tr><td><code>opt</code></td><td>steps that may not happen; the text says when they do</td></tr>
+  <tr><td><code>alt</code>, <code>else</code></td><td>two or more ways it can go; each text says when it goes that way. An <code>else</code> lines up with its <code>alt</code>, and there can be several</td></tr>
   <tr><td><code>note over a</code></td><td>a remark at this point; <code>note over a, b</code> reaches from the leftmost to the rightmost</td></tr>
 </table>
 <p>Each of them takes a tone. A frame ends where the indentation does.
@@ -521,7 +524,7 @@ opt: the user asked for it
 
 <h2 id="line">line</h2>
 <p>Stops on one track, in the order written. A node's label goes above its stop, its
-<code>note</code> below. An edge is an arc above the labels, for what jumps or goes back.</p>
+<code>note</code> below. An edge is an arc above the labels, for a step that is skipped or a way back.</p>
 <div class="show">
   <pre data-source="site/pictures/line.diagram">line
 title: A release goes to production.
@@ -546,12 +549,12 @@ staging -&gt; build [bad]: failed checks</pre>
   <tr><td><code>tone</code></td><td>a tone</td><td>the stops that set none, and the track</td></tr>
   <tr><td><code>start</code>, <code>end</code></td><td>text</td><td>a label at that end of the track</td></tr>
 </table>
-<p>A stop's own tone also colours the track up to it, to show how far things have come: a <code>good</code> stop is
-filled, and the track up to a <code>muted</code> one is thin. To show which stop is current even in grey, say so in
+<p>A stop's own tone also colours the track up to it, to show how far things have come. A <code>good</code> stop is
+filled, and the track up to a <code>muted</code> one is thin. To show which stop is current even in grey, write it in
 the label, as in <code>beta [accent]: Beta · now</code>. <a href="https://github.com/johannilsson/diagrams/blob/main/docs/line.md">More about arcs</a> is on GitHub.</p>
 
 <h2 id="stack">stack</h2>
-<p>Layers from top to bottom, all one width, in the order written. No edges.</p>
+<p>Layers from top to bottom, all one width, in the order written. A <code>stack</code> has no edges.</p>
 <div class="show">
   <pre data-source="site/pictures/stack.diagram">stack
 title: A web service in three layers.
@@ -570,8 +573,9 @@ data: Data
 </div>
 
 <h3 id="rows">Rows and groups</h3>
-<p>Use a <code>row</code> for peers of equal width and a <code>group</code> for layers sharing one outline, with
-their children indented. Either can hold the other, up to eight levels in all.</p>
+<p>Use a <code>row</code> for peers of equal width and a <code>group</code> for layers that share one
+outline. Both are containers, with their children indented under them. Either can hold the other, up to eight levels
+in all.</p>
 <div class="show">
   <pre data-source="site/pictures/containers.diagram">stack
 title: Web service
@@ -599,12 +603,13 @@ row
   </figure>
 </div>
 <ul>
-  <li>For a heading, give a container an id: <code>row clients: Clients</code>. Without a label it shows its id, and a
-  bare <code>row</code> or <code>group</code> has no heading.</li>
-  <li>Each container needs children. A <code>row</code> with none is a node with that id.</li>
-  <li><code>tone</code> at the top is the default for top-level blocks. A container's tone tints all that is in it, until
-  a tone inside replaces it; <code>[plain]</code> or <code>[muted]</code> clears it.</li>
-  <li>A long word widens the whole stack. If it gets too wide, use fewer columns or levels.</li>
+  <li>For a heading, give a container an id: <code>row clients: Clients</code>. Without a label, the
+  heading is the id. Without an id, there is no heading.</li>
+  <li>Each container needs at least one child. The word <code>row</code> alone, with none, is a node with that id.</li>
+  <li><code>tone</code> at the top is the default for the outermost layers and containers. A container's tone
+  tints everything in it, until a tone inside replaces it. <code>[plain]</code> or <code>[muted]</code> inside clears the
+  tint.</li>
+  <li>A long word makes the whole stack wider. If the stack gets too wide, use fewer columns or levels.</li>
 </ul>
 <p><a href="https://github.com/johannilsson/diagrams/blob/main/docs/stack.md">Every rule for rows, groups and tones</a> is on GitHub.</p>
 
@@ -617,12 +622,12 @@ the viewer's setting, set <code>background: true</code>.</p>
 
 <h3 id="git">In Git and CI</h3>
 <p>Commit each SVG next to its source, and run <code>diagrams check</code> in CI. The same source gives the same
-bytes, so it fails when a picture is out of date. Pin the version you install: the pictures can still change between
+bytes, so the check fails when a picture is out of date. Pin the version you install: the pictures can still change between
 versions.</p>
 
 <h3 id="colours">In your own colours</h3>
-<p><code>colors</code> sets the picture's own colours, once for the whole picture. One that is left out keeps its
-default.</p>
+<p><code>colors</code> sets the picture's own colours, once for the whole picture. A colour that is left out keeps
+its default.</p>
 <div class="show">
   <pre data-source="site/pictures/colours.diagram">flow
 title: The shop charges a payment.
@@ -646,37 +651,38 @@ shop -&gt; payments: charge</pre>
   <tr><td><code>bg</code></td><td>the background, under text and in boxes</td></tr>
   <tr><td><code>accent</code>, <code>good</code>, <code>bad</code>, <code>warn</code></td><td>the tone of that name; a text in it is part ink</td></tr>
 </table>
-<p>A colour is <code>#rrggbb</code> or <code>#rgb</code>, and <code>dark</code> gives another for dark mode.
-<code>ink</code> and <code>bg</code> need both. With <code>theme: inherit</code> only a tone can be set, to one
-colour. Outside <code>colors</code> these words are free: a node can have <code>accent</code> as its id. A text
-that is itself a colour, such as <code>good: #123</code>, goes in a <code>label</code> under such a node.</p>
+<p>A colour is <code>#rrggbb</code> or <code>#rgb</code>, and <code>dark</code> gives another colour for
+dark mode. <code>ink</code> and <code>bg</code> need both. With <code>theme: inherit</code>, only a tone can be
+set, and only to one colour.</p>
+<p>These words are colours only under <code>colors</code>, so a node can have <code>accent</code> as its id. If such a
+node's label is itself a colour, such as <code>#123</code>, put it in a <code>label</code> under the node.</p>
 
 <h3 id="pages">In a page</h3>
-<p>A page that has the SVG pasted into it can set the colours itself, for all its
-diagrams or for those inside one element, and its own win over the source's:</p>
+<p>If an SVG is pasted into a page, the page can set the colours itself, for all its diagrams or for those inside
+one element. The page's colours win over the source's:</p>
 <pre>:root { --diagrams-accent: #7a3cff; --diagrams-good: #2f8f6b; }
 @media (prefers-color-scheme: dark) {
   :root { --diagrams-accent: #a98bff; }
 }</pre>
-<p>There is one for each of the names above: <code>--diagrams-ink</code>, <code>--diagrams-bg</code> and so on. One
-that is set once is for light and dark both. A page's colours do not reach an SVG in an <code>&lt;img&gt;</code>. With
+<p>There is a variable for each of the colours above: <code>--diagrams-ink</code>, <code>--diagrams-bg</code> and so
+on. A colour that is set once is for both light and dark. A page's colours do not reach an SVG in an <code>&lt;img&gt;</code>. With
 <code>theme: inherit</code> the text and lines take the colour of the text around the SVG.</p>
 
 <h3 id="terminal">In a terminal</h3>
 <p><a href="https://github.com/johannilsson/katt">katt</a> is <code>cat</code> for Markdown, with images. It draws the
-diagrams in a file in your terminal's own colours, light or dark, when the terminal reports them. They take the place
-of any the picture sets with <code>colors</code>. It needs a katt newer than 0.1.0:</p>
+diagrams in a file in your terminal's own colours, light or dark, when the terminal reports them. The terminal's
+colours replace any that the picture sets with <code>colors</code>. You need a katt newer than 0.1.0:</p>
 <pre class="sh">cargo install katt
 katt README.md</pre>
 <p>Other tools that turn an SVG into an image, such as <code>rsvg-convert</code>, often know no dark mode and draw the light
-colours. <code>--scheme</code> gives them one scheme's colours alone, whatever the theme:</p>
+colours. <code>--scheme</code> makes an SVG with the light or the dark colours alone, whatever the theme:</p>
 <pre class="sh">diagrams render flow.diagram --scheme dark | rsvg-convert -o flow.png</pre>
-<p>The ground around the boxes stays see-through. <code>background: true</code> fills it, and <code>bg</code> under
+<p>The background around the boxes stays see-through. <code>background: true</code> fills it, and <code>bg</code> under
 <code>colors</code> can be the terminal's own background. <code>build</code> and <code>check</code> take no scheme.</p>
 
 <h2 id="library">Use it in your program</h2>
 <p>The command is a thin layer over a library, so a docs generator, a server or an editor can draw a diagram itself.
-It takes text and gives text: no browser, no files, nothing to set up.</p>
+The library takes text and gives text. It needs no browser, no files and no setup.</p>
 
 <h3 id="rust">From Rust</h3>
 <pre class="sh">cargo add diagrams</pre>
@@ -695,7 +701,7 @@ fn picture(source: &amp;str) -&gt; String {
 
 let html = picture("flow\ntitle: A calls B.\n\na: A\nb: B\na -&gt; b\n");
 assert!(html.starts_with("&lt;svg"));</pre>
-<p><code>parse</code> gives a checked <code>Diagram</code> to draw later, or in one scheme's colours, and an error has
+<p><code>parse</code> gives a checked <code>Diagram</code>, to draw later or in the light or dark colours alone. An error has
 its line and column. See <a href="https://github.com/johannilsson/diagrams/blob/main/docs/library.md#rust">more examples</a> or the
 <a href="https://docs.rs/diagrams">API reference</a>.</p>
 
@@ -723,7 +729,7 @@ come from a pipe:</p>
 <ul>
   <li>All text in the SVG is escaped, so it can go into the HTML as it is, and several can be on one page. It can take
   <a href="#pages">the page's colours</a>.</li>
-  <li>An error is plain text and quotes the source, so escape it first, as above.</li>
+  <li>An error is plain text that quotes the source, so escape it before you put it in the HTML, as above.</li>
   <li>The same source and version give the same bytes, so a picture can be cached by its source.</li>
 </ul>
 

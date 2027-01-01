@@ -3,7 +3,8 @@
 Text in, one self-contained SVG out. `README.md` is a short front page; the documentation is in
 `docs/`, and [its index](docs/README.md) says what each page is for. `docs/format.md` and the page
 of each kind are the format reference; keep them in step with `src/read_text.rs`. Before you write
-or change any of this text, on the site too, read [Writing the documentation](docs/writing.md).
+or change any of this text, a text on the site or an error message, read
+[Writing the documentation](docs/writing.md).
 
 ## Principle
 **A diagram should look like someone spent twenty minutes arranging it, even when they spent

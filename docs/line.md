@@ -4,20 +4,6 @@ Stops on one track in order, with notes under them and arcs between them.
 
 ![A deploy, stop by stop](../examples/deploy.svg)
 
-The nodes are the stops, in the order they are listed. `label` goes above a stop, `note` below
-it. Each edge is an arc above the labels, so arcs never cross the notes.
-Arcs over separate stretches can sit at the same height. Where they overlap, the narrower
-span sits lower.
-An arrowhead points the way its arc comes in, and each arc has a place of its own at a stop:
-no arrowhead sits on another arc. An arc leans in as far as the arcs under it and their labels
-leave room for. An arc's label sits just above it, between its feet. Where the arcs or a label
-need more room, the stops move apart until they fit. `tone` at the top is the default for
-stops that set none. A stop's tone also colours the track that leads up to it, so a line can
-show [how far things have come](../examples/progress.diagram): `good` for what is done, `accent`
-for what is going on, `muted` for what is left. A `good` stop is filled and the track up to a
-`muted` one is thin. To make the current step explicit even in grey, write it in
-the label, as in `beta [accent]: Beta · now`.
-
 ```diagram
 line
 title: Services start in order; a failed start stops the ones already started.
@@ -31,7 +17,29 @@ api: API
 api ..> db [bad]: failed start
 ```
 
-`start` and `end` are labels at the ends of the track. A stop cannot have either as its id.
+The nodes are the stops, in the order they are written. A stop's label goes above it, and its `note`
+below it. `start` and `end` are labels at the ends of the track, so no stop can have either as its id.
+
+## Tones
+
+`tone` at the top is the default for the stops that set none.
+
+A stop's tone also colours the track that leads up to it. So a line can show
+[how far things have come](../examples/progress.diagram): `good` for what is done, `accent` for what
+is going on and `muted` for what is left. A `good` stop is filled, and the track up to a `muted` stop
+is thin. To show which stop is current even in grey, write it in the label, as in
+`beta [accent]: Beta · now`.
+
+## Arcs
+
+- Each edge is an arc above the labels, so an arc never crosses a note.
+- Arcs over separate stretches can have the same height. Where two overlap, the one with the
+  narrower span is lower.
+- Each arc has a place of its own at a stop, so no arrowhead sits on another arc. An arrowhead
+  points the way its arc comes in.
+- An arc leans in as far as the arcs under it and their labels leave room for.
+- An arc's label sits just above the arc, between its two ends.
+- If the arcs or a label need more room, the stops move apart until they fit.
 
 ## Examples
 

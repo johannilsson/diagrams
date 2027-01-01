@@ -64,6 +64,9 @@ source is in a file, and a picture can be shown as an image.
 | style | whether an edge is solid or dashed | |
 | layer | in a `flow`, the nodes at one step along the edges; in a `stack`, a node | in a `flow`: level, rank |
 | bend | where an edge turns | kink |
+| container | a `row` or a `group` in a `stack` | |
+| ink | the colour of text and lines, `ink` under `colors:` | |
+| background | what is behind the text and the boxes, `bg` under `colors:` | ground, except in `STYLE.md`, whose tokens have that name |
 | edge that leads back | an edge to a node in an earlier layer | return, back edge |
 | answer | an edge that leaves a `diamond` | |
 | direct edge, detour | where an edge and a longer route join the same two nodes, the edge and the longer route | |

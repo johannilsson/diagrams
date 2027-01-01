@@ -10,7 +10,7 @@ You say what is in the picture and what it means. The layout decides positions, 
 2. Write the source in a `.diagram` file, such as `docs/request.diagram`.
 3. Run `diagrams build docs/request.diagram`. It writes `docs/request.svg` beside the source.
 4. If it fails, the error has the line, the column and what is wrong. Correct that and run it again. Nothing is ignored or guessed at, so a source that builds has no misspelt word or id in it.
-5. Look at the picture, if you can view images, and ask if it says what was meant.
+5. Look at the picture, if you can view images, and check that it says what was meant.
 6. Keep both files, and show the SVG as an image: `![What the picture shows](docs/request.svg)`. To change the picture, change the source and build again. Never edit the SVG.
 
 ### Get the renderer
@@ -58,7 +58,7 @@ diagrams build docs/*.diagram             # each as an SVG beside its source
 diagrams check docs/*.diagram             # fails if an SVG is missing or out of date, for CI
 ```
 
-Exit status: 0 done, 1 a diagram is wrong or out of date, 2 a usage error. An error looks like this:
+The exit status is 0 if all went well, 1 if a diagram is wrong or out of date, and 2 if the command itself is wrong. An error looks like this:
 
 ```text
 docs/request.diagram:7:6: edge "a" -> "zz": no node has the id "zz"
@@ -79,7 +79,7 @@ To look at a picture as a PNG: `diagrams render a.diagram --scheme light | rsvg-
 
 ### The format
 
-The first line is the kind. Every other line is `what [tone]: text`, where the brackets and the text are often optional.
+The first line is the kind. Every other line is `what [tone]: text`. The brackets and the text can often be left out.
 
 ```diagram
 flow
@@ -100,11 +100,12 @@ note on cache: Entries live
   for 30 s
 ```
 
-- `title` is required: one sentence saying what the picture shows. It is for screen readers and search, and is not drawn.
+- `title` is required: one sentence that says what the picture shows. It is for screen readers and search, and is not drawn.
 - Settings come first, under the kind. Then nodes and edges, in any order.
 - The text is everything after the first colon, as it is. There are no quotes and no escapes.
 - Indentation, in spaces, means "belongs to". Lines that belong together line up.
-- A text goes on when the next line is indented under it. A long line of a node's label or note is broken for you in `flow`, `compare` and `sequence` and inside Stack containers; other texts are not, so break a long one yourself. A node, a group, a panel or a frame holds other lines, so for a label of several lines put `label: ...` under it.
+- A text goes on when the next line is indented under it. But a node, a group, a panel and a frame hold other lines. For a label of several lines there, put `label: ...` under the line.
+- A long line in a node's label or note is broken for you in `flow`, `compare` and `sequence`, and in the rows and groups of a `stack`. Other texts are not broken, so break a long one yourself.
 - A comment is a line of its own that starts with `#` and a space.
 
 Settings:
@@ -113,7 +114,7 @@ Settings:
 - `direction`: `right` (default) or `down`. `flow` and `compare`.
 - `routing`: `curved` (default) or `orthogonal`. `flow` and `compare`.
 - `theme`: `auto` (default) or `inherit`. `auto` follows the reader's light or dark mode, and is right for an SVG shown as an image. `inherit` is for SVG pasted into an HTML page, and takes the colour of the text around it.
-- `background`: `true` or `false` (default). Fills the picture's ground.
+- `background`: `true` or `false` (default). `true` fills the picture's background.
 - `colors:`: the picture's own colours, one on each line under it, such as `accent: #7a3cff` or `bg: #fffaf0, dark #1a1410`. The names are `ink`, `bg`, `accent`, `good`, `bad` and `warn`; `ink` and `bg` need a colour for dark too. Leave it out unless asked for certain colours.
 - `tone`: the default tone in a `line` or a `stack`.
 - `start` and `end`: texts at the ends of a `line`.
@@ -125,7 +126,7 @@ Nodes are `id: Label`, or `id` alone, which is then its label too:
 - Under a node, indented: `tag: ...` is what it is, in small capitals (not in a `line` or a `stack`), and `note: ...` is smaller text in its box.
 - In brackets goes a tone, a shape or both, as in `db [cylinder, muted]: Database`.
 
-Tones say what something means. Use one or two per picture: with every box in a colour, none stands out.
+Tones say what something means. Use one or two in a picture. If every box has a colour, none of them stands out.
 
 - `plain`: the default.
 - `muted`: context, not the point.
@@ -145,8 +146,8 @@ Edges are `a -> b [tone]: text`, one on each line, between nodes that exist. `a 
 
 ### flow
 
-- `group id: Label` is a boundary around the nodes indented under it. A group can hold groups, indented under it like its nodes, to any depth; two or three are as many as can be read. Edges and notes go outside all groups, and edges join nodes, not groups.
-- `note on id: ...` is a remark on a sheet beside a node. It is on a line of its own, not under the node, and a node takes one.
+- `group id: Label` is a boundary around the nodes indented under it. A group can hold groups, indented under it like its nodes, to any depth. More than two or three levels are hard to read. Write edges and notes outside all groups. Edges join nodes, not groups.
+- `note on id: ...` is a remark on a sheet beside a node. It is on a line of its own, not under the node. A node takes one such note.
 - An edge can go back to an earlier node. An edge from a node to itself is an error.
 
 In `flow` and `compare`, an arrow can also point left. `b <-- a` draws the same picture as `a -> b`, and `b <.. a` the same picture as `a ..> b`. Put a space on each side of a left-pointing arrow.
@@ -228,7 +229,7 @@ loop: every 2 s
 
 ### line
 
-Nodes are the stops, in order; the track joins them, so write no edges for that. A stop's tone also colours the track up to it. An edge, `->` or `..>`, is an arc above the track, for what jumps or goes back.
+Nodes are the stops, in order. The track joins them, so write no edges for that. A stop's tone also colours the track up to it. An edge, `->` or `..>`, is an arc above the track, for a step that is skipped or a way back.
 
 ```diagram
 line
@@ -247,7 +248,14 @@ beta -> build [bad]: a bug is found
 
 ### stack
 
-Nodes are the layers, the first on top. No edges. Indent peers under `row` for equal columns or layers under `group` for a shared outline. Nest either in the other up to eight container levels, including the outer block. Use fewer columns or levels if the result is too wide to draw accurately. Give each at least one child. Add a unique id for a heading (`row clients: Clients`, or just `row clients` to show the id). A bare `row` without children remains a node. Inside, text wraps between words and the nearest explicit tone supplies the background. Use `[plain]` or `[muted]` inside to clear it. A standalone node marked `[plain]` still takes the diagram default.
+Nodes are the layers, the first on top. A `stack` has no edges. `row` and `group` are containers:
+
+- Indent nodes under `row` for columns of equal width, and under `group` for layers that share one outline.
+- Either can hold the other, up to eight levels in all. Each needs at least one child. The word `row` alone, without children, is a node.
+- For a heading, give the container a unique id: `row clients: Clients`, or `row clients` to show the id.
+- If the stack is too wide to draw accurately, use fewer columns or levels.
+- `tone:` at the top is the default for the outermost layers and containers. A container's tone tints everything in it, until a tone inside replaces it. `[plain]` or `[muted]` inside clears the tint.
+- A node outside all containers takes the default tone even if it is marked `[plain]`.
 
 ```diagram
 stack
