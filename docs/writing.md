@@ -1,6 +1,7 @@
 # Writing the documentation
 
-How to write the text in `docs/`, on the website and in `llms.txt`, for people and agents alike.
+How to write the text in `docs/`, on the website, in `llms.txt` and in the messages of the program,
+for people and agents alike. Code comments and commit messages are not covered here.
 
 ## The principle
 
@@ -61,6 +62,7 @@ a difference.
 - Where a text says what a person sees, before it explains anything, "arrow" can be an edge:
   "boxes and arrows".
 - A "line" can be of the source or of the picture. Say which, where it is not clear.
+- "SVG" is for where the file matters, as in "Download SVG" or "one SVG that needs no script".
 - Use the everyday word: "use", not "utilise"; "before", not "prior to".
 - Spell as in British English: "colour", "centre". The format's own words are in code, as
   they are: `colors`.
@@ -72,15 +74,31 @@ a difference.
 | `docs/format.md`, `docs/usage.md`, `docs/library.md`, `docs/colours.md`, the page of each kind | all the facts | all of this page |
 | `site/docs.html` | the short guide, with pictures | all of it |
 | `site/llms.txt` | all an agent needs, in one file | all of it |
-| `site/editor.html`, error messages | text that someone acts on at once | all of it |
+| `site/editor.html`, the commands' help, error messages | text that someone acts on at once | all of it; see [Text that is not a paragraph](#text-that-is-not-a-paragraph) |
 | `docs/flow-layout.md`, `docs/limits.md`, `docs/development.md`, `STYLE.md` | reasons, and work on the project | words and clear sentences; an argument can run longer |
 | `README.md`, `docs/why.md`, `site/index.html` | to make someone want to try it | the words only; keep the voice |
+| `CHANGELOG.md` | what is new, and what a reader has to change | the words; say what to do about a change that breaks a source |
 
 - In `docs/`, a fact stands on one page, and the others link to it.
 - `site/docs.html` and `site/llms.txt` repeat facts from `docs/`, as each is read by itself. When
   a fact changes, change all three. They use the same words, but need not have the same sentences.
 - When you reword a fact, keep what it says: its limits, its numbers and its exceptions. If you
   are not sure what the old text means, read the code or run the program.
+
+## Text that is not a paragraph
+
+One page can have several of these, so go by what the text does, not by its file.
+
+| Text | How to write it |
+|---|---|
+| A slogan, or a heading on the project page | Fragments and wordplay are fine. What it claims must be true of the program as it is now. |
+| An explanation on the project page | One idea. Say what the reader gets before how it works. |
+| A button | A verb and what it acts on, as in "Copy source". The same action has the same words on every page. |
+| A name for a part of a page, or a choice | The thing's name, from the table above, such as "Picture". |
+| A message when something is wrong | What is wrong, and where. Then what to do, unless that is plain from the first part. |
+| A message when something is done | What is now true, as in "Source copied". |
+| A diagram's `title:` | What the picture shows, for someone who cannot see it. The format calls for one sentence; if it gets long, leave out detail. It is also the picture's alt text. |
+| A label for a screen reader | What the thing is or does, not how it looks. Where there is visible text, the label has the same words. |
 
 ## Before and after
 
@@ -106,6 +124,12 @@ A "one" that could be several things gets its noun:
 >
 > **After:** An edge that leads back counts for less than one that leads forward. If one of the two
 > has to bend, it is the edge that leads back.
+
+A message gets a next step:
+
+> **Before:** The renderer did not load. diagrams.wasm: 404
+>
+> **After:** The renderer did not load (diagrams.wasm: 404). Reload the page to try again.
 
 ## Check it
 

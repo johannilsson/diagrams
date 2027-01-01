@@ -1,6 +1,6 @@
 ---
 name: write-docs
-description: How to write this project's documentation. Use when writing, editing or reviewing text in docs/, README.md, STYLE.md, site/*.html or site/llms.txt, or the wording of an error message, also when a code change only needs a sentence or two there.
+description: How to write this project's documentation. Use when writing, editing or reviewing text in docs/, README.md, STYLE.md, CHANGELOG.md or site/ (headings, buttons and messages in its .html and .mjs files too), a diagram's title, the commands' help or an error message, also when a code change only needs a sentence or two there.
 ---
 
 # Write the documentation
