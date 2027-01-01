@@ -30,5 +30,6 @@ An AI agent that is to draw a diagram needs one file,
 ## Work on the project
 
 - [Development](development.md): build, test, and run the site
+- [Writing the documentation](writing.md): the rules and the words for these pages and the site
 - [Flow layout decisions](flow-layout.md): why `flow` arranges a picture as it does
 - [The look of a diagram](../STYLE.md): the tokens every kind shares

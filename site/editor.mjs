@@ -27,7 +27,7 @@ const wasm = await fetch("diagrams.wasm").then(answer => {
   return answer.arrayBuffer();
 }).catch(e => {
   loading.remove();
-  problem.textContent = `The renderer did not load. ${e.message}`;
+  problem.textContent = `The renderer did not load (${e.message}). Reload the page to try again.`;
   throw e;
 });
 let render = await load(wasm);
@@ -176,7 +176,7 @@ examples.addEventListener("change", async () => {
     history.pushState(null, "", hash);
     put(text);
   } catch (e) {
-    problem.textContent = `The example did not load. ${e.message}`;
+    problem.textContent = `The example did not load (${e.message}). Choose it again.`;
   }
 });
 

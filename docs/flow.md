@@ -5,27 +5,32 @@ takes are in [the format](format.md#every-line).
 
 ![An online shop's components](../examples/components.svg)
 
-`direction: down` runs the layers from top to bottom, and `routing: orthogonal` draws every edge
-along the axes, with rounded corners. The same diagram routed that way:
+`direction: down` runs the layers from top to bottom. `routing: orthogonal` draws every edge
+along the axes, with rounded corners. This is the same diagram routed that way:
 
 ![An online shop's components, routed orthogonally](../examples/components-orthogonal.svg)
 
-With groups and tags it is a component diagram in the spirit of C4: boundaries, what each part
-is, what it does, and what the parts say to each other, without C4's full notation.
+With groups and tags, a `flow` is a component diagram in the spirit of C4, without C4's full
+notation. It shows the boundaries, what each part is and does, and what the parts say to each other.
 
-A `note on` a node is a remark on a sheet of its own, beside it:
+A `note on` a node is a remark on a sheet of its own, beside the node:
 
 ![An upload service, with a note on its limits and one on its timing](../examples/notes.svg)
 
 ## Shapes
 
-A node's `shape` is its outline: `box`, `round` (a pill, for a start or an end),
-`diamond` (a decision) or `cylinder` (a store). The box around it is what the layout
-places; edges end on the outline itself, still square along the arrows. Ends keep to
-the middle of a diamond's side and off the curved part of a pill's or a cylinder's,
-so no line meets an outline nearly along it.
+A node's `shape` is its outline:
+
+- `box`: the default
+- `round`: a pill, for a start or an end
+- `diamond`: a decision
+- `cylinder`: a store
 
 ![A flowchart: request, cache check, database](../examples/decision.svg)
+
+The layout places the rectangle around the shape, but an edge ends on the outline itself. It
+meets the outline square along the arrows, never nearly along it. For that, edges keep to the
+middle of a diamond's side, and off the curved part of a pill or a cylinder.
 
 ## Markers
 
@@ -47,162 +52,228 @@ order ..|> printable
 
 ![A class diagram: an order, its lines, its customer and what it extends and implements](../examples/classes.svg)
 
-The arrow says what is drawn at both ends: a marker for the first id, the line, and a marker
-for the second. `--` (or `-`) is solid and `..` dashed; at the second id `>` is an arrow, `|>` a
-triangle, `o` a diamond and `*` a filled one, and at the first their mirror images, `<`, `<|`,
-`o` and `*`. These arrows have a space on each side; only `->` and `..>` go without.
+The arrow has three parts: a marker for the first id, the line, and a marker for the second id.
+Either marker can be left out.
+
+| Part | Written | Drawn |
+|---|---|---|
+| Line | `--` or `-` | solid |
+| | `..` | dashed |
+| Marker | `>` at the second id, `<` at the first | an arrowhead |
+| | `\|>` at the second id, `<\|` at the first | a triangle |
+| | `o` | a diamond |
+| | `*` | a filled diamond |
+
+Put a space on each side of the arrow. Only `->` and `..>` can go without.
+
+These are the arrows a class diagram uses:
 
 | Arrow | First end, line, second end | In a class diagram |
 |---|---|---|
-| `a -> b` | none, solid, arrow | a uses b |
-| `a ..> b` | none, dashed, arrow | a depends on b |
+| `a -> b` | none, solid, arrowhead | a uses b |
+| `a ..> b` | none, dashed, arrowhead | a depends on b |
 | `a <\|-- b` | triangle, solid, none | b extends a |
 | `a ..\|> b` | none, dashed, triangle | a implements b |
 | `a *-- b` | filled diamond, solid, none | a owns b (composition) |
 | `a o-- b` | diamond, solid, none | a holds b (aggregation) |
 | `a -- b`, `a .. b` | none, solid or dashed, none | a is associated with b |
 
-In `flow` and `compare`, `a -> b` and `b <-- a` draw the same picture. So do `a ..> b`
-and `b <.. a`. Leave spaces around a left-pointing arrow. For class markers, lines
-without an arrowhead and double-headed arrows, the first id still comes first in
-layout. Write the base class or the whole first. `-->` is an error because other
-formats draw it solid in one kind of diagram and dashed in another.
+`-->` is an error, because other formats draw it solid in one kind of diagram and dashed in another.
 
-Text in single (or double) quotes between the arrow and an id stands beside that id's box: in a
-class diagram, how many of it there are. It is the only text in quotes; what is after the `:`
-stays in the middle, for the relationship's name.
+### Which node comes first
 
-Such a text sits just past the marker, above a line that runs right and to the right of
-one that runs down, clear of every box, line and other text. The ends on that side of
-the box spread out for it, and the box grows where they need more than it has.
+An arrow can point left. `b <-- a` draws the same picture as `a -> b`, and `b <.. a` the same
+picture as `a ..> b`.
 
-Edges that show the same marker at the same end, on one side of a node, share it when
-their tone and style are the same too: a base class has one triangle for all that extend
-it. Ends with no marker, or with a text, never share. Where the markers differ, the box
-grows until none of them touch. An end with no marker meets the outline. A marked tail
-has as long a straight run after it as an arrowhead has before it, so a diamond sits
-square on its box.
+With any other arrow, the node before the arrow is laid out first. That goes for class markers,
+for edges without an arrowhead and for edges with one at both ends. So write the base class or
+the whole before the arrow.
+
+### Text at an end
+
+An edge can have a text at each end, beside the node's box. Write it in quotes, between the node's
+id and the arrow. In a class diagram, it says how many of the node there are, as in
+`order '1' *-- '1..*' line`. The quotes can be single or double. This is the only text in quotes.
+The relationship's name goes after the `:` as usual, and is drawn in the middle.
+
+The text is drawn just past the marker. It is above an edge that runs right, and to the right of
+one that runs down. It is clear of every box, line and other text. The
+edges on that side of the box spread out to make room, and the box grows if they need more.
+
+### Shared markers
+
+Edges share a marker when they all leave one side of a node, or all arrive at it. The marker, the
+tone and the style (solid or dashed) must be the same too. A base class then has one triangle for all the classes that extend it. An end with no marker, or with a text in
+quotes, never shares.
+
+Where the markers differ, the box grows until none of them touch. Each marker has a straight run
+of the edge behind it, as long where the edge leaves as where it arrives, so it sits square on its box. An end with no marker meets
+the outline.
 
 ## How it is laid out
 
-Nodes are placed in layers: each node one layer after the longest path that reaches it.
-An edge that closes a cycle does not count for layering; it is routed like any other edge
-and drawn back. Of two nodes with edges both ways, the one reached first comes first, unless
-something else leads to the other and the edges are shorter the other way around. Within a layer, nodes are ordered to keep edges short and
-to have few of them cross.
+Nodes are placed in layers. Each node is one layer after the longest path that reaches it. Within a layer, nodes
+are ordered to keep edges short and to have few of them cross.
+
+An edge that closes a cycle does not count when the layers are chosen. It is routed like any other
+edge, and drawn back. If two nodes have edges both ways, the one that is reached first comes
+first. The other comes first instead if something else leads to it and the edges get shorter
+that way.
 
 ### Boxes and notes
 
-- Boxes drawn together, in one layer and one group (or both in none), are one size
-  along the arrows: a column of them is one width, a row one height. A diamond keeps
-  its proportions.
-- A note sits right beside its node, below it or, with `direction: down`, to its right,
-  tied to it by a dotted line. It goes where its node goes, inside the same group's box, and
-  edges go around it as they go around nodes.
+- Boxes in one layer are one size along the arrows, if they are in the same group or all in none.
+  A column of them has one width, and a row one height. A diamond keeps its proportions.
+- A note sits right beside its node, tied to it by a dotted line. It is below the node or, with
+  `direction: down`, to its right.
+- A note goes where its node goes, inside the same group's box. Edges go around notes as they go
+  around nodes.
 
 ### Groups
 
-- An edge stays out of the box of a group that holds neither of its ends: where the first
-  layout takes one through, everything is placed again with each edge kept on one side of
-  the groups it runs beside. With one group or two that always works. With more, a group
-  can lie between two others that are joined, with no way around it in these layers, and
-  the edge then goes through; so may a few more where there are many groups and edges.
-- Each group is one band across the layers it spans, so its box holds its own nodes and
-  the labels of its own edges, and no others, even when other nodes share its layers. A
-  node joined to a group sits beside it, and the label of an edge between two groups sits
+What is in a group's box:
+
+- A group's box holds its own nodes and the labels of its own edges, and no others. It is one band
+  across the layers it spans, even when other nodes share those layers.
+- A node that is joined to a group sits beside it. The label of an edge between two groups sits
   between them.
-- A group's box is as wide as its title. Where its nodes take less, they sit in the middle
-  under it, and what is outside moves out of the way. Where an arrow goes down through a
-  title, there is room under it to see the arrow go on.
-  Routed orthogonally, it turns above the box, not behind the title.
-- A group's border stands further from its nodes along the arrows than across them, so the
-  arrowhead of an edge that comes into the group is inside it, clear of the border.
-- A group in a group is placed the same way inside it: its box, title and all, is held by the
-  other's as a node is, and an edge that leaves the outer group goes around the inner ones it has
-  nothing to do with. With one group in another that always works; with more, an edge can go through, as in the first rule here.
-- A chain inside a group is evenly spaced where nothing is in the way, though what is beside the
-  group pushes some of its layers further apart than others.
-- Groups then close up: each slides whole toward what it is joined to, as far as the
-  nodes, labels and boxes that share its layers allow. A line that runs along its box
-  does not pull it: the line goes where the box goes.
-  With groups in groups, so do any number of things at once where that shortens the edges, so what
-  sits between two groups does not keep them apart.
+- A group's box is at least as wide as its title. If its nodes take less room, they sit in the
+  middle under the title, and what is outside moves out of the way.
+- The border stands further from the nodes along the arrows than across them. The arrowhead of an
+  edge that comes into the group is then inside the box, clear of the border.
+- Where an edge goes down through a title, there is room under the title to see the edge go on.
+  Routed orthogonally, the edge turns above the box, not behind the title.
+- A chain inside a group is evenly spaced where nothing is in the way. What is beside the group
+  can push some of its layers further apart than others.
+
+How edges go around groups:
+
+- An edge stays out of the box of a group that holds neither of its ends. If the first layout
+  takes an edge through such a box, everything is placed again, with each edge kept on one side
+  of the groups it runs beside.
+- With one or two groups, that always works. With more, a group can lie between two others that
+  are joined, with no way around it in these layers. The edge then goes through. Where there are
+  many groups and edges, a few more edges can go through too.
+
+Groups in groups:
+
+- The outer group holds the inner group's box, with its title, as it holds a node.
+- An edge that leaves the outer group goes around the inner groups it has nothing to do with. With
+  one group in another, that always works. With more, an edge can go through.
+
+How groups close up:
+
+- When everything is placed, each group slides as a whole toward what it is joined to. It goes as far as the
+  nodes, labels and boxes in its layers allow.
+- An edge that only runs along a group's box does not pull the group. The edge goes where the box
+  goes.
+- With groups in groups, several things can slide at once if that shortens the edges. What sits
+  between two groups then does not keep them apart.
 
 ### Balance
 
-- Nodes packed against each other in a layer move as one block, so a fan of edges
-  balances about the node it leaves: the middle branch of three runs straight across,
-  and the node sits over it, whatever the widths of the boxes and labels beside it.
-- A placement that has closed up is then balanced, though the picture may get a little larger:
-  a line that can run straight does, a box sits over the middle of its branches, or on the
-  middle line of what leads to it, and boxes on the branches of one box keep even gaps. An
-  edge that leads back counts for less, so it bends rather than the way there, and a group
-  does not get wider only for a line to go straight. A box also changes places along its
-  layer where fewer lines cross for it. Where balance would make more lines cross, the
-  picture keeps the closed-up placement. A picture of 40 boxes or more may be balanced only
-  in part, so that it is still drawn at once.
-- If a direct edge and a longer route meet again, the direct edge can run through the
-  middle of the fork or join. For fewer than 40 nodes, the layout tries this and keeps
-  it only when more boxes have a straight line through them, with no extra crossings
-  or lines behind labels. Orthogonal routes must fit the original space. Curved routes
-  can use up to 2% more in either dimension if at least two more boxes line up.
-  A `diamond` gets more: where its direct answer would bend and can run straight, the
-  picture may grow by the height of a one-line box each way, and have two more bends for
-  each such answer, for its detour to turn off and back. No straight arrow outside the
-  detour bends for it, and none that leads back. Routed orthogonally, the answer still
-  bends where it shares its arrowhead with the detour.
-- When two branches lead to boxes equally far either side of the source, one straight
-  arrow can set the position of the other. An unlabelled arrow into a terminal box can
-  meet it up to 12 px off centre to mirror its neighbour, clear of the corners. In
-  [Checkout](../examples/checkout.svg) this keeps both arrows from Queue straight beside the tracking return.
-- The placement always comes to rest. Where boxes and labels packed together would push
-  each other along for good, it goes back to the shortest placement it passed and slides
-  things only where that shortens the edges, so the picture is not stretched.
+What is balanced:
+
+- Nodes that are packed against each other in a layer move as one block. The edges that fan out
+  of a node then balance about it. The middle one of three runs straight across, whatever the
+  widths of the boxes and labels beside it.
+- When a placement has closed up, it is balanced, though the picture may get a little larger:
+  - An edge that can run straight does.
+  - A box sits over the middle of its branches, or on the middle line of what leads to it.
+  - Boxes on the branches of one box keep even gaps.
+  - A box changes places with others in its layer if fewer edges cross for it.
+- An edge that leads back counts for less than one that leads forward. If one of the two has to
+  bend, it is the edge that leads back.
+- A group does not get wider only to make an edge straight.
+
+Where it stops:
+
+- If balance would make more edges cross, the picture keeps the closed-up placement.
+- A picture of 40 boxes or more may be balanced only in part, so that it is still drawn at once.
+- The placement always comes to rest. If boxes and labels that are packed together
+  would push each other along for good, the layout goes back to the shortest placement it passed.
+  From there it slides things only where that shortens the edges, so the picture is not stretched.
+
+A direct edge beside a longer route:
+
+- If a direct edge and a longer route meet again, the direct edge can run through the middle of
+  the fork or join. The layout tries this for fewer than 40 nodes. It keeps the result only if more
+  boxes have a straight line through them, with no more crossings or edges behind labels.
+- With orthogonal routing, the result must fit the original space. With curved routing, it can use
+  up to 2% more in either dimension, if at least two more boxes line up.
+- A `diamond` gets more room if its direct answer would bend and can run straight. The picture may
+  then grow by the height of a one-line box each way. For each such answer it may also have two
+  more bends, where the detour turns off and back.
+- No straight edge outside the detour bends for a direct answer, and no straight edge that leads
+  back does.
+- Routed orthogonally, a direct answer still bends where it shares its arrowhead with the detour.
+
+Two branches that mirror each other:
+
+- When two branches lead to boxes equally far on either side of the box they leave, one straight
+  edge can set the position of the other.
+- An edge with no label, into a box that no edge leaves, can meet that box up to 12 px off its
+  middle to mirror its neighbour. It stays clear of the corners. In
+  [Checkout](../examples/checkout.svg), this keeps both edges from Queue straight beside the
+  tracking return.
 
 ### Labels
 
-- Labels have layers of their own between the node layers, and are placed like small
-  nodes, so a label never sits on a node, a group's border or another label. A curve may
-  cross the place of another edge's label: the label then slides along its own edge to the
-  nearest clear place, if there is one. A long edge has its label halfway, but one that
-  is drawn out of a `diamond` has it next to that, so the answers to a decision are read together.
-- A curved return with a label can run level past the boxes it goes around. Where
-  there is room, the label sits halfway along the straight stretch between the
-  bends. An answer to a decision stays by its diamond.
+- Labels have layers of their own between the layers of nodes, and are placed like small nodes. So
+  a label never sits on a node, a group's border or another label.
+- A curve may cross the place of another edge's label. The label then slides along its own edge to
+  the nearest clear place, if there is one.
+- A long edge has its label halfway. If the edge leaves a `diamond`, the label is beside the
+  diamond instead, so that the answers to a decision are read together.
+- A curved edge that leads back can run level past the boxes it goes around. Where there is room,
+  its label sits halfway along that level stretch, between the bends. An answer to a decision
+  stays by its diamond.
 
 ### Edges
 
 - An edge that passes a layer goes around the nodes in it, never through them.
-- Arrows leave and meet boxes square, and curves never overshoot the points they pass.
-  Routed curved, a gap is widened until no curve across it runs steeper than about 50°,
-  so edges that meet at one arrowhead, or fan out of one box, spread out gently.
-- A long edge runs level wherever nothing in a layer is in the way, and ends move level
-  with what they head for where the side of the box allows. Routed curved, an edge keeps
-  its place among the others in a layer as it does. It crosses a gap that holds no labels
-  in one curve, and a label it bends at stays on the slope.
-- Edges that arrive at one node in the same tone and style meet just before it and share
-  one arrowhead; an edge in another tone or style keeps its own, so colour keeps its meaning.
+- Edges leave and meet boxes square. Curves never overshoot the points they pass.
+- A long edge runs level wherever nothing in a layer is in the way. Its ends move level with what
+  they head for, where the side of the box allows.
+- Edges that arrive at one node in the same tone and style meet just before it, and share one
+  arrowhead. An edge in another tone or style keeps its own, so colour keeps its meaning.
+
+With curved routing:
+
+- A gap between layers is widened until no curve across it is steeper than about 50°. Edges that
+  meet at one arrowhead, or fan out of one box, then spread out gently.
+- An edge that runs level keeps its place among the others in a layer.
+- An edge crosses a gap that holds no labels in one curve. If it bends at a label, the label stays
+  on the slope.
 
 ### Orthogonal routing
 
-- Routed orthogonally, edges run along the axes, and each turn in a gap between layers
-  has a lane of its own, so two edges never run along one line; turns that could never
-  touch share one, so a fan's outer branches turn level. Nested turns that head the same
-  way take the outer one first, so a fan never crosses itself. A gap too narrow for its
-  lanes is widened. Every arrowhead has a straight run before it. An edge that is alone
-  on a side of a box normally leaves or meets it in the middle. Several spread evenly
-  about the middle. Beside a direct route through the middle, a detour or return
-  can take one side. Apart from mirrored branches, a centred end can shift less than
-  4 px to save its line a step.
-  Edges that share an arrowhead join like branches: one turns onto the other's
-  line and stops there. Two edges that trade lines in one gap, each turning onto the line
-  the other leaves, would run together on one of them in any order of lanes; one of the
-  lines moves a lane over first, so they cross once instead.
+Lanes:
+
+- Edges run along the axes. Each turn in a gap between layers has a lane of its own, so two edges
+  never run along one line.
+- Turns that could never touch share a lane, so the outer branches of a fan turn level.
+- Where nested turns head the same way, the outer one comes first, so a fan never crosses itself.
+- A gap that is too narrow for its lanes is widened.
+- Two edges can trade lines in one gap, each turning onto the line that the other leaves. In any
+  order of lanes, they would run together on one of the lines. So one edge first moves a lane over,
+  and they cross once instead.
+
+Ends:
+
+- Every arrowhead has a straight run before it.
+- An edge that is alone on a side of a box normally leaves or meets it in the middle. Several
+  spread evenly about the middle.
+- Beside a direct route through the middle, a detour or an edge that leads back can take one side.
+- An end in the middle can shift by less than 4 px to save its edge a step. A mirrored branch can
+  shift further, as [Balance](#balance) says.
+- Edges that share an arrowhead join like branches: one turns onto the other's line and stops there.
 
 ### What is tested
 
-These hold for every graph, not only the examples: a test lays out hundreds of random
-graphs, each with both routings, with and without shapes, notes and markers, and checks each of them.
+These rules are for every graph, not only the examples. A test lays out hundreds of random graphs
+and checks the rules on each. It draws them with both routings, and with and without shapes, notes
+and markers.
 
 [Flow layout decisions](flow-layout.md) has the reasons behind these rules.
 

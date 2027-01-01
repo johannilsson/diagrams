@@ -1,9 +1,7 @@
 # `stack`
 
-Layers run from top to bottom at one width, with a small gap between them. Use a
-`row` for peers and a `group` for layers that belong together. Each top-level block has
-one outline. There are no edges, so a column in one row implies no connection to a
-column in another.
+Layers from top to bottom, all one width. Use a `row` for peers and a `group` for layers that belong
+together. There are no edges, so a column in one row implies no connection to a column in another.
 
 ```diagram
 stack
@@ -30,26 +28,44 @@ row
 
 ![Clients, backend and storage](../examples/service.svg)
 
-- Indent children in reading order. A row gives each child the same width. A group
-  gives each the full width. Either can hold the other. Each needs at least one child.
-  Nest up to eight rows and groups in total along any path, counting the outer block.
-  Components and their properties do not count. Rows multiply the space needed for
-  columns. If the result is too wide to draw accurately, use fewer columns or levels.
-- A bare keyword has no heading. In `row clients: Clients` or `group core: Core`, the
-  heading spans the block. Omit the label to show the id, or use an indented `label:`
-  for several lines. Named containers and components share one set of unique ids.
-  `row` alone or with just a label or note still names a component.
-- A row takes its tallest child's height. A shorter group divides spare height evenly
-  among its children. Text inside containers wraps between words, keeping authored
-  breaks. A long word widens the whole picture. Peers stay side by side even when
-  the SVG is scaled down. There are no spans or width settings.
-- `tone:` sets the default for top-level blocks. As before, even a standalone
-  component marked `[plain]` takes that default. A container marked `[plain]` clears it.
-  Inside, each surface shows the nearest explicit tone, without assigning a status
-  to unmarked children. A local colour replaces the surrounding tint. `[plain]` and
-  `[muted]` return to the ground. Only a top-level `[muted]` outline is dashed.
-  Write the status in the text too, as in [migration](../examples/migration.svg).
-  See [pipelines](../examples/pipelines.svg) for groups inside a row.
+Each node is a layer, a column in a `row`, or a layer in a `group`. Rows and groups are containers.
+Each node or container at the left edge of the source is a block, with one outline. There is a small
+gap between the blocks.
+
+## Rows and groups
+
+- Indent what is in a container under it, in reading order. A row gives its children equal widths. A
+  group gives each child its full width.
+- A row can hold groups, and a group can hold rows, up to eight levels of containers in all. The
+  outermost counts as one.
+- A container needs at least one child. The exception is the word `row` alone, or with only a `label`
+  or a `note` under it: that is a node with the id `row`.
+- Without an id, a container has no heading. With one, as in `row clients: Clients` or
+  `group core: Core`, a heading runs across it. Leave out the label to show the id. For a label of
+  several lines, indent `label:` under the container.
+- Every id is unique in the whole `stack`: no two nodes or containers can have the same one.
+
+## Sizes
+
+- A row is as high as its tallest child. A shorter group in it divides the spare height evenly among
+  its own children.
+- In a container, a text wraps between words, and keeps the line breaks you write. A long word makes
+  the whole picture wider.
+- A row inside a row divides its column again, so the picture has to be wider. If it gets too wide to
+  draw accurately, that is an error: use fewer columns or levels.
+- Columns stay side by side even when the SVG is scaled down. There is no setting for a width, and a
+  column cannot span several.
+
+## Tones
+
+- `tone:` at the top is the default for the blocks. A container marked `[plain]` clears it. A node
+  that is a block of its own takes the default even if it is marked `[plain]`.
+- A container's tone is a tint behind everything in it. A tone inside replaces the tint, and
+  `[plain]` or `[muted]` inside clears it, back to the background. The tint does not say that each
+  child has that tone.
+- Only a block whose own tone is `muted` has a dashed outline. A muted part inside a block has none.
+- Write what the tone means in the text too, as in [migration](../examples/migration.svg).
+  [Pipelines](../examples/pipelines.svg) has groups inside a row.
 
 ## Examples
 

@@ -11,7 +11,7 @@ keywords = ["diagram", "svg", "text", "flowchart", "c4"]
 categories = ["command-line-utilities", "visualization"]
 # Only for working on this repository: the project page and its test, CI, the
 # pinned toolchain (which would make `cargo install` fetch it), notes for Claude.
-exclude = ["/.github", "/site", "/tests/site.rs", "/rust-toolchain.toml", "/CLAUDE.md"]
+exclude = ["/.agents", "/.claude", "/.github", "/site", "/tests/site.rs", "/rust-toolchain.toml", "/CLAUDE.md"]
 
 # Neither is published: `web` is the renderer as WebAssembly, for the editor on the project
 # page, and `tune` compares the examples with other values of the design tokens.

@@ -23,9 +23,13 @@ panel: After
   payments -> sdk [good]
 ```
 
-Each panel is a [`flow`](flow.md) with everything in it indented: its own nodes, edges, groups and notes
-(ids only need to be unique within a panel), an optional `footer`, a line under it such as its
-conclusion, and its own `direction` and `routing` where they differ from the ones at the top. The panels' contents start at the same height, with a rule between them.
+Each `panel` is a [`flow`](flow.md). Indent everything in it under the `panel` line.
+
+- It has its own nodes, edges, groups and notes. An id only needs to be unique within its panel.
+- `footer` is a line of text under the panel, such as its conclusion. It is optional.
+- `direction` and `routing` at the top are for every panel. A panel can set its own instead.
+
+The contents of all panels start at the same height, with a line between the panels.
 
 ## Examples
 

@@ -1,9 +1,9 @@
 # The look of a diagram
 
-The five kinds should look like illustrations from one book. This says what they share, why,
-and how to change it or add to it. What a writer can set is in [Tones, themes and colours](docs/colours.md).
+The five kinds should look like illustrations from one book. This page says what they share and why,
+and how to change the look or add to it. What a writer can set is in [Tones, themes and colours](docs/colours.md).
 
-The values are in `src/style.rs`, each once, named by what it is for. The style sheet, the
+The values are in `src/style.rs`. Each stands there once, with a name that says what it is for. The style sheet, the
 layouts and the tables below are made from them.
 
 ## The rules
@@ -11,108 +11,119 @@ layouts and the tables below are made from them.
 **Read first what is said first.**
 - What a thing is called is the strongest text in the picture. What is said about it, a note
   or an edge's label, is smaller and lighter.
-- What only holds other things is quieter than what it holds: a group's title is smaller and
-  lighter than the labels in the group, and its border fainter than a box's outline. A group in
-  a tone is the exception, as that is what the writer points at, and so is a frame's keyword:
-  `loop`, `opt` or `alt` changes what every message under it means.
+- What only holds other things is quieter than what it holds. A group's title is smaller and
+  lighter than the labels in the group, and its border is fainter than a box's outline.
+- There are two exceptions. A group in a tone is what the writer points at. A frame's keyword,
+  `loop`, `opt` or `alt`, changes what every message under it means.
 - Lines that only divide or guide, such as lifelines and the line between two panels, are the
-  faintest. The line that ties a note to its node is as strong as the note's outline, which it
-  belongs to.
+  faintest. The line that ties a note to its node belongs to the note, so it is as strong as the
+  note's outline.
 
 **A tone is a meaning, and never the only sign of it.**
 - A tone means the same in every kind: `accent` is the thing under discussion, `good` what is
   kept or done, `bad` what fails or is removed, `warn` what needs care, `muted` context.
-- A picture printed in grey must still say what matters. `muted` has a dashed outline on a box
-  and a fainter line on an edge; on a line, a stop that is done is filled, and the track to what
-  is left is thin. The other tones look much alike in grey, and a `muted` footer looks like a
-  plain one even in colour, so what those mean has to be in the text too.
-- `muted` is ink made fainter, not a hue. The other four are a hue at full strength on lines
-  and arrowheads, and `TINT` of it as a fill. Only a `good` stop is filled with all of it.
+- A picture printed in grey must still say what matters. A `muted` box has a dashed outline, and a
+  `muted` edge is fainter. In a `line`, a stop that is done is filled, and the track to what is left
+  is thin.
+- The other tones look much alike in grey, and a `muted` footer looks like a plain one even in
+  colour. What those tones mean has to be in the text too.
+- `muted` is ink made fainter, not a hue. Each of the other four is a hue. Lines and arrowheads
+  have it at full strength, and fills have `TINT` of it. Only a `good` stop is filled at full strength.
 
 **Every text can be read.**
-- A text has a contrast of at least 4.5:1, in light and in dark, on the ground and on the tint
-  of any tone, in the colours below. A text in a tone reaches that by having ink mixed in: use
-  `--accent-text`, not `--accent`. Tests hold both.
-- So a tint is never laid over another: what is tinted has the ground under it, also inside
-  something else that is. Only `theme: inherit`, which leaves the ground out, adds them up.
-- Lines have no such floor. A `muted` edge is 2.9:1 on white, on purpose.
+- In the colours below, a text has a contrast of at least 4.5:1, in light and in dark, on the ground
+  and on the tint of any tone. A text in a tone reaches that because it has ink mixed in: use
+  `--accent-text`, not `--accent`. Tests check both.
+- So a tint is never laid over another tint. What is tinted has the ground under it, also when it is
+  inside something else that is tinted. Only with `theme: inherit`, which leaves the ground out, do
+  tints add up.
+- Lines have no such minimum. A `muted` edge is 2.9:1 on white, on purpose.
 - A text on a line stands on a patch of the ground, or the line stops for it.
 
 **A size is measured before it is drawn.**
-- The layout makes room for each text from its size and weight. So a text is measured and drawn
-  by its `Role` in `src/geom.rs`, which has its size, its weight and its class.
+- The layout makes room for each text from the text's size and weight. So a text is measured and
+  drawn by its `Role` in `src/geom.rs`, which has the size, the weight and the class.
 - For the same reason a page can set the colours, as CSS variables, but no size.
 
 **Arrows are the same everywhere.**
-- Every kind that has arrows draws them with `Svg::arrow`: one width, one head, one dash.
-  Solid is the plain one; dashed is a reply, a return or a dependency. Only a `flow` or a
-  `compare` has a class diagram's triangle and diamonds, with sizes of their own in `marker_size`.
+- Every kind that has edges draws them with `Svg::arrow`: one width, one arrowhead, one dash.
+- A solid edge is the plain one. A dashed edge is a reply, a way back or a dependency.
+- Only a `flow` or a `compare` has a class diagram's triangle and diamonds. Their sizes are in
+  `marker_size`.
 - An arrowhead meets a box square, with a straight run before it, and lies on no group's border.
 
 ## What stays with one kind
 
 Room between things belongs to the kind that has them: the gap between two layers of a flow
-has nothing to do with the one between two stops. Those constants stand at the top of each
-kind's file. That two of them are the same number is no reason to share one. Share a value
-when changing it in one kind and not in the other would look like a mistake.
+has nothing to do with the gap between two stops. Those constants stand at the top of each
+kind's file. Two constants with the same number are no reason to share one. Share a value
+if it would look like a mistake to change it in one kind and not in the other.
 
 These differ on purpose:
-- A layer in a `stack` has more room around its text than a node: it is as wide as the picture.
-- A pill, a diamond and a cylinder have room of their own, as their outline cuts into the box.
+- A layer in a `stack` has more room around its text than a box in a `flow`, because the layer is as
+  wide as the picture.
+- A pill, a diamond and a cylinder have room of their own, because their outline cuts into the box.
 
 ## Changing the look
 
-To choose a value, try some before changing any:
+To choose a value, try some before you change any:
 
 ```sh
 cargo run -p tune -- track-left=6,8 label=14
 ```
 
-Each token has its name below in small letters, with hyphens. `target/tune/compare.png` then
-has every example as it is and with each way to combine the values, in light, dark and grey, at
-one scale; `examples/` beside it has those that changed in full size; and `report.md` says which
-they are, their sizes before and after, and which texts get below 4.5:1. It warns if a
-variant looks no different from now, or from another. It tries values, not rules, and what looks
-right is yours to say. The pictures need Node.js with Playwright. Then:
+Write a token's name from the tables below in small letters, with hyphens. The pictures need Node.js
+with Playwright. The result is in `target/tune/`:
+
+- `compare.png` has every example as it is now, and with each way to combine the values. It shows
+  them in light, dark and grey, at one scale.
+- `examples/` has the examples that changed, in full size.
+- `report.md` says which examples changed, their sizes before and after, and which texts get below
+  4.5:1.
+
+The tool warns if a variant looks no different from now, or from another variant. It tries values,
+not rules, and it does not say what looks right: you do. Then:
 
 1. Change the value in `src/style.rs`. For a new rule, change the layout, or `styles` in
    `src/svg.rs`.
 2. `cargo run -- build examples/*.diagram`, then look at every picture that changed: in light,
-   in dark, in grey, and as narrow as a README shows it. Compare the old and the new side by
-   side, at one scale, before keeping either.
-3. `cargo test`, and tell apart what fails:
+   in dark, in grey, and as narrow as a README shows it. Compare the old picture and the new side by
+   side, at one scale, before you keep either.
+3. Run `cargo test`. What to do depends on what fails:
    - The tables below, or a picture that is out of date: the test says what to do.
-   - The site's own copies, listed next.
-   - A number written out in a test, such as an arrowhead's outline: put in the new one, once
+   - The site's own copies: see the next step.
+   - A number written out in a test, such as an arrowhead's outline: put in the new number, once
      the picture is right.
    - A limit on how often something imperfect may happen in the random graphs, such as
-     `crossings <= 1238`. A new size moves all of them, so a few more can be chance. Run more
-     seeds with the old value and the new. If they come out level, move the limit and say why
-     beside it. If not, the layout has to change.
+     `crossings <= 1238`. A new size moves all of these counts, so a few more can be chance. Run more
+     seeds with the old value and the new. If the counts come out level, move the limit and say why
+     beside it. If not, change the layout.
    - Any other promise of a random test: the layout is at fault, not the test.
-4. Bring the site along. Tests hold the arrow pictures in `site/docs.html`, the `.arrow` rules
-   in `site/style.css` and the sizes of the pictures in `site/index.html`. Nothing holds these:
-   the `.button` rule in `site/style.css`, which is drawn like an `accent` box, the colours in
-   `site/icon.svg`, and `site/preview.png`, which `site/preview/index.html` says how to retake.
+4. Update the site. Tests check the pictures of arrows in `site/docs.html`, the `.arrow` rules in
+   `site/style.css` and the sizes of the pictures in `site/index.html`. No test checks these:
+   - the `.button` rule in `site/style.css`, which is drawn like an `accent` box
+   - the colours in `site/icon.svg`
+   - `site/preview.png`; `site/preview/index.html` says how to take it again
 
 ## Adding a kind
 
-This is about how it looks. `CLAUDE.md` says where the code goes, and every place that a new
-word or example has to be added to.
+This list is about how a new kind looks. `CLAUDE.md` says where the code goes, and where a new word
+or example has to be added.
 
 - [ ] It is a `Picture`: `layout` decides every place and size from (0, 0), `draw` only writes.
-- [ ] Its texts have a `Role`. A new role only where none of those there fits. The font is one
-      for all, `FONT` in `src/svg.rs`.
+- [ ] Its texts have a `Role`. Add a new role only if none of the roles there fits. All texts have
+      one font, `FONT` in `src/svg.rs`.
 - [ ] Boxes come from `node::draw` or `Svg::filled_box`, borders from `Svg::border`, notes from
       `src/sheet.rs`, arrows from `Svg::arrow`.
 - [ ] A line that divides or guides has the class `rule`, through `Svg::raw`.
-- [ ] A text on a line is drawn by `Svg::knockout_text`, which hides the line. `Svg::patch` does
-      not in `theme: inherit`: it is for a text on the page, and a line has to stop for that.
-- [ ] It writes no colour, opacity, width of a line, dash or radius itself: those are tokens.
-- [ ] It takes every tone, and what a tone says there can be told without colour.
+- [ ] A text on a line is drawn by `Svg::knockout_text`, which hides the line. `Svg::patch` is for a
+      text on the page. With `theme: inherit` it does not hide a line, so the line has to stop for
+      the text.
+- [ ] It writes no colour, opacity, line width, dash or radius itself: those are tokens.
+- [ ] It takes every tone, and a reader can tell what the tone says without the colour.
 - [ ] It reads with `theme: auto`, with `theme: inherit`, and where there are no CSS variables.
 - [ ] Its promises are checked on random input, as each kind's are.
-- [ ] It has an example, and that looks right beside the others.
+- [ ] It has an example, which looks right beside the others.
 
 ## Tokens
 
