@@ -1164,13 +1164,18 @@ struct Placed {
 }
 
 /// The edge that has the middle of a side, for the sides where one has it with another beside it.
-type Middles = BTreeMap<SideKey, usize>;
+type Middles = BTreeMap<SideKey, InMiddle>;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct InMiddle {
+    edge: usize,
+    hold: Hold,
+}
 
 /// What the layouts of one picture, of which one is drawn, have between them.
 struct Orders {
     /// The edges that the layout being made holds to the middle of their sides.
     middle: Middles,
-    hold: Hold,
     /// The order in the layers, closed up, for each `Ordering` and `Sides`: the same however it is arranged after.
     closed_up: BTreeMap<(Ordering, Sides), Ordered>,
     /// What balancing may still do.
@@ -1179,7 +1184,7 @@ struct Orders {
 
 impl Default for Orders {
     fn default() -> Orders {
-        Orders { middle: Middles::new(), hold: Hold::default(), closed_up: BTreeMap::new(), work: balance::MOST_WORK }
+        Orders { middle: Middles::new(), closed_up: BTreeMap::new(), work: balance::MOST_WORK }
     }
 }
 
@@ -2892,10 +2897,9 @@ impl WayPast {
 }
 
 /// How the main route is held to the middle of the sides of its boxes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Hold {
     /// Where one other edge is beside it, which keeps its place.
-    #[default]
     Loose,
     /// Where others meet in one place beside it too, or share its arrowhead, and what is beside it gives way.
     Firm,
@@ -2949,7 +2953,7 @@ fn continuations(g: &Graph, lays: &[Lay], main: Main, hold: Hold) -> Middles {
             };
             let chain = beside(side, own).find(|&other| leads(&lays[other]) && next(&lays[other]) != far.node && reaches(other));
             if let Some(chain) = chain {
-                middle.insert(side, if main == Main::Direct { i } else { chain });
+                middle.insert(side, InMiddle { edge: if main == Main::Direct { i } else { chain }, hold });
             }
         }
     }
@@ -2966,8 +2970,8 @@ fn continuations(g: &Graph, lays: &[Lay], main: Main, hold: Hold) -> Middles {
         let [start, end] = lay.sides();
         for (side, far) in [(start, end), (end, start)] {
             let other = SideKey { node: far.node, end: far.end.other() };
-            if middle.get(&other).is_some_and(|&j| lays[j].chain.len() > 1) && by_returns(side, i) {
-                middle.insert(side, i);
+            if middle.get(&other).is_some_and(|held| lays[held.edge].chain.len() > 1) && by_returns(side, i) {
+                middle.insert(side, InMiddle { edge: i, hold });
             }
         }
     }
@@ -2977,11 +2981,12 @@ fn continuations(g: &Graph, lays: &[Lay], main: Main, hold: Hold) -> Middles {
         before = Some(middle.len());
         for (i, lay) in steps() {
             let [start, end] = lay.sides();
-            let goes_on = [start, end]
-                .iter()
-                .any(|side| middle.get(side) == Some(&i) || middle.contains_key(&SideKey { node: side.node, end: side.end.other() }));
+            let goes_on = [start, end].iter().any(|side| {
+                middle.get(side).is_some_and(|held| held.edge == i)
+                    || middle.contains_key(&SideKey { node: side.node, end: side.end.other() })
+            });
             for side in [start, end].into_iter().filter(|&side| goes_on && by_returns(side, i)) {
-                middle.entry(side).or_insert(i);
+                middle.entry(side).or_insert(InMiddle { edge: i, hold });
             }
         }
     }
@@ -4565,22 +4570,25 @@ pub fn layout(g: &Graph) -> Laid {
     let lays = vertices(g, Axes(g.direction)).1;
     let mut tried = vec![];
     for (main, hold) in [Main::Direct, Main::Chain].into_iter().flat_map(|main| [(main, Hold::Loose), (main, Hold::Firm)]) {
-        // What was worth it stays.
-        let kept = (orders.middle.clone(), orders.hold);
         let mut middle = continuations(g, &lays, main, hold);
-        middle.extend(&kept.0);
-        if middle.is_empty() || (&middle, hold) == (&kept.0, kept.1) || tried.contains(&(main, middle.clone(), hold)) {
+        if middle.is_empty() {
             continue;
         }
-        tried.push((main, middle.clone(), hold));
+        // What was worth it stays, and is held no less.
+        let kept = orders.middle.clone();
+        middle.extend(kept.iter().map(|(&side, was)| (side, InMiddle { edge: was.edge, hold: was.hold.max(hold) })));
+        if middle == kept || tried.contains(&(main, middle.clone())) {
+            continue;
+        }
+        tried.push((main, middle.clone()));
         // Try the same ordering with the main route centred. A straight
         // continuation is worth keeping only if it survives routing.
-        (orders.middle, orders.hold) = (middle, hold);
+        orders.middle = middle;
         let trial = arranged(g, &mut orders);
         if is_better(g, main, &lays, &orders.middle, ordinary, &best, &trial) {
             best = trial;
         } else {
-            (orders.middle, orders.hold) = kept;
+            orders.middle = kept;
         }
     }
     best
@@ -4609,7 +4617,7 @@ fn is_better(g: &Graph, main: Main, lays: &[Lay], middle: &Middles, ordinary: (f
     // straight, so the detour may take a row of its own, wider gaps for the curves out to it, and
     // two turns more: one off the line and one back.
     let answers = || {
-        let direct: BTreeSet<usize> = middle.values().copied().filter(|&i| is_answer(g, &g.edges[i])).collect();
+        let direct: BTreeSet<usize> = middle.values().map(|held| held.edge).filter(|&i| is_answer(g, &g.edges[i])).collect();
         let straightened = newly_straight(&direct, original, trial, axes);
         !straightened.is_empty()
             && grows_by_a_box()
@@ -4619,7 +4627,7 @@ fn is_better(g: &Graph, main: Main, lays: &[Lay], middle: &Middles, ordinary: (f
     // One that is straight already, but off the middle of its boxes, is worth the room only where nothing bends for it.
     let centres = || {
         was.is_subset(&now)
-            && now.difference(&was).any(|i| middle.values().any(|held| held == i) && is_answer(g, &g.edges[*i]))
+            && now.difference(&was).any(|i| middle.values().any(|held| held.edge == *i) && is_answer(g, &g.edges[*i]))
             && grows_by_a_box()
             && turns(trial) <= turns(original)
             && bends_only_detours(lays, &[], original, trial, axes)
@@ -4627,7 +4635,13 @@ fn is_better(g: &Graph, main: Main, lays: &[Lay], middle: &Middles, ordinary: (f
     // What goes around a chain that is all in line now.
     let around = match main {
         Main::Direct => BTreeSet::new(),
-        Main::Chain => past_chain(lays, middle).into_iter().filter(|way| ways_beside(lays, way).is_subset(&now)).collect(),
+        Main::Chain => {
+            let chain_in_line = |way: &WayPast| {
+                let steps = ways_beside(lays, way);
+                !steps.is_empty() && steps.is_subset(&now)
+            };
+            past_chain(lays, middle).into_iter().filter(chain_in_line).collect()
+        }
     };
     let worth_it = match main {
         Main::Direct => lines_up || answers() || centres(),
@@ -4957,9 +4971,9 @@ fn layout_with(g: &Graph, room: &mut Room, orders: &mut Orders) -> (Laid, Vec<f6
     let title_room = if axes.down() { 0.0 } else { title_room(g) };
 
     let (mut v, mut lays) = vertices(g, axes);
-    for (side, &i) in &orders.middle {
-        lays[i].through[side.end.index()] = true;
-        lays[i].firm = orders.hold == Hold::Firm;
+    for (side, held) in &orders.middle {
+        lays[held.edge].through[side.end.index()] = true;
+        lays[held.edge].firm |= held.hold == Hold::Firm;
     }
     if room.placed.is_none() {
         // It may take half of what is left, so that there is some for each that comes after it.
@@ -5327,6 +5341,26 @@ mod tests {
         let graph = parse(src).unwrap().into_graph();
         let laid = layout(&graph);
         assert!(Golden { graph, laid }.in_line(&["a", "c", "d"]));
+    }
+
+    #[test]
+    fn an_edge_past_no_chain_does_not_bend_for_one() {
+        // `config -> order` skips layers, but there are no steps beside it.
+        let src = "routing: orthogonal\nvalid [diamond]: Pack\nlarge [diamond]: Notify customer\npack: Pack\norder: Order\nmail: Notify customer\n\
+            done: Order\nconfig: Config\nlog: Side log\nvalid -> large\nlarge -> pack\npack -> order\norder -> mail\nmail -> done\n\
+            valid -> pack: no\npack -> done\nconfig -> order\nlarge -> log\norder -> large\n";
+        assert!(is_straight(src, "config", "order"));
+    }
+
+    #[test]
+    fn a_direct_answer_is_not_tried_again_as_a_chain() {
+        // There is no chain to hold here, and the trial for the direct answer that is turned down stays so.
+        let src = "flow\ntitle: t\nrouting: orthogonal\na: Order\nb [diamond]: Order\nc: Pack\nd: Order\ne: Notify customer\nf: Order\n\
+            g: Notify customer\nh: Pack\nx: Config\ny: Side log\na -> b\nb -> c\nc -> d\nd -> e\ne -> f\nf -> g\ng -> h\nb -> g: no\n\
+            x -> h\ng -> y\n";
+        let g = parse(src).unwrap().into_graph();
+        assert!(middles(&g, Main::Chain).is_empty());
+        assert!(layout(&g).placed_by.3.values().all(|held| held.hold == Hold::Loose));
     }
 
     #[test]
@@ -7468,7 +7502,7 @@ mod tests {
                         lays.iter().enumerate().filter(|(_, e)| e.sides().contains(&side)).any(|(i, _)| {
                             let curves = &l.edges[i].curves;
                             let p = if leaving { curves[0][0] } else { curves.last().unwrap()[3] };
-                            (i == held || shares(&g, &lays, side, i, held)) && (cross(p) - mid).abs() < 4.0
+                            (i == held.edge || shares(&g, &lays, side, i, held.edge)) && (cross(p) - mid).abs() < 4.0
                         })
                     });
                     // An isolated terminal may mirror its sibling. Check both rendered
