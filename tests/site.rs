@@ -616,3 +616,112 @@ fn llms_txt_names_only_pages_that_exist() {
         assert!(Path::new("docs").join(format!("{name}.md")).exists(), "llms.txt: there is no docs/{name}.md");
     }
 }
+
+/// A rule in `docs/` about what is an error: a source just outside it, and one just inside.
+struct Claim {
+    page: &'static str,
+    rule: &'static str,
+    wrong: &'static str,
+    /// What its error says, so that it fails for this rule and no other.
+    says: &'static str,
+    right: &'static str,
+}
+
+const CLAIMS: [Claim; 12] = [
+    Claim {
+        page: "format.md",
+        rule: "an edge joins nodes that exist",
+        wrong: "flow\ntitle: t\na\na -> b",
+        says: "no node has the id \"b\"",
+        right: "flow\ntitle: t\na\nb\na -> b",
+    },
+    Claim {
+        page: "format.md",
+        rule: "only in a `sequence` does an edge go from a node to itself",
+        wrong: "flow\ntitle: t\na\na -> a",
+        says: "goes from a node to itself",
+        right: "sequence\ntitle: t\na\na -> a: x",
+    },
+    Claim {
+        page: "format.md",
+        rule: "a group has a node",
+        wrong: "flow\ntitle: t\na\ngroup g",
+        says: "group \"g\" has no nodes",
+        right: "flow\ntitle: t\ngroup g\n  a",
+    },
+    Claim {
+        page: "format.md",
+        rule: "a `tone:` at the top is not for a `flow`",
+        wrong: "flow\ntitle: t\ntone: good\na",
+        says: "only for `line` and `stack`",
+        right: "line\ntitle: t\ntone: good\na\nb",
+    },
+    Claim {
+        page: "limits.md",
+        rule: "a control character is an error",
+        wrong: "flow\ntitle: t\na: x\u{1}y",
+        says: "U+0001 is a character no picture can show",
+        right: "flow\ntitle: t\na: xy",
+    },
+    Claim {
+        page: "colours.md",
+        rule: "`ink` needs a colour for dark mode, and a tone does not",
+        wrong: "flow\ntitle: t\ncolors:\n  ink: #123\na",
+        says: "needs a colour for dark mode too",
+        right: "flow\ntitle: t\ncolors:\n  ink: #123, dark #eee\n  good: #0a5\na",
+    },
+    Claim {
+        page: "colours.md",
+        rule: "with `theme: inherit`, a tone can be set, and the ink cannot",
+        wrong: "flow\ntitle: t\ntheme: inherit\ncolors:\n  ink: #123, dark #eee\na",
+        says: "is the page's own",
+        right: "flow\ntitle: t\ntheme: inherit\ncolors:\n  good: #0a5\na",
+    },
+    Claim {
+        page: "colours.md",
+        rule: "a colour as the label of a node with a tone's name goes in a `label:`",
+        wrong: "flow\ntitle: t\ngood: #123",
+        says: "a colour is set under `colors:`",
+        right: "flow\ntitle: t\nother: #123\ngood\n  label: #123",
+    },
+    Claim {
+        page: "sequence.md",
+        rule: "a frame has something in it, and a note is enough",
+        wrong: "sequence\ntitle: t\na\nb\na -> b: x\nloop: y",
+        says: "nothing happens in \"y\"",
+        right: "sequence\ntitle: t\na\nb\na -> b: x\nloop: y\n  note over a: z",
+    },
+    Claim {
+        page: "stack.md",
+        rule: "a container has a child, and the word `row` alone is a node",
+        wrong: "stack\ntitle: t\nrow clients",
+        says: "empty `row`",
+        right: "stack\ntitle: t\nrow",
+    },
+    Claim {
+        page: "stack.md",
+        rule: "two containers cannot have one id",
+        wrong: "stack\ntitle: t\nrow a\n  b\nrow a\n  c",
+        says: "two nodes have the id \"a\"",
+        right: "stack\ntitle: t\nrow a\n  b\nrow d\n  c",
+    },
+    Claim {
+        page: "stack.md",
+        rule: "at most eight levels of rows and groups",
+        wrong: "stack\ntitle: t\ngroup\n group\n  group\n   group\n    group\n     group\n      group\n       group\n        group\n         a",
+        says: "at most 8 levels",
+        right: "stack\ntitle: t\ngroup\n group\n  group\n   group\n    group\n     group\n      group\n       group\n        a",
+    },
+];
+
+/// It does not read the pages: a claim that fails here is one to correct there too, in
+/// `site/docs.html` and `site/llms.txt` as well.
+#[test]
+fn what_the_docs_call_an_error_is_one_and_its_neighbour_is_not() {
+    for Claim { page, rule, wrong, says, right } in CLAIMS {
+        assert!(Path::new("docs").join(page).exists(), "there is no docs/{page}");
+        let Err(e) = diagrams::render(wrong) else { panic!("docs/{page}, {rule}: this draws:\n{wrong}") };
+        assert!(e.message().contains(says), "docs/{page}, {rule}: the error is about something else: {}", e.message());
+        diagrams::render(right).unwrap_or_else(|e| panic!("docs/{page}, {rule}: this does not draw: {e}\n{right}"));
+    }
+}
