@@ -189,6 +189,6 @@ Good.
 
 The `opt` and the `alt` are in the same `loop`, and both start at Shop. Their left borders are in line.
 
-**Not yet.** The left border of the `opt` is 20 px further out, because the `opt` has a note over Shop.
+Good. The note over Shop needs more room in the `opt`, and the `alt` starts as far out.
 
 ![Frames in frames](sequence-frames-in-frames.svg)

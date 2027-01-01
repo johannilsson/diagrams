@@ -68,8 +68,8 @@
 <path class="tint t-bad" d="M32 341H169.8A0 0 0 0 1 169.8 341V401A10 10 0 0 1 159.8 411H42A10 10 0 0 1 32 401V341A0 0 0 0 1 32 341Z"/>
 <rect class="grp t-plain" x="32" y="271" width="137.8" height="140" rx="10"/>
 <path class="rule" d="M32 341H169.8" stroke-dasharray="5 4"/>
-<rect class="ko ground" x="32" y="432" width="165.4" height="70" rx="10"/>
-<rect class="grp t-plain" x="32" y="432" width="165.4" height="70" rx="10"/>
+<rect class="ko ground" x="16" y="432" width="165.4" height="70" rx="10"/>
+<rect class="grp t-plain" x="16" y="432" width="165.4" height="70" rx="10"/>
 <path class="rule" d="M48 63V123M48 145V275M48 297V436M48 458V513"/>
 <path class="rule" d="M153.8 63V192M153.8 220V436M153.8 458V513"/>
 <path class="edge t-plain" d="M48 100H149.8" marker-end="url(#diagrams-auto-plain)"/>
@@ -96,8 +96,8 @@
 <text class="title" x="42" y="289.6" font-size="12" text-anchor="start">alt</text>
 <text class="lbl t-good" x="68.2" y="289.6" font-size="12" text-anchor="start">done</text>
 <text class="lbl t-bad" x="68.2" y="359.6" font-size="12" text-anchor="start">failed</text>
-<text class="title" x="42" y="450.6" font-size="12" text-anchor="start">opt</text>
-<text class="lbl t-plain" x="71.5" y="450.6" font-size="12" text-anchor="start">the user asked for it</text>
+<text class="title" x="26" y="450.6" font-size="12" text-anchor="start">opt</text>
+<text class="lbl t-plain" x="55.5" y="450.6" font-size="12" text-anchor="start">the user asked for it</text>
 <path class="ko ground" d="M76.1 192L223.4 192L231.4 200L231.4 220L76.1 220Z"/>
 <path class="box t-plain" d="M76.1 192L223.4 192L231.4 200L231.4 220L76.1 220Z"/>
 <path class="box t-plain" d="M223.4 192L223.4 200L231.4 200" style="fill:none"/>

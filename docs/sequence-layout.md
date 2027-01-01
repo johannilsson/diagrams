@@ -44,6 +44,28 @@ where there is more room. The borders of the frames around them are placed for t
 **Tests.** `a_long_text_wraps_only_where_it_has_no_room`, `random_sequences_keep_every_invariant`,
 `golden_sequences_keep_their_rules`
 
+### What starts at the same place is in line
+
+Frames among the same steps that start at the same participant have their left borders in line. Each
+starts as far out as the one that needs the most room there, for a note or for frames inside it.
+
+**Limits.** This is for the left borders. The right border of a frame is where its texts end.
+
+**Code.** `line_up`
+
+**Tests.** `a_frame_lines_up_only_with_those_that_start_where_it_does`,
+`random_sequences_keep_every_invariant`, `golden_sequences_keep_their_rules`
+
+### A lifeline is a line, or it is not there
+
+A lifeline stops for a text or a note, and goes on below it. Where two of these are close, only a
+short piece would be left between them, and that looks like a speck. So a piece shorter than the gap
+between two rows, 12 px, is not drawn. No arrow ends at such a piece.
+
+**Code.** `lifeline`
+
+**Tests.** `random_sequences_keep_every_invariant`
+
 ## Tried and dropped
 
 | Idea | Why not |
@@ -94,10 +116,8 @@ Halfway down a very long picture, the participants are still out of view.
 
 - In a long sequence, the participants are out of view near the end.
   [Participants at the foot](#participants-at-the-foot) is a candidate for this.
-- Two frames in the same frame can have left borders that are out of line. We have seen this where
-  one of them has a note over its first participant, because the note moves the border out.
-- Where the text of a frame and the label below it cover the same lifeline, a piece of it 4 px long
-  can be left between them.
+- The right borders of two frames that end at the same participant can be out of line, where one of
+  them has a longer text there.
 - The format cannot say that steps happen at the same time. A `par` frame beside `loop`, `opt` and
   `alt` is the best candidate for a new word, because the writer means something by it.
 - A wide picture that is made smaller to fit a page gets small text. A picture 645 px wide has

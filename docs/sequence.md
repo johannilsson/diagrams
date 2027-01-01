@@ -66,7 +66,8 @@ participant, such as `note over app, api: Check the job`.
   it is over and no others.
 - A label, or the text that says when a frame's steps happen, sits on no message, border or other
   text. A lifeline stops above a
-  text or a note in its way, and goes on below it.
+  text or a note in its way, and goes on below it. Between two that are close, it is left out.
+- Frames among the same steps that start at the same participant have their left borders in line.
 
 A test lays out hundreds of random sequences and checks each of these.
 [Sequence layout decisions](sequence-layout.md) has what we tried and why it is not used.
