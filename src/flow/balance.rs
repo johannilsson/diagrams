@@ -846,13 +846,13 @@ impl<'a> Balance<'a> {
     /// the `push` before it and after it. None where it is that far itself.
     fn undented(&self, w: &Way, push: Push, cross: &[f64]) -> Vec<Option<f64>> {
         let sign = if push == Push::Left { -1.0 } else { 1.0 };
-        let centred = |k: usize| sign * self.centre(cross, w.by[k]);
+        let along = |k: usize| sign * self.line(w, k, cross);
         let all = w.by.len();
-        let furthest = |ks: Range<usize>| ks.map(centred).fold(f64::MIN, f64::max);
+        let furthest = |ks: Range<usize>| ks.map(along).fold(f64::MIN, f64::max);
         (0..all)
             .map(|k| {
                 let level = furthest(0..k + 1).min(furthest(k..all));
-                (level > centred(k) + LEVEL).then_some(sign * level)
+                (level > along(k) + LEVEL).then_some(sign * level)
             })
             .collect()
     }

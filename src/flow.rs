@@ -2984,11 +2984,12 @@ fn continuations(g: &Graph, lays: &[Lay], main: Main, hold: Hold) -> Middles {
     while hold == Hold::Firm && before != Some(route.len()) {
         before = Some(route.len());
         for (i, lay) in steps() {
-            let goes_on = lay
-                .sides()
-                .iter()
-                .any(|side| route.get(side) == Some(&i) || route.contains_key(&SideKey { node: side.node, end: side.end.other() }));
-            for side in lay.sides().into_iter().filter(|&side| goes_on && (alone(side) || by_returns(side, i))) {
+            let in_middle = |side: SideKey| alone(side) || by_returns(side, i);
+            // Not past a box where it parts from another way on: that is a detour, or a branch.
+            let goes_on = lay.sides().iter().any(|&side| {
+                route.get(&side) == Some(&i) || in_middle(side) && route.contains_key(&SideKey { node: side.node, end: side.end.other() })
+            });
+            for side in lay.sides().into_iter().filter(|&side| goes_on && in_middle(side)) {
                 if let Entry::Vacant(free) = route.entry(side) {
                     free.insert(i);
                     if !alone(side) {
@@ -4618,10 +4619,17 @@ fn is_better(g: &Graph, main: Main, lays: &[Lay], middle: &Middles, ordinary: &L
         |l: &Laid| l.edges.iter().map(|e| if curved { swings_back(e, axes.down()) } else { small_steps(e, axes) }).sum::<usize>();
     let [was, now] = [original, trial].map(|l| centred(g, l, axes));
     // A curve that leads back beside a direct route all in line has to swing out and back, and turns once more for it.
+    // Each does so only once, and only for a route that is held.
     let around_line = match main {
         Main::Direct if curved => {
             let swings = |l: &Laid, i: usize| swings_back(&l.edges[i], axes.down());
-            returns_along(lays, &now).filter(|&i| swings(trial, i) > swings(original, i)).count()
+            let held: BTreeSet<usize> = middle.values().map(|held| held.edge).collect();
+            let not_held: BTreeSet<usize> = now.difference(&held).copied().collect();
+            let other_way: BTreeSet<usize> = returns_along(lays, &not_held).collect();
+            returns_along(lays, &now)
+                .filter(|i| !other_way.contains(i))
+                .filter(|&i| swings(trial, i) > swings(original, i) && swings(original, i) <= swings(ordinary, i))
+                .count()
         }
         _ => 0,
     };
@@ -8325,6 +8333,16 @@ mod tests {
             n1 -> n2\nn2 -> n5: no\nn6 -> n7\nn4 -> n5\nn3 -> n4\nn2 -> n3: yes\n";
         let g = parse(&format!("flow\ntitle: t\n{src}")).unwrap().into_graph();
         assert!(on_one_line(&g, &layout(&g), &["n1", "n2", "n5", "n6", "n7", "n8"].map(String::from)));
+    }
+
+    #[test]
+    fn the_main_route_does_not_go_on_into_a_detour() {
+        // `r -> s` has only an edge back beside it, but it is on the way around `q -> p`.
+        let src = "flow\ntitle: t\na\nq [diamond]\nr\ns\np\ne\na -> q\nq -> p: no\nq -> r\nr -> s\ns -> r: retry\ns -> p\np -> e\n";
+        let g = parse(src).unwrap().into_graph();
+        let held = middles(&g, Main::Direct);
+        assert!(!held.is_empty());
+        assert!(held.values().all(|held| g.edges[held.edge].label.as_deref() == Some("no")), "{held:?}");
     }
 
     #[test]

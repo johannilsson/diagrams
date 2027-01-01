@@ -84,7 +84,7 @@ into line that would otherwise come to rest beside it.
 `each_direct_answer`, `random_choices`, `a_chain_keeps_the_line`, `random_chains`,
 `a_straight_shortcut`, `golden_pictures`, `a_detour_keeps_the_ordinary_placement`,
 `a_route_through_two_review_boxes`, `random_routes`, `an_orthogonal_answer`, `random_orders`,
-`the_main_route_goes_on`
+`the_main_route`
 
 ### A bend goes when removing it costs nothing nearby
 
@@ -157,6 +157,7 @@ other (seed 17 of the random graphs).
 | Routed orthogonally, let edges give way for a step that only has an edge that leads back beside it | Steps elsewhere in the chain got a bend. Routed curved, they do give way. |
 | Take the dents out of every line that a push leaves one in, also where no route is held | Some chains with `direction: down` that were in line no longer were. |
 | Take them out with orthogonal routing too | A few more main routes were off the line. |
+| Go over the lines again until no dent is left, or keep the dents where that costs less | No more main routes were in line in random pictures. |
 | Move the label of an edge that leads back while the boxes are placed | The main route got a bend. |
 
 ## Still open
