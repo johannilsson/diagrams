@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="diagrams-auto" viewBox="0 0 595 521" width="595" height="521" role="img" aria-label="A gateway checks a token, logs the request and sends the answer back." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>A gateway checks a token, logs the request and sends the answer back.</title>
+<style>
+.diagrams-auto{--ink:var(--diagrams-ink,#16191d);--bg:var(--diagrams-bg,#ffffff);--accent:var(--diagrams-accent,#0a5cff);--good:var(--diagrams-good,#00a05a);--bad:var(--diagrams-bad,#e6261f);--warn:var(--diagrams-warn,#e09b00);--accent-text:var(--accent);--good-text:var(--good);--bad-text:var(--bad);--warn-text:var(--warn);}
+@media (prefers-color-scheme:dark){.diagrams-auto{--ink:var(--diagrams-ink,#e6e9ee);--bg:var(--diagrams-bg,#0d1117);}}
+.diagrams-auto .bg{fill:#ffffff}
+.diagrams-auto text{fill:#16191d}.diagrams-auto .note,.diagrams-auto .foot,.diagrams-auto .grp-title{fill-opacity:.72}.diagrams-auto .tag{fill-opacity:.63;font-weight:600;letter-spacing:.06em}.diagrams-auto .title{font-weight:700}.diagrams-auto .label,.diagrams-auto .grp-title{font-weight:600}
+.diagrams-auto .box{fill:none;stroke:#16191d;stroke-opacity:.38;stroke-width:1.5}
+.diagrams-auto .grp{fill:none;stroke:#16191d;stroke-opacity:.3;stroke-width:2}
+.diagrams-auto .edge{fill:none;stroke:#16191d;stroke-opacity:.6;stroke-width:2}.diagrams-auto .edge.t-muted{opacity:.75}
+.diagrams-auto .ko{fill:#ffffff}.diagrams-auto .lbl{fill-opacity:.85}.diagrams-auto .lbl.t-muted{fill-opacity:.65}
+.diagrams-auto .rule{stroke:#16191d;stroke-opacity:.2;stroke-width:2}
+.diagrams-auto .stop{fill:#ffffff;stroke-width:5}.diagrams-auto .stop.t-good{fill:#00a05a}.diagrams-auto .track{fill:none;stroke-width:8;stroke-linecap:round}.diagrams-auto .track.t-muted{stroke-width:4}
+.diagrams-auto .stop.t-plain,.diagrams-auto .track.t-plain{stroke:#16191d}.diagrams-auto .stop.t-muted,.diagrams-auto .track.t-muted{stroke:#16191d;stroke-opacity:.45}
+.diagrams-auto .head.t-plain,.diagrams-auto .head.t-muted{fill:#16191d}
+.diagrams-auto .box.t-muted,.diagrams-auto .grp.t-muted{stroke-dasharray:5 4}.diagrams-auto .tint{fill:none}
+.diagrams-auto .box.t-accent,.diagrams-auto .grp.t-accent{stroke:#0a5cff;stroke-opacity:1;fill:#0a5cff;fill-opacity:.13}.diagrams-auto .edge.t-accent,.diagrams-auto .stop.t-accent,.diagrams-auto .track.t-accent{stroke:#0a5cff;stroke-opacity:1}.diagrams-auto .head.t-accent{fill:#0a5cff}.diagrams-auto .tint.t-accent{fill:#0a5cff;fill-opacity:.13}.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:#0f3e99;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-good,.diagrams-auto .grp.t-good{stroke:#00a05a;stroke-opacity:1;fill:#00a05a;fill-opacity:.13}.diagrams-auto .edge.t-good,.diagrams-auto .stop.t-good,.diagrams-auto .track.t-good{stroke:#00a05a;stroke-opacity:1}.diagrams-auto .head.t-good{fill:#00a05a}.diagrams-auto .tint.t-good{fill:#00a05a;fill-opacity:.13}.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:#0a633f;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-bad,.diagrams-auto .grp.t-bad{stroke:#e6261f;stroke-opacity:1;fill:#e6261f;fill-opacity:.13}.diagrams-auto .edge.t-bad,.diagrams-auto .stop.t-bad,.diagrams-auto .track.t-bad{stroke:#e6261f;stroke-opacity:1}.diagrams-auto .head.t-bad{fill:#e6261f}.diagrams-auto .tint.t-bad{fill:#e6261f;fill-opacity:.13}.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:#88201e;fill-opacity:1;font-weight:600}
+.diagrams-auto .box.t-warn,.diagrams-auto .grp.t-warn{stroke:#e09b00;stroke-opacity:1;fill:#e09b00;fill-opacity:.13}.diagrams-auto .edge.t-warn,.diagrams-auto .stop.t-warn,.diagrams-auto .track.t-warn{stroke:#e09b00;stroke-opacity:1}.diagrams-auto .head.t-warn{fill:#e09b00}.diagrams-auto .tint.t-warn{fill:#e09b00;fill-opacity:.13}.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:#85610d;fill-opacity:1;font-weight:600}
+@supports (fill:var(--ink)){
+.diagrams-auto .bg{fill:var(--bg)}
+.diagrams-auto text{fill:var(--ink)}
+.diagrams-auto .box{stroke:var(--ink)}
+.diagrams-auto .grp{stroke:var(--ink)}
+.diagrams-auto .edge{stroke:var(--ink)}
+.diagrams-auto .ko{fill:var(--bg)}
+.diagrams-auto .rule{stroke:var(--ink)}
+.diagrams-auto .stop{fill:var(--bg)}
+.diagrams-auto .stop.t-good{fill:var(--good)}
+.diagrams-auto .stop.t-plain,.diagrams-auto .track.t-plain{stroke:var(--ink)}
+.diagrams-auto .stop.t-muted,.diagrams-auto .track.t-muted{stroke:var(--ink)}
+.diagrams-auto .head.t-plain,.diagrams-auto .head.t-muted{fill:var(--ink)}
+.diagrams-auto .box.t-accent,.diagrams-auto .grp.t-accent{stroke:var(--accent);fill:var(--accent)}
+.diagrams-auto .edge.t-accent,.diagrams-auto .stop.t-accent,.diagrams-auto .track.t-accent{stroke:var(--accent)}
+.diagrams-auto .head.t-accent{fill:var(--accent)}
+.diagrams-auto .tint.t-accent{fill:var(--accent)}
+.diagrams-auto .lbl.t-accent,.diagrams-auto .foot.t-accent{fill:var(--accent-text)}
+.diagrams-auto .box.t-good,.diagrams-auto .grp.t-good{stroke:var(--good);fill:var(--good)}
+.diagrams-auto .edge.t-good,.diagrams-auto .stop.t-good,.diagrams-auto .track.t-good{stroke:var(--good)}
+.diagrams-auto .head.t-good{fill:var(--good)}
+.diagrams-auto .tint.t-good{fill:var(--good)}
+.diagrams-auto .lbl.t-good,.diagrams-auto .foot.t-good{fill:var(--good-text)}
+.diagrams-auto .box.t-bad,.diagrams-auto .grp.t-bad{stroke:var(--bad);fill:var(--bad)}
+.diagrams-auto .edge.t-bad,.diagrams-auto .stop.t-bad,.diagrams-auto .track.t-bad{stroke:var(--bad)}
+.diagrams-auto .head.t-bad{fill:var(--bad)}
+.diagrams-auto .tint.t-bad{fill:var(--bad)}
+.diagrams-auto .lbl.t-bad,.diagrams-auto .foot.t-bad{fill:var(--bad-text)}
+.diagrams-auto .box.t-warn,.diagrams-auto .grp.t-warn{stroke:var(--warn);fill:var(--warn)}
+.diagrams-auto .edge.t-warn,.diagrams-auto .stop.t-warn,.diagrams-auto .track.t-warn{stroke:var(--warn)}
+.diagrams-auto .head.t-warn{fill:var(--warn)}
+.diagrams-auto .tint.t-warn{fill:var(--warn)}
+.diagrams-auto .lbl.t-warn,.diagrams-auto .foot.t-warn{fill:var(--warn-text)}
+}
+@supports (fill:color-mix(in srgb,red,red)){.diagrams-auto{--accent-text:color-mix(in srgb,var(--accent) 55%,var(--ink));--good-text:color-mix(in srgb,var(--good) 55%,var(--ink));--bad-text:color-mix(in srgb,var(--bad) 55%,var(--ink));--warn-text:color-mix(in srgb,var(--warn) 55%,var(--ink));}}
+</style>
+<defs>
+<marker id="diagrams-auto-plain" viewBox="0 0 13 10" refX="9" refY="5" markerWidth="6.5" markerHeight="5" orient="auto"><path class="head t-plain" d="M0 0L13 5L0 10L2 5z"/></marker>
+</defs>
+<rect class="ko ground" x="82.2" y="65" width="34.9" height="16" rx="3"/>
+<rect class="ko ground" x="161.4" y="103" width="156.3" height="32" rx="3"/>
+<rect class="ko ground" x="228.8" y="157" width="21.4" height="16" rx="3"/>
+<rect class="ko ground" x="182.8" y="267" width="205.5" height="16" rx="3"/>
+<rect class="ko ground" x="451.7" y="305" width="130.9" height="32" rx="3"/>
+<rect class="ko ground" x="77.1" y="466" width="45.2" height="16" rx="3"/>
+<rect class="ko ground" x="32" y="354" width="189.1" height="102" rx="10"/>
+<rect class="grp t-plain" x="32" y="354" width="189.1" height="102" rx="10"/>
+<path class="rule" d="M48 49V358M48 380V505"/>
+<path class="rule" d="M151.4 49V197M151.4 257V358M151.4 412V505"/>
+<path class="rule" d="M327.7 49V197M327.7 257V264M327.7 286V505"/>
+<path class="rule" d="M419.7 49V505"/>
+<path class="edge t-plain" d="M48 86H147.4" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M151.4 140H323.7" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M327.7 178H155.4" stroke-dasharray="6 4.688" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M151.4 288H415.7" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M419.7 311H441.7A6 6 0 0 1 447.7 317V325A6 6 0 0 1 441.7 331H423.7" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M48 440H147.4" marker-end="url(#diagrams-auto-plain)"/>
+<path class="edge t-plain" d="M151.4 487H52" stroke-dasharray="6 4.919" marker-end="url(#diagrams-auto-plain)"/>
+<rect class="ko ground" x="16" y="16" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="16" y="16" width="64" height="33" rx="6"/>
+<text class="label" x="48" y="36.4" font-size="13" text-anchor="middle">App</text>
+<rect class="ko ground" x="108" y="16" width="86.7" height="33" rx="6"/>
+<rect class="box t-plain" x="108" y="16" width="86.7" height="33" rx="6"/>
+<text class="label" x="151.4" y="36.4" font-size="13" text-anchor="middle">Gateway</text>
+<rect class="ko ground" x="295.7" y="16" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="295.7" y="16" width="64" height="33" rx="6"/>
+<text class="label" x="327.7" y="36.4" font-size="13" text-anchor="middle">Auth</text>
+<rect class="ko ground" x="387.7" y="16" width="64" height="33" rx="6"/>
+<rect class="box t-plain" x="387.7" y="16" width="64" height="33" rx="6"/>
+<text class="label" x="419.7" y="36.4" font-size="13" text-anchor="middle">Log</text>
+<text class="lbl t-plain" x="99.7" y="76.6" font-size="12" text-anchor="middle">open</text>
+<text class="lbl t-plain" x="239.5" y="114.6" font-size="12" text-anchor="middle">validate the signature and</text>
+<text class="lbl t-plain" x="239.5" y="130.6" font-size="12" text-anchor="middle">the expiry of the token</text>
+<text class="lbl t-plain" x="239.5" y="168.6" font-size="12" text-anchor="middle">ok</text>
+<text class="lbl t-plain" x="285.5" y="278.6" font-size="12" text-anchor="middle">one line for each request, no token</text>
+<text class="lbl t-plain" x="455.7" y="316.6" font-size="12" text-anchor="start">start a new file when</text>
+<text class="lbl t-plain" x="455.7" y="332.6" font-size="12" text-anchor="start">the old one is full</text>
+<text class="lbl t-plain" x="99.7" y="430.6" font-size="12" text-anchor="middle">ping</text>
+<text class="lbl t-plain" x="99.7" y="477.6" font-size="12" text-anchor="middle">closed</text>
+<text class="title" x="42" y="372.6" font-size="12" text-anchor="start">loop</text>
+<text class="lbl t-plain" x="77.4" y="372.6" font-size="12" text-anchor="start">until the app closes the</text>
+<text class="lbl t-plain" x="77.4" y="388.6" font-size="12" text-anchor="start">connection or has been</text>
+<text class="lbl t-plain" x="77.4" y="404.6" font-size="12" text-anchor="start">silent for a minute</text>
+<path class="ko ground" d="M131.4 197L339.7 197L347.7 205L347.7 257L131.4 257Z"/>
+<path class="box t-plain" d="M131.4 197L339.7 197L347.7 205L347.7 257L131.4 257Z"/>
+<path class="box t-plain" d="M339.7 197L339.7 205L347.7 205" style="fill:none"/>
+<text class="note" x="239.5" y="214.6" font-size="12" text-anchor="middle">A token that has expired</text>
+<text class="note" x="239.5" y="230.6" font-size="12" text-anchor="middle">is renewed once, and</text>
+<text class="note" x="239.5" y="246.6" font-size="12" text-anchor="middle">refused after that</text>
+</svg>

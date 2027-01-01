@@ -176,6 +176,15 @@ Good. The participants are only at the top.
 
 ![Long checkout](sequence-long-checkout.svg)
 
+### Long texts
+
+No text pushes two participants further apart than its longest line may be, 160 px and the space beside
+it. The call from Gateway to Log goes past Auth, so its label has room for one line.
+
+Good.
+
+![Long texts](sequence-long-texts.svg)
+
 ### Frames in frames
 
 The `opt` and the `alt` are in the same `loop`, and both start at Shop. Their left borders are in line.

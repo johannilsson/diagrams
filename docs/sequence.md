@@ -50,10 +50,16 @@ error.
 `note over` is a sheet of its own, at one point in time. The `note` under a node is text in the
 node's box.
 
+To show where a phase of a long sequence begins, put a note there over the first and the last
+participant, such as `note over app, api: Check the job`.
+
 ## How it is laid out
 
 - Each message has a row of its own. Its label sits above it, between the two
   lifelines. The lifelines move apart until the label fits.
+- A long label, note or text of a frame wraps between words, and keeps the line breaks you write. It
+  stays on one line where the participants are far enough apart for it. A message from a node to
+  itself, or a note over one participant, wraps in any case.
 - A frame holds its own messages and no others. It reaches from the first participant in it to the
   last. A frame inside another is inset from the outer one's border.
 - A note has a row of its own, between the messages it is written between. It covers the lifelines
@@ -63,6 +69,7 @@ node's box.
   text or a note in its way, and goes on below it.
 
 A test lays out hundreds of random sequences and checks each of these.
+[Sequence layout decisions](sequence-layout.md) has what we tried and why it is not used.
 
 ## Examples
 

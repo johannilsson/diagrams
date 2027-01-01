@@ -33,8 +33,8 @@ note on cache [warn]: Misses are about 2 %
   lines instead: a node, a `row`, a `group`, a `panel` and a frame of a `sequence`. For a label of
   several lines there, indent `label: ...` under the line. `colors:` holds other lines too, and has
   no text.
-- **Long labels and notes** wrap between words in a node's box, and in the rows and groups of a
-  `stack`.
+- **Long labels and notes** wrap between words in a node's box, in the rows and groups of a
+  `stack`, and in a [`sequence`](sequence.md#how-it-is-laid-out).
 - **Blank lines** mean nothing.
 - **Comments** start with a `#` and a space, on a line of their own. They can also stand in the
   middle of a text of several lines. `#1 slow` is text.

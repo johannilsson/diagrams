@@ -38,7 +38,8 @@ formatting, text width, the style sheet, the theme and tones · `src/geom.rs` `R
 
 ## Reviewing layout changes
 
-For earlier trade-offs, see [Flow layout decisions](docs/flow-layout.md).
+For earlier trade-offs, see [Flow layout decisions](docs/flow-layout.md) and
+[Sequence layout decisions](docs/sequence-layout.md).
 When a trial changes a rule or rules out a likely alternative, record it there
 under the principle it serves: the rule, why we kept or dropped it, and the test
 that holds it. The example and its measurements go in the pull request.
