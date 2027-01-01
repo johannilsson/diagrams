@@ -1,5 +1,6 @@
 //! The runner built with one revision of `diagrams`, in a folder of its own, and run.
 
+use crate::cargo::executable;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -16,13 +17,12 @@ pub struct Drawn {
 /// A built runner.
 #[derive(Debug)]
 pub struct Runner {
-    /// Where cargo is started, as its toolchain file counts for both builds.
-    root: PathBuf,
-    at: PathBuf,
+    program: PathBuf,
 }
 
 impl Runner {
-    /// Builds the runner at `at` with the `diagrams` at `source`.
+    /// Builds the runner at `at` with the `diagrams` at `source`. Cargo starts in `root`, as its
+    /// toolchain file counts for both builds.
     pub fn build(root: &Path, at: &Path, source: &Path) -> Result<Runner, String> {
         let io = |e: std::io::Error| format!("{}: {e}", at.display());
         std::fs::create_dir_all(at.join("src")).map_err(io)?;
@@ -33,24 +33,19 @@ impl Runner {
         );
         std::fs::write(at.join("Cargo.toml"), manifest).map_err(io)?;
         std::fs::write(at.join("src/main.rs"), RUNNER).map_err(io)?;
-        let runner = Runner { root: root.to_path_buf(), at: at.to_path_buf() };
-        succeeded("cargo build", runner.cargo("build").output())?;
-        Ok(runner)
-    }
-
-    fn cargo(&self, command: &str) -> Command {
-        let target = self.at.join("target");
+        let target = at.join("target");
         let mut cargo = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
-        cargo.args([command, "--quiet", "--release", "--manifest-path"]).arg(self.at.join("Cargo.toml"));
+        cargo.args(["build", "--quiet", "--release", "--message-format", "json-render-diagnostics", "--manifest-path"]);
         // A folder for what is in between, if one is set, would be shared by both builds.
-        cargo.arg("--target-dir").arg(&target).env("CARGO_BUILD_BUILD_DIR", &target).current_dir(&self.root);
-        cargo
+        cargo.arg(at.join("Cargo.toml")).arg("--target-dir").arg(&target).env("CARGO_BUILD_BUILD_DIR", &target);
+        let messages = succeeded("cargo build", cargo.current_dir(root).output())?;
+        Ok(Runner { program: executable(&messages).ok_or("builds, but cargo names no program")? })
     }
 
-    /// One round: each source in order, `None` where this revision does not parse it.
+    /// One round: each source in order, `None` where this revision does not parse it. Cargo has no
+    /// part in it: it would build again if the working tree changed after the first round.
     pub fn round(&self, sources: &[PathBuf]) -> Result<Vec<Option<Drawn>>, String> {
-        // Cargo knows where the program is. The program times itself, so cargo's start does not count.
-        let out = succeeded("the runner", self.cargo("run").arg("--").args(sources).output())?;
+        let out = succeeded("the runner", Command::new(&self.program).args(sources).output())?;
         let drawn = out.lines().map(read).collect::<Result<Vec<_>, _>>()?;
         if drawn.len() == sources.len() { Ok(drawn) } else { Err(format!("the runner drew {} of {}", drawn.len(), sources.len())) }
     }
