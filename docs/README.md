@@ -32,4 +32,5 @@ An AI agent that is to draw a diagram needs one file,
 - [Development](development.md): build, test, and run the site
 - [Writing the documentation](writing.md): the rules and the words for these pages and the site
 - [Flow layout decisions](flow-layout.md): why `flow` arranges a picture as it does
+- [Sequence layout decisions](sequence-layout.md): the same for `sequence`, and what we tried
 - [The look of a diagram](../STYLE.md): the tokens every kind shares
