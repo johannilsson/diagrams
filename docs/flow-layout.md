@@ -11,31 +11,35 @@ The code is in [flow.rs](../src/flow.rs), in the functions named with each.
 
 ### The main route keeps the line
 
-A reader should be able to follow the main route along one straight line. What
-leaves it and comes back goes around.
+A reader should be able to follow the main route along one straight line. A detour
+leaves that line, goes around and comes back.
 
-- **The graph says which route it is.** Where a direct edge and a longer route
-  meet again, the direct one is taken to be the main route. This is a convention,
-  and a tone does not decide it: a colour can stand for a warning as well as for
-  the usual way.
-- **The direct answer of a diamond gets room for it.** The picture may grow by the
-  height of a one-line box each way. A share of the picture would leave small ones
-  with none. Labels do not make a choice, as data that is sent has them too.
-- **The rest of the picture does not pay for it.** An arrow that runs
-  straight bends for it only on a way around the answer, and one that leads back
-  never does. The picture may have two more turns for each answer: one off the
-  line, one back.
-- **Elsewhere it has to fit.** The picture keeps its size, or for curves grows by
-  up to 2% when at least two more boxes line up.
-- **A chain comes before a shortcut.** An arrow that only skips a step gets no
-  extra room, so where space is short it goes around and the chain keeps the line.
+- **The graph says which route is the main one.** Where a direct edge and a longer
+  route meet again, the layout takes the direct edge to be the main route. This is a
+  convention. A tone does not decide it, because a colour can stand for a warning as
+  well as for the usual way.
+- **The direct answer of a diamond gets room to run straight.** The picture may grow
+  by the height of a one-line box each way. The room is not a share of the picture's
+  size, because a small picture would then get almost none.
+- **Only an edge out of a diamond is an answer.** A label does not make an edge one,
+  because an edge that stands for data has a label too.
+- **The rest of the picture does not pay for it.** No other straight edge may bend for
+  the answer, forward or back, unless it is on the detour. The picture may have two
+  more bends for each answer, where the detour leaves the line and comes back.
+- **Any other direct edge has to fit.** The picture keeps its size. With curved routing
+  it may grow by up to 2%, if at least two more boxes line up.
+- **A chain comes before a shortcut.** An edge that only skips a step gets no extra
+  room. Where space is short, that edge goes around, and the chain keeps the line.
 
-**Limits.** The layout draws the picture both ways and keeps the ordinary one
-unless the other is better. Crossings and labels on lines cannot increase, nor can
-curves that swing back or, routed orthogonally, small steps in a line. A direct
-answer that is straight already asks for no extra room. The second drawing is tried
-below 40 nodes, to limit the time it takes, so the same choice can look different in
-a larger picture.
+**Limits.**
+
+- The layout draws the picture both ways, and keeps the ordinary drawing unless the
+  other is better.
+- The other drawing may not have more crossings, or more labels on lines. Nor may it
+  have more curves that swing back or, routed orthogonally, more small steps.
+- A direct answer that is already straight gets no extra room.
+- The second drawing is tried only below 40 nodes, to limit the time it takes. So the
+  same choice can look different in a larger picture.
 
 **Code.** `continuations` finds the direct edges, `layout` picks the drawing.
 
@@ -45,36 +49,38 @@ a larger picture.
 
 ### A bend goes when removing it costs nothing nearby
 
-Two arrows that arrive side by side, or leave as a pair, should look like a pair.
+Two edges that arrive side by side, or leave as a pair, should look like a pair.
 
-- **A box where two routes join may grow to span both**, so that each arrives
-  straight. It grows by up to a quarter, or a short label would get a box that
-  looks more important than it is. This is for orthogonal routing, in a picture
-  with no groups or notes, where only a chain follows the join.
+- **A box where two routes join may grow to span both**, so that each edge arrives
+  straight. The box grows by up to a quarter. If it grew more, a short label would get
+  a box that looks more important than it is. This is only for orthogonal routing, in
+  a picture with no groups or notes, where nothing but a chain follows the join.
 - **A branch may arrive up to 12 px off the middle of its box** to mirror its
-  neighbour, clear of the corners, where no line goes on from there.
-- **Otherwise matching bends stay.** Two even bends look arranged. One straight
-  arrow beside a bent one does not. In [Network](../examples/network.svg), routed
-  orthogonally, the two arrows from the load balancer would have to leave it 26 px
-  apart to run straight, and its side has room for 21.
+  neighbour. It stays clear of the corners. This is only for a box that no edge leaves.
+- **Otherwise, matching bends stay.** Two even bends look arranged, but one straight
+  edge beside a bent one does not. [Network](../examples/network.svg), routed
+  orthogonally, has such a pair. To run straight, the two edges from the load balancer
+  would have to leave it 26 px apart, and its side has room for 21.
 
-**Limits.** These adjust one join or one pair of branches. They do not change box
-sizes or spacing elsewhere.
+**Limits.** Each of these adjusts one join or one pair of branches. They do not change
+box sizes or spacing elsewhere.
 
 **Code.** `straighten_join`, `mirror_branch`
 
 **Tests.** `a_join_with_room`, `checkout_mirrors_the_two_queue_branches`
 
-### A label sits where its arrow is easiest to follow
+### A label sits where its edge is easiest to follow
 
-- **On a return, that is halfway along its straight stretch**, away from the
-  bends and from what crosses it there.
-- **On an answer, it is beside the diamond**, so that the answers are read together.
-- **Boxes come first.** A return's label moves after the boxes are placed, and only
-  to where it fits. Making room for it earlier bent the main route.
+- **On an edge that leads back, the label is halfway along the straight stretch.** There
+  it is away from the bends, and from what crosses the edge at them.
+- **On an answer, the label is beside the diamond**, so that the answers are read
+  together.
+- **Boxes come first.** The label of an edge that leads back moves after the boxes are
+  placed, and only to where it fits. When we made room for it earlier, the main route
+  got a bend.
 
-**Limits.** A picture may get slightly larger for a clearer label. A crossing under
-the arrow stays where it is.
+**Limits.** A picture may get slightly larger for a clearer label. If another edge
+crosses under the label's edge, that crossing stays where it is.
 
 **Code.** `level_returns`, `return_middle`
 
@@ -83,15 +89,15 @@ the arrow stays where it is.
 ### The same meaning gives the same picture
 
 `a -> b` and `b <-- a` say the same thing, so they draw the same picture. How an
-arrow is spelled must not move a box.
+arrow is written must not move a box.
 
-**Limits.** This holds for a lone arrowhead. Class markers, double-headed arrows and
-lines without a head keep the order they are written in, so that a base class or
-an owner can come first.
+**Limits.** This holds for an edge with one arrowhead and no other marker. Any other
+edge keeps the order it is written in, so that a base class or an owner can come
+first. That goes for class markers, for arrowheads at both ends and for none.
 
-**Code.** `Edge::into_flow_edge` in [model.rs](../src/model.rs) turns the arrow
+**Code.** `Edge::into_flow_edge` in [model.rs](../src/model.rs) turns the edge
 around before the layout sees it. `untangle` has to count the last turn of a branch
-that shares an arrowhead: without that, two opposing lines once ran on top of each
+that shares an arrowhead. Without that, two opposing lines once ran on top of each
 other (seed 17 of the random graphs).
 
 **Tests.** `writing_checkout_returns`, `reversing_an_arrow`, both in
@@ -101,28 +107,27 @@ other (seed 17 of the random graphs).
 
 | Idea | Why not |
 | --- | --- |
-| Always run the direct route straight | With a longer detour it can move more bends elsewhere than it removes, or make the picture much wider. With one more step in Checkout's review, routed orthogonally, it saved four turns and added ten. |
-| A word in the format for the main route | The graph is enough in the examples we have. A writer can use `[accent]` for emphasis. |
-| Give any direct edge the extra room | A shortcut past one step then pushed the chain itself off the line. |
-| Give it to a box with a label on every arrow, too | The same, for data that is sent past a step: a write that goes around the cache. |
-| Give the room without looking at the rest | One answer got straight, and the chain after it went up a row. |
-| Give the room to an answer that is straight already | It only moved other boxes out of line. |
-| Move a return's label while placing boxes | It bent the main route. |
+| Always run the direct route straight | With a longer detour, this can add more bends elsewhere than it removes, or make the picture much wider. With one more step in Checkout's review, routed orthogonally, it saved four bends and added ten. |
+| Add a word to the format for the main route | The graph is enough in the examples we have. A writer can use `[accent]` for emphasis. |
+| Give the extra room to any direct edge | A shortcut past one step then pushed the chain itself off the line. |
+| Give the extra room to a box with a label on every edge out of it | The chain was pushed off the line here too, by data that is sent past a step, such as a write that goes around the cache. |
+| Give the extra room without looking at the rest of the picture | One answer got straight, and the chain after it moved up a row. |
+| Give the extra room to an answer that is already straight | It only moved other boxes out of line. |
+| Move the label of an edge that leads back while the boxes are placed | The main route got a bend. |
 
 ## Still open
 
-- Routed orthogonally, a direct answer that shares its arrowhead with the detour
-  turns onto the detour's line. Two plain arrows into one box do share it, so this
-  is the usual case.
-- Routed curved, a direct answer can still bend where a third arrow leaves the
-  choice, and beside an arrow back that is straight already.
-- Going down, a detour can need more room across than the height of a box, even
-  with a box of ordinary width such as "Manual review". Labels on the arrows change
-  the gaps, so the same choice may fit with them and not without.
-- The direct answer is not always the usual one. In "Valid?", with *no* straight to
-  the end and *yes* through all the work, *no* gets the line.
-- Adding a branch or lengthening a label can move boxes that have nothing to do
-  with it.
+- Routed orthogonally, a direct answer that shares its arrowhead with the detour still
+  bends, onto the detour's line. This is the usual case, because two plain edges into
+  one box share an arrowhead.
+- Routed curved, a direct answer can still bend where a third edge leaves the diamond.
+  It can also bend beside an edge that leads back and is already straight.
+- With `direction: down`, a detour can need more room across than the height of a box,
+  even around a box of ordinary width such as "Manual review". Labels on the edges
+  change the gaps, so the same choice may fit with labels and not without them.
+- The direct answer is not always the usual one. Take a diamond "Valid?", where *no*
+  goes straight to the end and *yes* goes through all the work. Then *no* gets the line.
+- A new branch or a longer label can move boxes that have nothing to do with it.
 - We check geometry and compare pictures by eye. We have not measured how well
   readers follow them.
 
@@ -131,9 +136,9 @@ other (seed 17 of the random graphs).
 Run its tests by name, such as `cargo test --lib the_direct_answer`, or
 `cargo test --test output reversing_an_arrow` for those in output.rs. Then compare
 pictures with both routings: [Checkout](../examples/checkout.svg) has a choice, a
-detour, returns and paired branches, and [Decision](../examples/decision.svg) a
-join. Try a chain with a single choice too, as a small picture has the least room
-to spare.
+detour, edges that lead back and paired branches. [Decision](../examples/decision.svg)
+has a join. Try a chain with a single choice too, because a small picture has the
+least room to spare.
 
 Measurements belong in the pull request that made them. Those for Checkout,
 Decision and Network are in
@@ -141,6 +146,7 @@ Decision and Network are in
 
 ## Adding a decision
 
-Put it under the principle it serves, and write a new principle only when none
-fits. Say what the rule is and why, without the one diagram that led to it. Name a
-test for that. An idea that did not work goes in the table, with what went wrong.
+Put the decision under the principle it serves. Write a new principle only when none
+fits. Say what the rule is and why, without the one diagram that led to it, and name
+a test that holds the rule. If an idea did not work, put it in the table under
+[Tried and dropped](#tried-and-dropped), with what went wrong.
