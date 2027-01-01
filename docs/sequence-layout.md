@@ -45,7 +45,7 @@ We made a picture of each of these, except where it says otherwise. None is rule
 | Idea | Why not now |
 | --- | --- |
 | A word in the format for a phase | A note over the first and the last participant [already shows where one begins](sequence.md#frames-and-notes). |
-| Break long labels automatically | A writer can break a label where it reads best. That made our widest picture 18% narrower. |
+| Show who is busy, and until when | The bars would have to guess which call a reply answers, as a reply that moves does. The source has to say it first. |
 | Number the messages | A writer can type numbers into the labels. Automatic numbers would change when a message is added, and a text that says "step 3" would then be wrong. |
 | Repeat the participants where a phase begins | It helps only near that place, and the boxes can look like new participants. |
 | An open arrowhead for a reply | The dashes already tell a reply from a call. The open arrowhead was also fainter than the filled one. |
@@ -53,7 +53,7 @@ We made a picture of each of these, except where it says otherwise. None is rule
 
 ### Participants at the foot
 
-This is the first candidate to build. The participants would be drawn again at the foot of the
+The participants would be drawn again at the foot of the
 picture, as the same boxes, and each lifeline would end at its lower box. A reader near the end
 then sees which lifeline is whose.
 
@@ -74,10 +74,18 @@ Halfway down a very long picture, the participants are still out of view.
 
 ## Still open
 
+- A long label or note does not wrap, as a name in a box does. It pushes two participants apart, and
+  the short messages beside it get long edges. Three pictures became 23 to 35% narrower and 2 to 8%
+  taller when we broke such texts by hand. This is the next thing to build: a source without line
+  breaks must look just as arranged.
 - In a long sequence, the participants are out of view near the end.
   [Participants at the foot](#participants-at-the-foot) is a candidate for this.
 - Two frames in the same frame can have left borders that are out of line. We have seen this where
   one of them has a note over its first participant, because the note moves the border out.
+- Where the text of a frame and the label below it cover the same lifeline, a piece of it 4 px long
+  can be left between them.
+- The format cannot say that steps happen at the same time. A `par` frame beside `loop`, `opt` and
+  `alt` is the best candidate for a new word, because the writer means something by it.
 - A wide picture that is made smaller to fit a page gets small text. A picture 645 px wide has
   labels of about 7 px on a phone 390 px wide.
 - We have not asked readers. To compare two versions of Order, and of a picture where two jobs
