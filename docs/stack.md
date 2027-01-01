@@ -47,10 +47,12 @@ gap between the blocks.
 
 ## Sizes
 
+- A stack is as wide as its texts need, but never narrower than a set minimum.
+- A text in a container first makes the picture wider, up to a limit. Only past that limit does it wrap.
 - A row is as high as its tallest child. A shorter group in it divides the spare height evenly among
   its own children.
 - In a container, a text wraps between words, and keeps the line breaks you write. A long word makes
-  the whole picture wider.
+  the whole picture wider, past the limit too. A node that is a block of its own never wraps.
 - A row inside a row divides its column again, so the picture has to be wider. If it gets too wide to
   draw accurately, that is an error: use fewer columns or levels.
 - Columns stay side by side even when the SVG is scaled down. There is no setting for a width, and a
