@@ -95,8 +95,14 @@ body { overflow-x: clip; }
   /* It breathes, and the dream hovers once it has come together. */
   .asleep use { transform-origin: 53px 120px; animation: breathe 3.6s .4s ease-in-out infinite; }
   .asleep .dream { animation: hover 5.2s 5.8s ease-in-out infinite; }
-  .dream circle { animation: appear .4s .9s backwards; }
-  .dream circle + circle { animation-delay: 1.15s; }
+  /* With each breath out, a bubble rises to where the next one was, and is as large: so the end of
+     one round is the start of another. The last goes up into the dream. */
+  .dream circle { animation: appear .4s var(--first) backwards, bubble 3.6s 4s infinite; }
+  .dream circle:nth-of-type(1) { --first: .7s; --next: translate(4px, -5.5px) scale(2); transform-origin: 20px 75.5px; }
+  .dream circle:nth-of-type(2) { --first: .95s; --next: translate(5px, -9px) scale(1.5); transform-origin: 24px 70px; }
+  .dream circle:nth-of-type(3) { --first: 1.2s; --next: translate(4px, -11px) scale(1.4); --gone: 0; transform-origin: 29px 61px; }
+  /* A new one comes out of the head at the start of each round but the first. */
+  .dream circle:nth-of-type(1) { animation: appear .4s var(--first) backwards, bubble 3.6s 4s infinite, leave 3.6s 7.6s infinite; }
   /* Each shape drifts up from the head by itself, to hang askew. Then all fall into line at once. */
   .piece { animation: settle .8s 4.2s cubic-bezier(.5, 0, .2, 1) backwards; }
   .piece > * { animation: rise 1.8s ease-out backwards; }
@@ -112,6 +118,8 @@ body { overflow-x: clip; }
   .tip { animation: appear .2s 5.35s backwards; }
 }
 @keyframes breathe { 50% { transform: scale(1.012, 1.05); } }
+@keyframes bubble { from, 40% { transform: none; opacity: 1; animation-timing-function: ease-in-out; } to { transform: var(--next); opacity: var(--gone, 1); } }
+@keyframes leave { from { stroke-opacity: 0; fill-opacity: 0; } 35% { stroke-opacity: 1; fill-opacity: 1; } }
 @keyframes hover { 50% { transform: translateY(-2px); } }
 @keyframes rise { from { transform: var(--head); opacity: 0; } }
 @keyframes settle { from { transform: var(--askew); } }
