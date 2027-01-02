@@ -18,7 +18,8 @@ body { overflow-x: clip; }
 /* The lines go on to the edges of the sheet. Above the picture there is room for the cat. */
 .drawn { display: grid; position: relative; min-height: 100%; min-width: 100%; width: max-content; padding: 76px 16px 24px; overflow: hidden; }
 /* Fitted to the sheet, but never past legible: home.mjs sets the least size, and the sheet scrolls. */
-.drawn > * { grid-area: 1 / 1; margin: auto; width: min(100vw - 48px, 1000px); height: 310px; min-width: var(--wide, 0); min-height: var(--high, 0); object-fit: contain; }
+/* Positioned, all three, to lie in their order: a layer that fades would else be over the picture. */
+.drawn > * { grid-area: 1 / 1; position: relative; margin: auto; width: min(100vw - 48px, 1000px); height: 310px; min-width: var(--wide, 0); min-height: var(--high, 0); object-fit: contain; }
 #canvas.stale img { opacity: .35; }
 #canvas.stale .guides, #canvas.stale .sizes > :not(use), .bare .guides, .bare .sizes > :not(use) { visibility: hidden; }
 .guides, .sizes { overflow: visible; pointer-events: none; }
