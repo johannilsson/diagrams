@@ -100,11 +100,21 @@ visualViewport.addEventListener("resize", () => {
 // Counts what changes the source, so that what was started for an older one is dropped.
 let turn = 0;
 let saving;
+// The path of the example the source is, or "" once it is changed: then the same one can be
+// chosen again, to start over.
+let chosen = "";
 
-function put(text) {
+function choose(path) {
+  // A path from the history can be of an earlier build, which the list no longer has.
+  chosen = Array.from(examples.options).some(option => option.value === path) ? path : "";
+  examples.value = chosen;
+}
+
+function put(text, path = "") {
   turn += 1;
   clearTimeout(saving);
   source.value = text;
+  choose(path);
   show(text);
 }
 
@@ -112,7 +122,7 @@ async function save() {
   clearTimeout(saving);
   const now = turn;
   const hash = await pack(source.value);
-  if (now === turn) history.replaceState(null, "", hash);
+  if (now === turn) history.replaceState({ example: chosen }, "", hash);
 }
 
 async function example(path) {
@@ -129,8 +139,10 @@ const named = hash => Array.from(examples.options, option => option.value)
 async function restore() {
   const now = ++turn;
   clearTimeout(saving);
-  let text, path, wrong = "";
+  let text, path, from = "", wrong = "";
   if (location.hash.startsWith("#src=")) {
+    // The address holds only the source; the entry in the history says which example it is.
+    from = history.state?.example ?? "";
     text = await unpack(location.hash).catch(() => { wrong = "The source in this link could not be read: it may have been cut short."; });
   } else if (location.hash.startsWith("#example=")) {
     path = named(location.hash);
@@ -139,14 +151,18 @@ async function restore() {
     path = `pictures/${encodeURIComponent(location.hash.slice("#picture=".length))}.diagram`;
     text = await example(path).catch(() => { path = undefined; wrong = "There is no picture in the docs by the name in this link."; });
   }
-  text ??= await example(path ?? examples.options[1].value);
+  if (text === undefined) {
+    from = path ?? examples.options[1].value;
+    text = await example(from);
+  }
   if (now !== turn) return;
-  put(text);
+  put(text, from);
   if (wrong !== "") problem.textContent = `${wrong} This is an example instead.`;
 }
 
 source.addEventListener("input", () => {
   turn += 1;
+  choose("");
   show(source.value);
   clearTimeout(saving);
   // Browsers limit how often the address may change, so not at every key.
@@ -158,7 +174,6 @@ scheme.addEventListener("change", () => show(source.value));
 
 examples.addEventListener("change", async () => {
   const path = examples.value;
-  examples.value = "";
   await save();
   const now = turn;
   try {
@@ -166,9 +181,10 @@ examples.addEventListener("change", async () => {
     const hash = await pack(text);
     if (now !== turn) return;
     // A new entry, so Back returns to what was being written.
-    history.pushState(null, "", hash);
-    put(text);
+    history.pushState({ example: path }, "", hash);
+    put(text, path);
   } catch (e) {
+    choose(chosen);
     problem.textContent = `The example did not load (${e.message}). Choose it again.`;
   }
 });
