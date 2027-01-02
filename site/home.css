@@ -20,6 +20,7 @@ body { overflow-x: clip; }
 /* Fitted to the sheet, but never past legible: home.mjs sets the least size, and the sheet scrolls. */
 /* Positioned, all three, to lie in their order: a layer that fades would else be over the picture. */
 .drawn > * { grid-area: 1 / 1; position: relative; margin: auto; width: min(100vw - 48px, 1000px); height: 310px; min-width: var(--wide, 0); min-height: var(--high, 0); object-fit: contain; }
+.catless .drawn { padding-block: 50px; }
 #canvas.stale img { opacity: .35; }
 #canvas.stale .guides, #canvas.stale .sizes > :not(use), .bare .guides, .bare .sizes > :not(use) { visibility: hidden; }
 .guides, .sizes { overflow: visible; pointer-events: none; }
@@ -133,6 +134,7 @@ body { overflow-x: clip; }
   header { grid-template-columns: minmax(0, 1fr); margin: 28px 0 22px; }
   #canvas { height: 270px; }
   .drawn { padding-top: 70px; }
+  .catless .drawn { padding-block: 47px; }
   .drawn > * { height: 170px; }
   #choices { flex: 1 0 100%; gap: 8px; justify-content: space-between; }
   #measured { margin-right: auto; }

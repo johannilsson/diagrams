@@ -22,9 +22,10 @@ function say(text, wrong = false) {
   feedback.classList.toggle("wrong", wrong);
 }
 
-// The cat sits on the picture, and sleeps while the source is wrong.
+// The cat sits on the picture that asks where it should, and sleeps while the source is wrong.
 function dress() {
-  annotate(image, drawn, canvas.classList.contains("stale") ? "#cat-sleeps" : "#cat-sits");
+  const cat = canvas.classList.contains("stale") ? "#cat-sleeps" : "#cat-sits";
+  annotate(image, drawn, current === "cat" ? cat : undefined);
 }
 
 // Calls `then` the first time that half of `element` is in view.
@@ -57,6 +58,8 @@ function draw() {
   image.src = shown = svgFile(svg);
   for (const [name, size] of [["--wide", width], ["--high", height]]) canvas.style.setProperty(name, `${size * LEAST}px`);
   drawn = svg;
+  canvas.classList.toggle("catless", current !== "cat");
+  $("too").hidden = current !== "cat";
   dress();
   image.alt = $("caption").textContent = titleOf(last);
 }
