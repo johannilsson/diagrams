@@ -69,7 +69,8 @@ body { overflow-x: clip; }
 .pen { mix-blend-mode: multiply; }
 .pen path { fill: none; stroke: var(--band); stroke-width: 14; stroke-linecap: round; }
 .pen :is(rect, circle) { fill: var(--band); }
-@media (prefers-color-scheme: dark) { .pen { mix-blend-mode: lighten; } }
+/* In the dark, `screen` lifts what is under the band with it, so that a blue arrow stands out on it still. */
+@media (prefers-color-scheme: dark) { .pen { mix-blend-mode: screen; } }
 .fiddly + p { margin-top: 12px; }
 /* ---- The cat. ---- */
 .cat, .sizes use { fill: currentColor; stroke: currentColor; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; color: var(--ink); }
