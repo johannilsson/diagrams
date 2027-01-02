@@ -1,5 +1,6 @@
 // The playground: draws the source as it is typed, with the renderer the editor uses.
 import { pack } from "./links.mjs";
+import { annotate } from "./measure.mjs";
 import { load } from "./renderer.mjs";
 
 const $ = id => document.getElementById(id);
@@ -10,7 +11,7 @@ const LEAST = 0.62;
 // What is written in each example, and the last of it that could be drawn.
 const drafts = new Map([["cat", paint.textContent]]), drawable = new Map();
 let mode = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-let current = "cat", render, shown;
+let current = "cat", render, shown, drawn;
 
 const titleOf = text => text.match(/^title: *(.*)/m)?.[1] || "Untitled diagram";
 const svgFile = svg => URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
@@ -19,6 +20,11 @@ function say(text, wrong = false) {
   // Set only when it changes, so that a screen reader does not repeat it at every key.
   if (feedback.textContent !== text) feedback.textContent = text;
   feedback.classList.toggle("wrong", wrong);
+}
+
+// The cat sits on the picture, and sleeps while the source is wrong.
+function dress() {
+  annotate(image, drawn, canvas.classList.contains("stale") ? "#cat-sleeps" : "#cat-sits");
 }
 
 function draw() {
@@ -37,10 +43,11 @@ function draw() {
   for (const button of $("themes").children) button.setAttribute("aria-pressed", button.dataset.mode === mode);
   const last = drawable.get(current), { svg } = render(last, mode);
   const [, width, height] = svg.match(/ width="([\d.]+)" height="([\d.]+)"/);
-  image.style.minWidth = `${width * LEAST}px`;
-  image.style.minHeight = `${height * LEAST}px`;
   URL.revokeObjectURL(shown);
   image.src = shown = svgFile(svg);
+  for (const [name, size] of [["--wide", width], ["--high", height]]) canvas.style.setProperty(name, `${size * LEAST}px`);
+  drawn = svg;
+  dress();
   image.alt = $("caption").textContent = titleOf(last);
 }
 
@@ -69,7 +76,7 @@ for (const button of $("choices").children) button.onclick = async () => {
   for (const other of $("choices").children) other.setAttribute("aria-pressed", other === button);
   $("hint").textContent = hint;
   input.value = drafts.get(name);
-  document.querySelector(".scroll").scrollTop = 0;
+  canvas.scrollTo(0, 0);
   draw();
 };
 
@@ -106,9 +113,24 @@ try {
   input.oninput = draw;
   draw();
   paint.setAttribute("aria-hidden", "true");
+  new ResizeObserver(dress).observe(canvas);
+  $("measure").onchange = () => canvas.classList.toggle("bare", !$("measure").checked);
   for (const part of document.querySelectorAll(".demo [hidden]")) part.hidden = false;
 } catch (e) {
   // The example and its picture are in the page, and stay.
   say("The renderer did not load. Reload the page to try again.", true);
   console.error(e);
+}
+
+// What the layout does by itself is measured too, from the same files the page shows.
+for (const figure of document.querySelectorAll(".fiddly .marked img")) {
+  try {
+    const answer = await fetch(figure.src);
+    if (!answer.ok) throw new Error(`${figure.src}: ${answer.status}`);
+    const svg = await answer.text();
+    new ResizeObserver(() => annotate(figure, svg)).observe(figure);
+  } catch (e) {
+    // The picture is there without its measurements.
+    console.error(e);
+  }
 }

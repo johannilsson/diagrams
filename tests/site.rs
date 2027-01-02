@@ -156,6 +156,30 @@ fn every_pen_mark_is_on_what_it_marks() {
     assert_eq!((lines, patches, dots), (3, 1, 2));
 }
 
+/// A cat on a picture stands on something drawn: a level arrow, or the top of a group.
+#[test]
+fn every_cat_stands_on_what_is_drawn() {
+    let html = read("site/index.html");
+    let mut cats = 0;
+    for (src, rest) in tagged(&html, "img", "src") {
+        let figure = rest.split_once("</figure>").map_or("", |(figure, _)| figure);
+        // The playground's picture is in no figure, and what follows it belongs to the next.
+        let Some((_, cat)) = figure.split_once("<svg class=\"cat\"").filter(|(before, _)| !before.contains("<img")) else { continue };
+        let drawn = std::fs::read_to_string(Path::new("site").join(&src)).unwrap();
+        assert_eq!(attribute(cat, "viewBox"), format!("0 0 {} {}", attribute(&drawn, "width"), attribute(&drawn, "height")), "{src}");
+        let place = &cat[cat.find("<use").expect("a cat")..];
+        let (middle, feet) = (number(place, "x") + number(place, "width") / 2.0, number(place, "y") + number(place, "height"));
+        let arrows = drawn.lines().filter(|l| l.starts_with("<path class=\"edge")).map(|l| points(attribute(l, "d")));
+        let level = arrows.filter(|ps| ps.iter().all(|p| (p.1 - ps[0].1).abs() < 0.1)).map(|ps| (ps[0].0, ps[ps.len() - 1].0, ps[0].1));
+        let groups = drawn.lines().filter(|l| l.starts_with("<rect class=\"grp"));
+        let tops = groups.map(|l| (number(l, "x"), number(l, "x") + number(l, "width"), number(l, "y")));
+        let held = level.chain(tops).any(|(left, right, top)| left < middle && middle < right && (0.0..=1.5).contains(&(top - feet)));
+        assert!(held, "{src}: the cat's feet are at {feet}, with nothing under them at {middle}");
+        cats += 1;
+    }
+    assert_eq!(cats, 2);
+}
+
 /// A source is read with its picture beside it, and none in `site/pictures/` is left over.
 #[test]
 fn every_source_in_the_docs_has_its_picture_beside_it() {

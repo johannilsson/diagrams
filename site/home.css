@@ -1,92 +1,99 @@
-/* The project page: its hero and its playground. What the pages share is in style.css. */
-main { max-width: 1220px; padding: 24px 48px 72px; }
-button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
-button:hover:enabled { text-decoration: underline; }
-/* ---- The hero. ---- */
+/* The project page: its hero, its playground and its plates. What the pages share is in style.css. */
+main { max-width: 1320px; padding: 24px 52px 72px; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+[hidden] { display: none !important; }
 nav.top { margin-bottom: 0; }
-header { display: grid; grid-template-columns: 52% 48%; align-items: center; margin: 36px 0 44px; }
-h1 { font: bold min(8vw, 101px)/.93 Arial, sans-serif; letter-spacing: -.08em; margin: 0; }
-h1 em { font: italic 1.07em/.88 Georgia, serif; color: var(--accent); letter-spacing: -.07em; }
-header p { font-size: 20px; max-width: 410px; margin: 24px 0 0; }
-header .install { font-size: 14px; margin-top: 16px; }
-.install code { display: inline-block; padding: 6px 12px; border: 1px solid var(--outline); border-radius: 8px; }
-.cat { width: 100%; }
-.cat .face { stroke: var(--bg); }
-.cat .string { stroke: var(--accent); }
-/* ---- The playground: tabs and state, the two panes, what is shown. ---- */
-.demo { display: grid; grid-template-columns: 40% 60%; align-items: center; margin-bottom: 52px; }
-.split { grid-column: 1 / -1; display: grid; grid-template-columns: 40% 60%; background: var(--code); border: 2px solid var(--outline); border-radius: 20px; box-shadow: 4px 5px var(--outline); overflow: hidden; }
-.split > div { min-width: 0; }
-.split .writing { border-right: 2px solid var(--outline); }
-#choices { display: flex; gap: 20px; padding-left: 12px; }
-#choices button { font-size: 15px; padding: 10px 0; border-bottom: 3px solid transparent; }
-#choices button[aria-pressed="true"] { border-color: currentColor; color: var(--accent); font-weight: 700; }
-.bottom { grid-column: 2; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 46px; padding: 0 10px 0 20px; font-size: 13px; font-weight: 500; color: var(--muted); }
-#feedback { overflow-wrap: anywhere; line-height: 1.35; }
-#feedback:not(:empty)::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #0da76c; }
-#feedback.wrong { color: var(--bad); }
-#feedback.wrong::before { background: var(--bad); }
-#save { flex: none; padding: 8px 0; color: var(--accent); }
-#save:disabled { opacity: .5; cursor: default; }
-.tools { display: flex; align-items: center; justify-content: space-between; height: 42px; padding: 0 20px; font-size: 14px; font-weight: 600; border-bottom: 1px solid var(--outline); }
-.writing .tools { background: var(--sun); }
-.drawing .tools { background: var(--lilac); }
-#copy { padding: 8px 0; font-size: 13px; font-weight: 500; }
-#themes { display: flex; background: var(--code); border-radius: 7px; padding: 3px; }
-#themes button { display: flex; padding: 5px 8px; border-radius: 5px; }
-#themes button[aria-pressed="true"] { background: var(--lilac); color: var(--accent); }
-#themes svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-[hidden], #choices[hidden], #themes[hidden] { display: none; }
-.scroll, #canvas { height: 302px; overflow: auto; }
-.scroll .code { min-height: 100%; border: 0; border-radius: 0; overflow: visible; }
-.scroll:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
-.scroll .code:focus-within { outline: 0; }
+header { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); gap: 20px 48px; align-items: end; margin: 48px 0 32px; }
+h1 { font-size: clamp(30px, 4vw, 52px); margin: 0; }
+header p { max-width: 42ch; margin: 0; color: var(--muted); }
+header .install { margin-top: 12px; }
+/* ---- The playground: the picture across the page, how it is shown, and its source. ---- */
+.sheet { width: 100vw; margin-left: calc(50% - 50vw); border-block: 1px solid var(--outline); }
+body { overflow-x: clip; }
 /* The grounds a picture's light and dark colours are made for, as #picture has them in style.css.
    Before the script has drawn one, the picture follows the reader, and so does its ground. */
-#canvas { --ground: var(--code); --dot: var(--line); display: flex; background: radial-gradient(var(--dot) .9px, transparent 1px) center / 18px 18px var(--ground); }
-#canvas[data-mode="light"] { --ground: #ffffff; --dot: #dbe1ec; }
-#canvas[data-mode="dark"] { --ground: #0d1117; --dot: #303846; }
-/* Fitted to the pane, but never past legible: home.mjs sets the least size, and the pane scrolls. */
-#canvas img { flex: none; margin: auto; width: 92%; height: 280px; object-fit: contain; }
+#canvas { height: 440px; overflow: auto; background: var(--bg); }
+#canvas[data-mode="light"] { --bg: #ffffff; --ink: #16191d; --guide: #3db2e2; --pen: #cf2a1b; }
+#canvas[data-mode="dark"] { --bg: #0d1117; --ink: #e6e9ee; --guide: #24789c; --pen: #ff7c6b; }
+/* The lines go on to the edges of the sheet. Above the picture there is room for the cat. */
+.drawn { display: grid; position: relative; min-height: 100%; min-width: 100%; width: max-content; padding: 76px 16px 24px; overflow: hidden; }
+/* Fitted to the sheet, but never past legible: home.mjs sets the least size, and the sheet scrolls. */
+.drawn > * { grid-area: 1 / 1; margin: auto; width: min(100vw - 48px, 1000px); height: 310px; min-width: var(--wide, 0); min-height: var(--high, 0); object-fit: contain; }
 #canvas.stale img { opacity: .35; }
-.under { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 24px; margin-top: 16px; }
-.under p { font-size: 14px; margin: 0; }
-.under small { display: block; color: var(--muted); font-size: 13px; }
-.under .routes { display: flex; flex: none; gap: 24px; font-size: 15px; font-weight: 600; }
-/* ---- What the layout does by itself, gone over with a marker pen. ---- */
-.fiddly { --pen: #ffe48f; --blend: multiply; }
-.marked { position: relative; flex: 0 1 auto; margin: 0 auto; isolation: isolate; }
-.pen { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: var(--blend); pointer-events: none; }
-.pen path { fill: none; stroke: var(--pen); stroke-width: 14; stroke-linecap: round; }
-.pen :is(rect, circle) { fill: var(--pen); }
-.told { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 24px; align-items: center; }
-.fiddly + p { margin-top: 20px; }
-@media (prefers-color-scheme: dark) { .fiddly { --pen: #5a4716; --blend: lighten; } }
-@media (max-width: 760px) {
-  .told { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  /* A little wider than the text, as the pictures are scaled to fit. */
-  .fiddly figure { margin: 0 -12px; max-width: none; }
-}
+#canvas.stale .guides, #canvas.stale .sizes > :not(use), .bare .guides, .bare .sizes > :not(use) { visibility: hidden; }
+.guides, .sizes { overflow: visible; pointer-events: none; }
+.guides path, .sizes path { fill: none; stroke: var(--guide); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.guides .quiet { fill: var(--bg); stroke: var(--bg); stroke-width: 6; stroke-linejoin: round; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-weight: 700; }
+.sizes path { stroke: var(--pen); }
+.sizes text { fill: var(--pen); text-anchor: end; font-family: var(--sans); }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0 32px; min-height: 52px; font-size: 14px; }
+#choices { display: flex; gap: 24px; margin-right: auto; }
+#choices button { min-height: 44px; color: var(--muted); }
+#choices button:hover { color: var(--ink); }
+#choices button[aria-pressed="true"] { color: var(--ink); text-decoration: underline 2px var(--pen); text-underline-offset: 7px; }
+#measured { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+#measured input { width: 17px; height: 17px; margin: 0; accent-color: var(--pen); }
+#themes { display: flex; }
+#themes button { display: flex; padding: 12px 10px; color: var(--muted); }
+#themes button[aria-pressed="true"] { color: var(--ink); box-shadow: inset 0 -2px var(--pen); }
+#themes svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.bench { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); gap: 20px 48px; margin: 16px 0 72px; }
+/* Not the place it has in the editor, whose panes have the same names. */
+.bench .writing { grid-area: auto; }
+.bench .code { min-height: 300px; overflow: visible; border: 0; }
+.beside p { margin-bottom: 12px; }
+#feedback { min-height: 1.6em; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+#feedback.wrong { color: var(--bad); }
+.aside { color: var(--muted); font-size: 14px; }
+.routes { display: flex; flex-direction: column; align-items: flex-start; }
+.routes :is(a, button) { min-height: 36px; padding: 6px 0; color: var(--accent); text-decoration: underline; text-underline-offset: .2em; }
+.routes button:disabled { color: var(--muted); cursor: default; text-decoration: none; }
+.points.first { margin: 0; }
+/* ---- Plates: what is said at the left, and its picture at the right. ---- */
+.plates { margin-top: 28px; }
+.plate { display: grid; grid-template: auto auto 1fr / minmax(0, 3fr) minmax(0, 9fr); gap: 0 48px; padding: 30px 0; border-top: 1px solid var(--outline); }
+.plate p { color: var(--muted); margin-bottom: 10px; }
+.plate .open { align-self: start; }
+.plate figure { grid-area: 1 / 2 / -1 / 3; align-self: center; }
+.plate .source { margin-bottom: 12px; }
+.plate pre { padding: 12px 14px; font-size: 12.5px; white-space: pre-wrap; }
+.plate.wide { grid-template: auto auto / minmax(0, 1fr) auto; }
+.plate.wide figure { grid-area: 2 / 1 / 3 / -1; margin-top: 24px; }
+.plate.wide .open { grid-area: 1 / 2; }
+/* ---- What the layout does by itself: a band over what each plate says, and the lines through it. ---- */
+.fiddly figure { overflow: hidden; }
+.marked { position: relative; margin: 48px auto 34px; width: fit-content; }
+.marked > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.marked img { position: relative; }
+/* Over the picture and not under it, as a box hides what is under it. */
+.pen { mix-blend-mode: multiply; }
+.pen path { fill: none; stroke: var(--band); stroke-width: 14; stroke-linecap: round; }
+.pen :is(rect, circle) { fill: var(--band); }
+@media (prefers-color-scheme: dark) { .pen { mix-blend-mode: lighten; } }
+.fiddly + p { margin-top: 12px; }
+/* ---- The cat. ---- */
+.cat, .sizes use { fill: currentColor; stroke: currentColor; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; color: var(--ink); }
+.limb { fill: none; }
+.face { fill: none; stroke: var(--bg); stroke-width: 2.4; }
+.why { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 3fr); gap: 48px; align-items: end; }
+.why .cat { width: 100%; max-width: 250px; margin: 0 auto -72px; }
 /* ---- The sections that start folded. ---- */
 .more { margin: 24px 0; }
-.more > summary { width: max-content; font-size: 18px; font-weight: 600; cursor: pointer; }
+.more > summary { width: max-content; font-size: 17px; cursor: pointer; }
 .more > summary + h2 { margin-top: 24px; }
-@media (max-width: 850px) {
+@media (max-width: 760px) {
   main { padding: 16px 16px 48px; }
-  header { grid-template-columns: 54% 46%; margin: 20px 0 16px; }
-  h1 { font-size: 8.4vw; }
-  /* The text goes on under the cat, as wide as the page. */
-  header p { font-size: 16px; width: 88vw; margin-top: 5vw; }
-  .cat { align-self: start; margin-top: 6px; }
-  .demo { display: block; }
-  #choices { justify-content: space-between; gap: 8px; padding: 0 4px; max-width: 420px; }
-  /* The picture first: it is what a source is for, and both do not fit a phone. */
-  .split { display: flex; flex-direction: column-reverse; }
-  .split .writing { border-right: 0; border-top: 2px solid var(--outline); }
-  .bottom { padding: 0 4px; }
-  #canvas { height: 200px; }
-  #canvas img { height: 180px; }
-  .scroll { height: 344px; }
-  .under { display: block; margin-top: 12px; }
-  .under .routes { margin-top: 14px; }
+  header { grid-template-columns: minmax(0, 1fr); margin: 28px 0 22px; }
+  #canvas { height: 270px; }
+  .drawn { padding-top: 70px; }
+  .drawn > * { height: 170px; }
+  #choices { flex: 1 0 100%; gap: 8px; justify-content: space-between; }
+  #measured { margin-right: auto; }
+  .bench { grid-template-columns: minmax(0, 1fr); margin-bottom: 48px; }
+  .bench .code { min-height: 0; }
+  .plate, .plate.wide { display: flex; flex-direction: column; padding: 22px 0; }
+  .plate figure, .plate.wide figure { align-self: stretch; margin: 10px 0 14px; }
+  .plate .open { order: 2; }
+  .why { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .why .cat { max-width: 150px; }
 }

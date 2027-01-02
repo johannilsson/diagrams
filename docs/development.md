@@ -20,6 +20,7 @@ it. `tests/site.rs` renders each `diagram` block in it, and checks these things:
 - **`site/index.html`** is the project page. It is plain HTML that shows the committed example SVGs,
   so you can open it as a file or serve it as it is. `tests/site.rs` fails if a source on the page
   differs from its example.
+  The playground, the measurements and the cat in it need the site to be built and served, as below.
 - **`site/docs.html`** is the guide. Each source it shows is a file in `site/pictures/`, with its SVG
   beside it. If you change a source there, build it and copy it into the page. `tests/site.rs` checks
   that the two are the same.

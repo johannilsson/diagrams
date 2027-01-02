@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
 <!-- A dot with two edges, to a square and a diamond. icon.png is this at 180 by 180, in light on the page's ground. -->
-<style>g{color:#201c28}@media (prefers-color-scheme:dark){g{color:#f5eedd}}</style>
+<style>g{color:#16191d}@media (prefers-color-scheme:dark){g{color:#e6e9ee}}</style>
 <g transform="translate(1 4) scale(.1)" fill="currentColor">
 <path d="M38 120H90Q148 120 148 72Q148 40 206 40H250M90 120Q148 120 148 168Q148 200 206 200H250" stroke="currentColor" stroke-width="21" fill="none"/>
 <circle cx="43" cy="120" r="43"/>
