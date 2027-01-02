@@ -183,32 +183,37 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 20px;
 #problem { white-space: pre-wrap; overflow-wrap: anywhere; }
 #problem:empty { display: none; }
 @media (max-width: 760px) {
-  /* One pane at a time, in the height the keyboard leaves, with the error over either. */
+  /* The picture over the source, both always in view, in the height the keyboard leaves. */
   .editor { height: var(--view, 100dvh); min-height: 0; padding: 16px 16px 8px; }
-  .editor nav.top { margin-bottom: 8px; }
+  .editor nav.top { margin-bottom: 12px; }
   .editor h1 { position: absolute; clip-path: inset(50%); }
   .editor .about, .editor footer span { display: none; }
   .editor footer { margin-top: 8px; padding: 0; border: 0; font-size: 13px; }
-  .tabs { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
-  .tabs button { font: inherit; font-weight: 600; color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px; cursor: pointer; }
-  .tabs button[aria-pressed="true"] { color: var(--ink); border-color: var(--pen); }
-  .panes { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; }
-  .writing, .drawing { grid-area: 2 / 1; min-height: 0; }
-  .panes[data-show="picture"] .writing, .panes[data-show="source"] .drawing { display: none; }
-  #problem { grid-area: 1 / 1; margin: 0 0 10px; padding: 8px 12px; max-height: 30vh; overflow-y: auto; border-color: var(--bad); font: 14px/20px var(--sans); }
-  #problem span { display: none; }
-  /* Over the source it always has the same height: half a line is often an error, and the text
-     may not jump while it is typed. */
-  .panes[data-show="source"] #problem { display: block; height: 78px; }
-  .panes[data-show="source"] #problem:empty { border-color: var(--line); color: var(--muted); }
-  .panes[data-show="source"] #problem:empty::before { content: "No errors"; }
+  .panes { grid-template: auto minmax(0, 4fr) minmax(0, 5fr) / minmax(0, 1fr) auto; gap: 8px; min-height: 0; }
+  /* The two bars make one row, of what a phone is used for: the rest is on a wider screen. */
+  .panes section { display: contents; }
+  .writing .bar { grid-area: 1 / 1; }
+  .drawing .bar { grid-area: 1 / 2; }
+  .bar { flex-wrap: nowrap; }
+  .bar select { flex: 1 1 0; min-width: 0; max-width: 150px; }
+  .bar button { white-space: nowrap; }
+  #scheme, #copy-svg, #save-source { display: none; }
+  #picture { grid-area: 2 / 1 / 3 / -1; padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: safe center; }
+  .code { grid-area: 3 / 1 / 4 / -1; }
   .code, #picture { min-height: 0; }
-  /* One row, which scrolls: the keyboard leaves the source little enough. */
-  .writing .bar { flex-wrap: nowrap; overflow-x: auto; }
-  .writing .bar > * { flex: none; }
-  /* Narrow enough that the last button is seen to go on. */
-  .writing .bar select { width: 116px; }
-  #picture { padding: 16px; }
+  /* Over the foot of the picture, so that the source does not jump while it is typed: half a
+     line is often an error. Three lines at most, and it scrolls: the picture stays in sight. */
+  #problem { grid-area: 2 / 1 / 3 / -1; align-self: end; z-index: 1; margin: 0; padding: 8px 12px; max-height: 78px; overflow-y: auto; border: 1px solid var(--bad); font: 14px/20px var(--sans); }
+  #problem span { display: none; }
+  .keyboard .editor { padding: 8px; }
+  .keyboard .editor :is(nav.top, footer, .bar) { display: none; }
+  .keyboard .panes { grid-template-rows: 0 minmax(0, 4fr) minmax(0, 5fr); row-gap: 0; }
+  .keyboard .code { margin-top: 8px; }
   /* A phone zooms in on a text field smaller than this. */
   .code pre, .code textarea { font-size: 16px; }
+}
+@media (max-width: 374px) {
+  .bar { gap: 6px; }
+  .bar select, .bar button { padding: 5px 6px; }
+  .panes { column-gap: 6px; }
 }

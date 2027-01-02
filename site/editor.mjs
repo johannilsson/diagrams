@@ -31,7 +31,7 @@ const wasm = await fetch("diagrams.wasm").then(answer => {
   throw e;
 });
 let render = await load(wasm);
-// Where the page shows one pane at a time, as style.css has it.
+// Where the picture is over the source, as style.css has it.
 const phone = matchMedia("(max-width: 760px)");
 // The SVG of the source as it is now, or null while the source is wrong.
 let svg = null;
@@ -80,22 +80,15 @@ function show(text) {
   picture.replaceChildren(style, drawing);
 }
 
-// ---- One pane at a time, on a phone. ----
+// ---- A phone's keyboard. ----
 
-function turnTo(pane) {
-  $("panes").dataset.show = pane;
-  $("show-source").setAttribute("aria-pressed", pane === "source");
-  $("show-picture").setAttribute("aria-pressed", pane === "picture");
-}
-
-$("show-source").addEventListener("click", () => turnTo("source"));
-$("show-picture").addEventListener("click", () => turnTo("picture"));
-
-// A phone's keyboard covers the page without making it smaller. The page takes the height that is
-// left, so the error stays in view above the source, and the line being written is scrolled to.
+// It covers the page without making it smaller. The page takes the height that is left, with no
+// more than the picture and the source in it, and the line being written is scrolled to.
 visualViewport.addEventListener("resize", () => {
   if (!phone.matches || visualViewport.scale > 1.01) return;
-  document.documentElement.style.setProperty("--view", `${visualViewport.height}px`);
+  const page = document.documentElement;
+  page.style.setProperty("--view", `${visualViewport.height}px`);
+  page.classList.toggle("keyboard", document.activeElement === source && visualViewport.height < 0.8 * page.clientHeight);
   scrollTo(0, 0);
   if (document.activeElement !== source) return;
   const line = source.value.slice(0, source.selectionStart).split("\n").length - 1;
@@ -210,7 +203,6 @@ function onSave(id, name, type, text) {
 }
 
 onCopy("copy-link", async () => { await save(); return location.href; });
-onCopy("copy-source", () => source.value);
 onCopy("copy-svg", () => svg);
 onSave("save-source", () => "untitled.diagram", "text/plain", () => source.value);
 onSave("save-svg", () => "diagram.svg", "image/svg+xml", () => svg);
