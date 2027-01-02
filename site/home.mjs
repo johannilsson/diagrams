@@ -27,6 +27,16 @@ function dress() {
   annotate(image, drawn, canvas.classList.contains("stale") ? "#cat-sleeps" : "#cat-sits");
 }
 
+// Calls `then` the first time that half of `element` is in view.
+function once(element, then) {
+  const watch = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    watch.disconnect();
+    then();
+  }, { threshold: 0.5 });
+  watch.observe(element);
+}
+
 function draw() {
   const text = input.value;
   const { error, line: wrong } = render(text);
@@ -105,6 +115,27 @@ $("expand").onclick = async event => {
   location.assign($("expand").href.split("#")[0] + await pack(input.value));
 };
 
+// The cat at the end of the page walks in when the reader gets there, and sits down.
+const visitor = document.querySelector(".why .cat");
+if (matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+  visitor.classList.add("away");
+  once(visitor, () => {
+    const sits = visitor.firstElementChild, walks = document.createElementNS(visitor.namespaceURI, "g");
+    walks.append(...Array.from($("cat-walks").children, part => part.cloneNode(true)));
+    walks.setAttribute("class", "walks");
+    const way = document.documentElement.clientWidth - visitor.getBoundingClientRect().left;
+    visitor.style.setProperty("--way", `${way}px`);
+    visitor.style.setProperty("--time", `${Math.min(4, Math.max(1.8, way / 150))}s`);
+    visitor.replaceChildren(walks);
+    visitor.classList.replace("away", "coming");
+    visitor.addEventListener("animationend", e => {
+      if (e.target !== visitor) return;
+      visitor.replaceChildren(sits);
+      visitor.classList.replace("coming", "there");
+    });
+  });
+}
+
 try {
   const answer = await fetch("diagrams.wasm");
   if (!answer.ok) throw new Error(`diagrams.wasm: ${answer.status}`);
@@ -125,13 +156,14 @@ try {
   console.error(e);
 }
 
-// What the layout does by itself is measured too, from the same files the page shows.
+// What the layout does by itself is measured too, from the same files the page shows, when the
+// reader gets to it.
 for (const figure of document.querySelectorAll(".fiddly .marked img")) {
   try {
     const answer = await fetch(figure.src);
     if (!answer.ok) throw new Error(`${figure.src}: ${answer.status}`);
     const svg = await answer.text();
-    new ResizeObserver(() => annotate(figure, svg)).observe(figure);
+    once(figure, () => new ResizeObserver(() => annotate(figure, svg)).observe(figure));
   } catch (e) {
     // The picture is there without its measurements.
     console.error(e);

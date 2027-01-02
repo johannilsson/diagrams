@@ -80,9 +80,14 @@ function draw(name, attributes, text) {
 // numbers, and the cat if there is one, over it. Both are laid out as the image is, by the same rules.
 export function annotate(image, svg, cat) {
   const { width, height, rows, columns, gaps, seat } = measure(svg);
-  const layer = name => draw("svg", { class: name, viewBox: `0 0 ${width} ${height}`, "aria-hidden": "true" });
+  // Each layer is made once and filled again: it fades in when it is new, and not at every key.
+  const layer = name => {
+    const made = image.parentElement.querySelector(`:scope > .${name}`) ?? draw("svg", { class: name, "aria-hidden": "true" });
+    made.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    made.replaceChildren();
+    return made;
+  };
   const under = layer("guides"), over = layer("sizes");
-  for (const old of image.parentElement.querySelectorAll(":scope > :is(.guides, .sizes)")) old.remove();
   for (const y of rows) under.append(draw("path", { d: `M-4000 ${y}H4000` }));
   for (const x of columns) under.append(draw("path", { d: `M${x} -4000V4000` }));
   // No line runs through a text that stands outside a box: the ground is laid around it first.
@@ -91,8 +96,9 @@ export function annotate(image, svg, cat) {
     quiet.setAttribute("class", "quiet");
     under.append(quiet);
   }
-  image.before(under);
-  image.parentElement.append(over);
+  // Put in its place again, a layer would fade in again.
+  if (!under.isConnected) image.before(under);
+  if (!over.isConnected) image.parentElement.append(over);
   // A number, and the cat, have one size on the page, whatever the scale of the picture.
   const shown = image.getBoundingClientRect(), scale = Math.min(shown.width / width, shown.height / height) || 1;
   for (const { x, top, bottom, size } of gaps) {
