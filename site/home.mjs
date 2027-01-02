@@ -114,7 +114,10 @@ try {
   draw();
   paint.setAttribute("aria-hidden", "true");
   new ResizeObserver(dress).observe(canvas);
-  $("measure").onchange = () => canvas.classList.toggle("bare", !$("measure").checked);
+  const bare = () => canvas.classList.toggle("bare", !$("measure").checked);
+  $("measure").onchange = bare;
+  // A browser can bring the box back as it was before a reload.
+  bare();
   for (const part of document.querySelectorAll(".demo [hidden]")) part.hidden = false;
 } catch (e) {
   // The example and its picture are in the page, and stay.
