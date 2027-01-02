@@ -87,18 +87,19 @@ body { overflow-x: clip; }
   .guides { animation: appear .7s ease-out backwards; }
   .sizes { animation: appear .7s .35s ease-out backwards; }
   .coming { overflow: visible; animation: come var(--time) cubic-bezier(.3, .3, .6, 1) backwards; }
-  /* Each leg swings from its hip, two by two out of step, and the body dips as they spread. */
+  /* Each leg swings from its hip, two by two out of step, as far to either side of upright, which
+     is not how it is drawn. The body dips as they spread, so that the paws stay on the line. */
   .walks { animation: dip .36s ease-in-out infinite; }
   .walks .leg { animation: step .36s ease-in-out infinite alternate; }
-  .walks .leg:nth-child(1) { transform-origin: -40px -28px; }
-  .walks .leg:nth-child(2) { transform-origin: -28px -24px; animation-delay: -.36s; }
-  .walks .leg:nth-child(3) { transform-origin: 16px -24px; }
-  .walks .leg:nth-child(4) { transform-origin: 30px -26px; animation-delay: -.36s; }
+  .walks .leg:nth-child(1) { transform-origin: -40px -28px; --upright: -12deg; }
+  .walks .leg:nth-child(2) { transform-origin: -28px -24px; --upright: 18deg; animation-delay: -.36s; }
+  .walks .leg:nth-child(3) { transform-origin: 16px -24px; --upright: -18deg; }
+  .walks .leg:nth-child(4) { transform-origin: 30px -26px; --upright: 21deg; animation-delay: -.36s; }
   .there use { transform-origin: 53px 120px; animation: sit .35s ease-out; }
 }
 @keyframes come { from { transform: translateX(var(--way)); } }
-@keyframes dip { from, to { transform: translate(53px, 123px) scaleX(-1); } 50% { transform: translate(53px, 120px) scaleX(-1); } }
-@keyframes step { from { transform: rotate(-20deg); } to { transform: rotate(20deg); } }
+@keyframes dip { from, to { transform: translate(53px, 122px) scaleX(-1); } 50% { transform: translate(53px, 120px) scaleX(-1); } }
+@keyframes step { from { transform: rotate(calc(var(--upright) - 24deg)); } to { transform: rotate(calc(var(--upright) + 24deg)); } }
 @keyframes sit { from { transform: scale(1.06, .82); } 60% { transform: scale(.98, 1.03); } }
 /* ---- The sections that start folded. ---- */
 .more { margin: 24px 0; }
