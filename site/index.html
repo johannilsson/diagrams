@@ -300,7 +300,17 @@ kinds of diagram and takes almost no styling?</p>
 <p style="margin-top:16px">It is one small program, written in Rust. Every word of the format, briefly, is in the <a href="docs.html">docs</a>; every detail of the layout in the <a href="https://github.com/johannilsson/diagrams/blob/main/docs/README.md">pages on GitHub</a>.</p>
 <p>To have an AI agent draw one, point it to <a href="llms.txt">llms.txt</a>: how to write, render and correct a diagram, in one file.</p>
 </div>
-<svg class="cat" viewBox="0 0 120 120" aria-hidden="true"><use href="#cat-sits" x="0" y="14" width="106" height="106"/></svg>
+<svg class="cat" viewBox="0 0 120 120" aria-hidden="true"><use href="#cat-sleeps" x="0" y="14" width="106" height="106"/>
+<!-- What it dreams of: loose shapes, which fall into line. -->
+<g class="dream">
+<circle cx="24" cy="70" r="1.6"/><circle cx="29" cy="61" r="2.4"/>
+<path class="way" pathLength="1" d="M27 28H34"/><path class="way" pathLength="1" d="M63 23C76 23 74 13 85 13"/><path class="way" pathLength="1" d="M63 33C76 33 74 43 87 43"/>
+<path class="tip" d="M39 28l-6 -2.6v5.2z"/><path class="tip" d="M90 13l-6 -2.6v5.2z"/><path class="tip" d="M92 43l-6 -2.6v5.2z"/>
+<g class="piece"><rect x="2" y="21.5" width="25" height="13" rx="6.5"/></g>
+<g class="piece"><path d="M40 28L54 17.5L68 28L54 38.5Z"/></g>
+<g class="piece"><rect class="chosen" x="91" y="6" width="27" height="14" rx="3"/></g>
+<g class="piece"><path d="M93 36.5v13c0 4.4 23 4.4 23 0v-13c0 -4.4 -23 -4.4 -23 0c0 4.4 23 4.4 23 0"/></g>
+</g></svg>
 </div>
 
 <footer>diagrams · text in, one SVG out.</footer>

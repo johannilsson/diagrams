@@ -78,7 +78,11 @@ body { overflow-x: clip; }
 .limb { fill: none; }
 .face { fill: none; stroke: var(--bg); stroke-width: 2.4; }
 .why { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 3fr); gap: 48px; align-items: end; }
-.why .cat { width: 100%; max-width: 250px; margin: 0 auto -72px; }
+.why .cat { overflow: visible; width: 100%; max-width: 250px; margin: 0 auto -70px; }
+.dream { stroke: var(--outline); stroke-width: 1.3; fill: var(--bg); }
+.dream .chosen { stroke: var(--accent); fill: color-mix(in srgb, var(--accent) 16%, var(--bg)); }
+.dream .way { fill: none; }
+.dream .tip { fill: var(--ink); stroke: none; }
 /* ---- What moves, for a reader who has not asked for less of it. ---- */
 @media screen { .away { visibility: hidden; } }
 /* It comes from the right, and is drawn walking to the right. */
@@ -87,7 +91,7 @@ body { overflow-x: clip; }
   /* The lines, and then the numbers. */
   .guides { animation: appear .7s ease-out backwards; }
   .sizes { animation: appear .7s .35s ease-out backwards; }
-  .coming { overflow: visible; animation: come var(--time) cubic-bezier(.3, .3, .6, 1) backwards; }
+  .coming { animation: come var(--time) cubic-bezier(.3, .3, .6, 1) backwards; }
   /* Each leg swings from its hip, two by two out of step, as far to either side of upright, which
      is not how it is drawn. The body dips as they spread, so that the paws stay on the line. */
   .walks { animation: dip .36s ease-in-out infinite; }
@@ -96,11 +100,32 @@ body { overflow-x: clip; }
   .walks .leg:nth-child(2) { transform-origin: -28px -24px; --upright: 18deg; animation-delay: -.36s; }
   .walks .leg:nth-child(3) { transform-origin: 16px -24px; --upright: -18deg; }
   .walks .leg:nth-child(4) { transform-origin: 30px -26px; --upright: 21deg; animation-delay: -.36s; }
-  .there use { transform-origin: 53px 120px; animation: sit .35s ease-out; }
+  .there use, .asleep use { transform-origin: 53px 120px; animation: sit .35s ease-out; }
+  /* It breathes for as long as the dream takes to come together. */
+  .asleep use { animation: sit .5s ease-out, breathe 2.6s .5s ease-in-out 3; }
+  .dream circle { animation: appear .4s .9s backwards; }
+  .dream circle + circle { animation-delay: 1.15s; }
+  /* Each shape drifts up from the head by itself, to hang askew. Then all fall into line at once. */
+  .piece { animation: settle .8s 4.2s cubic-bezier(.5, 0, .2, 1) backwards; }
+  .piece > * { animation: rise 1.8s ease-out backwards; }
+  .piece:nth-of-type(1) { --askew: translate(8px, 9px) rotate(-17deg); transform-origin: 14px 28px; }
+  .piece:nth-of-type(1) > * { --head: translate(0, 24px) scale(.1); transform-origin: 14px 28px; animation-delay: 1.4s; }
+  .piece:nth-of-type(2) { --askew: translate(-5px, -7px) rotate(21deg); transform-origin: 54px 28px; }
+  .piece:nth-of-type(2) > * { --head: translate(-5px, 44px) scale(.1); transform-origin: 54px 28px; animation-delay: 1.8s; }
+  .piece:nth-of-type(3) { --askew: translate(-9px, 7px) rotate(-12deg); transform-origin: 104px 13px; }
+  .piece:nth-of-type(3) > * { --head: translate(-73px, 25px) scale(.1); transform-origin: 104px 13px; animation-delay: 2.2s; }
+  .piece:nth-of-type(4) { --askew: translate(-24px, 3px) rotate(15deg); transform-origin: 104px 43px; }
+  .piece:nth-of-type(4) > * { --head: translate(-46px, 27px) scale(.1); transform-origin: 104px 43px; animation-delay: 2.5s; }
+  .way { stroke-dasharray: 1; animation: join .45s 5s ease-out backwards; }
+  .tip { animation: appear .2s 5.35s backwards; }
 }
 @keyframes come { from { transform: translateX(var(--way)); } }
 @keyframes dip { from, to { transform: translate(53px, 122px) scaleX(-1); } 50% { transform: translate(53px, 120px) scaleX(-1); } }
 @keyframes step { from { transform: rotate(calc(var(--upright) - 24deg)); } to { transform: rotate(calc(var(--upright) + 24deg)); } }
+@keyframes breathe { 50% { transform: scale(1.012, 1.05); } }
+@keyframes rise { from { transform: var(--head); opacity: 0; } }
+@keyframes settle { from { transform: var(--askew); } }
+@keyframes join { from { stroke-dashoffset: 1; opacity: 0; } 10% { opacity: 1; } }
 @keyframes sit { from { transform: scale(1.06, .82); } 60% { transform: scale(.98, 1.03); } }
 /* ---- The sections that start folded. ---- */
 .more { margin: 24px 0; }

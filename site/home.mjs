@@ -115,12 +115,14 @@ $("expand").onclick = async event => {
   location.assign($("expand").href.split("#")[0] + await pack(input.value));
 };
 
-// The cat at the end of the page walks in when the reader gets there, and sits down.
+// The cat at the end of the page walks in when the reader gets there, sits down and falls asleep.
 const visitor = document.querySelector(".why .cat");
 if (matchMedia("(prefers-reduced-motion: no-preference)").matches) {
   visitor.classList.add("away");
   once(visitor, () => {
-    const sits = visitor.firstElementChild, walks = document.createElementNS(visitor.namespaceURI, "g");
+    const asleep = Array.from(visitor.childNodes), sits = visitor.firstElementChild.cloneNode();
+    sits.setAttribute("href", "#cat-sits");
+    const walks = document.createElementNS(visitor.namespaceURI, "g");
     walks.append(...Array.from($("cat-walks").children, part => part.cloneNode(true)));
     walks.setAttribute("class", "walks");
     const way = document.documentElement.clientWidth - visitor.getBoundingClientRect().left;
@@ -132,6 +134,10 @@ if (matchMedia("(prefers-reduced-motion: no-preference)").matches) {
       if (e.target !== visitor) return;
       visitor.replaceChildren(sits);
       visitor.classList.replace("coming", "there");
+      setTimeout(() => {
+        visitor.replaceChildren(...asleep);
+        visitor.classList.replace("there", "asleep");
+      }, 1400);
     });
   });
 }
