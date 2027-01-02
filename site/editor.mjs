@@ -87,10 +87,12 @@ function show(text) {
 visualViewport.addEventListener("resize", () => {
   if (!phone.matches || visualViewport.scale > 1.01) return;
   const page = document.documentElement;
+  const keyboard = document.activeElement === source && visualViewport.height < 0.8 * page.clientHeight;
+  page.classList.toggle("keyboard", keyboard);
+  // The browser's own bars change the height too, as the page scrolls: that is left alone.
+  if (!keyboard) return;
   page.style.setProperty("--view", `${visualViewport.height}px`);
-  page.classList.toggle("keyboard", document.activeElement === source && visualViewport.height < 0.8 * page.clientHeight);
   scrollTo(0, 0);
-  if (document.activeElement !== source) return;
   const line = source.value.slice(0, source.selectionStart).split("\n").length - 1;
   paint.children[line].scrollIntoView({ block: "nearest" });
 });

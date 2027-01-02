@@ -183,13 +183,13 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 20px;
 #problem { white-space: pre-wrap; overflow-wrap: anywhere; }
 #problem:empty { display: none; }
 @media (max-width: 760px) {
-  /* The picture over the source, both always in view, in the height the keyboard leaves. */
-  .editor { height: var(--view, 100dvh); min-height: 0; padding: 16px 16px 8px; }
-  .editor nav.top { margin-bottom: 12px; }
+  /* The picture over the source, which is as tall as its text: the page scrolls, not the source. */
+  .editor { min-height: 100svh; padding: 32px 16px 16px; }
+  .editor nav.top { margin-bottom: 24px; }
   .editor h1 { position: absolute; clip-path: inset(50%); }
   .editor .about, .editor footer span { display: none; }
-  .editor footer { margin-top: 8px; padding: 0; border: 0; font-size: 13px; }
-  .panes { grid-template: auto minmax(0, 4fr) minmax(0, 5fr) / minmax(0, 1fr) auto; gap: 8px; min-height: 0; }
+  .editor footer { margin-top: 12px; padding: 0; border: 0; font-size: 13px; }
+  .panes { grid-template: auto 40svh minmax(max-content, 1fr) / minmax(0, 1fr) auto; gap: 12px 8px; }
   /* The two bars make one row, of what a phone is used for: the rest is on a wider screen. */
   .panes section { display: contents; }
   .writing .bar { grid-area: 1 / 1; }
@@ -201,14 +201,16 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 20px;
   #picture { grid-area: 2 / 1 / 3 / -1; padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: safe center; }
   .code { grid-area: 3 / 1 / 4 / -1; }
   .code, #picture { min-height: 0; }
+  .code { overflow: visible; }
   /* Over the foot of the picture, so that the source does not jump while it is typed: half a
      line is often an error. Three lines at most, and it scrolls: the picture stays in sight. */
   #problem { grid-area: 2 / 1 / 3 / -1; align-self: end; z-index: 1; margin: 0; padding: 8px 12px; max-height: 78px; overflow-y: auto; border: 1px solid var(--bad); font: 14px/20px var(--sans); }
   #problem span { display: none; }
-  .keyboard .editor { padding: 8px; }
+  /* A keyboard leaves little: the picture and the source share it, and the source scrolls. */
+  .keyboard .editor { height: var(--view); min-height: 0; padding: 12px 8px 8px; }
   .keyboard .editor :is(nav.top, footer, .bar) { display: none; }
-  .keyboard .panes { grid-template-rows: 0 minmax(0, 4fr) minmax(0, 5fr); row-gap: 0; }
-  .keyboard .code { margin-top: 8px; }
+  .keyboard .panes { grid-template-rows: 0 minmax(0, 4fr) minmax(0, 5fr); row-gap: 0; min-height: 0; }
+  .keyboard .code { margin-top: 8px; overflow: auto; }
   /* A phone zooms in on a text field smaller than this. */
   .code pre, .code textarea { font-size: 16px; }
 }
