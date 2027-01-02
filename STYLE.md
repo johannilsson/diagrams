@@ -101,7 +101,8 @@ not rules, and it does not say what looks right: you do. Then:
    - Any other promise of a random test: the layout is at fault, not the test.
 4. Update the site. Tests check the pictures of arrows in `site/docs.html`, the `.arrow` rules in
    `site/style.css` and the sizes of the pictures in `site/index.html`. No test checks these:
-   - the `.button` rule in `site/style.css`, which is drawn like an `accent` box
+   - the ground in `site/style.css` and `site/home.css`, `--bg`, which is `GROUND` and `GROUND_DARK`: a picture lies on the
+     page itself
    - the colours in `site/icon.svg`
    - `site/preview.png`; `site/preview/index.html` says how to take it again
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- A shared link brings someone else's source: nothing drawn from it may run or load anything. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Diagram editor: text to SVG as you type · diagrams</title>
 <meta name="description" content="Write a diagram and see its SVG as you type. The Rust source, compiled to WebAssembly, runs in the browser; what you write stays there.">
 <meta property="og:title" content="Diagram editor: text to SVG as you type · diagrams">
@@ -31,12 +31,7 @@
 <h1>Editor</h1>
 <p class="about">This is <code>diagrams</code> itself: the Rust source compiled to WebAssembly, drawing in your browser as you type. JavaScript only runs the page around it.</p>
 
-<!-- On a phone, which of the two panes is shown: a link most often brings a picture to look at. -->
-<div class="tabs" role="group" aria-label="Show">
-  <button type="button" id="show-source" aria-pressed="false">Source</button>
-  <button type="button" id="show-picture" aria-pressed="true">Picture</button>
-</div>
-<div class="panes" id="panes" data-show="picture">
+<div class="panes">
   <pre id="problem" role="status"></pre>
   <section class="writing" aria-label="Source">
     <div class="bar">
@@ -50,7 +45,7 @@
         <option value="../examples/large-order.diagram">Flow: a large order, the direct way straight</option>
         <option value="../examples/verbs.diagram">Flow: verbs, labels in line</option>
         <option value="../examples/ci.diagram">Flow: a build and its tests</option>
-        <option value="../examples/export.diagram">Flow: export, around a group</option>
+        <option value="../examples/export.diagram">Flow: export, straight past a group</option>
         <option value="../examples/one-log.diagram">Flow: one log, shared arrowheads</option>
         <option value="../examples/checkout.diagram">Flow: checkout</option>
         <option value="../examples/states.diagram">Flow: states</option>
@@ -73,7 +68,6 @@
         <option value="../examples/payment.diagram">Sequence: payment, with frames</option>
       </select>
       <button type="button" id="copy-link">Copy link</button>
-      <button type="button" id="copy-source">Copy source</button>
       <button type="button" id="save-source">Download source</button>
     </div>
     <div class="code">

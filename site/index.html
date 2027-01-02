@@ -26,48 +26,54 @@
 <main>
 <nav class="top"><a href="./" aria-current="page">diagrams</a><a href="#examples">Examples</a><a href="editor.html">Editor</a><a href="docs.html">Docs</a><a href="https://github.com/johannilsson/diagrams">GitHub</a></nav>
 
+<!-- The cat, in the page's ink, with its face in the ground. Each stands on the lower edge of its box. -->
+<svg hidden aria-hidden="true">
+<symbol id="cat-sits" viewBox="-53 -106 106 106" overflow="visible">
+<path class="limb" stroke-width="8" d="M24 -6Q52 -2 52 -22Q52 -36 62 -38"/>
+<path d="M-28 0Q-34 -26 -22 -48Q-14 -62 0 -62Q14 -62 22 -48Q34 -26 28 0Z"/>
+<path d="M-21 -72Q-24 -84 -20 -100L-9 -91Q0 -94 9 -91L20 -100Q24 -84 21 -72Q15 -56 0 -56Q-15 -56 -21 -72Z"/>
+<path class="face" d="M-12 -77q4 5 8 0M4 -77q4 5 8 0M-3 -69l3 2 3-2M-7 -4v-16M7 -4v-16"/>
+</symbol>
+<symbol id="cat-walks" viewBox="-53 -106 106 106" overflow="visible">
+<path class="limb" stroke-width="8" d="M-44 -38Q-66 -44 -64 -66Q-62 -82 -50 -78"/>
+<path class="limb" stroke-width="9" d="M-40 -28L-45 -5M-28 -24L-22 -5M16 -24L10 -5M30 -26L38 -5"/>
+<path d="M-48 -34Q-50 -50 -32 -50Q0 -47 22 -52L40 -40Q44 -20 26 -20Q-6 -16 -32 -18Q-48 -18 -48 -34Z"/>
+<path d="M24 -56Q22 -66 26 -82L37 -73Q45 -76 53 -73L64 -82Q68 -66 66 -56Q60 -42 45 -42Q30 -42 24 -56Z"/>
+<path class="face" d="M34 -61q4 5 8 0M50 -61q4 5 8 0M43 -53l3 2 3-2"/>
+</symbol>
+<symbol id="cat-sleeps" viewBox="-53 -106 106 106" overflow="visible">
+<path d="M-46 0Q-54 -40 -8 -46Q46 -48 50 -12Q50 0 40 0Z"/>
+<path d="M-52 -14Q-54 -26 -50 -42L-39 -33Q-31 -36 -23 -33L-12 -42Q-8 -26 -10 -14Q-16 -1 -31 -1Q-46 -1 -52 -14Z"/>
+<path class="face" d="M44 -10Q30 -18 8 -7M-43 -19q4 5 8 0M-27 -19q4 5 8 0M-34 -11l3 2 3-2"/>
+</symbol>
+</svg>
+
 <header>
-<div>
-  <h1>You type.<br>The rest is<br><em>geometry.</em></h1>
-  <p>Turn plain text into a diagram you can save as a single SVG.</p>
-  <p class="install"><code>cargo install diagrams</code></p>
-</div>
-<!-- The cat is in the page's ink, and its face in the ground: black in light, white in dark. -->
-<svg class="cat" viewBox="0 0 540 360" role="img" aria-label="A cat lying on a diagram, batting at a dangling arrow">
-<g stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none">
-<path d="M75 186H198Q260 186 260 121Q260 90 322 90L379 60Q386 56 394 56H433M198 186Q260 186 260 248Q260 310 322 310H398"/>
-<path d="M418 45l16 11-16 11M383 299l16 11-16 11"/>
-<circle cx="60" cy="186" r="44" fill="#ffb632"/>
-<rect x="440" y="12" width="89" height="89" rx="7" fill="#ff7659" transform="rotate(9 484 56)"/>
-<path d="M456 261l53 49-53 47-53-47Z" fill="#b09bff"/>
-<path d="M275 105C214 119 156 152 140 107C130 75 182 66 165 38C152 16 111 33 120 59" stroke-width="19"/>
-<g fill="currentColor">
-<path d="M232 162Q226 82 291 68Q323 63 357 67L381 42L389 82Q414 109 399 145Q385 171 344 167L300 165Q294 216 270 213Q251 210 267 163Z"/>
-<path d="M326 101L306 69L343 78"/>
-<path d="M331 154Q337 222 365 211Q375 206 365 164"/>
-<path d="M387 153Q407 180 419 162Q425 151 399 136"/>
-</g>
-<path class="face" d="M343 111q4 10 13 3m21-6q4 8 11 0m-26 14 6 3 3-5" stroke-width="3"/>
-<path d="M403 114l25-8m-24 16 26 2" stroke-width="3"/>
-<path class="string" d="M480 112C490 185 434 226 397 222C355 217 368 261 411 240m-18-5 20 4-9 16" stroke-dasharray="6 8" stroke-width="4"/>
-<path d="M191 268q24 0 24-28 0 28 24 28-24 0-24 28 0-28-24-28Z" fill="#ffb632" stroke-width="3"/>
-<path d="M82 112l-7-21m-7 29-20-15m48 9 10-16" stroke-width="4"/>
-</g></svg>
+  <h1>You type.<br>The rest is geometry.</h1>
+  <div>
+    <p>Turn plain text into a diagram you can save as a single SVG. The blue lines show what it lines up, and the red numbers the gaps it keeps.</p>
+    <p class="install"><code>cargo install diagrams</code></p>
+  </div>
 </header>
 
 <section class="demo" aria-label="Diagram playground">
-<div id="choices" role="group" aria-label="Kind" hidden>
-  <button type="button" data-name="cat" data-hint="Try changing “Keyboard” to “Laptop”." aria-pressed="true">Flow</button>
-  <button type="button" data-name="queue" data-hint="Try changing “After” to “Proposal”." aria-pressed="false">Compare</button>
-  <button type="button" data-name="deploy" data-hint="Try changing “accent” to “good”." aria-pressed="false">Line</button>
-  <button type="button" data-name="architecture" data-hint="Try changing “accent” to “good”." aria-pressed="false">Stack</button>
-  <button type="button" data-name="order" data-hint="Try changing “200 OK” to “404 Not Found”." aria-pressed="false">Sequence</button>
+<div class="sheet" id="canvas"><div class="drawn"><img src="../examples/cat.svg" width="460" height="112" alt="Where should the cat sit?"></div></div>
+<div class="controls">
+  <div id="choices" role="group" aria-label="Kind" hidden>
+    <button type="button" data-name="cat" data-hint="Try changing “Keyboard” to “Laptop”." aria-pressed="true">Flow</button>
+    <button type="button" data-name="queue" data-hint="Try changing “After” to “Proposal”." aria-pressed="false">Compare</button>
+    <button type="button" data-name="deploy" data-hint="Try changing “accent” to “good”." aria-pressed="false">Line</button>
+    <button type="button" data-name="architecture" data-hint="Try changing “accent” to “good”." aria-pressed="false">Stack</button>
+    <button type="button" data-name="order" data-hint="Try changing “200 OK” to “404 Not Found”." aria-pressed="false">Sequence</button>
+  </div>
+  <label id="measured" hidden><input type="checkbox" id="measure" checked>Show the measurements</label>
+  <div id="themes" role="group" aria-label="Colours of the picture" hidden>
+    <button type="button" aria-label="Light colours" data-mode="light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    <button type="button" aria-label="Dark colours" data-mode="dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13A9 9 0 1 1 11 3a8 8 0 0 0 10 10Z"/></svg></button>
+  </div>
 </div>
-<div class="bottom"><span id="feedback" role="status"></span><button type="button" id="save" hidden>Download SVG</button></div>
-<div class="split">
-  <div class="writing">
-    <div class="tools">Plain text <button type="button" id="copy" hidden>Copy source</button></div>
-    <div class="scroll"><div class="code">
+<div class="bench">
+  <div class="writing"><div class="code">
 <pre data-source="examples/cat.diagram">flow
 title: Where should the cat sit?
 
@@ -80,37 +86,29 @@ cat -&gt; busy
 busy -&gt; keys: yes
 busy -&gt; lap: no</pre>
 <textarea hidden id="input" aria-label="Diagram source" aria-describedby="feedback" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
-    </div></div>
+  </div></div>
+  <div class="beside">
+    <p id="feedback" role="status"></p>
+    <p><span id="caption">Where should the cat sit?</span> <span id="hint" hidden>Try changing “Keyboard” to “Laptop”.</span></p>
+    <p class="aside" id="aside" hidden>The measurements and the cat are not in the SVG you download.</p>
+    <p class="routes"><button type="button" id="save" hidden>Download SVG</button><button type="button" id="copy" hidden>Copy source</button><a href="editor.html#example=cat" id="expand">Open in the editor</a><a href="docs.html">Read the docs</a></p>
   </div>
-  <div class="drawing">
-    <div class="tools">Picture
-      <div id="themes" role="group" aria-label="Colours of the picture" hidden>
-        <button type="button" aria-label="Light colours" data-mode="light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
-        <button type="button" aria-label="Dark colours" data-mode="dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13A9 9 0 1 1 11 3a8 8 0 0 0 10 10Z"/></svg></button>
-      </div>
-    </div>
-    <div id="canvas"><img src="../examples/cat.svg" width="460" height="112" alt="Where should the cat sit?"></div>
-  </div>
-</div>
-<div class="under">
-  <p><span id="caption">Where should the cat sit?</span> <small id="hint" hidden>Try changing “Keyboard” to “Laptop”.</small></p>
-  <p class="routes"><a href="editor.html#example=cat" id="expand">Open in the editor</a><a href="docs.html">Read the docs</a></p>
 </div>
 </section>
 
-<div class="points">
+<div class="points first">
 <div><h3>Automatic layout</h3><p>Write the connections. Boxes, labels and arrows arrange themselves.</p></div>
 <div><h3>One SVG, two themes</h3><p>The same file follows your reader’s light or dark setting, even on GitHub.</p></div>
 <div><h3>Ready for code review</h3><p>Review changes in a text diff. Run <code>diagrams check</code> in CI to catch stale SVGs.</p></div>
 </div>
 <h2 id="arranging">The fiddly bits, done</h2>
 <p>You write what connects to what. These are the things you would otherwise nudge into place by hand.</p>
-<div class="kinds fiddly">
-  <section class="kind wide">
-    <h3>The direct way runs straight</h3>
-    <p>Nothing in the source says which way matters most. The layout sees that both ways out of the diamond meet again: the direct one gets the straight line, and the detour goes around.</p>
-    <div class="told">
-      <details class="source" open><summary>Source</summary>
+<div class="plates fiddly">
+  <section class="plate">
+    <div class="says"><h3>The direct way runs straight</h3>
+    <p>Nothing in the source says which way matters most. The layout sees that both ways out of the diamond meet again: the direct one gets the straight line, and the detour goes around.</p></div>
+    <figure><div class="marked"><img src="../examples/large-order.svg" width="558" height="111" alt="A large order is reviewed first."><svg class="pen" viewBox="0 0 558 111" aria-hidden="true"><path d="M85.2 44H477.3"/></svg><svg class="cat" viewBox="0 0 558 111" aria-hidden="true"><use href="#cat-walks" x="318" y="-12" width="55" height="55"/></svg></div></figure>
+    <details class="source" open><summary>Source</summary>
       <pre data-source="examples/large-order.diagram">flow
 title: A large order is reviewed first.
 
@@ -123,31 +121,29 @@ order -&gt; large
 large -&gt; pack: no
 large -&gt; review [warn]: yes
 review -&gt; pack</pre></details>
-      <figure><div class="marked"><img src="../examples/large-order.svg" width="558" height="111" alt="A large order is reviewed first."><svg class="pen" viewBox="0 0 558 111" aria-hidden="true"><path d="M85.2 44H477.3"/></svg></div></figure>
-    </div>
     <a href="editor.html#example=large-order" class="open">Open in the editor</a>
   </section>
-  <section class="kind">
-    <h3>Labels line up</h3>
-    <p>Each label sits on its own arrow, and all four share a centre line.</p>
+  <section class="plate">
+    <div class="says"><h3>Labels line up</h3>
+    <p>Each label sits on its own arrow, and all four share a centre line.</p></div>
     <figure><div class="marked"><img src="../examples/verbs.svg" width="285" height="206" alt="A request is sent to four services, each arrow with its verb."><svg class="pen" viewBox="0 0 285 206" aria-hidden="true"><rect x="105" y="45" width="72" height="116" rx="10"/></svg></div></figure>
     <a href="editor.html#example=verbs" class="open">Open in the editor</a>
   </section>
-  <section class="kind">
-    <h3>The middle stays in the middle</h3>
-    <p>Three branches spread evenly, whatever their size, and the middle one runs straight through.</p>
+  <section class="plate">
+    <div class="says"><h3>The middle stays in the middle</h3>
+    <p>Three branches spread evenly, whatever their size, and the middle one runs straight through.</p></div>
     <figure><div class="marked"><img src="../examples/ci.svg" width="449" height="176" alt="A build is tested in three ways, then released."><svg class="pen" viewBox="0 0 449 176" aria-hidden="true"><path d="M80 88H351.8"/></svg></div></figure>
     <a href="editor.html#example=ci" class="open">Open in the editor</a>
   </section>
-  <section class="kind">
-    <h3>Around, not through</h3>
-    <p>An arrow goes around a group it has nothing to do with, instead of cutting through it.</p>
-    <figure><div class="marked"><img src="../examples/export.svg" width="503" height="154" alt="The client reaches the archive past a group it has nothing to do with."><svg class="pen" viewBox="0 0 503 154" aria-hidden="true"><path d="M86.1 119H407.9"/></svg></div></figure>
+  <section class="plate">
+    <div class="says"><h3>Straight past a group</h3>
+    <p>The export has nothing to do with the service. Its arrow runs straight to the archive, and the group sits out of its way.</p></div>
+    <figure><div class="marked"><img src="../examples/export.svg" width="503" height="154" alt="The client reaches the archive past a group it has nothing to do with."><svg class="pen" viewBox="0 0 503 154" aria-hidden="true"><path d="M86.1 119H407.9"/></svg><svg class="cat" viewBox="0 0 503 154" aria-hidden="true"><use href="#cat-sleeps" x="214" y="-51" width="66" height="66"/></svg></div></figure>
     <a href="editor.html#example=export" class="open">Open in the editor</a>
   </section>
-  <section class="kind">
-    <h3>Arrows merge when they mean the same</h3>
-    <p>Arrows of one tone share an arrowhead. One with another meaning keeps its own.</p>
+  <section class="plate">
+    <div class="says"><h3>Arrows merge when they mean the same</h3>
+    <p>Arrows of one tone share an arrowhead. One with another meaning keeps its own.</p></div>
     <figure><div class="marked"><img src="../examples/one-log.svg" width="262" height="206" alt="Three services write to one log, and payments only their failures."><svg class="pen" viewBox="0 0 262 206" aria-hidden="true"><circle cx="173" cy="91.3" r="12"/><circle cx="173" cy="116.5" r="12"/></svg></div></figure>
     <a href="editor.html#example=one-log" class="open">Open in the editor</a>
   </section>
@@ -157,46 +153,46 @@ review -&gt; pack</pre></details>
 <h2 id="examples">Examples</h2>
 <p>Each kind has a layout of its own, rather than one general engine. Open any of them in the editor to read its
 source and change it.</p>
-<div class="kinds">
-  <section class="kind wide">
-    <h3><code>flow</code></h3>
-    <p>Boxes and labelled arrows in layers, with groups as boundaries: a component diagram in the spirit of C4, without its full notation.</p>
+<div class="plates">
+  <section class="plate wide">
+    <div class="says"><h3><code>flow</code></h3>
+    <p>Boxes and labelled arrows in layers, with groups as boundaries: a component diagram in the spirit of C4, without its full notation.</p></div>
     <figure><img src="../examples/components-orthogonal.svg" class="wide" width="1555" height="470" alt="An online shop&#x27;s components: the storefront hands checkout to a service of its own; every call to a partner goes through the API gateway, and fulfilment ships the goods."></figure>
     <a href="editor.html#example=components-orthogonal" class="open">Open in the editor</a>
   </section>
-  <section class="kind wide">
-    <h3><code>flow</code>, with ways back</h3>
-    <p>Eleven boxes, two groups, fourteen arrows and three of them going back. The source says what is connected to what, and nothing about where it goes.</p>
+  <section class="plate wide">
+    <div class="says"><h3><code>flow</code>, with ways back</h3>
+    <p>Eleven boxes, two groups, fourteen arrows and three of them going back. The source says what is connected to what, and nothing about where it goes.</p></div>
     <figure><img src="../examples/checkout.svg" class="own" width="1256" height="388" alt="A checkout: a risky payment is reviewed by hand, and an order is shipped through a queue."></figure>
     <a href="editor.html#example=checkout" class="open">Open in the editor</a>
   </section>
-  <section class="kind wide">
-    <h3><code>compare</code></h3>
-    <p>Two or more flows side by side, at one scale, each under a title with a line under it.</p>
+  <section class="plate">
+    <div class="says"><h3><code>compare</code></h3>
+    <p>Two or more flows side by side, at one scale, each under a title with a line under it.</p></div>
     <figure><img src="../examples/before-after.svg" class="own" width="996" height="499" alt="Before: five modules call the payment provider&#x27;s SDK. After: only the payments module does, and amounts come from a shared money module."></figure>
     <a href="editor.html#example=before-after" class="open">Open in the editor</a>
   </section>
-  <section class="kind">
-    <h3><code>line</code></h3>
-    <p>Stops on one track in order, notes under them, arcs between them.</p>
+  <section class="plate">
+    <div class="says"><h3><code>line</code></h3>
+    <p>Stops on one track in order, notes under them, arcs between them.</p></div>
     <figure><img src="../examples/deploy.svg" class="own" width="578" height="185" alt="A deploy runs in order: build, migrate, switch traffic. A failed step undoes the ones already done."></figure>
     <a href="editor.html#example=deploy" class="open">Open in the editor</a>
   </section>
-  <section class="kind">
-    <h3><code>stack</code></h3>
-    <p>A row for the two interfaces, a group for the library they share.</p>
+  <section class="plate">
+    <div class="says"><h3><code>stack</code></h3>
+    <p>A row for the two interfaces, a group for the library they share.</p></div>
     <figure><img src="../examples/architecture.svg" width="295" height="242" alt="The command line and browser editor share the same Diagrams library."></figure>
     <a href="editor.html#example=architecture" class="open">Open in the editor</a>
   </section>
-  <section class="kind">
-    <h3><code>sequence</code></h3>
-    <p>Participants side by side, and the messages between them in the order they are sent.</p>
+  <section class="plate">
+    <div class="says"><h3><code>sequence</code></h3>
+    <p>Participants side by side, and the messages between them in the order they are sent.</p></div>
     <figure><img src="../examples/order.svg" width="453" height="423" alt="The app reads an order through the cache; a miss goes to the database and fills the cache."></figure>
     <a href="editor.html#example=order" class="open">Open in the editor</a>
   </section>
-  <section class="kind">
-    <h3><code>sequence</code>, with frames and notes</h3>
-    <p>Boxes around the messages that repeat, may not happen, or can go more than one way, and remarks along the way.</p>
+  <section class="plate">
+    <div class="says"><h3><code>sequence</code>, with frames and notes</h3>
+    <p>Boxes around the messages that repeat, may not happen, or can go more than one way, and remarks along the way.</p></div>
     <figure><img src="../examples/payment.svg" width="435" height="615" alt="A payment is approved in the bank&#x27;s app; the shop polls until it is settled or declined."></figure>
     <a href="editor.html#example=payment" class="open">Open in the editor</a>
   </section>
@@ -284,6 +280,8 @@ resize -&gt; queue [warn]: failed</pre></details>
 </div>
 
 </details>
+<div class="why">
+<div>
 <h2 id="why">Why it exists</h2>
 <p>I used to draw my diagrams by hand. Then I moved to Mermaid, and later to PlantUML, because I liked how PlantUML
 spreads things out and its more compact style. Today I use both, and sometimes have an agent write the SVG
@@ -301,6 +299,9 @@ kinds of diagram and takes almost no styling?</p>
 <p>For something settled, or a kind of diagram that is not here, use one of the others.</p>
 <p style="margin-top:16px">It is one small program, written in Rust. Every word of the format, briefly, is in the <a href="docs.html">docs</a>; every detail of the layout in the <a href="https://github.com/johannilsson/diagrams/blob/main/docs/README.md">pages on GitHub</a>.</p>
 <p>To have an AI agent draw one, point it to <a href="llms.txt">llms.txt</a>: how to write, render and correct a diagram, in one file.</p>
+</div>
+<svg class="cat" viewBox="0 0 120 120" aria-hidden="true"><use href="#cat-sits" x="0" y="14" width="106" height="106"/></svg>
+</div>
 
 <footer>diagrams · text in, one SVG out.</footer>
 </main>

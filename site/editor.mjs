@@ -31,7 +31,7 @@ const wasm = await fetch("diagrams.wasm").then(answer => {
   throw e;
 });
 let render = await load(wasm);
-// Where the page shows one pane at a time, as style.css has it.
+// Where the picture is over the source, as style.css has it.
 const phone = matchMedia("(max-width: 760px)");
 // The SVG of the source as it is now, or null while the source is wrong.
 let svg = null;
@@ -80,24 +80,19 @@ function show(text) {
   picture.replaceChildren(style, drawing);
 }
 
-// ---- One pane at a time, on a phone. ----
+// ---- A phone's keyboard. ----
 
-function turnTo(pane) {
-  $("panes").dataset.show = pane;
-  $("show-source").setAttribute("aria-pressed", pane === "source");
-  $("show-picture").setAttribute("aria-pressed", pane === "picture");
-}
-
-$("show-source").addEventListener("click", () => turnTo("source"));
-$("show-picture").addEventListener("click", () => turnTo("picture"));
-
-// A phone's keyboard covers the page without making it smaller. The page takes the height that is
-// left, so the error stays in view above the source, and the line being written is scrolled to.
+// It covers the page without making it smaller. The page takes the height that is left, with no
+// more than the picture and the source in it, and the line being written is scrolled to.
 visualViewport.addEventListener("resize", () => {
   if (!phone.matches || visualViewport.scale > 1.01) return;
-  document.documentElement.style.setProperty("--view", `${visualViewport.height}px`);
+  const page = document.documentElement;
+  const keyboard = document.activeElement === source && visualViewport.height < 0.8 * page.clientHeight;
+  page.classList.toggle("keyboard", keyboard);
+  // The browser's own bars change the height too, as the page scrolls: that is left alone.
+  if (!keyboard) return;
+  page.style.setProperty("--view", `${visualViewport.height}px`);
   scrollTo(0, 0);
-  if (document.activeElement !== source) return;
   const line = source.value.slice(0, source.selectionStart).split("\n").length - 1;
   paint.children[line].scrollIntoView({ block: "nearest" });
 });
@@ -107,11 +102,21 @@ visualViewport.addEventListener("resize", () => {
 // Counts what changes the source, so that what was started for an older one is dropped.
 let turn = 0;
 let saving;
+// The path of the example the source is, or "" once it is changed: then the same one can be
+// chosen again, to start over.
+let chosen = "";
 
-function put(text) {
+function choose(path) {
+  // A path from the history can be of an earlier build, which the list no longer has.
+  chosen = Array.from(examples.options).some(option => option.value === path) ? path : "";
+  examples.value = chosen;
+}
+
+function put(text, path = "") {
   turn += 1;
   clearTimeout(saving);
   source.value = text;
+  choose(path);
   show(text);
 }
 
@@ -119,7 +124,7 @@ async function save() {
   clearTimeout(saving);
   const now = turn;
   const hash = await pack(source.value);
-  if (now === turn) history.replaceState(null, "", hash);
+  if (now === turn) history.replaceState({ example: chosen }, "", hash);
 }
 
 async function example(path) {
@@ -136,8 +141,10 @@ const named = hash => Array.from(examples.options, option => option.value)
 async function restore() {
   const now = ++turn;
   clearTimeout(saving);
-  let text, path, wrong = "";
+  let text, path, from = "", wrong = "";
   if (location.hash.startsWith("#src=")) {
+    // The address holds only the source; the entry in the history says which example it is.
+    from = history.state?.example ?? "";
     text = await unpack(location.hash).catch(() => { wrong = "The source in this link could not be read: it may have been cut short."; });
   } else if (location.hash.startsWith("#example=")) {
     path = named(location.hash);
@@ -146,14 +153,18 @@ async function restore() {
     path = `pictures/${encodeURIComponent(location.hash.slice("#picture=".length))}.diagram`;
     text = await example(path).catch(() => { path = undefined; wrong = "There is no picture in the docs by the name in this link."; });
   }
-  text ??= await example(path ?? examples.options[1].value);
+  if (text === undefined) {
+    from = path ?? examples.options[1].value;
+    text = await example(from);
+  }
   if (now !== turn) return;
-  put(text);
+  put(text, from);
   if (wrong !== "") problem.textContent = `${wrong} This is an example instead.`;
 }
 
 source.addEventListener("input", () => {
   turn += 1;
+  choose("");
   show(source.value);
   clearTimeout(saving);
   // Browsers limit how often the address may change, so not at every key.
@@ -165,7 +176,6 @@ scheme.addEventListener("change", () => show(source.value));
 
 examples.addEventListener("change", async () => {
   const path = examples.value;
-  examples.value = "";
   await save();
   const now = turn;
   try {
@@ -173,9 +183,10 @@ examples.addEventListener("change", async () => {
     const hash = await pack(text);
     if (now !== turn) return;
     // A new entry, so Back returns to what was being written.
-    history.pushState(null, "", hash);
-    put(text);
+    history.pushState({ example: path }, "", hash);
+    put(text, path);
   } catch (e) {
+    choose(chosen);
     problem.textContent = `The example did not load (${e.message}). Choose it again.`;
   }
 });
@@ -210,7 +221,6 @@ function onSave(id, name, type, text) {
 }
 
 onCopy("copy-link", async () => { await save(); return location.href; });
-onCopy("copy-source", () => source.value);
 onCopy("copy-svg", () => svg);
 onSave("save-source", () => "untitled.diagram", "text/plain", () => source.value);
 onSave("save-svg", () => "diagram.svg", "image/svg+xml", () => svg);
