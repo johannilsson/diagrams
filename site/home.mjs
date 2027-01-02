@@ -115,31 +115,84 @@ $("expand").onclick = async event => {
   location.assign($("expand").href.split("#")[0] + await pack(input.value));
 };
 
-// The cat at the end of the page walks in when the reader gets there, sits down and falls asleep.
+// ---- The cat at the end of the page: it walks in when the reader gets there, lies down and dreams. ----
+
+// What each part of #cat-walks becomes as it lies down: #cat-sleeps, seen from the other side, in
+// the same commands. The tail comes down behind it before it goes around.
+const LYING = {
+  tail: ["M-46 -24Q-62 -22 -66 -10Q-68 -3 -58 -4", "M-44 -12Q-50 -4 -36 -4Q-20 -4 -8 -4"],
+  legs: ["M-38 -10L-32 -5", "M-28 -10L-20 -5", "M16 -10L22 -5", "M30 -10L36 -5"],
+  body: "M-50 -12Q-48 -30 -33.5 -38.5Q-19 -47 8 -46Q31 -43 40.5 -31.5Q50 -20 46 0Q3 0 -40 0Q-50 0 -50 -12Z",
+  head: "M10 -14Q8 -26 12 -42L23 -33Q31 -36 39 -33L50 -42Q54 -26 52 -14Q46 -1 31 -1Q16 -1 10 -14Z",
+  face: "M19 -19q4 5 8 0M35 -19q4 5 8 0M28 -11l3 2 3-2",
+};
+const NUMBER = /-?\d+(?:\.\d+)?/g;
+
+// The path between two with the same commands.
+function between(from, to, part) {
+  const ends = to.match(NUMBER);
+  let i = 0;
+  return from.replace(NUMBER, start => +start + (ends[i++] - start) * part);
+}
+
+// How far a movement is that goes from `start` to `end`, slow at both.
+function eased(now, start, end) {
+  const part = Math.min(1, Math.max(0, (now - start) / (end - start)));
+  return part * part * (3 - 2 * part);
+}
+
+function arrive(cat) {
+  const asleep = Array.from(cat.childNodes), walks = document.createElementNS(cat.namespaceURI, "g");
+  walks.append(...Array.from($("cat-walks").children, part => part.cloneNode(true)));
+  const [tail, { children: legs }, body, head, face] = walks.children;
+  const line = face.cloneNode();
+  line.setAttribute("d", "M-44 -10Q-30 -18 -8 -7");
+  walks.append(line);
+  const shapes = new Map([tail, ...legs, body, head, face].map(part => [part, part.getAttribute("d")]));
+  const bend = (part, to, far) => part.setAttribute("d", between(shapes.get(part), to, far));
+  // Each leg's hip, and how far it has to turn to stand upright: it is drawn in mid-step.
+  const hips = Array.from(legs, leg => {
+    const [x, y, footX, footY] = shapes.get(leg).match(NUMBER).map(Number);
+    return { x, y, upright: Math.atan2(footX - x, footY - y) * 180 / Math.PI };
+  });
+  const place = cat.getBoundingClientRect(), way = (document.documentElement.clientWidth - place.left) * 120 / place.width;
+  // In seconds: the walk, a moment to stand, and lying down.
+  const walk = Math.min(5, Math.max(2.4, way / 50)), down = walk + 0.45, end = down + 1.9;
+  let began;
+  function frame(time) {
+    began ??= time;
+    const now = (time - began) / 1000;
+    if (now >= end) {
+      cat.replaceChildren(...asleep);
+      cat.classList.add("asleep");
+      return;
+    }
+    // It slows down to stop. The legs follow the ground it covers, 18 to a step, and the last
+    // step ends upright. The body dips as they spread, so that the paws stay on the line.
+    const left = way * (1 - Math.min(1, now / walk)) ** 1.5, swing = Math.sin(left * Math.PI / 18);
+    walks.setAttribute("transform", `translate(${53 + left} ${120 + 2 * swing * swing}) scale(-1 1)`);
+    const sunk = eased(now, down, down + 1.3), bowed = eased(now, down + 0.15, down + 1.6);
+    hips.forEach(({ x, y, upright }, i) => {
+      bend(legs[i], LYING.legs[i], sunk);
+      legs[i].setAttribute("transform", `rotate(${(upright + (i % 2 ? -24 : 24) * swing) * (1 - sunk)} ${x} ${y})`);
+    });
+    bend(body, LYING.body, sunk);
+    bend(head, LYING.head, bowed);
+    bend(face, LYING.face, bowed);
+    const lowered = eased(now, down, down + 1), around = eased(now, down + 0.9, end);
+    tail.setAttribute("d", between(between(shapes.get(tail), LYING.tail[0], lowered), LYING.tail[1], around));
+    line.setAttribute("opacity", eased(now, down + 1.3, end));
+    requestAnimationFrame(frame);
+  }
+  cat.replaceChildren(walks);
+  cat.classList.remove("away");
+  requestAnimationFrame(frame);
+}
+
 const visitor = document.querySelector(".why .cat");
 if (matchMedia("(prefers-reduced-motion: no-preference)").matches) {
   visitor.classList.add("away");
-  once(visitor, () => {
-    const asleep = Array.from(visitor.childNodes), sits = visitor.firstElementChild.cloneNode();
-    sits.setAttribute("href", "#cat-sits");
-    const walks = document.createElementNS(visitor.namespaceURI, "g");
-    walks.append(...Array.from($("cat-walks").children, part => part.cloneNode(true)));
-    walks.setAttribute("class", "walks");
-    const way = document.documentElement.clientWidth - visitor.getBoundingClientRect().left;
-    visitor.style.setProperty("--way", `${way}px`);
-    visitor.style.setProperty("--time", `${Math.min(4, Math.max(1.8, way / 150))}s`);
-    visitor.replaceChildren(walks);
-    visitor.classList.replace("away", "coming");
-    visitor.addEventListener("animationend", e => {
-      if (e.target !== visitor) return;
-      visitor.replaceChildren(sits);
-      visitor.classList.replace("coming", "there");
-      setTimeout(() => {
-        visitor.replaceChildren(...asleep);
-        visitor.classList.replace("there", "asleep");
-      }, 1400);
-    });
-  });
+  once(visitor, () => arrive(visitor));
 }
 
 try {
