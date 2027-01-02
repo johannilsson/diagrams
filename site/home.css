@@ -79,6 +79,9 @@ body { overflow-x: clip; }
 .face { fill: none; stroke: var(--bg); stroke-width: 2.4; }
 .why { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 3fr); gap: 48px; align-items: end; }
 .why .cat { overflow: visible; width: 100%; max-width: 250px; margin: 0 auto -70px; }
+.cat[role] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* A browser frames an SVG that is clicked; the frame is for the keyboard. */
+.cat[role]:focus:not(:focus-visible) { outline: none; }
 .dream { stroke: var(--outline); stroke-width: 1.3; fill: var(--bg); }
 .dream .chosen { stroke: var(--accent); fill: color-mix(in srgb, var(--accent) 16%, var(--bg)); }
 .dream .way { fill: none; }
@@ -89,8 +92,9 @@ body { overflow-x: clip; }
   /* The lines, and then the numbers. */
   .guides { animation: appear .7s ease-out backwards; }
   .sizes { animation: appear .7s .35s ease-out backwards; }
-  /* It breathes for as long as the dream takes to come together. */
-  .asleep use { transform-origin: 53px 120px; animation: breathe 2.8s .4s ease-in-out 3; }
+  /* It breathes, and the dream hovers once it has come together. */
+  .asleep use { transform-origin: 53px 120px; animation: breathe 3.6s .4s ease-in-out infinite; }
+  .asleep .dream { animation: hover 5.2s 5.8s ease-in-out infinite; }
   .dream circle { animation: appear .4s .9s backwards; }
   .dream circle + circle { animation-delay: 1.15s; }
   /* Each shape drifts up from the head by itself, to hang askew. Then all fall into line at once. */
@@ -108,6 +112,7 @@ body { overflow-x: clip; }
   .tip { animation: appear .2s 5.35s backwards; }
 }
 @keyframes breathe { 50% { transform: scale(1.012, 1.05); } }
+@keyframes hover { 50% { transform: translateY(-2px); } }
 @keyframes rise { from { transform: var(--head); opacity: 0; } }
 @keyframes settle { from { transform: var(--askew); } }
 @keyframes join { from { stroke-dashoffset: 1; opacity: 0; } 10% { opacity: 1; } }

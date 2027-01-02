@@ -165,6 +165,8 @@ function arrive(cat) {
     if (now >= end) {
       cat.replaceChildren(...asleep);
       cat.classList.add("asleep");
+      // The last arrowhead is the end of the dream coming together.
+      cat.querySelector(".tip:nth-last-of-type(1)").addEventListener("animationend", () => offer(cat), { once: true });
       return;
     }
     // It slows down to stop. The legs follow the ground it covers, 18 to a step, and the last
@@ -187,6 +189,49 @@ function arrive(cat) {
   cat.replaceChildren(walks);
   cat.classList.remove("away");
   requestAnimationFrame(frame);
+}
+
+// Throws the shapes of the dream about, each its own way, and lets them fall into line again.
+function scatter(cat) {
+  const time = { duration: 3000 }, one = range => (Math.random() * 2 - 1) * range;
+  for (const part of cat.querySelectorAll(".piece, .way, .tip")) {
+    // From where it is, which is on its way back when the cat is clicked again.
+    const { transform, opacity } = getComputedStyle(part);
+    for (const old of part.getAnimations()) old.cancel();
+    if (part.matches(".piece")) {
+      const thrown = `translate(${one(16)}px, ${one(9)}px) rotate(${one(70)}deg)`;
+      part.animate([
+        { transform, easing: "cubic-bezier(.1, .7, .3, 1)" },
+        { transform: thrown, offset: 0.25 },
+        { transform: thrown, offset: 0.5, easing: "cubic-bezier(.5, 0, .2, 1)" },
+        { transform: "none", offset: 0.8 },
+        { transform: "none" },
+      ], time);
+    } else if (part.matches(".way")) {
+      part.animate([
+        { opacity, strokeDashoffset: 0 },
+        { opacity: 0, strokeDashoffset: 0, offset: 0.04 },
+        { opacity: 0, strokeDashoffset: 1, offset: 0.8 },
+        { opacity: 1, strokeDashoffset: 1, offset: 0.81 },
+        { opacity: 1, strokeDashoffset: 0, offset: 0.95 },
+        { opacity: 1, strokeDashoffset: 0 },
+      ], time);
+    } else {
+      part.animate([{ opacity }, { opacity: 0, offset: 0.04 }, { opacity: 0, offset: 0.93 }, { opacity: 1 }], time);
+    }
+  }
+}
+
+// The cat becomes a button once it has dreamt.
+function offer(cat) {
+  cat.removeAttribute("aria-hidden");
+  for (const [name, value] of [["role", "button"], ["tabindex", "0"], ["aria-label", "Scatter the sleeping cat’s dream"]]) cat.setAttribute(name, value);
+  cat.addEventListener("click", () => scatter(cat));
+  cat.addEventListener("keydown", e => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    scatter(cat);
+  });
 }
 
 const visitor = document.querySelector(".why .cat");
