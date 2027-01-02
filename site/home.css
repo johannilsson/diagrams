@@ -91,6 +91,9 @@ body { overflow-x: clip; }
   #measured { margin-right: auto; }
   .bench { grid-template-columns: minmax(0, 1fr); margin-bottom: 48px; }
   .bench .code { min-height: 0; }
+  /* Two in a row, which takes half the height. */
+  .routes { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; justify-items: start; }
+  .beside p { margin-bottom: 8px; }
   .plate, .plate.wide { display: flex; flex-direction: column; padding: 22px 0; }
   .plate figure, .plate.wide figure { align-self: stretch; margin: 10px 0 14px; }
   .plate .open { order: 2; }
